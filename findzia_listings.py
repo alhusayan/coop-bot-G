@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageOps, ImageStat
 
 from findzia_service_photo import normalize_photo
-from findzia_listing_phone import PhoneChecks, WhatsAppCodes, contact_number, initialize as initialize_checks, verified
+from findzia_listing_phone import SMS_CONSENT, PhoneChecks, TwilioVerify, contact_number, initialize as initialize_checks, verified
 
 PUBLIC = 'https://findzia.com/listing?id='
 API = 'https://api.findzia.com/api/listings'
@@ -231,6 +231,7 @@ class Listings:
     def clean_old(self):
         with closing(self.connect()) as db, db:
             now = int(time.time())
+            db.execute('DELETE FROM listing_sms_consent WHERE agreed_at<=?', (now-365*DAY,))
             db.execute('DELETE FROM listing_phone_checks WHERE created<=?', (now-DAY,))
             db.execute('DELETE FROM listing_verified_phones WHERE expires<=?', (now,))
             db.execute('DELETE FROM listing_draft_usage WHERE created<=?', (now-DAY,))
@@ -368,7 +369,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
     store = Listings(path or os.getenv('FINDZIA_LISTINGS_DB') or str(parent/'findzia-listings.sqlite3'))
     wake = asyncio.Event()
     worker = phone_worker = None
-    sender = sender if sender is not None else WhatsAppCodes()
+    sender = sender if sender is not None else TwilioVerify()
     checks = PhoneChecks(store.connect, sender, otp_secret)
     draft_slots = asyncio.Semaphore(3)
 
@@ -376,11 +377,11 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         last = None
         while True:
             await asyncio.to_thread(sender.refresh)
-            status = (sender.state, sender.step, sender.error_code, sender.error_hint)
+            status = sender.state
             if status != last:
-                print('LISTING PHONE', *status, flush=True)
+                print('LISTING SMS', status, flush=True)
                 last = status
-            await asyncio.sleep(3600 if sender.ready or sender.error_code in (100, 190, 200) else 180)
+            await asyncio.sleep(3600 if sender.ready else 180)
 
 
     async def work():
@@ -406,7 +407,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
     async def start():
         nonlocal worker, phone_worker
         worker = asyncio.create_task(work())
-        if isinstance(sender, WhatsAppCodes):
+        if isinstance(sender, TwilioVerify):
             phone_worker = asyncio.create_task(refresh_sender())
 
     @app.on_event('shutdown')
@@ -443,16 +444,18 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         country = data.get('country')
         if not isinstance(country, str) or country.lower() not in currencies:
             raise HTTPException(422, 'market')
-        return contact_number(data.get('phone'), country)
+        return contact_number(data.get('phone'), country, markets=currencies)
 
     @app.get('/api/listings/phone/channel')
     async def phone_channel():
-        return reply({'channel':'whatsapp', 'available':sender.ready})
+        return reply({'channel':'sms', 'available':sender.ready, 'countries':[code.upper() for code in currencies]})
 
     @app.post('/api/listings/phone/request')
     async def request_phone_code(request: Request):
         member = await owner(request, True)
         data = await read_body(request)
+        if data.get('sms_consent') != SMS_CONSENT:
+            raise HTTPException(422, 'otp_consent')
         return reply(await asyncio.to_thread(checks.request, member, phone_input(data), data.get('language')))
 
     @app.post('/api/listings/phone/confirm')

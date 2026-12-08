@@ -7,10 +7,13 @@ const get = (storage, key) => { try { return storage.getItem(key); } catch { ret
 const language = (get(localStorage,'findzia-lang') || navigator.language || 'ar').split('-')[0] === 'ar' ? 'ar' : 'en';
 const messages = {
  ar: {
-  pickMarket:'اختر دولة الإعلان', sendCode:'أرسل رمز التأكيد على واتساب', resendCode:'إعادة إرسال الرمز',
+  pickMarket:'اختر دولة الإعلان', sendCode:'أرسل رمز التأكيد برسالة نصية', resendCode:'إعادة إرسال الرمز',
   confirmCode:'تأكيد الرقم', codeLabel:'رمز التأكيد', otpSending:'جارٍ إرسال الرمز…', otpChecking:'جارٍ التحقق…',
-  otpSent:'أدخل الرمز المكوّن من ٦ أرقام الذي أرسلناه على واتساب. تنتهي صلاحيته بعد ٥ دقائق.',
+  otpSent:'أدخل الرمز المكوّن من ٦ أرقام الذي أرسلناه برسالة نصية. تنتهي صلاحيته بعد ٥ دقائق.',
   otpVerified:'✓ تم تأكيد رقم التواصل', verify_phone:'أكّد رقم التواصل قبل إرسال الإعلان.',
+  smsNotice:'بضغطك على زر الإرسال، توافق على استلام رمز من Findzia لتأكيد هذا الرقم.', smsTerms:'شروط الرسائل', smsPrivacy:'الخصوصية',
+  otp_consent:'حدّث الصفحة واطلب رمزاً برسالة نصية.', otp_country:'استخدم رقم جوال من إحدى الدول المتاحة في Findzia.', otp_route:'خدمة الرسائل غير متاحة لهذا البلد حالياً.',
+  otp_mobile:'أدخل رقم جوال يستقبل الرسائل النصية.',
   otp_limit:'جرّبت إرسال أكثر من رمز. انتظر قليلاً قبل المحاولة مجدداً.', otp_invalid:'تأكد من الأرقام الستة وحاول مجدداً.',
   otp_expired:'انتهت صلاحية الرمز. اطلب رمزاً جديداً.', otp_unavailable:'إرسال الرمز غير متاح الآن. احتفظنا بمسودتك في هذا التبويب.',
   writeDraft:'اكتب الاسم والوصف من الصورة', drafting:'جارٍ قراءة صورة المنتج…', draftReady:'راجع الاسم والوصف، ثم أضف السعر.',
@@ -46,10 +49,13 @@ const messages = {
   productShort:'منتج', serviceShort:'خدمة', tryPhoto:'تعذّر قراءة الصورة. اختر صورة JPG أو PNG واضحة.'
  },
  en: {
-  pickMarket:'Choose listing country', sendCode:'Send code on WhatsApp', resendCode:'Resend code',
+  pickMarket:'Choose listing country', sendCode:'Send code by SMS', resendCode:'Resend code',
   confirmCode:'Verify number', codeLabel:'Verification code', otpSending:'Sending your code…', otpChecking:'Checking your code…',
-  otpSent:'Enter the six-digit code we sent on WhatsApp. It expires in five minutes.',
+  otpSent:'Enter the six-digit code we sent by SMS. It expires in five minutes.',
   otpVerified:'✓ Contact number verified', verify_phone:'Verify the contact number before submitting your listing.',
+  smsNotice:'By requesting a code, you agree to receive a verification text from Findzia at this number.', smsTerms:'SMS terms', smsPrivacy:'Privacy',
+  otp_consent:'Refresh the page and request a code by SMS.', otp_country:'Use a mobile number from one of Findzia’s supported countries.', otp_route:'SMS delivery to this country is currently unavailable.',
+  otp_mobile:'Enter a mobile number that can receive text messages.',
   otp_limit:'Too many code requests. Wait before trying again.', otp_invalid:'Check the six digits and try again.',
   otp_expired:'This code has expired. Request a new one.', otp_unavailable:'Code delivery is unavailable. Your draft is saved in this tab.',
   writeDraft:'Write the name and description from my photo', drafting:'Reading your product photo…', draftReady:'Review the name and description, then add your price.',
@@ -180,20 +186,20 @@ async function phoneAction(confirming=false){
  if(phoneBusy)return;
  if(!fields.country.value){fields.country.reportValidity();return;}
  if(!fields.phone.reportValidity())return;
- if(!token()){await signForDraft('verify');return;}
+ if(!token()){await signForDraft(confirming?'edit':'verify-sms');return;}
  if(confirming&&!/^[0-9٠-٩۰-۹]{6}$/.test($('phone-code').value)){note('phone-feedback','otp_invalid');$('phone-code').focus();return;}
- const revision=phoneRevision, target={country:fields.country.value,phone:fields.phone.value,language};
+ const revision=phoneRevision, target={country:fields.country.value,phone:fields.phone.value,language:get(localStorage,'findzia-lang')||''};
  const saved=saveDraft();
  phoneBusy=true;renderPhone();note('phone-feedback',confirming?'otpChecking':'otpSending');
  try{
-  const result=confirming?await post('/phone/confirm',{...target,challenge,code:$('phone-code').value}):await post('/phone/request',target);
+  const result=confirming?await post('/phone/confirm',{...target,challenge,code:$('phone-code').value}):await post('/phone/request',{...target,sms_consent:'listing-sms-v1'});
   if(revision!==phoneRevision)return;
   phoneVerified=result.verified===true;challenge=phoneVerified?'':result.challenge;
   resendAt=phoneVerified?0:Date.now()+result.retry_after*1000;
   note('phone-feedback',phoneVerified?'otpVerified':'otpSent');if(phoneVerified){$('phone-code').value='';message('');}
  }catch(e){
   if(revision!==phoneRevision)return;
-  if(e.status===401){root.fzAccount.expire();await signForDraft('verify');return;}
+  if(e.status===401){root.fzAccount.expire();await signForDraft(confirming?'edit':'verify-sms');return;}
   if(e.code==='otp_expired')challenge='';
   note('phone-feedback',e.code==='otp_unavailable'&&!saved?'unavailable':errorText(e));
  }finally{
@@ -404,7 +410,7 @@ async function start() {
   catch{}await manage();return;
  }
  if(draft&&callback&&token()){
-  if(intent==='verify')await phoneAction();
+  if(intent==='verify-sms')await phoneAction();
   else if(intent==='describe')await writeDraft();
   else if(intent==='submit')await submit();
  }
