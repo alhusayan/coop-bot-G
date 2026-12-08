@@ -14,6 +14,7 @@ const messages = {
   smsNotice:'بضغطك على زر الإرسال، توافق على استلام رمز من Findzia لتأكيد هذا الرقم.', smsTerms:'شروط الرسائل', smsPrivacy:'الخصوصية',
   otp_consent:'حدّث الصفحة واطلب رمزاً برسالة نصية.', otp_country:'استخدم رقم جوال من إحدى الدول المتاحة في Findzia.', otp_route:'خدمة الرسائل غير متاحة لهذا البلد حالياً.',
   otp_mobile:'أدخل رقم جوال يستقبل الرسائل النصية.',
+  otp_wait:'انتظر انتهاء العدّاد قبل طلب رسالة أخرى.', otp_provider_restricted:'تعذّر إرسال الرمز. مزوّد الرسائل يقيّد الإرسال لهذا الرقم حالياً.',
   otp_limit:'جرّبت إرسال أكثر من رمز. انتظر قليلاً قبل المحاولة مجدداً.', otp_invalid:'تأكد من الأرقام الستة وحاول مجدداً.',
   otp_expired:'انتهت صلاحية الرمز. اطلب رمزاً جديداً.', otp_unavailable:'إرسال الرمز غير متاح الآن. احتفظنا بمسودتك في هذا التبويب.',
   writeDraft:'اكتب الاسم والوصف من الصورة', drafting:'جارٍ قراءة صورة المنتج…', draftReady:'راجع الاسم والوصف، ثم أضف السعر.',
@@ -56,6 +57,7 @@ const messages = {
   smsNotice:'By requesting a code, you agree to receive a verification text from Findzia at this number.', smsTerms:'SMS terms', smsPrivacy:'Privacy',
   otp_consent:'Refresh the page and request a code by SMS.', otp_country:'Use a mobile number from one of Findzia’s supported countries.', otp_route:'SMS delivery to this country is currently unavailable.',
   otp_mobile:'Enter a mobile number that can receive text messages.',
+  otp_wait:'Wait for the countdown before requesting another text.', otp_provider_restricted:'The SMS provider currently restricts delivery to this number.',
   otp_limit:'Too many code requests. Wait before trying again.', otp_invalid:'Check the six digits and try again.',
   otp_expired:'This code has expired. Request a new one.', otp_unavailable:'Code delivery is unavailable. Your draft is saved in this tab.',
   writeDraft:'Write the name and description from my photo', drafting:'Reading your product photo…', draftReady:'Review the name and description, then add your price.',
@@ -102,6 +104,15 @@ const panels = ['choose','compose','receipt','manage','detail'];
 const draftKey = 'findzia-listing-login-draft';
 let kind = '', photo = '', photoVersion = 0, preparing = false, sending = false, timer, view = '', activeId = '';
 const markets = /* FINDZIA_MARKETS */ {};
+const callingCodes = {KW:965,SA:966,AE:971,QA:974,BH:973,OM:968,US:1,CN:86,GB:44,DE:49,FR:33,IT:39,ES:34,NL:31,CA:1,AU:61,JP:81,KR:82,IN:91,TR:90,SG:65,EG:20,BR:55,MX:52};
+function typedPhone(){
+ return fields.phone.value.trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/^00(?=\d)/,'+');
+}
+function showDialPrefix(){
+ const prefix=$('dial-prefix'), code=callingCodes[fields.country.value];
+ prefix.textContent=code?'+'+code:'';
+ prefix.hidden=!code||typedPhone().startsWith('+');
+}
 const savedMarket = key => {
  const code=(get(localStorage,key)||'').toUpperCase();return Object.hasOwn(markets,code)?code:'';
 };
@@ -135,7 +146,7 @@ async function request(path, options={}, privateRequest=false) {
  if(privateRequest && token()) headers.Authorization='Bearer '+token();
  const response=await fetch(api+'/api/listings'+path,{...options,headers,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(path==='/product-draft'?45000:18000)});
  const data=await response.json();
- if(!response.ok){const e=new Error('request failed');e.code=data.detail||data.error;e.status=response.status;throw e;}
+ if(!response.ok){const e=new Error('request failed');e.code=data.detail||data.error;e.status=response.status;e.retryAfter=Number(data.retry_after)||0;throw e;}
  return data;
 }
 function countries(wanted) {
@@ -143,7 +154,7 @@ function countries(wanted) {
  const select=fields.country;
  select.replaceChildren(new Option(t('pickMarket'),''),...Object.keys(markets).sort((a,b)=>(names?.of(a)||a).localeCompare(names?.of(b)||b,language)).map(c=>new Option(names?.of(c)||c,c)));
  select.value=markets[wanted]?wanted:'';
- $('currency').textContent=markets[select.value]||'';
+ $('currency').textContent=markets[select.value]||'';showDialPrefix();
 
 }
 async function locateCountry(){
@@ -168,6 +179,7 @@ function saveDraft(intent='edit', strict=false){
  catch{if(strict)message('authStorage');return false;}
 }
 function resetPhone(){
+ showDialPrefix();
  phoneRevision++;phoneBusy=false;phoneVerified=false;challenge='';resendAt=0;
  $('phone-code').value='';note('phone-feedback','');renderPhone();
 }
@@ -188,7 +200,7 @@ async function phoneAction(confirming=false){
  if(!fields.phone.reportValidity())return;
  if(!token()){await signForDraft(confirming?'edit':'verify-sms');return;}
  if(confirming&&!/^[0-9٠-٩۰-۹]{6}$/.test($('phone-code').value)){note('phone-feedback','otp_invalid');$('phone-code').focus();return;}
- const revision=phoneRevision, target={country:fields.country.value,phone:fields.phone.value,language:get(localStorage,'findzia-lang')||''};
+ const revision=phoneRevision, target={country:fields.country.value,phone:typedPhone(),language:get(localStorage,'findzia-lang')||''};
  const saved=saveDraft();
  phoneBusy=true;renderPhone();note('phone-feedback',confirming?'otpChecking':'otpSending');
  try{
@@ -201,6 +213,7 @@ async function phoneAction(confirming=false){
   if(revision!==phoneRevision)return;
   if(e.status===401){root.fzAccount.expire();await signForDraft(confirming?'edit':'verify-sms');return;}
   if(e.code==='otp_expired')challenge='';
+  if(!confirming&&e.retryAfter>0)resendAt=Date.now()+e.retryAfter*1000;
   note('phone-feedback',e.code==='otp_unavailable'&&!saved?'unavailable':errorText(e));
  }finally{
   if(revision===phoneRevision){phoneBusy=false;renderPhone();if(challenge&&!confirming)$('phone-code').focus();}
@@ -283,13 +296,13 @@ $('photo-file').onchange=async event=>{
 };
 function payload() {
  return {kind,country:fields.country.value,title:fields.title.value.trim(),description:fields.description.value.trim(),
-         price:kind==='product'?fields.price.value.trim():'',area:fields.area.value.trim(),phone:fields.phone.value.trim(),
+         price:kind==='product'?fields.price.value.trim():'',area:fields.area.value.trim(),phone:typedPhone(),
          whatsapp:fields.whatsapp.checked,consent:fields.consent.checked,photo};
 }
 function fill(ad) {
  clearForm();const chosen=(ad.country||'').toUpperCase();if(markets[chosen]){countryTouched=true;countries(chosen);}photo=ad.photo||'';
  for(const name of ['title','description','price','area','phone'])fields[name].value=ad[name]||'';
- fields.whatsapp.checked=!!ad.whatsapp;fields.consent.checked=!!ad.consent;configure(ad.kind);
+ showDialPrefix();fields.whatsapp.checked=!!ad.whatsapp;fields.consent.checked=!!ad.consent;configure(ad.kind);
 }
 async function signForDraft(intent='submit') {
  if(!root.fzAccount){message('unavailable');return;}

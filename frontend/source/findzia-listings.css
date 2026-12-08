@@ -28,3 +28,7 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 .inline-note{margin:0;font-size:.92rem}.phone-check[data-verified=true] .inline-note{color:var(--accent);font-weight:650}
 
 .sms-link{text-decoration:underline;text-underline-offset:.15em}.phone-check[data-verified=true] #sms-notice{display:none}
+
+.phone-number{display:flex;align-items:center;gap:.5rem;min-width:0}
+.phone-number input{min-width:0;flex:1}
+#dial-prefix{font-variant-numeric:tabular-nums;background:var(--tint);border:1px solid var(--line);border-radius:10px;padding:.55em .65em}
