@@ -315,6 +315,14 @@ class MarketplaceTests(unittest.TestCase):
             self.assertFalse(send.call_args.kwargs['allow_redirects'])
             provider.start(number,'')
             self.assertNotIn('Locale',send.call_args.kwargs['data'])
+            provider.start(number,'zh')
+            self.assertEqual(send.call_args.kwargs['data']['Locale'],'zh-CN')
+            unavailable_translation=Mock(status_code=404)
+            unavailable_translation.json.return_value={'code':20404}
+            send.side_effect=[unavailable_translation,response]
+            self.assertEqual(provider.start(number,'ur'),sid)
+            self.assertNotIn('Locale',send.call_args.kwargs['data'])
+            send.side_effect=None
             self.assertFalse(provider.check(sid,number,'111111'))
             response.json.return_value={**pending,'status':'approved','valid':True}
             self.assertTrue(provider.check(sid,number,'222222'))

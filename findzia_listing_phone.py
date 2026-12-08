@@ -96,6 +96,8 @@ class TwilioVerify:
         if 200 <= response.status_code < 300:
             return body
         code = body.get('code')
+        if path == '/Verifications' and data and 'Locale' in data and (response.status_code == 404 or code == 60201):
+            raise HTTPException(422, 'otp_translation')
         if method == 'POST' and path == '/VerificationCheck' and (response.status_code == 404 or code == 60202):
             raise HTTPException(422, 'otp_expired')
         if response.status_code == 429 or code in (60203, 60212):
@@ -127,8 +129,15 @@ class TwilioVerify:
         data = {'To':phone,'Channel':'sms'}
         # Use a supported, explicitly chosen language; otherwise let Verify localize by destination.
         if language in ('ar','en','de','fr','it','es','pt','tr','ru','ja','zh','ko','hi','ur','id','ms'):
-            data['Locale'] = language
-        result = self.call('POST', '/Verifications', data)
+            data['Locale'] = 'zh-CN' if language == 'zh' else language
+        try:
+            result = self.call('POST', '/Verifications', data)
+        except HTTPException as exc:
+            if exc.detail != 'otp_translation':
+                raise
+            # The provider rejected the locale before creating a verification.
+            del data['Locale']
+            result = self.call('POST', '/Verifications', data)
         sid = result.get('sid')
         if (not isinstance(sid, str) or not re.fullmatch('VE'+SID, sid)
                 or result.get('status') != 'pending' or result.get('service_sid') != self.service
