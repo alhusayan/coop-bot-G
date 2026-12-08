@@ -42,7 +42,8 @@
 <label><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
 <label><span data-t="phone">رقم التواصل للإعلان</span><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></label>
 <div class="phone-check">
-<button type="button" id="request-code" class="secondary" data-t="sendCode">أرسل رمز التأكيد على واتساب</button>
+<p id="sms-notice" class="inline-note"><span data-t="smsNotice">بضغطك على زر الإرسال، توافق على استلام رمز من Findzia لتأكيد هذا الرقم.</span> <span lang="en" dir="ltr">Standard message and data rates may apply.</span> <a class="sms-link" href="/policies/terms-of-service#listing-sms" target="_blank" rel="noopener" data-t="smsTerms">شروط الرسائل</a> · <a class="sms-link" href="/policies/privacy-policy#listing-sms" target="_blank" rel="noopener" data-t="smsPrivacy">الخصوصية</a></p>
+<button type="button" id="request-code" aria-describedby="sms-notice" class="secondary" data-t="sendCode">أرسل رمز التأكيد برسالة نصية</button>
 <div id="code-entry" hidden><label><span data-t="codeLabel">رمز التأكيد</span><input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="••••••"></label>
 <button type="button" class="secondary" id="confirm-code" data-t="confirmCode">تأكيد الرقم</button></div>
 <p id="phone-feedback" class="inline-note" role="status" hidden></p></div>

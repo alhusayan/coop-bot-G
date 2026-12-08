@@ -3,6 +3,12 @@ import base64
 import io
 import json
 import tempfile
+import hashlib
+import hmac
+import os
+import secrets
+
+import phonenumbers
 import time
 import unittest
 from contextlib import closing
@@ -14,9 +20,9 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
 from findzia_listing_review import draft_product, review, verdict
-from findzia_listing_phone import PhoneChecks, WhatsAppCodes
+from findzia_listing_phone import PhoneChecks, TwilioVerify
 from findzia_listing_search import add_results, supplement
-from findzia_listings import Listings, install_listings, prepare
+from findzia_listings import SITE_MARKETS, Listings, install_listings, prepare
 from findzia_services import install_services
 
 
@@ -47,11 +53,20 @@ def yes(row):
 
 class TestSender:
     ready = True
+
     def __init__(self):
         self.calls = []
+        self.issued = {}
 
-    def send(self, phone, code, language):
+    def start(self, phone, language):
+        code = f'{secrets.randbelow(1000000):06d}'
+        sid = 'VE'+secrets.token_hex(16)
         self.calls.append((phone, code, language))
+        self.issued[sid] = (phone, code)
+        return sid
+
+    def check(self, sid, phone, code):
+        return self.issued.get(sid) == (phone, code)
 
 
 class Accounts:
@@ -243,7 +258,7 @@ class MarketplaceTests(unittest.TestCase):
         self.assertNotEqual(req['challenge'],new['challenge'])
         with patch('findzia_listing_phone.time.time',return_value=time.time()+400):
             with self.assertRaises(HTTPException):self.checks.confirm('c',phone,new['challenge'],self.sender.calls[-1][1])
-        self.sender.send = Mock(side_effect=RuntimeError)
+        self.sender.start = Mock(side_effect=HTTPException(503, 'otp_unavailable'))
         with self.assertRaises(HTTPException):self.checks.request('d','+96560000008','ar')
         with closing(self.db.connect()) as db:
             self.assertEqual(db.execute("SELECT sent FROM listing_phone_checks WHERE owner='d'").fetchone()[0],0)
@@ -261,6 +276,8 @@ class MarketplaceTests(unittest.TestCase):
         item=product(country='AF',currency='USD')
         self.assertEqual(c.post('/api/listings',json=item,headers=h).json()['detail'],'market')
         data=dict(phone='٦٠٠٠٠٠٠٥',country='KW',language='ar')
+        self.assertEqual(c.post('/api/listings/phone/request',json=data,headers=h).json()['detail'],'otp_consent')
+        data['sms_consent']='listing-sms-v1'
         self.assertEqual(c.post('/api/listings/phone/request',json=data).status_code,403)
         received=c.post('/api/listings/phone/request',json=data,headers=h).json()
         self.assertNotIn('code',received)
@@ -278,40 +295,117 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(c.post('/api/listings/product-draft',json=photo,headers=h).status_code,429)
         self.assertEqual(len(directory.mine('owner')),1)
 
-    def test_whatsapp_templates_sender_match_and_message_contract(self):
-        provider=WhatsAppCodes()
-        provider.sender,provider.account,provider.token='123','456','test'
-        provider.api=Mock(return_value={'data':[{'id':'765'}]})
-        provider.refresh()
-        self.assertEqual(provider.state,'sender_mismatch')
-        self.assertEqual(provider.api.call_count,1)
-        provider.api.side_effect=[{'data':[{'id':'123'}]},{'data':[]},{'status':'PENDING'},{'status':'PENDING'}]
-        provider.refresh()
-        self.assertEqual(provider.state,'pending')
-        self.assertTrue(all(c.kwargs['json']['category']=='AUTHENTICATION' for c in provider.api.call_args_list[-2:]))
-        provider.api.side_effect=[{'data':[{'id':'123'}]}, {'data':[
-            {'language':lang,'name':provider.name,'status':'APPROVED','category':'AUTHENTICATION'}
-            for lang in ('ar','en_US')]}, {'messages':[{'id':'fixture'}]}]
-        provider.refresh()
-        self.assertTrue(provider.ready)
-        provider.send('+96560000005','012345','ar')
-        template=provider.api.call_args.kwargs['json']['template']
-        self.assertEqual(template['language']['code'],'ar')
-        self.assertEqual([part['parameters'][0]['text'] for part in template['components']],['012345']*2)
+    def test_sms_service_auth_and_managed_code_contract(self):
+        service, account, key, sid = ('VA'+'a'*32, 'AC'+'b'*32, 'SK'+'c'*32, 'VE'+'d'*32)
+        env={'TWILIO_VERIFY_SERVICE_SID':service,'TWILIO_ACCOUNT_SID':account,'TWILIO_API_KEY_SID':key,
+             'TWILIO_API_KEY_SECRET':'only-test'}
+        with patch.dict(os.environ,env,clear=True):
+            provider=TwilioVerify()
+        number='+96560000008'
+        pending={'sid':sid,'service_sid':service,'to':number,'channel':'sms','status':'pending'}
+        response=Mock(status_code=200)
+        with patch('findzia_listing_phone.requests.request',return_value=response) as send:
+            response.json.return_value={'sid':service,'account_sid':account,'code_length':6}
+            provider.refresh()
+            self.assertTrue(provider.ready)
+            response.json.return_value=pending
+            self.assertEqual(provider.start(number,'ar'),sid)
+            self.assertEqual(send.call_args.kwargs['auth'],(key,'only-test'))
+            self.assertEqual(send.call_args.kwargs['data'],{'To':number,'Channel':'sms','Locale':'ar'})
+            self.assertFalse(send.call_args.kwargs['allow_redirects'])
+            provider.start(number,'')
+            self.assertNotIn('Locale',send.call_args.kwargs['data'])
+            provider.start(number,'zh')
+            self.assertEqual(send.call_args.kwargs['data']['Locale'],'zh-CN')
+            unavailable_translation=Mock(status_code=404)
+            unavailable_translation.json.return_value={'code':20404}
+            send.side_effect=[unavailable_translation,response]
+            self.assertEqual(provider.start(number,'ur'),sid)
+            self.assertNotIn('Locale',send.call_args.kwargs['data'])
+            send.side_effect=None
+            self.assertFalse(provider.check(sid,number,'111111'))
+            response.json.return_value={**pending,'status':'approved','valid':True}
+            self.assertTrue(provider.check(sid,number,'222222'))
+            self.assertEqual(send.call_args.kwargs['data'],{'VerificationSid':sid,'Code':'222222'})
+            for override in ({'to':'+96560000009'},{'service_sid':'wrong'},{'sid':'other'},{'channel':'call'}):
+                response.json.return_value={**pending,'status':'approved','valid':True,**override}
+                with self.assertRaises(HTTPException):provider.check(sid,number,'222222')
+            for status, code, detail in [(403,60605,'otp_route'),(400,60220,'otp_route'),
+                                        (429,60203,'otp_limit'),(400,60205,'otp_mobile'),(401,20003,'otp_unavailable')]:
+                response.status_code=status
+                response.json.return_value={'code':code}
+                with self.assertRaises(HTTPException) as error:provider.start(number,'en')
+                self.assertEqual(error.exception.detail,detail)
+            response.status_code=404
+            with self.assertRaises(HTTPException) as expired:provider.check(sid,number,'222222')
+            self.assertEqual(expired.exception.detail,'otp_expired')
 
-    def test_existing_approved_copy_template_works_when_creation_fails(self):
-        p=WhatsAppCodes()
-        p.sender,p.account,p.token='123','456','test'
-        ready={'name':'account_code','language':'en_GB','category':'AUTHENTICATION','status':'APPROVED',
-               'components':[{'type':'BUTTONS','buttons':[{'type':'URL'}]}]}
-        p.api=Mock(side_effect=[{'data':[{'id':p.sender}]},{'data':[
-            {**ready,'name':'invalid_promo','category':'MARKETING'},ready]},
-            RuntimeError('unavailable'), RuntimeError('unavailable'),{'messages':[{'id':'fixture'}]}])
-        p.refresh()
-        self.assertTrue(p.ready)
-        p.send('+96560000004','987654','en')
-        template=p.api.call_args.kwargs['json']['template']
-        self.assertEqual((template['name'],template['language']['code']),('account_code','en_GB'))
+    def test_sms_market_coverage_and_out_of_market_destination(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        app=FastAPI()
+        app.state.findzia_accounts=Accounts()
+        currencies={c.lower():v for c,v in SITE_MARKETS.items()}
+        directory=install_listings(app,currencies,{},yes,str(Path(tmp.name)/'market.db'),sender=self.sender)
+        directory.initialize()
+        with TestClient(app) as client:
+            h={'Authorization':'Bearer owner','Origin':'https://findzia.com'}
+            channel=client.get('/api/listings/phone/channel').json()
+            self.assertEqual(channel,{'channel':'sms','available':True,'countries':list(SITE_MARKETS)})
+            for market in SITE_MARKETS:
+                phone=phonenumbers.example_number_for_type(market, phonenumbers.PhoneNumberType.MOBILE)
+                international=phonenumbers.format_number(phone,phonenumbers.PhoneNumberFormat.E164)
+                with self.subTest(market=market):
+                    res=client.post('/api/listings/phone/request',headers=h,json={'country':market,'phone':international,'sms_consent':'listing-sms-v1'})
+                    self.assertEqual(res.status_code,200,res.text)
+                    challenge=res.json()['challenge']
+                    res=client.post('/api/listings/phone/confirm',headers=h,json={'country':market,
+                                    'phone':international,'challenge':challenge,'code':self.sender.calls[-1][1]})
+                    self.assertTrue(res.json()['verified'])
+                # Reset only the isolated fixture's rate history between markets.
+                with closing(directory.connect()) as db,db:
+                    db.execute('DELETE FROM listing_phone_checks')
+            with closing(directory.connect()) as db:
+                evidence=db.execute('SELECT count(*),min(notice) FROM listing_sms_consent').fetchone()
+                self.assertEqual(tuple(evidence),(len(SITE_MARKETS),'listing-sms-v1'))
+            sent=len(self.sender.calls)
+            for unlisted in ('NZ','JM'):
+                number=phonenumbers.example_number_for_type(unlisted, phonenumbers.PhoneNumberType.MOBILE)
+                formatted=phonenumbers.format_number(number,phonenumbers.PhoneNumberFormat.E164)
+                res=client.post('/api/listings/phone/request',headers=h,json={'country':'US','phone':formatted,'sms_consent':'listing-sms-v1'})
+                self.assertEqual(res.json()['detail'],'otp_country')
+            self.assertEqual(len(self.sender.calls),sent)
+
+    def test_cross_account_reused_provider_sid_and_resend(self):
+        phone='+96560000006'
+        first=self.checks.request('one',phone,'ar')
+        code=self.sender.calls[-1][1]
+        with patch('findzia_listing_phone.time.time',return_value=time.time()+65):
+            with self.assertRaises(HTTPException) as limited:self.checks.request('two',phone,'en')
+            self.assertEqual(limited.exception.detail,'otp_limit')
+            second=self.checks.request('one',phone,'ar')
+            with self.assertRaises(HTTPException):self.checks.confirm('one',phone,first['challenge'],code)
+            self.checks.confirm('one',phone,second['challenge'],self.sender.calls[-1][1])
+        with closing(self.db.connect()) as db:
+            sid=db.execute('SELECT provider_sid FROM listing_phone_checks WHERE id=?',(second['challenge'],)).fetchone()[0]
+        with patch('findzia_listing_phone.time.time',return_value=time.time()+900),patch.object(self.sender,'start',return_value=sid):
+            with self.assertRaises(HTTPException) as reused:self.checks.request('two',phone,'en')
+        self.assertEqual(reused.exception.detail,'otp_limit')
+
+    def test_verification_survives_transition_from_previous_release(self):
+        now=int(time.time())
+        key='e'*32
+        phone='+96560000007'
+        code='837292'
+        digest=hmac.new(b'test-only',f'findzia-listing-phone:{key}:{code}'.encode(),hashlib.sha256).hexdigest()
+        with closing(self.db.connect()) as db,db:
+            db.execute('INSERT INTO listing_phone_checks(id,owner,phone,created,digest,sent) VALUES(?,?,?,?,?,1)',
+                       (key,'older',phone,now,digest))
+        self.assertTrue(self.checks.confirm('older',phone,key,code)['verified'])
+        with self.assertRaises(HTTPException):self.checks.confirm('older',phone,key,code)
+        self.sender.ready=False
+        self.assertTrue(self.checks.request('older',phone,'ar')['verified'])
+        with self.assertRaises(HTTPException):self.checks.request('new',phone,'ar')
 
     def test_photo_writer_contract(self):
         response=Mock()
