@@ -40,7 +40,7 @@
 <label><span id="description-label"></span><textarea name="description" maxlength="300" dir="auto" rows="2"></textarea></label>
 <div class="pair"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
 <label><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
-<label><span data-t="phone">رقم التواصل للإعلان</span><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></label>
+<label><span data-t="phone">رقم التواصل للإعلان</span><span class="phone-number" dir="ltr"><bdi id="dial-prefix" hidden></bdi><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></span></label>
 <div class="phone-check">
 <p id="sms-notice" class="inline-note"><span data-t="smsNotice">بضغطك على زر الإرسال، توافق على استلام رمز من Findzia لتأكيد هذا الرقم.</span> <span lang="en" dir="ltr">Standard message and data rates may apply.</span> <a class="sms-link" href="/policies/terms-of-service#listing-sms" target="_blank" rel="noopener" data-t="smsTerms">شروط الرسائل</a> · <a class="sms-link" href="/policies/privacy-policy#listing-sms" target="_blank" rel="noopener" data-t="smsPrivacy">الخصوصية</a></p>
 <button type="button" id="request-code" aria-describedby="sms-notice" class="secondary" data-t="sendCode">أرسل رمز التأكيد برسالة نصية</button>

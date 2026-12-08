@@ -456,7 +456,13 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         data = await read_body(request)
         if data.get('sms_consent') != SMS_CONSENT:
             raise HTTPException(422, 'otp_consent')
-        return reply(await asyncio.to_thread(checks.request, member, phone_input(data), data.get('language')))
+        try:
+            return reply(await asyncio.to_thread(checks.request, member, phone_input(data), data.get('language')))
+        except HTTPException as exc:
+            delay = (exc.headers or {}).get('Retry-After')
+            if delay is None:
+                raise
+            return reply({'detail':exc.detail, 'retry_after':int(delay)}, exc.status_code)
 
     @app.post('/api/listings/phone/confirm')
     async def confirm_phone_code(request: Request):

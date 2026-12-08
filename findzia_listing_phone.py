@@ -1,6 +1,7 @@
 """One-time codes for the phone number displayed on an advertiser's listings."""
 import hashlib
 import hmac
+import logging
 import os
 import re
 import secrets
@@ -96,6 +97,9 @@ class TwilioVerify:
         if 200 <= response.status_code < 300:
             return body
         code = body.get('code')
+        logging.getLogger(__name__).warning('Verify %s %s rejected: HTTP %s, error %s', method, path or '/service', response.status_code, code if isinstance(code, int) else 'unknown')
+        if code in (21608, 60238, 60410):
+            raise HTTPException(503, 'otp_provider_restricted')
         if path == '/Verifications' and data and 'Locale' in data and (response.status_code == 404 or code == 60201):
             raise HTTPException(422, 'otp_translation')
         if method == 'POST' and path == '/VerificationCheck' and (response.status_code == 404 or code == 60202):
@@ -174,8 +178,10 @@ class PhoneChecks:
             for column, value in [('owner', owner), ('phone', phone)]:
                 count, latest = db.execute(f'SELECT count(*),max(created) FROM listing_phone_checks WHERE {column}=? AND created>?',
                                            (value, now-86400)).fetchone()
-                if count >= 8 or (latest is not None and now-latest < RESEND_DELAY):
+                if count >= 8:
                     raise HTTPException(429, 'otp_limit')
+                if latest is not None and now-latest < RESEND_DELAY:
+                    raise HTTPException(429, 'otp_wait', headers={'Retry-After':str(latest + RESEND_DELAY - now)})
             if db.execute('SELECT count(*) FROM listing_phone_checks WHERE created>?', (now-3600,)).fetchone()[0] >= 100:
                 raise HTTPException(429, 'otp_limit')
             # Verify can reuse an outstanding code on resend. Keep it with the requesting account.
@@ -189,7 +195,8 @@ class PhoneChecks:
             db.execute('INSERT INTO listing_sms_consent VALUES(?,?,?,?,?)',(key,owner,phone,now,SMS_CONSENT))
         try:
             sid = self.sender.start(phone, language)
-        except HTTPException:
+        except HTTPException as exc:
+            exc.headers = {**(exc.headers or {}), 'Retry-After':str(RESEND_DELAY)}
             with closing(self.connect()) as db, db:
                 db.execute("UPDATE listing_phone_checks SET state='closed' WHERE id=?", (key,))
             raise
