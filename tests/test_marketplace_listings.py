@@ -3,6 +3,7 @@ import base64
 import io
 import json
 import tempfile
+import time
 import unittest
 from contextlib import closing
 from pathlib import Path
@@ -12,7 +13,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
-from findzia_listing_review import review, verdict
+from findzia_listing_review import draft_product, review, verdict
+from findzia_listing_phone import PhoneChecks, WhatsAppCodes
 from findzia_listing_search import add_results, supplement
 from findzia_listings import Listings, install_listings, prepare
 from findzia_services import install_services
@@ -43,6 +45,15 @@ def yes(row):
     return 'approved', '', ['chair','dining','كرسي','طعام','خشبي'], ['السالمية','Salmiya']
 
 
+class TestSender:
+    ready = True
+    def __init__(self):
+        self.calls = []
+
+    def send(self, phone, code, language):
+        self.calls.append((phone, code, language))
+
+
 class Accounts:
     origins = {'https://findzia.com'}
     def token(self, request):
@@ -60,6 +71,13 @@ class MarketplaceTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.db = Listings(str(Path(tmp.name)/'ads.db'))
         self.db.initialize()
+        self.sender = TestSender()
+        self.checks = PhoneChecks(self.db.connect, self.sender, b'test-only')
+        self.verify('alice', '+96560000004')
+
+    def verify(self, owner, phone):
+        receipt = self.checks.request(owner, phone, 'ar')
+        self.checks.confirm(owner, phone, receipt['challenge'], self.sender.calls[-1][1])
 
     def missing(self, key):
         for photo in (False, True):
@@ -166,6 +184,10 @@ class MarketplaceTests(unittest.TestCase):
         ad=product(kind='service',title='ورشة الريان',description='صيانة تكييف',photo='',whatsapp=True)
         self.assertEqual(client.post('/api/listings',json=ad,headers={'Origin':h['Origin']}).status_code,401)
         self.assertEqual(client.post('/api/listings',json=ad,headers={'Authorization':h['Authorization']}).status_code,403)
+        self.assertEqual(client.post('/api/listings',json={**ad,'phone_verified':True},headers=h).json()['detail'],'verify_phone')
+        with closing(self.db.connect()) as db,db:
+            db.execute('UPDATE listing_phone_checks SET created=created-65')
+        self.verify('owner', '+96560000004')
         key=client.post('/api/listings',json=ad,headers=h).json()['id']
         self.assertEqual(client.get('/api/listings/'+key).status_code,404)
         self.assertEqual(client.get('/api/listings/'+key+'/draft',headers={'Authorization':'Bearer second'}).status_code,404)
@@ -182,6 +204,113 @@ class MarketplaceTests(unittest.TestCase):
         self.assertNotIn('owner',response.json())
         self.assertEqual(client.post('/api/listings/'+key+'/withdraw',headers=h).status_code,200)
         self.assertEqual(client.get('/api/listings/'+key).status_code,404)
+
+    def test_phone_challenge_is_bound_limited_and_single_use(self):
+        phone, owner = '+96560000005', 'bob'
+        req = self.checks.request(owner, phone, 'en')
+        code = self.sender.calls[-1][1]
+        wrong = '000000' if code != '000000' else '111111'
+        for who, number in [('alice',phone), (owner,'+96560000006')]:
+            with self.assertRaises(HTTPException):self.checks.confirm(who, number, req['challenge'], code)
+        with self.assertRaises(HTTPException) as rate:self.checks.request(owner, phone, 'en')
+        self.assertEqual(rate.exception.status_code, 429)
+        with self.assertRaises(HTTPException):self.checks.confirm(owner, phone, req['challenge'], wrong)
+        with closing(self.db.connect()) as db:
+            record = db.execute('SELECT digest, tries FROM listing_phone_checks WHERE id=?',(req['challenge'],)).fetchone()
+        self.assertNotEqual(record['digest'],code)
+        self.assertEqual(record['tries'],1)
+        translated = code.translate(str.maketrans('0123456789','٠١٢٣٤٥٦٧٨٩'))
+        self.assertTrue(self.checks.confirm(owner, phone, req['challenge'], translated)['verified'])
+        with self.assertRaises(HTTPException):self.checks.confirm(owner, phone, req['challenge'], code)
+        calls = len(self.sender.calls)
+        self.assertTrue(self.checks.request(owner, phone, 'en')['verified'])
+        self.assertEqual(len(self.sender.calls),calls)
+        with self.assertRaises(HTTPException):self.db.submit(owner,local(product(phone='+96560000006')))
+        with closing(self.db.connect()) as db,db:
+            db.execute('UPDATE listing_verified_phones SET expires=0 WHERE owner=?',(owner,))
+        with self.assertRaises(HTTPException):self.db.submit(owner,local(product(phone=phone)))
+
+    def test_expiry_guess_limit_resend_and_failed_delivery(self):
+        phone = '+96560000007'
+        req = self.checks.request('c',phone,'ar')
+        code = self.sender.calls[-1][1]
+        wrong = '000001' if code != '000001' else '111111'
+        for _ in range(5):
+            with self.assertRaises(HTTPException):self.checks.confirm('c',phone,req['challenge'],wrong)
+        with self.assertRaises(HTTPException):self.checks.confirm('c',phone,req['challenge'],code)
+        with patch('findzia_listing_phone.time.time',return_value=time.time()+65):
+            new = self.checks.request('c',phone,'ar')
+        self.assertNotEqual(req['challenge'],new['challenge'])
+        with patch('findzia_listing_phone.time.time',return_value=time.time()+400):
+            with self.assertRaises(HTTPException):self.checks.confirm('c',phone,new['challenge'],self.sender.calls[-1][1])
+        self.sender.send = Mock(side_effect=RuntimeError)
+        with self.assertRaises(HTTPException):self.checks.request('d','+96560000008','ar')
+        with closing(self.db.connect()) as db:
+            self.assertEqual(db.execute("SELECT sent FROM listing_phone_checks WHERE owner='d'").fetchone()[0],0)
+
+    def test_markets_draft_and_verification_endpoints(self):
+        app=FastAPI()
+        app.state.findzia_accounts=Accounts()
+        photo_writer=Mock(return_value={'title':'Oak chair','description':'Brown chair with curved legs.','price':'20'})
+        directory=install_listings(app,{'kw':'KWD','sa':'SAR','af':'AFN'},{'KWD':3},yes,self.db.path,
+                                   sender=self.sender,otp_secret=b'test-only',writer=photo_writer)
+        directory.initialize()
+        c=TestClient(app)
+        h={'Authorization':'Bearer owner','Origin':'https://findzia.com'}
+        self.assertEqual(c.get('/api/listings/markets').json()['markets'],{'KW':'KWD','SA':'SAR'})
+        item=product(country='AF',currency='USD')
+        self.assertEqual(c.post('/api/listings',json=item,headers=h).json()['detail'],'market')
+        data=dict(phone='٦٠٠٠٠٠٠٥',country='KW',language='ar')
+        self.assertEqual(c.post('/api/listings/phone/request',json=data).status_code,403)
+        received=c.post('/api/listings/phone/request',json=data,headers=h).json()
+        self.assertNotIn('code',received)
+        self.assertEqual(self.sender.calls[-1][0],'+96560000005')
+        self.assertTrue(c.post('/api/listings/phone/confirm',headers=h,json={
+            **data,'challenge':received['challenge'],'code':self.sender.calls[-1][1]}).json()['verified'])
+        resp=c.post('/api/listings',headers=h,json=product(phone=data['phone'],currency='USD'))
+        self.assertEqual(resp.status_code,202)
+        self.assertEqual(c.post('/api/listings/product-draft',json={'photo':jpeg()},headers={'Origin':h['Origin']}).status_code,401)
+        photo={'photo':jpeg(),'language':'ar','phone':'should not be shared','price':'899'}
+        result=c.post('/api/listings/product-draft',json=photo,headers=h).json()['suggestion']
+        self.assertEqual(result,{'title':'Oak chair','description':'Brown chair with curved legs.'})
+        self.assertEqual(len(photo_writer.call_args.args),2)
+        self.assertEqual(photo_writer.call_args.args[1],'ar')
+        self.assertEqual(c.post('/api/listings/product-draft',json=photo,headers=h).status_code,429)
+        self.assertEqual(len(directory.mine('owner')),1)
+
+    def test_whatsapp_templates_sender_match_and_message_contract(self):
+        provider=WhatsAppCodes()
+        provider.sender,provider.account,provider.token='123','456','test'
+        provider.api=Mock(return_value={'data':[{'id':'765'}]})
+        provider.refresh()
+        self.assertEqual(provider.state,'sender_mismatch')
+        self.assertEqual(provider.api.call_count,1)
+        provider.api.side_effect=[{'data':[{'id':'123'}]},{'data':[]},{'status':'PENDING'},{'status':'PENDING'}]
+        provider.refresh()
+        self.assertEqual(provider.state,'pending')
+        self.assertTrue(all(c.kwargs['json']['category']=='AUTHENTICATION' for c in provider.api.call_args_list[-2:]))
+        provider.api.side_effect=[{'data':[{'id':'123'}]}, {'data':[
+            {'language':lang,'name':provider.name,'status':'APPROVED','category':'AUTHENTICATION'}
+            for lang in ('ar','en_US')]}, {'messages':[{'id':'fixture'}]}]
+        provider.refresh()
+        self.assertTrue(provider.ready)
+        provider.send('+96560000005','012345','ar')
+        template=provider.api.call_args.kwargs['json']['template']
+        self.assertEqual(template['language']['code'],'ar')
+        self.assertEqual([part['parameters'][0]['text'] for part in template['components']],['012345']*2)
+
+    def test_photo_writer_contract(self):
+        response=Mock()
+        with patch('findzia_listing_review.requests.post',return_value=response) as post:
+            suggestion={'usable':True,'title':'Red chair','description':'A chair with a curved back.'}
+            response.json.return_value={'candidates':[{'finishReason':'STOP','content':{'parts':[{'text':json.dumps(suggestion)}]}}]}
+            got=draft_product(jpeg(),'en',key='fixture',model='gemini-2.5-flash')
+            self.assertEqual(got['title'],'Red chair')
+            data=post.call_args.kwargs['json']
+            self.assertEqual(data['contents'][0]['parts'][1]['inlineData']['mimeType'],'image/jpeg')
+            self.assertNotIn('price',data['generationConfig']['responseSchema']['properties'])
+            response.json.return_value={'promptFeedback':{'blockReason':'SAFETY'}}
+            self.assertIsNone(draft_product(jpeg(),'en',key='fixture',model='test'))
 
     def test_multimodal_contract_and_fail_closed_responses(self):
         good={'decision':'approve','reason':'clear','confidence':.97,'terms':['chair','كرسي'],'areas':[]}
