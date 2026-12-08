@@ -376,11 +376,11 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         last = None
         while True:
             await asyncio.to_thread(sender.refresh)
-            status = (sender.state, sender.step, sender.error_code)
+            status = (sender.state, sender.step, sender.error_code, sender.error_hint)
             if status != last:
                 print('LISTING PHONE', *status, flush=True)
                 last = status
-            await asyncio.sleep(3600 if sender.ready else 180)
+            await asyncio.sleep(3600 if sender.ready or sender.error_code in (100, 190, 200) else 180)
 
 
     async def work():
