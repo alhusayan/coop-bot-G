@@ -299,6 +299,20 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(template['language']['code'],'ar')
         self.assertEqual([part['parameters'][0]['text'] for part in template['components']],['012345']*2)
 
+    def test_existing_approved_copy_template_works_when_creation_fails(self):
+        p=WhatsAppCodes()
+        p.sender,p.account,p.token='123','456','test'
+        ready={'name':'account_code','language':'en_GB','category':'AUTHENTICATION','status':'APPROVED',
+               'components':[{'type':'BUTTONS','buttons':[{'type':'URL'}]}]}
+        p.api=Mock(side_effect=[{'data':[{'id':p.sender}]},{'data':[
+            {**ready,'name':'invalid_promo','category':'MARKETING'},ready]},
+            RuntimeError('unavailable'), RuntimeError('unavailable'),{'messages':[{'id':'fixture'}]}])
+        p.refresh()
+        self.assertTrue(p.ready)
+        p.send('+96560000004','987654','en')
+        template=p.api.call_args.kwargs['json']['template']
+        self.assertEqual((template['name'],template['language']['code']),('account_code','en_GB'))
+
     def test_photo_writer_contract(self):
         response=Mock()
         with patch('findzia_listing_review.requests.post',return_value=response) as post:
