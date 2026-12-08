@@ -11,6 +11,7 @@ import time
 import types
 import unittest
 from unittest.mock import patch
+from fastapi import FastAPI
 
 
 class VersionCacheTests(unittest.TestCase):
@@ -23,7 +24,9 @@ class VersionCacheTests(unittest.TestCase):
             original = types.ModuleType('main')
             original.__dict__.update(os=os, sqlite3=sqlite3, time=time,
                 CACHE_DB_PATH=str(Path(folder) / 'cache.sqlite3'), CACHE_DB_LOCK=threading.RLock(),
-                SERPAPI_RESULT_CACHE_ENABLED=True, WEB_AI_CLASSIFIER_ENABLED=True, app=object())
+                SERPAPI_RESULT_CACHE_ENABLED=True, WEB_AI_CLASSIFIER_ENABLED=True, app=FastAPI(),
+                COUNTRY_CURRENCIES={'kw':'KWD'}, CURRENCY_DECIMALS={'KWD':3}, COUNTRY_NAMES={'kw':'Kuwait'},
+                _serper_json=None, _web_safe_get=None)
             exec(compile(ast.Module(body=nodes, type_ignores=[]), 'real-cache-schemas', 'exec'), original.__dict__)
             with sqlite3.connect(original.CACHE_DB_PATH) as db:
                 db.execute('CREATE TABLE previous_cache_marker (value TEXT)')

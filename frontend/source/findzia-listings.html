@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,follow"><meta name="theme-color" content="#f4f3ed">
+<title>إعلانات Findzia</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="__ASSET_findzia-boot.js__"></script>
+<link rel="stylesheet" href="__ASSET_findzia-listings.css__">
+<script type="module" src="__ASSET_findzia-listings.js__"></script>
+</head>
+<body>
+<svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+<symbol id="box" viewBox="0 0 24 24"><path d="m3 7 9-4.5L21 7v10l-9 4.5L3 17Zm0 0 9 4.5L21 7M12 11.5v10M7.5 4.75l9 4.5v4"/></symbol>
+<symbol id="tool" viewBox="0 0 24 24"><path d="M14.5 4.2a5.4 5.4 0 0 0-7 6.9l-4 4a2.8 2.8 0 1 0 4 4l4-4a5.4 5.4 0 0 0 6.9-7L15 11.4 11.6 8Z"/></symbol>
+<symbol id="photo" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="3.6"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
+</svg>
+<header class="listing-header">
+<a class="home" href="/" aria-label="Findzia"><svg aria-hidden="true" class="icon back"><use href="#back"/></svg><span class="logo" dir="ltr">Findz<span>ı</span>a</span></a>
+<a id="mine-link" href="/sell?view=mine" data-t="mine">إعلاناتي</a>
+</header>
+<main id="listing-app" class="fz-home" data-account-src="__ACCOUNT__">
+<section id="choose" class="panel">
+<h1 data-t="choose">ماذا تريد أن تضيف؟</h1>
+<div class="choices">
+<button type="button" data-kind="product"><span class="choice-icon"><svg class="icon" aria-hidden="true"><use href="#box"/></svg></span><span><strong data-t="product">منتج للبيع</strong><small data-t="productHint">أضف صورة المنتج وسعره</small></span></button>
+<button type="button" data-kind="service"><span class="choice-icon"><svg class="icon" aria-hidden="true"><use href="#tool"/></svg></span><span><strong data-t="service">خدماتي كفنّي</strong><small data-t="serviceHint">عرّف الناس بتخصصك ومنطقتك</small></span></button>
+</div>
+</section>
+<section id="compose" class="panel" hidden>
+<button type="button" id="change-kind" class="text-btn" data-t="changeKind">تغيير نوع الإعلان</button>
+<h1 id="form-title"></h1>
+<form id="ad-form">
+<label id="photo-field" class="photo-field"><input type="file" id="photo-file" accept="image/*"><img id="preview" alt="" hidden><svg class="icon" aria-hidden="true"><use href="#photo"/></svg><span id="photo-label"></span></label>
+<label><span id="title-label"></span><input name="title" minlength="2" maxlength="90" required dir="auto"></label>
+<label id="price-wrap"><span data-t="price">السعر</span><span class="amount"><input name="price" type="text" inputmode="decimal" maxlength="15" dir="ltr"><bdi id="currency"></bdi></span></label>
+<label><span id="description-label"></span><textarea name="description" maxlength="300" dir="auto" rows="2"></textarea></label>
+<div class="pair"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
+<label><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
+<label><span data-t="phone">رقم التواصل للإعلان</span><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></label>
+<label class="check"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span></label>
+<label class="check"><input type="checkbox" required name="consent"><span data-t="consent">أملك حق نشر الإعلان وأوافق على إظهار الرقم للتواصل.</span></label>
+<details><summary data-t="rulesTitle">ما شروط النشر؟</summary><p data-t="rules"></p></details>
+<p class="notice" id="form-message" role="status" hidden></p>
+<button id="submit-listing" class="primary" data-t="submit" type="submit">إرسال للمراجعة</button>
+</form>
+</section>
+<section id="receipt" class="panel" hidden>
+<h1 id="receipt-title" tabindex="-1"></h1><p id="receipt-detail" role="status" aria-live="polite"></p>
+<div id="receipt-actions" class="actions"></div>
+</section>
+<section id="manage" class="panel" hidden><h1 data-t="mine">إعلاناتي</h1><p id="manage-message" role="status"></p><div id="my-items"></div><a class="text-btn" href="/sell" data-t="again">إضافة إعلان</a></section>
+<section id="detail" class="panel" hidden><p id="detail-status" role="status"></p><article id="public-ad" hidden>
+<img id="detail-photo" alt="" hidden><h1 id="ad-title" dir="auto"></h1><p id="ad-price"></p><p id="ad-description" dir="auto"></p><p id="ad-area"></p><div id="contacts" class="actions"></div>
+</article></section>
+<noscript>يرجى تفعيل JavaScript لإضافة إعلان. Please enable JavaScript to add a listing.</noscript>
+</main></body></html>

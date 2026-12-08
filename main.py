@@ -28676,19 +28676,19 @@ async def web_api_search_stream(request: Request):
     client_name = re.sub('[^a-z0-9_-]+', '', str(payload.get('client') or 'web').strip().lower())[:24] or 'web'
 
     if TEXT_FAST_ENABLED or payload.get("photo_text_refinement") is True:
-        return _FZ_ONE_CATALOG.wrap_response(StreamingResponse(_web_stream_text_fast(query, country, lang, selected_option, request, original_query, force_specific),
+        return _web_catalog_response(StreamingResponse(_web_stream_text_fast(query, country, lang, selected_option, request, original_query, force_specific),
             media_type='application/x-ndjson',
             headers={'Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'}), opted_in=payload.get('one_catalog') is True, country=country, lang=lang, preview=True, query=selected_option or query)
     if TEXT_LENS_ENABLED:
-        return _FZ_ONE_CATALOG.wrap_response(StreamingResponse(_web_stream_text_lens(query, country, lang, selected_option, request, force_specific),
+        return _web_catalog_response(StreamingResponse(_web_stream_text_lens(query, country, lang, selected_option, request, force_specific),
             media_type='application/x-ndjson',
             headers={'Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'}), opted_in=payload.get('one_catalog') is True, country=country, lang=lang, preview=True, query=selected_option or query)
     if TEXT_GOOGLE_WEB_ENABLED:
-        return _FZ_ONE_CATALOG.wrap_response(StreamingResponse(_web_stream_google_text(query, country, lang, selected_option, request, original_query, force_specific),
+        return _web_catalog_response(StreamingResponse(_web_stream_google_text(query, country, lang, selected_option, request, original_query, force_specific),
             media_type='application/x-ndjson',
             headers={'Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'}), opted_in=payload.get('one_catalog') is True, country=country, lang=lang, preview=True, query=selected_option or query)
     if TEXT_SHOPPING_COPY_ENABLED:
-        return _FZ_ONE_CATALOG.wrap_response(StreamingResponse(_web_stream_shopping_text(query, country, lang, selected_option, request, payload.get('sort_by'), original_query, force_specific),
+        return _web_catalog_response(StreamingResponse(_web_stream_shopping_text(query, country, lang, selected_option, request, payload.get('sort_by'), original_query, force_specific),
             media_type='application/x-ndjson',
             headers={'Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'}), opted_in=payload.get('one_catalog') is True, country=country, lang=lang, preview=True, query=selected_option or query)
 
@@ -29008,7 +29008,7 @@ async def web_api_search_stream(request: Request):
                 yield _web_stream_event({'event': 'done', 'count': len(sent), 'partial': True, 'elapsed_ms': int((time.time() - started) * 1000)})
             else:
                 yield _web_stream_event({'event': 'error', 'error': 'search_failed', 'elapsed_ms': int((time.time() - started) * 1000)})
-    return _FZ_ONE_CATALOG.wrap_response(StreamingResponse(_web_with_live_prices(_web_with_local_discovery(_generator(), lang, country), lang, country), media_type='application/x-ndjson', headers={'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no', 'Connection': 'keep-alive'}), opted_in=payload.get('one_catalog') is True, country=country, lang=lang, preview=True, query=selected_option or query)
+    return _web_catalog_response(StreamingResponse(_web_with_live_prices(_web_with_local_discovery(_generator(), lang, country), lang, country), media_type='application/x-ndjson', headers={'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no', 'Connection': 'keep-alive'}), opted_in=payload.get('one_catalog') is True, country=country, lang=lang, preview=True, query=selected_option or query)
 
 def _web_normalize_uploaded_image_bytes(image_bytes, mime):
     """Bound decoding and normalize orientation/colour without changing product detail."""
@@ -30465,7 +30465,7 @@ async def web_api_image_search_stream(request: Request):
     country, country_source = await asyncio.to_thread(_web_resolve_request_country, request, payload.get('country'))
     caption = _web_image_caption(payload)
 
-    return _FZ_ONE_CATALOG.wrap_response(_web_image_stream_response(image_b64, mime, caption, country, lang), opted_in=payload.get('one_catalog') is True, country=country, lang=lang, preview=True, query=caption, image_b64=image_b64, mime=mime)
+    return _web_catalog_response(_web_image_stream_response(image_b64, mime, caption, country, lang), opted_in=payload.get('one_catalog') is True, country=country, lang=lang, preview=True, query=caption, image_b64=image_b64, mime=mime)
 
 @app.post('/api/prices/stream')
 async def web_api_prices_stream(request: Request):
@@ -30529,9 +30529,11 @@ async def web_api_search(request: Request):
     force_specific = bool(payload.get('force_specific'))
     started = time.time()
     if TEXT_FAST_ENABLED:
-        return await _web_text_fast_result(query, country, lang, selected_option, original_query, force_specific)
+        result = await _web_text_fast_result(query, country, lang, selected_option, original_query, force_specific)
+        return await _listing_results(request, result, selected_option or query, country, lang)
     if TEXT_LENS_ENABLED:
-        return await _web_text_lens_result(query, country, lang, selected_option, force_specific)
+        result = await _web_text_lens_result(query, country, lang, selected_option, force_specific)
+        return await _listing_results(request, result, selected_option or query, country, lang)
     if TEXT_GOOGLE_WEB_ENABLED:
         result = await asyncio.to_thread(_web_google_text_search, query, country, lang, selected_option, original_query, force_specific)
     elif TEXT_SHOPPING_COPY_ENABLED:
@@ -30540,7 +30542,7 @@ async def web_api_search(request: Request):
         result = await asyncio.to_thread(_web_search_text_sync, query, country, lang, selected_option, original_query, force_specific)
     result = await _web_complete_result_prices(result, lang, country, discover_local=True)
     result['elapsed_ms'] = int((time.time() - started) * 1000)
-    return result
+    return await _listing_results(request, result, selected_option or query, country, lang)
 
 async def _web_image_result(image_b64, mime, caption, country, lang):
     started = time.time()
@@ -30581,7 +30583,8 @@ async def web_api_image_search(request: Request):
     lang = _web_language(payload.get('lang'))
     country, country_source = await asyncio.to_thread(_web_resolve_request_country, request, payload.get('country'))
     caption = _web_image_caption(payload)
-    return await _web_image_result(image_b64, mime, caption, country, lang)
+    result = await _web_image_result(image_b64, mime, caption, country, lang)
+    return await _listing_results(request, result, caption, country, lang, image_b64)
 
 @app.get('/')
 async def health():
@@ -34911,6 +34914,17 @@ app.add_middleware(_FindziaImageTiming)
 # Findzia One: selection used by the unlisted trial frontend only.
 from findzia_one_catalog import OneCatalog as _OneCatalog
 _FZ_ONE_CATALOG = _OneCatalog(COUNTRY_NAMES, _fz_evaluation_token)
+from findzia_listing_search import add_results as _listing_add_results, add_stream as _listing_add_stream
+
+def _web_catalog_response(response, **options):
+    response = _FZ_ONE_CATALOG.wrap_response(response, **options)
+    return _listing_add_stream(getattr(app.state, 'findzia_listings', None), response,
+                               options['query'], options['country'], options['lang'], options.get('image_b64', ''))
+
+async def _listing_results(request, result, query, country, lang, image=''):
+    return await _listing_add_results(getattr(request.app.state, 'findzia_listings', None),
+                                      result, query, country, lang, image)
+
 print('ONE CATALOG enabled=' + str(_FZ_ONE_CATALOG.enabled(preview=True)), flush=True)
 
 from findzia_choice import install_choice as _install_findzia_choice

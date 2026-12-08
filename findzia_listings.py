@@ -1,0 +1,445 @@
+"""Durable, moderated local product and trade listings."""
+import asyncio
+import base64
+import hashlib
+import io
+import json
+import os
+import re
+import sqlite3
+import time
+import unicodedata
+import uuid
+from contextlib import closing
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+import phonenumbers
+from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse, Response
+from PIL import Image, ImageOps, ImageStat
+
+from findzia_service_photo import normalize_photo
+
+PUBLIC = 'https://findzia.com/listing?id='
+API = 'https://api.findzia.com/api/listings'
+DAY = 86400
+DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫', '01234567890123456789.')
+ARABIC = str.maketrans({'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ى': 'ي', 'ة': 'ه', 'ـ': ''})
+FILLER = set('a an the to of for with in and near me find buy sell new used want looking repair service services professional local my for sale i need please شراء بيع اريد ابي ابحث عن من في مع على عند جديد مستعمل فني خدمه خدمات تصليح تركيب صيانه بالقرب قريب لو سمحت'.split())
+BORING = re.compile(r'(<|>|https?://|www\.|[\w.+-]+@[\w.-]+\.\w+|(?:\d[\s()-]*){8,})', re.I)
+
+
+def words(text):
+    text = ''.join(c for c in unicodedata.normalize('NFKD', text.casefold().translate(DIGITS).translate(ARABIC))
+                   if unicodedata.category(c) != 'Mn')
+    result = []
+    for token in re.findall(r'[^\W_]+', text):
+        if len(token) > 3 and token.startswith('ال'):
+            token = token[2:]
+        if len(token) > 4 and token.isascii() and token.endswith('s') and not token.endswith('ss'):
+            token = token[:-1]
+        if len(token) > 1 and len(token) < 64 and token not in FILLER:
+            result.append(token)
+    return list(dict.fromkeys(result))
+
+
+def photo_signature(raw):
+    with Image.open(io.BytesIO(raw)) as source:
+        if source.width * source.height > 20_000_000:
+            raise ValueError('photo')
+        img = ImageOps.exif_transpose(source).convert('RGB')
+        gray = img.convert('L').resize((9, 8), Image.Resampling.LANCZOS)
+        if ImageStat.Stat(gray).stddev[0] < 12:
+            return '', b''
+        pixels = gray.tobytes()
+        bits = sum((pixels[row * 9 + col] > pixels[row * 9 + col + 1]) << (row * 8 + col)
+                   for row in range(8) for col in range(8))
+        return f'{bits:016x}', img.resize((8, 8), Image.Resampling.LANCZOS).tobytes()
+
+
+def image_bands(signature):
+    return [f'@{index}:{signature[index:index + 4]}' for index in range(0, 16, 4)] if signature else []
+
+
+def field(payload, key, minimum, maximum):
+    text = payload.get(key, '')
+    if not isinstance(text, str):
+        raise HTTPException(422, key)
+    text = ' '.join(text.split())
+    if not minimum <= len(text) <= maximum or any(unicodedata.category(c) in ('Cc', 'Cf') and c not in '\u200c\u200d' for c in text):
+        raise HTTPException(422, key)
+    if BORING.search(text):
+        raise HTTPException(422, 'private_text')
+    return text
+
+
+def prepare(payload, currencies, decimals):
+    kind = payload.get('kind')
+    country = payload.get('country')
+    if kind not in ('product', 'service') or not isinstance(country, str) or country.lower() not in currencies:
+        raise HTTPException(422, 'market')
+    if payload.get('consent') is not True:
+        raise HTTPException(422, 'consent')
+    country = country.lower()
+    title = field(payload, 'title', 2, 90)
+    description = field(payload, 'description', 2 if kind == 'service' else 0, 300)
+    area = field(payload, 'area', 2 if kind == 'service' else 0, 72)
+    raw_number = payload.get('phone')
+    try:
+        if not isinstance(raw_number, str) or not re.fullmatch(r'[+\d() .-]{5,32}', raw_number):
+            raise ValueError()
+        number = phonenumbers.parse(raw_number.translate(DIGITS), country.upper())
+        if not phonenumbers.is_valid_number(number):
+            raise ValueError()
+        phone = phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
+    except (ValueError, phonenumbers.NumberParseException):
+        raise HTTPException(422, 'phone') from None
+    price, currency = '', ''
+    if kind == 'product':
+        currency = currencies[country]
+        try:
+            value = str(payload.get('price', '')).strip().translate(DIGITS)
+            if not re.fullmatch(r'\d{1,10}(?:[.,]\d{1,3})?', value):
+                raise ValueError()
+            amount = Decimal(value.replace(',', '.'))
+            places = decimals.get(currency, 2)
+            if amount <= 0 or amount != amount.quantize(Decimal(1).scaleb(-places)):
+                raise ValueError()
+            price = f'{amount:.{places}f}'
+        except (ValueError, InvalidOperation):
+            raise HTTPException(422, 'price') from None
+    photo = None
+    if payload.get('photo'):
+        try:
+            photo = base64.b64decode(normalize_photo(payload['photo']), validate=True)
+        except ValueError:
+            raise HTTPException(422, 'photo') from None
+    if kind == 'product' and not photo:
+        raise HTTPException(422, 'photo')
+    return dict(kind=kind, country=country, title=title, description=description, area=area,
+                phone=phone, whatsapp=int(payload.get('whatsapp') is True),
+                price=price, currency=currency, photo=photo)
+
+
+PUBLIC_FIELDS = 'id,kind,country,title,description,area,price,currency,phone,whatsapp,photo IS NOT NULL AS has_photo'
+OWNER_FIELDS = 'id,kind,title,state,reason,created'
+
+
+class Listings:
+    def __init__(self, path):
+        self.path = path
+        self.ready = False
+
+    def connect(self):
+        db = sqlite3.connect(self.path, timeout=3)
+        db.row_factory = sqlite3.Row
+        db.execute('PRAGMA foreign_keys=ON')
+        return db
+
+    def initialize(self):
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        with closing(self.connect()) as db:
+            db.executescript("""
+                PRAGMA journal_mode=WAL;
+                CREATE TABLE IF NOT EXISTS listings(
+                    id TEXT PRIMARY KEY, owner TEXT NOT NULL, fingerprint TEXT NOT NULL,
+                    kind TEXT NOT NULL, country TEXT NOT NULL, title TEXT NOT NULL,
+                    description TEXT NOT NULL, area TEXT NOT NULL, price TEXT NOT NULL,
+                    currency TEXT NOT NULL, phone TEXT NOT NULL, whatsapp INTEGER NOT NULL,
+                    photo BLOB, state TEXT NOT NULL DEFAULT 'queued', reason TEXT NOT NULL DEFAULT '',
+                    created INTEGER NOT NULL, due INTEGER NOT NULL, lease TEXT NOT NULL DEFAULT '',
+                    attempts INTEGER NOT NULL DEFAULT 0, areas TEXT NOT NULL DEFAULT '',
+                    signature TEXT NOT NULL DEFAULT '', thumbnail BLOB);
+                CREATE UNIQUE INDEX IF NOT EXISTS listing_duplicate ON listings(fingerprint) WHERE state!='withdrawn';
+                CREATE INDEX IF NOT EXISTS listing_owner ON listings(owner,created);
+                CREATE INDEX IF NOT EXISTS listing_contact ON listings(phone,kind,country,state);
+                CREATE INDEX IF NOT EXISTS listing_queue ON listings(state,due);
+                CREATE TABLE IF NOT EXISTS terms(
+                    kind TEXT NOT NULL,country TEXT NOT NULL,term TEXT NOT NULL,
+                    listing TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+                    PRIMARY KEY(kind,country,term,listing)) WITHOUT ROWID;
+                CREATE INDEX IF NOT EXISTS terms_by_listing ON terms(listing);
+            """)
+            os.chmod(self.path, 0o600)
+            self.ready = True
+
+    def submit(self, owner, ad):
+        data = {key: value for key, value in ad.items() if key != 'photo'}
+        digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).casefold().encode())
+        digest.update(ad['photo'] or b'')
+        fingerprint, now = digest.hexdigest(), int(time.time())
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            existing = db.execute(f"SELECT owner,{OWNER_FIELDS} FROM listings WHERE fingerprint=? AND state!='withdrawn'", (fingerprint,)).fetchone()
+            if existing:
+                if existing['owner'] != owner:
+                    raise HTTPException(409, 'duplicate')
+                return {k: existing[k] for k in existing.keys() if k != 'owner'}
+            # A price or WhatsApp toggle cannot turn the same active advert into a second offer.
+            comparable = db.execute("SELECT title,description,area FROM listings WHERE phone=? AND kind=? AND country=? AND state IN ('queued','approved')",
+                                    (ad['phone'], ad['kind'], ad['country']))
+            identity = tuple(words(ad['title']))
+            for previous in comparable:
+                if tuple(words(previous['title'])) != identity:
+                    continue
+                if ad['kind'] == 'service' and set(words(previous['description'])) != set(words(ad['description'])):
+                    continue
+                if previous['area'].casefold() == ad['area'].casefold():
+                    raise HTTPException(409, 'duplicate')
+            n, recent = db.execute("SELECT count(*),count(CASE WHEN created>? THEN 1 END) FROM listings WHERE owner=? AND created>?",
+                                   (now-600, owner, now-DAY)).fetchone()
+            if n >= 20 or recent >= 5:
+                raise HTTPException(429, 'slow_down')
+            key = uuid.uuid4().hex
+            db.execute("""INSERT INTO listings(id,owner,fingerprint,kind,country,title,description,area,
+                price,currency,phone,whatsapp,photo,created,due)
+                VALUES(:id,:owner,:fingerprint,:kind,:country,:title,:description,:area,
+                :price,:currency,:phone,:whatsapp,:photo,:created,:created)""",
+                       dict(ad, id=key, owner=owner, fingerprint=fingerprint, created=now))
+            return dict(db.execute(f'SELECT {OWNER_FIELDS} FROM listings WHERE id=?', (key,)).fetchone())
+
+    def mine(self, owner):
+        with closing(self.connect()) as db:
+            return [dict(row) for row in db.execute(
+                f"SELECT {OWNER_FIELDS} FROM listings WHERE owner=? AND state!='withdrawn' ORDER BY created DESC, rowid DESC LIMIT 100", (owner,))]
+
+    def owned(self, owner, key, draft=False):
+        fields = 'kind,country,title,description,area,price,phone,whatsapp' if draft else OWNER_FIELDS
+        with closing(self.connect()) as db:
+            row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND owner=? AND state!='withdrawn'",
+                             (key, owner)).fetchone()
+        if not row:
+            raise HTTPException(404, 'missing')
+        return dict(row)
+
+    def withdraw(self, owner, key):
+        with closing(self.connect()) as db, db:
+            found = db.execute("""UPDATE listings SET state='withdrawn',photo=NULL,thumbnail=NULL,
+                signature='',lease='',phone='',title='',description='',area='',areas=''
+                WHERE id=? AND owner=?""", (key, owner))
+            if not found.rowcount:
+                raise HTTPException(404, 'missing')
+            db.execute('DELETE FROM terms WHERE listing=?', (key,))
+
+    def clean_old(self):
+        with closing(self.connect()) as db, db:
+            db.execute("DELETE FROM listings WHERE state IN ('withdrawn','changes','rejected') AND created < ?",
+                       (int(time.time()) - 30 * DAY,))
+
+    def review_one(self, moderator):
+        now = int(time.time())
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute("SELECT * FROM listings WHERE state='queued' AND due<=? ORDER BY due,created LIMIT 1", (now,)).fetchone()
+            if not row:
+                return False
+            key, lease = row['id'], uuid.uuid4().hex
+            db.execute('UPDATE listings SET lease=?,due=?,attempts=attempts+1 WHERE id=?', (lease, now+120, key))
+        try:
+            state, reason, tags, areas = moderator(row)
+            if state not in ('approved', 'changes', 'rejected'):
+                raise ValueError('invalid_state')
+            signature, thumbnail, tokens = '', None, set()
+            if state == 'approved':
+                tokens = set(words(' '.join((row['title'], row['description'], *tags))))
+                if row['kind'] == 'product':
+                    signature, thumbnail = photo_signature(row['photo'])
+                    tokens.update(image_bands(signature))
+        except Exception as exc:
+            # No provider content, submitted text, or contact details in operational logs.
+            print('LISTING REVIEW retry', type(exc).__name__, flush=True)
+            delay = min(3600, 12 * 2 ** min(row['attempts'], 9))
+            with closing(self.connect()) as db, db:
+                db.execute("UPDATE listings SET lease='',due=? WHERE id=? AND lease=? AND state='queued'",
+                           (int(time.time())+delay, key, lease))
+            return True
+        with closing(self.connect()) as db, db:
+            updated = db.execute("""UPDATE listings SET state=?,reason=?,lease='',signature=?,thumbnail=?,areas=?,
+                    photo=CASE WHEN ?='approved' THEN photo ELSE NULL END
+                    WHERE id=? AND state='queued' AND lease=?""",
+                                 (state, reason, signature, thumbnail, '|'.join(areas), state, key, lease))
+            if updated.rowcount and tokens:
+                db.executemany('INSERT INTO terms VALUES(?,?,?,?)',
+                               ((row['kind'], row['country'], term, key) for term in tokens))
+        return True
+
+    def public(self, key, photo=False):
+        with closing(self.connect()) as db:
+            row = db.execute(f"SELECT {'photo' if photo else PUBLIC_FIELDS} FROM listings WHERE id=? AND state='approved'", (key,)).fetchone()
+        if not row or photo and not row['photo']:
+            raise HTTPException(404, 'missing')
+        return row['photo'] if photo else dict(row)
+
+    def find(self, kind, country, query, *, area='', country_name='', photo=None):
+        if not self.ready:
+            return []
+        try:
+            if photo:
+                with closing(self.connect()) as db:
+                    has_photos = db.execute("SELECT 1 FROM terms WHERE kind=? AND country=? AND term LIKE '@%' LIMIT 1",
+                                            (kind, country.lower())).fetchone()
+                if not has_photos:
+                    return []
+            signature, thumb = photo_signature(photo) if photo else ('', b'')
+            terms = image_bands(signature) if photo else words(query)[:24]
+            if not terms:
+                return []
+            marks = ','.join('?' for _ in terms)
+            # Rank/filter indexed candidates; image bytes never enter a text query.
+            with closing(self.connect()) as db:
+                rows = db.execute(f"""SELECT l.id,l.kind,l.country,l.title,l.description,l.area,l.price,l.currency,
+                    l.phone,l.whatsapp,l.areas,l.signature,l.thumbnail,count(*) AS hits FROM terms t
+                    JOIN listings l ON l.id=t.listing WHERE t.kind=? AND t.country=? AND t.term IN ({marks})
+                    AND l.state='approved' GROUP BY l.id ORDER BY hits DESC,l.created DESC LIMIT 100""",
+                                  (kind, country.lower(), *terms)).fetchall()
+            matches = []
+            search_area = set(words(area))
+            whole_country = set(words(country_name)) | {country.lower()}
+            if country.lower() in {'kw','sa','ae','qa','bh','om'}:
+                whole_country.update(words({'kw':'الكويت','sa':'المملكة العربية السعودية','ae':'الإمارات العربية المتحدة','qa':'قطر','bh':'البحرين','om':'عمان'}[country.lower()]))
+            local_area = search_area - whole_country
+            for row in rows:
+                if photo:
+                    distance = (int(signature, 16) ^ int(row['signature'], 16)).bit_count()
+                    difference = sum(abs(a-b) for a,b in zip(thumb, row['thumbnail'])) / len(thumb)
+                    if distance > 4 or difference > 13:
+                        continue
+                    score = 200 - distance * 10 - difference
+                else:
+                    if row['hits'] < (len(terms) if len(terms) <= 3 else (2 * len(terms) + 2) // 3):
+                        continue
+                    score = row['hits'] * 10 + len(set(terms).intersection(words(row['title'])))
+                    if kind == 'service' and local_area and not local_area.intersection(words(row['area'] + ' ' + row['areas'])):
+                        continue
+                matches.append((score, dict(row)))
+            return [row for _, row in sorted(matches, key=lambda match: -match[0])[:12]]
+        except (sqlite3.Error, ValueError, OSError, Image.DecompressionBombError):
+            return []
+
+
+def product_card(row, lang):
+    url, photo = PUBLIC + row['id'], f"{API}/{row['id']}/photo"
+    return dict(listing_id=row['id'], title=row['title'], url=url, image=photo, thumbnail=photo, image_candidates=[photo],
+                store='إعلان Findzia' if lang == 'ar' else 'Findzia listing', source='findzia_listing',
+                market='local', market_scope='local', result_group='local', match_type='similar',
+                country=row['country'].upper(), currency=row['currency'],
+                price=f"{row['price']} {row['currency']}", price_amount=float(row['price']),
+                price_kind='exact', price_source='advertiser', card_description=row['description'],
+                card_brief={'title':row['title'], 'description':row['description']}, in_stock=True)
+
+
+def service_card(row):
+    url = PUBLIC + row['id']
+    return dict(title=row['title'], category=row['description'], address=row['area'], phone=row['phone'],
+                tel='tel:'+row['phone'], website=url, link=url, source='findzia_listing', rating=None, reviews=None,
+                whatsapp='https://wa.me/'+row['phone'][1:] if row['whatsapp'] else '', whatsapp_source=url)
+
+
+async def read_body(request):
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > 2_020_000:
+            raise HTTPException(413, 'photo')
+        raw.extend(chunk)
+    try:
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError()
+        return data
+    except (ValueError, TypeError, RecursionError):
+        raise HTTPException(422, 'invalid') from None
+
+
+def install_listings(app, currencies, decimals, moderator, path=None):
+    accounts = getattr(app.state, 'findzia_accounts', None)
+    parent = Path(getattr(accounts, 'db_path', '') or '/data/accounts.sqlite3').parent
+    store = Listings(path or os.getenv('FINDZIA_LISTINGS_DB') or str(parent/'findzia-listings.sqlite3'))
+    wake = asyncio.Event()
+    worker = None
+
+    async def work():
+        next_cleanup = 0
+        while True:
+            try:
+                if not store.ready:
+                    await asyncio.to_thread(store.initialize)
+                if time.monotonic() >= next_cleanup:
+                    await asyncio.to_thread(store.clean_old)
+                    next_cleanup = time.monotonic() + DAY
+                if await asyncio.to_thread(store.review_one, moderator):
+                    continue
+            except (sqlite3.Error, OSError) as exc:
+                print('LISTING STORAGE unavailable', type(exc).__name__, flush=True)
+            try:
+                await asyncio.wait_for(wake.wait(), 8)
+            except asyncio.TimeoutError:
+                pass
+            wake.clear()
+
+    @app.on_event('startup')
+    async def start():
+        nonlocal worker
+        worker = asyncio.create_task(work())
+
+    @app.on_event('shutdown')
+    async def stop():
+        if worker:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+
+    async def owner(request, mutate=False):
+        if accounts is None or not store.ready:
+            raise HTTPException(503, 'unavailable')
+        if mutate and request.headers.get('origin') not in accounts.origins:
+            raise HTTPException(403, 'origin')
+        member = await asyncio.to_thread(accounts.member, accounts.token(request))
+        return member['id']
+
+    def reply(data, code=200):
+        return JSONResponse(data, status_code=code, headers={'Cache-Control':'no-store'})
+
+    @app.post('/api/listings')
+    async def submit(request: Request):
+        member = await owner(request, True)
+        ad = await asyncio.to_thread(prepare, await read_body(request), currencies, decimals)
+        result = await asyncio.to_thread(store.submit, member, ad)
+        wake.set()
+        return reply(result, 202 if result['state'] == 'queued' else 200)
+
+    @app.get('/api/listings/markets')
+    async def markets():
+        return {'markets': {k.upper(): v for k, v in currencies.items() if v}}
+
+    @app.get('/api/listings/{key}/draft')
+    async def draft(key: str, request: Request):
+        return reply(await asyncio.to_thread(store.owned, await owner(request), key, True))
+
+    @app.get('/api/listings/{key}/status')
+    async def status(key: str, request: Request):
+        return reply(await asyncio.to_thread(store.owned, await owner(request), key))
+
+    @app.get('/api/listings/mine')
+    async def mine(request: Request):
+        return reply({'items': await asyncio.to_thread(store.mine, await owner(request))})
+
+    @app.post('/api/listings/{key}/withdraw')
+    async def withdraw(key: str, request: Request):
+        await asyncio.to_thread(store.withdraw, await owner(request, True), key)
+        return reply({'ok': True})
+
+    @app.get('/api/listings/{key}')
+    async def detail(key: str):
+        if not store.ready:
+            raise HTTPException(503, 'unavailable')
+        return reply(await asyncio.to_thread(store.public, key))
+
+    @app.get('/api/listings/{key}/photo')
+    async def photo(key: str):
+        if not store.ready:
+            raise HTTPException(503, 'unavailable')
+        return Response(await asyncio.to_thread(store.public, key, True), media_type='image/jpeg',
+                        headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+
+    app.state.findzia_listings = store
+    return store

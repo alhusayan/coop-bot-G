@@ -530,6 +530,8 @@ function fzPromoteAuditedPicture(state,url){
  img.onerror=cancel;img.src=url;
 }
 function fzVerifiedPictureURL(row){
+ if(row?.source==='findzia_listing'&&/^[a-f0-9]{32}$/.test(row.listing_id||'')&&row.url==='https://findzia.com/listing?id='+row.listing_id)
+  return 'https://api.findzia.com/api/listings/'+row.listing_id+'/photo';
  if(typeof row?.audited_media_path!=='string'||!/^\/api\/media\/verified\/[A-Za-z0-9_-]{32}$/.test(row.audited_media_path)||!r)return '';
  try{const base=new URL(r);if(!/^https?:$/.test(base.protocol)||base.username||base.password)return '';
  return new URL(row.audited_media_path,base.origin).href;}catch(_){return '';}
