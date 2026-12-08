@@ -4,7 +4,7 @@
   const el=(tag,cls)=>{const node=document.createElement(tag);node.className=cls;return node;};
   function mount(root){
     const bridge=root.fzRefineBridge,shared=window.FindziaChoice,body=root.querySelector('[data-results-body]');
-    if(root.dataset.choicePreview==='true'||root.fzSearchWait||!bridge?.searchWaitRows||!shared||!body)return;
+    if(root.dataset.choicePreview==='true'||root.fzSearchWait||!bridge?.searchWaitRows||typeof shared?.searchMotif!=='function'||typeof shared.SearchLog!=='function'||!body)return;
     const box=el('section','fz-one fz-search-wait'),stage=el('div','fz-one-stage');
     box.hidden=true;box.dataset.state='pending';box.setAttribute('data-no-i18n','');
     const aura=el('div','fz-one-aura'),placeholder=shared.searchMotif();

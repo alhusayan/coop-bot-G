@@ -252,7 +252,7 @@ def listings(data, country=None):
     return rows
 
 
-def install_services(app, provider, countries, configured, *, vision=None, safe_get=None):
+def install_services(app, provider, countries, configured, *, vision=None, safe_get=None, directory=None):
     @app.post(PATH)
     async def search_services(request: Request):
         def reply(payload, code=200):
@@ -275,8 +275,6 @@ def install_services(app, provider, countries, configured, *, vision=None, safe_
         language = 'ar' if payload.get('language') == 'ar' else 'en'
         if (not has_photo and len(query) < 2) or len(area) < 2 or country not in countries:
             return reply({'error': 'invalid_service_search'}, 400)
-        if not configured():
-            return reply({'error': 'services_unavailable'}, 503)
         photo = None
         if has_photo:
             try:
@@ -294,12 +292,22 @@ def install_services(app, provider, countries, configured, *, vision=None, safe_
             if photo['status'] != 'clear':
                 return reply({'ok': True, 'items': [], 'photo': photo, 'area': area, 'country': country.upper()})
             query = photo['options'][0][language]
+        local = []
+        if directory is not None:
+            from findzia_listings import service_card
+            matches = await asyncio.to_thread(directory.find, 'service', country, query, area=area, country_name=countries[country])
+            local = [service_card(row) for row in matches]
         try:
+            if not configured():
+                raise RuntimeError('services_unavailable')
             rows, search_area = await discover_services(provider, query, area, country, countries[country], language)
         except Exception:
-            return reply({'error': 'services_unavailable'}, 503)
-        rows = await add_published_contacts(rows, safe_get)
+            if not local:
+                return reply({'error': 'services_unavailable'}, 503)
+            rows, search_area = [], area
+        numbers = {row['tel'] for row in local}
+        rows = local + await add_published_contacts([row for row in rows if row['tel'] not in numbers], safe_get)
         return reply({'ok': True, 'items': rows, 'query': query, 'area': area,
                       'search_area': search_area,
-                      'country': country.upper(), 'source': 'Google Maps', 'photo': photo})
+                      'country': country.upper(), 'source': 'Findzia + Google Maps' if local else 'Google Maps', 'photo': photo})
 

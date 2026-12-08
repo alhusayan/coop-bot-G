@@ -12,6 +12,7 @@ function emit(url,file,body,type,immutable=false){body=Buffer.from(body);const p
 const files={
  'home-calm.webp':'hub-art/home-calm.webp','home-products.webp':'hub-art/home-products.webp','home-carpentry.webp':'hub-art/home-carpentry.webp',
  'findzia-home-copy.js':'findzia-home-copy.js','findzia-home-focus.js':'findzia-home-focus.js',
+ 'findzia-listings.js':'findzia-listings.js','findzia-listings.css':'findzia-listings.css',
  'findzia-boot.js':'findzia-boot.js','findzia-hub-bridge.css':'findzia-hub-bridge.css','findzia-hub.css':'findzia-hub.css','findzia-hub.js':'findzia-hub.js','findzia-hub-bridge.js':'findzia-hub-bridge.js'
 };
 const assets={};
@@ -40,6 +41,12 @@ let html=readFileSync(resolve(source,'findzia-hub.html'),'utf8').replace('__ANAL
 html=html.replace(/__ASSET_(.*?)__/g,(_,name)=>{if(!assets[name])throw Error('Missing hub asset: '+name);return assets[name];});
 if(/__ASSET_|__ANALYTICS__/.test(html))throw Error('Unresolved hub asset');
 emit('/','index.html',html,'html');manifest.routes['/index.html']=manifest.routes['/'];manifest.routes['/home']=manifest.routes['/'];manifest.routes['/home/']=manifest.routes['/'];
+const accountScript = Object.keys(manifest.routes).find(path => /^\/assets\/findzia-account\.[a-f0-9]+\.js$/.test(path));
+if (!accountScript) throw Error('Missing account module for listings');
+const listingPage = readFileSync(resolve(source,'findzia-listings.html'),'utf8')
+  .replace('__ACCOUNT__',accountScript).replace(/__ASSET_(.*?)__/g,(_,name)=>assets[name]);
+emit('/sell','listings/index.html',listingPage,'html');
+for(const path of ['/sell/','/listing','/listing/']) manifest.routes[path]=manifest.routes['/sell'];
 const sitemapEntry=manifest.routes['/sitemap.xml'];
 const sitemap=readFileSync(resolve(out,sitemapEntry.file),'utf8').replace('</urlset>','<url><loc>https://findzia.com/search</loc></url></urlset>');writeFileSync(resolve(out,sitemapEntry.file),sitemap);sitemapEntry.sha256=hash(sitemap);
 const healthEntry=manifest.routes['/healthz'];const health=JSON.parse(readFileSync(resolve(out,healthEntry.file),'utf8'));health.hub='20261021.1';health.projects={original:'/search',one:'/trial/one-55321448a0352f1ff18b',space:'/space',services:'/trial/services'};const healthBody=JSON.stringify(health);writeFileSync(resolve(out,healthEntry.file),healthBody);healthEntry.sha256=hash(healthBody);
