@@ -14,15 +14,16 @@ from contextlib import closing
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-import phonenumbers
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageOps, ImageStat
 
 from findzia_service_photo import normalize_photo
+from findzia_listing_phone import PhoneChecks, WhatsAppCodes, contact_number, initialize as initialize_checks, verified
 
 PUBLIC = 'https://findzia.com/listing?id='
 API = 'https://api.findzia.com/api/listings'
+SITE_MARKETS = json.loads((Path(__file__).parent/'frontend/source/findzia-markets.json').read_text())
 DAY = 86400
 DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫', '01234567890123456789.')
 ARABIC = str.maketrans({'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ى': 'ي', 'ة': 'ه', 'ـ': ''})
@@ -85,16 +86,7 @@ def prepare(payload, currencies, decimals):
     title = field(payload, 'title', 2, 90)
     description = field(payload, 'description', 2 if kind == 'service' else 0, 300)
     area = field(payload, 'area', 2 if kind == 'service' else 0, 72)
-    raw_number = payload.get('phone')
-    try:
-        if not isinstance(raw_number, str) or not re.fullmatch(r'[+\d() .-]{5,32}', raw_number):
-            raise ValueError()
-        number = phonenumbers.parse(raw_number.translate(DIGITS), country.upper())
-        if not phonenumbers.is_valid_number(number):
-            raise ValueError()
-        phone = phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
-    except (ValueError, phonenumbers.NumberParseException):
-        raise HTTPException(422, 'phone') from None
+    phone = contact_number(payload.get('phone'), country)
     price, currency = '', ''
     if kind == 'product':
         currency = currencies[country]
@@ -161,6 +153,7 @@ class Listings:
                     PRIMARY KEY(kind,country,term,listing)) WITHOUT ROWID;
                 CREATE INDEX IF NOT EXISTS terms_by_listing ON terms(listing);
             """)
+            initialize_checks(db)
             os.chmod(self.path, 0o600)
             self.ready = True
 
@@ -171,6 +164,8 @@ class Listings:
         fingerprint, now = digest.hexdigest(), int(time.time())
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            if not verified(db, owner, ad['phone'], now):
+                raise HTTPException(403, 'verify_phone')
             existing = db.execute(f"SELECT owner,{OWNER_FIELDS} FROM listings WHERE fingerprint=? AND state!='withdrawn'", (fingerprint,)).fetchone()
             if existing:
                 if existing['owner'] != owner:
@@ -222,8 +217,23 @@ class Listings:
                 raise HTTPException(404, 'missing')
             db.execute('DELETE FROM terms WHERE listing=?', (key,))
 
+    def use_draft(self, owner):
+        now = int(time.time())
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            count, latest = db.execute('SELECT count(*),max(created) FROM listing_draft_usage WHERE owner=? AND created>?',
+                                       (owner,now-DAY)).fetchone()
+            total = db.execute('SELECT count(*) FROM listing_draft_usage WHERE created>?', (now-3600,)).fetchone()[0]
+            if count >= 20 or (latest and now-latest < 5) or total >= 300:
+                raise HTTPException(429, 'draft_limit')
+            db.execute('INSERT INTO listing_draft_usage VALUES(?,?)', (owner, now))
+
     def clean_old(self):
         with closing(self.connect()) as db, db:
+            now = int(time.time())
+            db.execute('DELETE FROM listing_phone_checks WHERE created<=?', (now-DAY,))
+            db.execute('DELETE FROM listing_verified_phones WHERE expires<=?', (now,))
+            db.execute('DELETE FROM listing_draft_usage WHERE created<=?', (now-DAY,))
             db.execute("DELETE FROM listings WHERE state IN ('withdrawn','changes','rejected') AND created < ?",
                        (int(time.time()) - 30 * DAY,))
 
@@ -351,12 +361,27 @@ async def read_body(request):
         raise HTTPException(422, 'invalid') from None
 
 
-def install_listings(app, currencies, decimals, moderator, path=None):
+def install_listings(app, currencies, decimals, moderator, path=None, *, writer=None, sender=None, otp_secret=None):
+    currencies = {code.lower(): currency for code, currency in SITE_MARKETS.items() if code.lower() in currencies}
     accounts = getattr(app.state, 'findzia_accounts', None)
     parent = Path(getattr(accounts, 'db_path', '') or '/data/accounts.sqlite3').parent
     store = Listings(path or os.getenv('FINDZIA_LISTINGS_DB') or str(parent/'findzia-listings.sqlite3'))
     wake = asyncio.Event()
-    worker = None
+    worker = phone_worker = None
+    sender = sender if sender is not None else WhatsAppCodes()
+    checks = PhoneChecks(store.connect, sender, otp_secret)
+    draft_slots = asyncio.Semaphore(3)
+
+    async def refresh_sender():
+        last = None
+        while True:
+            await asyncio.to_thread(sender.refresh)
+            status = (sender.state, sender.step, sender.error_code)
+            if status != last:
+                print('LISTING PHONE', *status, flush=True)
+                last = status
+            await asyncio.sleep(3600 if sender.ready else 180)
+
 
     async def work():
         next_cleanup = 0
@@ -379,14 +404,17 @@ def install_listings(app, currencies, decimals, moderator, path=None):
 
     @app.on_event('startup')
     async def start():
-        nonlocal worker
+        nonlocal worker, phone_worker
         worker = asyncio.create_task(work())
+        if isinstance(sender, WhatsAppCodes):
+            phone_worker = asyncio.create_task(refresh_sender())
 
     @app.on_event('shutdown')
     async def stop():
-        if worker:
-            worker.cancel()
-            await asyncio.gather(worker, return_exceptions=True)
+        tasks = [task for task in (worker, phone_worker) if task]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     async def owner(request, mutate=False):
         if accounts is None or not store.ready:
@@ -410,6 +438,53 @@ def install_listings(app, currencies, decimals, moderator, path=None):
     @app.get('/api/listings/markets')
     async def markets():
         return {'markets': {k.upper(): v for k, v in currencies.items() if v}}
+
+    def phone_input(data):
+        country = data.get('country')
+        if not isinstance(country, str) or country.lower() not in currencies:
+            raise HTTPException(422, 'market')
+        return contact_number(data.get('phone'), country)
+
+    @app.get('/api/listings/phone/channel')
+    async def phone_channel():
+        return reply({'channel':'whatsapp', 'available':sender.ready})
+
+    @app.post('/api/listings/phone/request')
+    async def request_phone_code(request: Request):
+        member = await owner(request, True)
+        data = await read_body(request)
+        return reply(await asyncio.to_thread(checks.request, member, phone_input(data), data.get('language')))
+
+    @app.post('/api/listings/phone/confirm')
+    async def confirm_phone_code(request: Request):
+        member = await owner(request, True)
+        data = await read_body(request)
+        return reply(await asyncio.to_thread(checks.confirm, member, phone_input(data), data.get('challenge'), data.get('code')))
+
+    @app.post('/api/listings/product-draft')
+    async def product_draft(request: Request):
+        member = await owner(request, True)
+        if writer is None or draft_slots.locked():
+            raise HTTPException(503, 'draft_unavailable')
+        data = await read_body(request)
+        language = 'ar' if data.get('language') == 'ar' else 'en'
+        if draft_slots.locked():
+            raise HTTPException(503, 'draft_unavailable')
+        async with draft_slots:
+            try:
+                image = await asyncio.to_thread(normalize_photo, data.get('photo'))
+            except ValueError:
+                raise HTTPException(422, 'photo') from None
+            await asyncio.to_thread(store.use_draft, member)
+            try:
+                result = await asyncio.to_thread(writer, image, language)
+                if not result:
+                    return reply({'suggestion':None})
+                title = field(result, 'title', 2, 90)
+                description = field(result, 'description', 2, 300)
+                return reply({'suggestion':{'title':title,'description':description}})
+            except Exception:
+                raise HTTPException(503, 'draft_unavailable') from None
 
     @app.get('/api/listings/{key}/draft')
     async def draft(key: str, request: Request):

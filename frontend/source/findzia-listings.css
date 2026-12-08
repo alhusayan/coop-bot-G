@@ -22,3 +22,7 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 #detail-photo{display:block;max-height:380px;width:100%;object-fit:contain;background:var(--tint);border-radius:14px;margin-bottom:18px}#ad-title{overflow-wrap:anywhere}#ad-price{font-weight:700;font-size:1.3rem;color:var(--ink)}#receipt-detail,.actions{margin-top:16px}
 .mine-row{padding-block:12px;border-bottom:1px solid var(--line)}.mine-row h2{font-size:1.08rem;margin:.2rem 0;overflow-wrap:anywhere}.mine-row p{margin:.2rem 0 .65rem}.mine-row .actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}
 @media(max-width:360px){.pair{grid-template-columns:1fr}.panel{padding:16px}.choices button{padding:13px}}
+
+.phone-check,#draft-assist{display:grid;justify-items:start;gap:8px;margin-top:-6px}
+#code-entry{display:flex;align-items:end;flex-wrap:wrap;gap:8px}#phone-code{max-width:9em;letter-spacing:.25em;text-align:center}
+.inline-note{margin:0;font-size:.92rem}.phone-check[data-verified=true] .inline-note{color:var(--accent);font-weight:650}
