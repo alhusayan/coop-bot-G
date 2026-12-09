@@ -374,6 +374,51 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(client.post('/api/listings', json=product(country='CN'), headers=headers).json()['detail'], 'market')
         self.assertEqual(client.post('/api/listings', json=product(phone='+8613123456789'), headers=headers).json()['detail'], 'otp_country')
 
+    def test_browser_firebase_delivery_and_code_confirmation(self):
+        app = FastAPI()
+        app.state.findzia_accounts = Accounts()
+        env = {'FINDZIA_FIREBASE_PROJECT_ID':'fixture', 'FINDZIA_FIREBASE_WEB_API_KEY':'fixture-key'}
+        with patch.dict(os.environ, env):
+            store = install_listings(app, {'kw':'KWD'}, {}, yes, self.db.path)
+        store.initialize()
+        client = TestClient(app)
+        self.assertTrue(client.get('/api/listings/phone/channel').json()['browser_delivery'])
+        def submit(path, data, owner='owner'):
+            headers = {'Origin':'https://findzia.com', 'Authorization':'Bearer ' + owner}
+            return client.post('/api/listings/phone/' + path, json=data, headers=headers).json()
+        data = {'phone':'+965 6000 0009', 'country':'KW', 'sms_consent':'listing-firebase-sms-v1', 'browser_delivery':True}
+        with patch('findzia_firebase_phone.requests.post') as google:
+            pending = submit('request', data)
+            self.assertEqual(pending['phone'], '+96560000009')
+            self.assertFalse(pending['verified'])
+            self.assertEqual(submit('request', data)['detail'], 'otp_wait')
+            confirmation = {**data, 'challenge':pending['challenge'], 'code':'123456'}
+            self.assertEqual(submit('confirm', confirmation)['detail'], 'otp_invalid')
+            confirmation['verification_id'] = 'browser-session'
+            self.assertEqual(submit('confirm', confirmation, 'second')['detail'], 'otp_expired')
+            submit('delivery-failed', {'challenge':pending['challenge'], 'reason':'captcha-check-failed'}, 'second')
+            google.assert_not_called()
+            google.return_value = Mock(status_code=400)
+            google.return_value.json.return_value = {'error':{'message':'INVALID_CODE: details'}}
+            self.assertEqual(submit('confirm', confirmation)['detail'], 'otp_invalid')
+            google.return_value = Mock(status_code=200)
+            info = {'phoneNumber':'+96560000008', 'localId':'fixture', 'idToken':'fixture'}
+            google.return_value.json.return_value = info
+            self.assertEqual(submit('confirm', confirmation)['detail'], 'otp_invalid')
+            info['phoneNumber'] = pending['phone']
+            self.assertTrue(submit('confirm', confirmation)['verified'])
+            self.assertEqual(google.call_args.kwargs['json'], {'code':'123456', 'sessionInfo':'browser-session'})
+            self.assertTrue(submit('request', data)['verified'])
+            self.assertEqual(submit('confirm', confirmation)['detail'], 'otp_expired')
+            other = {**data, 'phone':'+965 6000 0008'}
+            pending = submit('request', other, 'second')
+            self.assertEqual(submit('confirm', {**confirmation, **other, 'challenge':pending['challenge']}, 'second')['detail'], 'otp_expired')
+            with self.assertLogs('findzia_firebase_phone', level='WARNING') as captured:
+                submit('delivery-failed', {'challenge':pending['challenge'], 'reason':'private untrusted input'}, 'second')
+            self.assertIn('unknown', captured.output[0])
+            self.assertNotIn('private', captured.output[0])
+            self.assertEqual(submit('confirm', {**confirmation, **other, 'challenge':pending['challenge'], 'verification_id':'another-session'}, 'second')['detail'], 'otp_expired')
+
     def test_sms_market_coverage_and_out_of_market_destination(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

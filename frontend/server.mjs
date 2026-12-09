@@ -109,7 +109,7 @@ export function createServer(env=process.env) {
       headers['Content-Security-Policy']=csp
         .replace("script-src 'self'", "script-src 'self' https://www.gstatic.com https://www.recaptcha.net")
         .replace("frame-src 'self'", "frame-src 'self' https://www.google.com https://recaptcha.google.com https://www.recaptcha.net")
-        .replace("connect-src 'self'", "connect-src 'self' https://identitytoolkit.googleapis.com https://www.gstatic.com https://www.recaptcha.net");
+        .replace("connect-src 'self'", "connect-src 'self' https://identitytoolkit.googleapis.com https://recaptchaenterprise.googleapis.com https://www.gstatic.com https://www.recaptcha.net");
     }
     if(path==='/trial/services'||path==='/trial/services/'){headers['Content-Security-Policy']=csp.replace("connect-src 'self'","connect-src 'self' https://api.bigdatacloud.net");headers['Permissions-Policy']+=', geolocation=(self)';}
     if(entry.type===types.html&&['/search','/search/','/trial/original','/trial/original/','/pages/findzia','/jp','/jp/','/trial/one-55321448a0352f1ff18b','/trial/one-55321448a0352f1ff18b/','/trial/services','/trial/services/'].includes(path)){headers['X-Frame-Options']='SAMEORIGIN';headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("frame-ancestors 'none'","frame-ancestors 'self'");}
