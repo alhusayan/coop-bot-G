@@ -452,6 +452,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         data = {'channel':'sms', 'available':sender.ready, 'countries':[code.upper() for code in currencies]}
         if isinstance(sender, FirebasePhone):
             data['provider'] = 'firebase'
+            data['browser_delivery'] = True
             if sender.ready:
                 data['firebase'] = sender.web_config()
         return reply(data)
@@ -463,18 +464,27 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         if data.get('sms_consent') != getattr(sender, 'consent_notice', SMS_CONSENT):
             raise HTTPException(422, 'otp_consent')
         try:
-            return reply(await asyncio.to_thread(checks.request, member, phone_input(data), data.get('language'), data.get('captcha')))
+            return reply(await asyncio.to_thread(checks.request, member, phone_input(data), data.get('language'),
+                                                 data.get('captcha'), data.get('browser_delivery') is True))
         except HTTPException as exc:
             delay = (exc.headers or {}).get('Retry-After')
             if delay is None:
                 raise
             return reply({'detail':exc.detail, 'retry_after':int(delay)}, exc.status_code)
 
+    @app.post('/api/listings/phone/delivery-failed')
+    async def phone_delivery_failed(request: Request):
+        member = await owner(request, True)
+        data = await read_body(request)
+        await asyncio.to_thread(checks.browser_failure, member, data.get('challenge'), data.get('reason'))
+        return reply({'received':True})
+
     @app.post('/api/listings/phone/confirm')
     async def confirm_phone_code(request: Request):
         member = await owner(request, True)
         data = await read_body(request)
-        return reply(await asyncio.to_thread(checks.confirm, member, phone_input(data), data.get('challenge'), data.get('code')))
+        return reply(await asyncio.to_thread(checks.confirm, member, phone_input(data), data.get('challenge'),
+                                             data.get('code'), data.get('verification_id')))
 
     @app.post('/api/listings/product-draft')
     async def product_draft(request: Request):

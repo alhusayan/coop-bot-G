@@ -169,7 +169,7 @@ class PhoneChecks:
         # Only used for an unexpired WhatsApp code issued just before the SMS switch.
         self.legacy_secret = secret if secret is not None else (os.getenv('FINDZIA_OTP_SECRET') or os.getenv('WHATSAPP_TOKEN') or '').encode()
 
-    def request(self, owner, phone, language, captcha=None):
+    def request(self, owner, phone, language, captcha=None, browser_delivery=False):
         now, key = int(time.time()), secrets.token_hex(16)
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -177,7 +177,8 @@ class PhoneChecks:
                 return {'verified':True}
             if not self.sender.ready:
                 raise HTTPException(503, 'otp_unavailable')
-            if isinstance(self.sender, FirebasePhone) and (not isinstance(captcha, str) or not 1 <= len(captcha) <= 32768):
+            browser_delivery = browser_delivery and isinstance(self.sender, FirebasePhone)
+            if isinstance(self.sender, FirebasePhone) and not browser_delivery and (not isinstance(captcha, str) or not 1 <= len(captcha) <= 32768):
                 raise HTTPException(422, 'otp_captcha')
             for column, value in [('owner', owner), ('phone', phone)]:
                 count, latest = db.execute(f'SELECT count(*),max(created) FROM listing_phone_checks WHERE {column}=? AND created>?',
@@ -190,13 +191,17 @@ class PhoneChecks:
                 raise HTTPException(429, 'otp_limit')
             # Verify can reuse an outstanding code on resend. Keep it with the requesting account.
             if db.execute("""SELECT 1 FROM listing_phone_checks WHERE phone=? AND owner!=? AND created>?
-                             AND state IN ('sending','pending') LIMIT 1""",(phone,owner,now-600)).fetchone():
+                             AND state IN ('sending','browser_sending','pending') LIMIT 1""",(phone,owner,now-600)).fetchone():
                 raise HTTPException(429, 'otp_limit')
             db.execute("""UPDATE listing_phone_checks SET state='closed',digest=''
-                          WHERE owner=? AND phone=? AND state IN ('legacy','pending','sending')""",(owner,phone))
-            db.execute("INSERT INTO listing_phone_checks(id,owner,phone,created,digest,state) VALUES(?,?,?,?,'','sending')",
-                       (key,owner,phone,now))
+                          WHERE owner=? AND phone=? AND state IN ('legacy','pending','sending','browser_sending')""",(owner,phone))
+            state = 'browser_sending' if browser_delivery else 'sending'
+            db.execute("INSERT INTO listing_phone_checks(id,owner,phone,created,digest,state) VALUES(?,?,?,?,'',?)",
+                       (key,owner,phone,now,state))
             db.execute('INSERT INTO listing_sms_consent VALUES(?,?,?,?,?)',(key,owner,phone,now,getattr(self.sender, 'consent_notice', SMS_CONSENT)))
+        pending = {'verified':False, 'challenge':key, 'retry_after':RESEND_DELAY, 'expires_in':CODE_LIFETIME}
+        if browser_delivery:
+            return {**pending, 'phone':phone}
         try:
             if isinstance(self.sender, FirebasePhone):
                 sid = self.sender.start(phone, language, captcha)
@@ -216,9 +221,18 @@ class PhoneChecks:
                 db.execute("UPDATE listing_phone_checks SET state='closed' WHERE id=?", (key,))
         if not accepted:
             raise HTTPException(429, 'otp_limit')
-        return {'verified':False,'challenge':key,'retry_after':RESEND_DELAY,'expires_in':CODE_LIFETIME}
+        return pending
 
-    def confirm(self, owner, phone, key, code):
+    def browser_failure(self, owner, key, reason):
+        if not isinstance(key, str) or not re.fullmatch(r'[0-9a-f]{32}', key):
+            raise HTTPException(422, 'otp_invalid')
+        with closing(self.connect()) as db, db:
+            closed = db.execute("""UPDATE listing_phone_checks SET state='closed'
+                WHERE id=? AND owner=? AND state='browser_sending'""", (key,owner)).rowcount
+        if closed:
+            FirebasePhone.log_browser_failure(reason)
+
+    def confirm(self, owner, phone, key, code, session=None):
         if not isinstance(key, str) or not re.fullmatch(r'[a-f0-9]{32}', key) or not isinstance(code, str) or not re.fullmatch(r'\d{6}', code):
             raise HTTPException(422, 'otp_invalid')
         code = ''.join(str(int(c)) for c in code)
@@ -226,22 +240,33 @@ class PhoneChecks:
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             row = db.execute("""SELECT created,tries,digest,state,provider_sid FROM listing_phone_checks
-                                WHERE id=? AND owner=? AND phone=? AND sent=1""", (key,owner,phone)).fetchone()
-            if (not row or row['state'] not in ('pending','legacy') or row['created']+CODE_LIFETIME <= now
+                                WHERE id=? AND owner=? AND phone=? AND (sent=1 OR state='browser_sending')""", (key,owner,phone)).fetchone()
+            if (not row or row['state'] not in ('pending','legacy','browser_sending') or row['created']+CODE_LIFETIME <= now
                     or row['tries'] >= 5):
                 raise HTTPException(422, 'otp_expired')
+            state, provider_sid = row['state'], row['provider_sid']
+            if state == 'browser_sending':
+                if not isinstance(session, str) or not re.fullmatch(r'[!-~]{1,8192}', session):
+                    raise HTTPException(422, 'otp_invalid')
+                provider_sid = 'firebase:' + session
+                if db.execute('SELECT 1 FROM listing_phone_checks WHERE provider_sid=?', (provider_sid,)).fetchone():
+                    raise HTTPException(422, 'otp_expired')
+                # Pin this Firebase session for every code attempt on this challenge.
+                state = 'pending'
+                db.execute("UPDATE listing_phone_checks SET state=?,sent=1,provider_sid=? WHERE id=?",
+                           (state,provider_sid,key))
             db.execute('UPDATE listing_phone_checks SET tries=tries+1 WHERE id=?', (key,))
-        if row['state'] == 'legacy':
+        if state == 'legacy':
             expected = hmac.new(self.legacy_secret, f'findzia-listing-phone:{key}:{code}'.encode(), hashlib.sha256).hexdigest()
             matched = bool(self.legacy_secret) and hmac.compare_digest(row['digest'],expected)
         else:
-            matched = self.sender.check(row['provider_sid'], phone, code)
+            matched = self.sender.check(provider_sid, phone, code)
         if not matched:
             raise HTTPException(422, 'otp_expired' if row['tries'] == 4 else 'otp_invalid')
         with closing(self.connect()) as db, db:
             completed = int(time.time())
             changed = db.execute("""UPDATE listing_phone_checks SET state='approved',digest=''
-                                WHERE id=? AND state=? AND created>?""",(key,row['state'],completed-CODE_LIFETIME))
+                                WHERE id=? AND state=? AND created>?""",(key,state,completed-CODE_LIFETIME))
             if not changed.rowcount:
                 raise HTTPException(422, 'otp_expired')
             db.execute('INSERT OR REPLACE INTO listing_verified_phones(owner,phone,expires) VALUES(?,?,?)',
