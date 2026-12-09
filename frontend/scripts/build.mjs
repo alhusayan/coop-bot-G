@@ -151,10 +151,13 @@ for (const [slug,title] of policies) {
   emit('/policies/'+slug,'policies/'+slug+'.html',html,'html');
   routes['/policies/'+slug+'/']=routes['/policies/'+slug];
 }
+// Public App Store support URL; this static page is available without sign-in.
+emit('/support','support.html',read('support.html'),'html');
+routes['/support/']=routes['/support'];
 emit('/404.html','404.html',page('<main class="legal"><h1>Page not found</h1><p><a href="/">Back to Findzia</a></p></main>','Page not found — Findzia','/',legalCSS),'html');
 emit('/favicon.svg','favicon.svg','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#20352a"/><text x="14" y="48" fill="#f7f7f3" font-family="Georgia,serif" font-size="49">F</text><circle cx="49" cy="16" r="4" fill="#ef9d57"/></svg>','svg');
 emit('/robots.txt','robots.txt','User-agent: *\nAllow: /\nDisallow: /healthz\nDisallow: /trial/\nSitemap: https://findzia.com/sitemap.xml\n','txt');
-emit('/sitemap.xml','sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+['/',...policies.map(([s])=>'/policies/'+s)].map(p=>'<url><loc>https://findzia.com'+p+'</loc></url>').join('')+'</urlset>','xml');
+emit('/sitemap.xml','sitemap.xml','<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+['/','/support',...policies.map(([s])=>'/policies/'+s)].map(p=>'<url><loc>https://findzia.com'+p+'</loc></url>').join('')+'</urlset>','xml');
 emit('/healthz','health.json',JSON.stringify({ok:true,service:'findzia-frontend',version,sourceReleases}),'json');
 writeFileSync(resolve(dest,'release.json'),JSON.stringify({version,api,section,apple_pay_file_sha256:expected,apple_pay_files:applePayFiles,routes},null,2)+'\n');
 console.log(`Built Findzia ${version}: ${Object.keys(routes).length} routes, both original Apple Pay files verified.`);

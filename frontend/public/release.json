@@ -90,13 +90,13 @@
     },
     "/policies/privacy-policy": {
       "file": "policies/privacy-policy.html",
-      "sha256": "2f430d173288d74f311c12711dbd94a01ffd3df67eac1aa9161ede80e50ddf00",
+      "sha256": "ef4e1fdd51331164c932fa0767c59acfb4129d083932a0f25aa81a9269538f35",
       "type": "html",
       "immutable": false
     },
     "/policies/privacy-policy/": {
       "file": "policies/privacy-policy.html",
-      "sha256": "2f430d173288d74f311c12711dbd94a01ffd3df67eac1aa9161ede80e50ddf00",
+      "sha256": "ef4e1fdd51331164c932fa0767c59acfb4129d083932a0f25aa81a9269538f35",
       "type": "html",
       "immutable": false
     },
