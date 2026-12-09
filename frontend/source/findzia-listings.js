@@ -11,7 +11,7 @@ const messages = {
   confirmCode:'تأكيد الرقم', codeLabel:'رمز التأكيد', otpSending:'جارٍ إرسال الرمز…', otpChecking:'جارٍ التحقق…',
   otpSent:'أدخل الرمز المكوّن من ٦ أرقام الذي أرسلناه برسالة نصية. تنتهي صلاحيته بعد ٥ دقائق.',
   otpVerified:'✓ تم تأكيد رقم التواصل', verify_phone:'أكّد رقم التواصل قبل إرسال الإعلان.',
-  smsNotice:'بضغطك على زر الإرسال، توافق على استلام رمز من Findzia لتأكيد هذا الرقم.', smsTerms:'شروط الرسائل', smsPrivacy:'الخصوصية',
+  otp_captcha:'تعذّر فحص الأمان. أعد المحاولة.', smsNotice:'بضغطك على الإرسال، توافق على مشاركة الرقم مع Google للتحقق منه ومنع إساءة الاستخدام واستلام رمز برسالة نصية.', smsTerms:'شروط الرسائل', smsPrivacy:'الخصوصية',
   otp_consent:'حدّث الصفحة واطلب رمزاً برسالة نصية.', otp_country:'استخدم رقم جوال من إحدى الدول المتاحة في Findzia.', otp_route:'خدمة الرسائل غير متاحة لهذا البلد حالياً.',
   otp_mobile:'أدخل رقم جوال يستقبل الرسائل النصية.',
   otp_wait:'انتظر انتهاء العدّاد قبل طلب رسالة أخرى.', otp_provider_restricted:'تعذّر إرسال الرمز. مزوّد الرسائل يقيّد الإرسال لهذا الرقم حالياً.',
@@ -54,7 +54,7 @@ const messages = {
   confirmCode:'Verify number', codeLabel:'Verification code', otpSending:'Sending your code…', otpChecking:'Checking your code…',
   otpSent:'Enter the six-digit code we sent by SMS. It expires in five minutes.',
   otpVerified:'✓ Contact number verified', verify_phone:'Verify the contact number before submitting your listing.',
-  smsNotice:'By requesting a code, you agree to receive a verification text from Findzia at this number.', smsTerms:'SMS terms', smsPrivacy:'Privacy',
+  otp_captcha:'The security check failed. Please try again.', smsNotice:'By requesting a code, you agree to share this number with Google for verification and abuse prevention, and to receive a verification text.', smsTerms:'SMS terms', smsPrivacy:'Privacy',
   otp_consent:'Refresh the page and request a code by SMS.', otp_country:'Use a mobile number from one of Findzia’s supported countries.', otp_route:'SMS delivery to this country is currently unavailable.',
   otp_mobile:'Enter a mobile number that can receive text messages.',
   otp_wait:'Wait for the countdown before requesting another text.', otp_provider_restricted:'The SMS provider currently restricts delivery to this number.',
@@ -104,7 +104,8 @@ const panels = ['choose','compose','receipt','manage','detail'];
 const draftKey = 'findzia-listing-login-draft';
 let kind = '', photo = '', photoVersion = 0, preparing = false, sending = false, timer, view = '', activeId = '';
 const markets = /* FINDZIA_MARKETS */ {};
-const callingCodes = {KW:965,SA:966,AE:971,QA:974,BH:973,OM:968,US:1,CN:86,GB:44,DE:49,FR:33,IT:39,ES:34,NL:31,CA:1,AU:61,JP:81,KR:82,IN:91,TR:90,SG:65,EG:20,BR:55,MX:52};
+delete markets.CN;
+const callingCodes = {KW:965,SA:966,AE:971,QA:974,BH:973,OM:968,US:1,GB:44,DE:49,FR:33,IT:39,ES:34,NL:31,CA:1,AU:61,JP:81,KR:82,IN:91,TR:90,SG:65,EG:20,BR:55,MX:52};
 function typedPhone(){
  return fields.phone.value.trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/^00(?=\d)/,'+');
 }
@@ -194,6 +195,33 @@ function renderPhone(){
  $('phone-feedback').parentElement.dataset.verified=String(phoneVerified);
  if(seconds)resendTimer=setTimeout(renderPhone,1000);
 }
+let captchaSetup;
+async function requestSms(target, revision) {
+ const config = await request('/phone/channel');
+ if (config.provider !== 'firebase') throw Object.assign(new Error(), {code:'otp_unavailable'});
+ if (!config.available) return post('/phone/request', {...target, sms_consent:'listing-firebase-sms-v1'});
+ if (!captchaSetup) {
+  captchaSetup = Promise.all([
+   import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js'),
+   import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js')
+  ]).then(([app, sdk]) => {
+   const auth = sdk.initializeAuth(app.initializeApp(config.firebase, 'listing-phone'), {persistence:sdk.inMemoryPersistence});
+   auth.languageCode = language;
+   return {auth, RecaptchaVerifier:sdk.RecaptchaVerifier};
+  }).catch(error => { captchaSetup = null; throw error; });
+ }
+ const {auth, RecaptchaVerifier} = await captchaSetup;
+ if (revision !== phoneRevision) return;
+ const container = document.createElement('div');
+ $('phone-captcha').appendChild(container);
+ const verifier = new RecaptchaVerifier(auth, container, {size:'invisible'});
+ let captcha;
+ try { captcha = await verifier.verify(); }
+ catch { throw Object.assign(new Error(), {code:'otp_captcha'}); }
+ finally { verifier.clear(); container.remove(); }
+ if (revision !== phoneRevision) return;
+ return post('/phone/request', {...target, captcha, sms_consent:'listing-firebase-sms-v1'});
+}
 async function phoneAction(confirming=false){
  if(phoneBusy)return;
  if(!fields.country.value){fields.country.reportValidity();return;}
@@ -204,7 +232,7 @@ async function phoneAction(confirming=false){
  const saved=saveDraft();
  phoneBusy=true;renderPhone();note('phone-feedback',confirming?'otpChecking':'otpSending');
  try{
-  const result=confirming?await post('/phone/confirm',{...target,challenge,code:$('phone-code').value}):await post('/phone/request',{...target,sms_consent:'listing-sms-v1'});
+  const result=confirming?await post('/phone/confirm',{...target,challenge,code:$('phone-code').value}):await requestSms(target, revision);
   if(revision!==phoneRevision)return;
   phoneVerified=result.verified===true;challenge=phoneVerified?'':result.challenge;
   resendAt=phoneVerified?0:Date.now()+result.retry_after*1000;
