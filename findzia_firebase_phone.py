@@ -14,6 +14,9 @@ BROWSER_REASONS = frozenset("""
     recaptcha-not-enabled unauthorized-domain app-not-authorized invalid-api-key
     operation-not-allowed billing-not-enabled sms-region-not-allowed network-request-failed
     internal-error blocked-request invalid-app-id app-deleted sdk-load-failed unknown
+    missing-recaptcha-token invalid-recaptcha-action timeout recaptcha-script-failed
+    web-storage-unsupported operation-not-supported-in-this-environment invalid-origin
+    unauthorized-continue-uri TypeError SecurityError AbortError NotAllowedError
 """.split())
 
 
@@ -30,9 +33,12 @@ class FirebasePhone:
                 'authDomain': f'{self.project}.firebaseapp.com'}
 
     @staticmethod
-    def log_browser_failure(reason):
-        safe_reason = reason if isinstance(reason, str) and reason in BROWSER_REASONS else 'unknown'
-        log.warning('Firebase browser SMS delivery failed (client report): %s', safe_reason)
+    def log_browser_failure(reason, stage, reference):
+        safe_reason = 'unknown'
+        if isinstance(reason, str) and (reason in BROWSER_REASONS or re.fullmatch(r'provider-code-[0-9]{1,3}', reason)):
+            safe_reason = reason
+        safe_stage = stage if stage in ('sdk', 'verifier', 'visible-captcha', 'firebase-request', 'captcha-completed') else 'unknown'
+        log.warning('Firebase browser SMS delivery failed (client report): %s stage=%s ref=%s', safe_reason, safe_stage, reference)
 
     def call(self, method, data, language=''):
         headers = {'Referer': 'https://findzia.com/'}

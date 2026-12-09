@@ -16,7 +16,8 @@ const messages = {
   otp_mobile:'أدخل رقم جوال يستقبل الرسائل النصية.',
   otp_wait:'انتظر انتهاء العدّاد قبل طلب رسالة أخرى.', otp_provider_restricted:'تعذّر إرسال الرمز. مزوّد الرسائل يقيّد الإرسال لهذا الرقم حالياً.',
   otp_limit:'جرّبت إرسال أكثر من رمز. انتظر قليلاً قبل المحاولة مجدداً.', otp_invalid:'تأكد من الأرقام الستة وحاول مجدداً.',
-  otp_expired:'انتهت صلاحية الرمز. اطلب رمزاً جديداً.', otp_unavailable:'إرسال الرمز غير متاح الآن. احتفظنا بمسودتك في هذا التبويب.',
+  otp_expired:'انتهت صلاحية الرمز. اطلب رمزاً جديداً.', otp_unavailable:'تعذّر طلب رسالة التحقق. مسودتك محفوظة في هذا التبويب.',
+  otp_reference:'مرجع المحاولة', otp_checkbox:'أكمل فحص الأمان الظاهر لطلب الرسالة.', otp_browser:'افتح الإعلان في Safari أو Chrome واسمح بتخزين بيانات الموقع، ثم حاول مجدداً.',
   writeDraft:'اكتب الاسم والوصف من الصورة', drafting:'جارٍ قراءة صورة المنتج…', draftReady:'راجع الاسم والوصف، ثم أضف السعر.',
   draftKept:'احتفظنا بالنص الذي كتبته.', draftEmpty:'تعذّر تمييز المنتج. جرّب صورة أقرب أو اكتب التفاصيل بنفسك.',
   draft_limit:'بلغت حد اقتراحات الصور مؤقتاً. تقدر تكتب التفاصيل بنفسك.',
@@ -59,7 +60,8 @@ const messages = {
   otp_mobile:'Enter a mobile number that can receive text messages.',
   otp_wait:'Wait for the countdown before requesting another text.', otp_provider_restricted:'The SMS provider currently restricts delivery to this number.',
   otp_limit:'Too many code requests. Wait before trying again.', otp_invalid:'Check the six digits and try again.',
-  otp_expired:'This code has expired. Request a new one.', otp_unavailable:'Code delivery is unavailable. Your draft is saved in this tab.',
+  otp_expired:'This code has expired. Request a new one.', otp_unavailable:'Could not request the verification text. Your draft is saved in this tab.',
+  otp_reference:'Reference', otp_checkbox:'Complete the security check to request your text.', otp_browser:'Open the listing in Safari or Chrome, allow site storage, and try again.',
   writeDraft:'Write the name and description from my photo', drafting:'Reading your product photo…', draftReady:'Review the name and description, then add your price.',
   draftKept:'Your own text was kept.', draftEmpty:'We couldn’t identify the product. Try a closer photo or enter the details yourself.',
   draft_limit:'You have reached the photo suggestion limit for now. You can enter the details yourself.',
@@ -182,6 +184,7 @@ function saveDraft(intent='edit', strict=false){
 function resetPhone(){
  showDialPrefix();
  phoneRevision++;phoneBusy=false;phoneVerified=false;challenge='';verificationId='';resendAt=0;
+ $('phone-captcha').replaceChildren();
  $('phone-code').value='';note('phone-feedback','');renderPhone();
 }
 function renderPhone(){
@@ -205,8 +208,26 @@ const firebaseErrorText = {
  'operation-not-allowed':'otp_service_config', 'unauthorized-domain':'otp_service_config',
  'app-not-authorized':'otp_service_config', 'recaptcha-not-enabled':'otp_service_config',
  'invalid-app-id':'otp_service_config', 'invalid-api-key':'otp_service_config', 'billing-not-enabled':'otp_service_config',
- 'network-request-failed':'otp_network', 'sdk-load-failed':'otp_network', 'internal-error':'otp_unavailable'
+ 'network-request-failed':'otp_network', 'sdk-load-failed':'otp_network', 'timeout':'otp_network',
+ 'missing-recaptcha-token':'otp_captcha', 'invalid-recaptcha-action':'otp_captcha',
+ 'web-storage-unsupported':'otp_browser', 'operation-not-supported-in-this-environment':'otp_browser',
+ 'invalid-origin':'otp_service_config', 'unauthorized-continue-uri':'otp_service_config',
+ 'SecurityError':'otp_browser', 'NotAllowedError':'otp_browser',
+ 'recaptcha-script-failed':'otp_captcha', 'internal-error':'otp_unavailable'
 };
+function deliveryReason(error) {
+ const code = String(error?.code || '').replace(/^(?:auth\/)+/, '');
+ const message = String(error?.message || error);
+ const numeric = code.match(/^error-code:?-{0,2}(\d{1,3})$/i) ||
+                 message.match(/\berror[ -]code\s*:\s*-?(\d{1,3})\b/i);
+ if (numeric) return 'provider-code-' + numeric[1];
+ if (Object.hasOwn(firebaseErrorText, code)) return code;
+ if (/^sms-(?:unable-to-be-sent-until-this-region-enabled|not-allowed-in-this-region)\b/.test(code)) return 'sms-region-not-allowed';
+ if (code.startsWith('billing-not-enabled') || code.startsWith('billing-is-not-enabled')) return 'billing-not-enabled';
+ if (/^(?:timeout|timed out)\.?$/i.test(message)) return 'timeout';
+ if (/recaptcha.*(?:already been rendered|could not|failed|expired)/i.test(message)) return 'recaptcha-script-failed';
+ return /^(?:TypeError|SecurityError|AbortError|NotAllowedError)$/.test(error?.name) ? error.name : 'unknown';
+}
 async function loadPhoneAuth(config) {
  if (!captchaSetup) {
   captchaSetup = Promise.all([
@@ -233,11 +254,25 @@ async function requestSms(target, revision) {
  }
  const container = document.createElement('div');
  let verifier, captcha;
+ let stage = 'sdk';
+ const visible = pending?.visible_captcha === true;
  try {
   const {auth, RecaptchaVerifier, PhoneAuthProvider} = await loadPhoneAuth(config);
   if (revision !== phoneRevision) return;
   $('phone-captcha').appendChild(container);
-  verifier = new RecaptchaVerifier(auth, container, {size:'invisible'});
+  stage = 'verifier';
+  verifier = new RecaptchaVerifier(auth, container, {
+   size:visible?'compact':'invisible',
+   callback:() => { stage = 'captcha-completed'; }
+  });
+  if (visible) {
+   stage = 'visible-captcha';
+   note('phone-feedback', 'otp_checkbox');
+   await verifier.verify();
+   if (revision !== phoneRevision) return;
+   note('phone-feedback', 'otpSending');
+  }
+  stage = 'firebase-request';
   if (pending) {
    const session = await new PhoneAuthProvider(auth).verifyPhoneNumber(pending.phone, verifier);
    return {...pending, verificationId:session};
@@ -245,10 +280,11 @@ async function requestSms(target, revision) {
   // Older API deployments accept a reCAPTCHA token during a rolling update.
   captcha = await verifier.verify();
  } catch (error) {
-  const code = String(error?.code || '').replace(/^auth\//,'');
-  const reason = Object.hasOwn(firebaseErrorText, code) ? code : 'unknown';
-  if (pending) void post('/phone/delivery-failed', {challenge:pending.challenge, reason}).catch(()=>{});
-  throw Object.assign(new Error(), {code:firebaseErrorText[reason] || 'otp_unavailable', retryAfter:pending?.retry_after});
+  const reason = deliveryReason(error);
+  const code = firebaseErrorText[reason] || 'otp_unavailable';
+  const reference = pending?.challenge?.slice(-8);
+  if (pending) void post('/phone/delivery-failed', {challenge:pending.challenge, reason, stage}).catch(()=>{});
+  throw Object.assign(new Error(), {code, reference, retryAfter:pending?.retry_after});
  } finally {
   verifier?.clear(); container.remove();
  }
@@ -282,6 +318,7 @@ async function phoneAction(confirming=false){
   if(e.code==='otp_expired'){challenge='';verificationId='';}
   if(!confirming&&e.retryAfter>0)resendAt=Date.now()+e.retryAfter*1000;
   note('phone-feedback',e.code==='otp_unavailable'&&!saved?'unavailable':errorText(e));
+  if(e.reference)$('phone-feedback').append(' · '+t('otp_reference')+' '+e.reference.toUpperCase());
  }finally{
   if(revision===phoneRevision){phoneBusy=false;renderPhone();if(challenge&&!confirming)$('phone-code').focus();}
  }
