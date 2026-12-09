@@ -46,6 +46,10 @@ class ApplePurchases:
                   member TEXT NOT NULL REFERENCES fz_members(id), product TEXT NOT NULL,
                   grant_id TEXT NOT NULL UNIQUE, revoked INTEGER NOT NULL DEFAULT 0,
                   created INTEGER NOT NULL, PRIMARY KEY(environment,transaction_id));
+                CREATE TABLE IF NOT EXISTS fz_erased_apple_transactions(
+                  environment TEXT NOT NULL,transaction_id TEXT NOT NULL,product TEXT NOT NULL,
+                  created INTEGER NOT NULL,PRIMARY KEY(environment,transaction_id));
+                CREATE TABLE IF NOT EXISTS fz_erased_apple_tokens(hash TEXT PRIMARY KEY,created INTEGER NOT NULL);
                 ''')
         if self.accounts.available and credits.spaces_pricing and re.fullmatch(r'[1-9][0-9]{5,19}', app_id):
             # The official library verifies Apple certificate chains, signatures,
@@ -63,6 +67,7 @@ class ApplePurchases:
             return dict(enabled=False, app_account_token=None, product_ids=[])
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            self.accounts.require_active(db,member)
             db.execute('INSERT OR IGNORE INTO fz_apple_accounts VALUES(?,?)', (member, str(uuid.uuid4())))
             token = db.execute('SELECT token FROM fz_apple_accounts WHERE member=?', (member,)).fetchone()['token']
         return dict(enabled=True, app_account_token=token, product_ids=list(PRODUCTS))
@@ -103,10 +108,18 @@ class ApplePurchases:
         now = int(time.time())
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            erased = (db.execute('SELECT 1 FROM fz_erased_apple_tokens WHERE hash=?',(fingerprint(token),)).fetchone()
+                      or db.execute('SELECT 1 FROM fz_erased_apple_transactions WHERE environment=? AND transaction_id=?',
+                                    (environment,transaction)).fetchone())
+            if erased:
+                if expected_member is not None:
+                    raise HTTPException(410,'apple_account_deleted')
+                return 'deleted_account'
             owner = db.execute('SELECT member FROM fz_apple_accounts WHERE token=?', (token,)).fetchone()
             if not owner or (expected_member is not None and owner['member'] != expected_member):
                 raise HTTPException(409, 'apple_account_mismatch')
             member = owner['member']
+            self.accounts.require_active(db,member)
             if environment == 'Sandbox' and member not in self.test_members:
                 raise HTTPException(403, 'apple_sandbox_not_allowed')
             prior = db.execute('SELECT * FROM fz_apple_transactions WHERE environment=? AND transaction_id=?', (environment, transaction)).fetchone()

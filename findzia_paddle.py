@@ -21,6 +21,8 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from findzia_plans import BY_ID, purchase_plan
 from findzia_checkout_guard import initialize as initialize_checkout_guard, guarded
+from findzia_erasure_store import is_erased_member, is_erased_web_payment, web_event_is_erased
+from findzia_erasure_payments import discard_erased_web_event
 
 PRICES = {
     'pack': 'pri_01m3kc8m40ag25ec202rsg1v1c',
@@ -235,6 +237,8 @@ class PaddleSandbox:
         owner = secrets.token_hex(24)
         now = int(time.time())
         with self.accounts.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self.accounts.require_active(db, member['id'])
             acquired = db.execute(f'''INSERT INTO {self.prefix}checkout_lock VALUES(?,?,?)
                 ON CONFLICT(member) DO UPDATE SET owner=excluded.owner,expires=excluded.expires
                 WHERE expires<=?''', (member['id'], owner, now+120, now)).rowcount
@@ -362,6 +366,7 @@ class PaddleSandbox:
         # succeeded at the provider before we reach this insertion.
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            self.accounts.require_active(db, member['id'])
             if BY_ID[plan]['interval'] == 'month' and db.execute(f"SELECT 1 FROM {self.prefix}subscription WHERE member=? AND status NOT IN ('canceled','paused')", (member['id'],)).fetchone():
                 raise HTTPException(409, 'subscription_exists')
             if BY_ID[plan]['interval'] == 'month' and db.execute('SELECT 1 FROM fz_subscriptions WHERE member=? AND period_end>?', (member['id'],now)).fetchone():
@@ -416,13 +421,20 @@ class PaddleSandbox:
         if kind not in EVENTS:
             return
         with self.accounts.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            # Signature validation precedes this check. Keep erased customer
+            # payloads out of the inbox even when Paddle retries a new event ID.
+            if discard_erased_web_event(db, self.provider, event):
+                return
             db.execute(f'INSERT OR IGNORE INTO {self.prefix}inbox(event,payload,state) VALUES(?,?,?)', (eid,raw.decode(),'pending'))
 
-    def owner(self, txn):
-        with self.accounts.connect() as db:
-            row=db.execute(f'SELECT member,plan FROM {self.prefix}checkout WHERE txn=?',(txn['id'],)).fetchone()
-            if not row and txn.get('subscription_id'):
-                row=db.execute(f'SELECT member,plan FROM {self.prefix}subscription WHERE id=?',(txn['subscription_id'],)).fetchone()
+    def owner(self, txn, db=None):
+        if db is None:
+            with self.accounts.connect() as connection:
+                return self.owner(txn, connection)
+        row=db.execute(f'SELECT member,plan FROM {self.prefix}checkout WHERE txn=?',(txn['id'],)).fetchone()
+        if not row and txn.get('subscription_id'):
+            row=db.execute(f'SELECT member,plan FROM {self.prefix}subscription WHERE id=?',(txn['subscription_id'],)).fetchone()
         if not row:
             raise RuntimeError('unmapped_transaction')
         return row['member'],row['plan']
@@ -430,8 +442,18 @@ class PaddleSandbox:
     def reconcile_transaction(self, txn_id):
         if not re.fullmatch(r'txn_[a-z0-9]{26}',txn_id):
             raise ValueError('invalid_transaction')
+        with self.accounts.connect() as db:
+            if is_erased_web_payment(db, self.provider, 'transaction', txn_id):
+                return False
         txn=self.api('GET','/transactions/'+txn_id+'?include=adjustments')
-        member,plan_id=self.owner(txn)
+        if txn.get('id') != txn_id:
+            raise ValueError('payment_mismatch')
+        with self.accounts.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if discard_erased_web_event(db, self.provider, txn):
+                return False
+            member,plan_id=self.owner(txn, db)
+            self.accounts.require_active(db, member)
         if txn['status']=='canceled':
             with self.accounts.connect() as db:
                 db.execute(f"UPDATE {self.prefix}checkout SET state='canceled' WHERE txn=?",(txn_id,))
@@ -487,6 +509,11 @@ class PaddleSandbox:
         gid=fingerprint(self.provider+':'+txn_id)
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            # Erasure may have finished while authoritative provider reads or
+            # the separately transactional credit grant were running.
+            if discard_erased_web_event(db, self.provider, txn) or is_erased_member(db, member):
+                return False
+            self.accounts.require_active(db, member)
             db.execute(f"UPDATE {self.prefix}checkout SET state='completed' WHERE txn=?",(txn_id,))
             if blocked:
                 row=db.execute('SELECT remaining,revoked FROM fz_credit_grants WHERE id=?',(gid,)).fetchone()
@@ -507,13 +534,21 @@ class PaddleSandbox:
     def reconcile_subscription(self, sid):
         if not re.fullmatch(r'sub_[a-z0-9]{26}',sid):
             raise ValueError('invalid_subscription')
+        with self.accounts.connect() as db:
+            if is_erased_web_payment(db, self.provider, 'subscription', sid):
+                return
         sub=self.api('GET','/subscriptions/'+sid)
+        if sub.get('id') != sid:
+            raise ValueError('subscription_mismatch')
         updated=timestamp(sub['updated_at'])
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            if discard_erased_web_event(db, self.provider, sub):
+                return
             row=db.execute(f'SELECT * FROM {self.prefix}subscription WHERE id=?',(sid,)).fetchone()
             if not row:
                 raise RuntimeError('unmapped_subscription')
+            self.accounts.require_active(db, row['member'])
             if updated<row['updated']:
                 return
             db.execute(f'UPDATE {self.prefix}subscription SET status=?,updated=? WHERE id=?',(sub['status'],updated,sid))
@@ -523,6 +558,9 @@ class PaddleSandbox:
             # Paid-period credits keep their original expiry when auto-renew is canceled.
 
     def process(self, event):
+        with self.accounts.connect() as db:
+            if web_event_is_erased(db, self.provider, event):
+                return
         kind=event['event_type'];data=event['data']
         if kind=='transaction.completed' or kind.startswith('adjustment.'):
             self.reconcile_transaction(data['id'] if kind=='transaction.completed' else data['transaction_id'])

@@ -68,6 +68,7 @@ class SpaceCreditPolicy:
         now=int(time.time());day=now//86400*86400
         with self.c.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE');self.c.recover(db,now)
+            self.c.accounts.require_active(db,member)
             existing=[db.execute('''SELECT r.* FROM fz_credit_requests r JOIN fz_credit_grants g ON g.id=r.grant_id
               WHERE (r.member=? OR g.member=?) AND r.request=?''',(member,member,rid)).fetchone() for rid in ids]
             if any(existing):

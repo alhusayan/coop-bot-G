@@ -124,6 +124,8 @@ class Accounts:
         self.apple_key_id=env.get('FINDZIA_APPLE_KEY_ID','')
         self.apple_key=env.get('FINDZIA_APPLE_PRIVATE_KEY','').replace('\\n','\n')
         self.available=bool(jwt and self.db_path and Path(self.db_path).is_absolute() and origin(self.base)==self.base and self.origins)
+        from findzia_account_tokens import data_cipher
+        self.data_cipher=data_cipher(env.get('FINDZIA_ACCOUNT_DATA_KEY',''))
         self.keys={}
         self.lock=threading.Lock()
         self.rate={}
@@ -152,6 +154,8 @@ class Accounts:
             CREATE INDEX IF NOT EXISTS fz_sessions_expiry ON fz_sessions(expires);
             CREATE INDEX IF NOT EXISTS fz_oauth_expiry ON fz_oauth(expires);
             CREATE INDEX IF NOT EXISTS fz_exchange_expiry ON fz_exchange(expires);
+            CREATE TABLE IF NOT EXISTS fz_erasing_members(member TEXT PRIMARY KEY,operation TEXT NOT NULL,created INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS fz_provider_tokens(member TEXT PRIMARY KEY REFERENCES fz_members(id),encrypted TEXT NOT NULL,updated INTEGER NOT NULL);
             ''')
             # Preserve existing accounts, sessions and credit tables on upgrade.
             db.execute('BEGIN IMMEDIATE')
@@ -161,6 +165,13 @@ class Accounts:
 
     def enabled(self,p):
         return self.available and isinstance(p,str) and p in PROVIDERS and bool(self.ids[p]) and bool(self.google_secret if p=='google' else self.apple_key and self.apple_team and self.apple_key_id)
+
+    @staticmethod
+    def require_active(db,member):
+        if not db.execute('SELECT 1 FROM fz_members WHERE id=?',(member,)).fetchone():
+            raise HTTPException(401,'session_expired')
+        if db.execute('SELECT 1 FROM fz_erasing_members WHERE member=?',(member,)).fetchone():
+            raise HTTPException(409,'account_deletion_pending')
 
     def config(self):
         return {'ok':True,'providers':{p:self.enabled(p) for p in PROVIDERS},
@@ -246,7 +257,7 @@ class Accounts:
                   'code':code,'redirect_uri':self.base+'/api/account/auth/'+p+'/callback'}
             if p=='google':data['code_verifier']=row['verifier']
             response=requests.post(PROVIDERS[p]['token'],data=data,timeout=(3,7),allow_redirects=False)
-            response.raise_for_status();claims=self.verify(p,response.json().get('id_token'),row['nonce'])
+            response.raise_for_status();tokens=response.json();claims=self.verify(p,tokens.get('id_token'),row['nonce'])
             verified=claims.get('email_verified') in (True,'true')
             email=str(claims.get('email') or '')[:254] if verified else ''
             name=apple_display_name(params.get('user')) if p=='apple' else display_name(claims.get('name',''))
@@ -256,9 +267,13 @@ class Accounts:
                 found=db.execute('SELECT id FROM fz_members WHERE provider=? AND subject=?',(p,claims['sub'])).fetchone()
                 uid=found['id'] if found else secrets.token_urlsafe(18)
                 if found:
+                    self.require_active(db,uid)
                     if email:db.execute('UPDATE fz_members SET email=? WHERE id=?',(email,uid))
                     if name:db.execute("UPDATE fz_members SET name=? WHERE id=? AND name='' AND name_custom=0",(name,uid))
                 else:db.execute('INSERT INTO fz_members(id,provider,subject,email,name,created) VALUES(?,?,?,?,?,?)',(uid,p,claims['sub'],email,name,now))
+                if p=='apple':
+                    from findzia_account_tokens import remember_apple_token
+                    remember_apple_token(db,uid,tokens,self.data_cipher)
                 # Never merge accounts solely because their email addresses match.
                 db.execute('INSERT INTO fz_exchange VALUES(?,?,?,?,?,?)',(digest(handoff),uid,row['challenge'],row['flow'],origin(row['return_to']),now+90))
             return row['return_to']+'#'+urlencode({'findzia-login':handoff,'flow':row['flow']})
@@ -277,6 +292,7 @@ class Accounts:
             row=db.execute('SELECT * FROM fz_exchange WHERE hash=? AND expires>?',(digest(code),now)).fetchone()
             if not row or row['origin']!=request_origin or row['flow']!=flow or not hmac.compare_digest(row['challenge'],challenge(verifier)):
                 raise HTTPException(400,'invalid_exchange')
+            self.require_active(db,row['member'])
             db.execute('DELETE FROM fz_exchange WHERE hash=?',(digest(code),))
             token=secrets.token_urlsafe(48);expires=now+43200
             db.execute('INSERT INTO fz_sessions VALUES(?,?,?)',(digest(token),row['member'],expires))
@@ -291,6 +307,7 @@ class Accounts:
         if not self.available:raise HTTPException(401,'sign_in_required')
         with self.connect() as db:
             row=db.execute('SELECT m.id,m.provider,m.email,m.name,m.phone FROM fz_sessions s JOIN fz_members m ON m.id=s.member WHERE s.hash=? AND s.expires>?',(digest(token),int(time.time()))).fetchone()
+            if row:self.require_active(db,row['id'])
         if not row:raise HTTPException(401,'session_expired')
         return dict(row)
 
@@ -315,6 +332,7 @@ class Accounts:
         # everything before the atomic write; partial updates preserve others.
         if updates:
             with self.connect() as db:
+                self.require_active(db,member['id'])
                 db.execute('UPDATE fz_members SET '+','.join(key+'=?' for key in updates)+' WHERE id=?',(*updates.values(),member['id']))
         return {'ok':True,'member':self.member(token),'phone_verified':False}
 

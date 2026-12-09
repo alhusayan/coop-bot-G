@@ -256,6 +256,8 @@ class SubscriptionManager:
         self.require(member)
         owner, now = secrets.token_hex(16), int(time.time())
         with self.p.accounts.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self.p.accounts.require_active(db, member['id'])
             acquired = db.execute(f'''INSERT INTO {self.p.prefix}manage_lock VALUES(?,?,?)
                 ON CONFLICT(resource) DO UPDATE SET owner=excluded.owner,expires=excluded.expires WHERE expires<=?''',
                 (resource, owner, now + 120, now)).rowcount

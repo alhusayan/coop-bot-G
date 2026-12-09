@@ -21,6 +21,8 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from findzia_plans import purchase_plan, stored_prepaid
 from findzia_checkout_guard import initialize as initialize_checkout_guard, guarded
+from findzia_erasure_store import is_erased_member, is_erased_web_payment
+from findzia_erasure_payments import discard_erased_web_event
 
 LOG = logging.getLogger('findzia.myfatoorah')
 
@@ -447,6 +449,7 @@ class MyFatoorahPack:
         now = int(time.time())
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            self.accounts.require_active(db, member['id'])
             db.execute("UPDATE fz_mf_orders SET state='canceled' WHERE member=? AND mode=? AND state IN ('session_creating','session_ready')",(member['id'],self.mode))
             row = db.execute("""SELECT o.* FROM fz_mf_orders o WHERE member=? AND mode=?
                 AND NOT EXISTS (SELECT 1 FROM fz_mf_reviews r WHERE r.intent=o.intent)
@@ -490,6 +493,7 @@ class MyFatoorahPack:
         now=int(time.time())
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            self.accounts.require_active(db, member['id'])
             rows=db.execute("SELECT * FROM fz_mf_orders o WHERE member=? AND mode=? AND NOT EXISTS (SELECT 1 FROM fz_mf_reviews r WHERE r.intent=o.intent) AND state IN ('creating','pending','session_processing','session_creating','session_ready') ORDER BY created DESC",(member['id'],self.mode)).fetchall()
             for row in rows:
                 if row['state'] in ('creating','pending','session_processing'):
@@ -561,6 +565,7 @@ class MyFatoorahPack:
                 return previous
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            self.accounts.require_active(db, member['id'])
             row=db.execute('SELECT o.*,s.session,s.expires,s.payment FROM fz_mf_orders o JOIN fz_mf_sessions s ON s.intent=o.intent WHERE o.intent=? AND o.member=? AND o.mode=?',(intent,member['id'],self.mode)).fetchone()
             if not row: raise HTTPException(404,'payment_not_found')
             if row['state']=='paid': return {'confirmed':True}
@@ -594,6 +599,10 @@ class MyFatoorahPack:
                     LOG.warning('Findzia MF invoice=%s unrecognized redirect; verification retained',invoice)
             with self.accounts.connect() as db:
                 db.execute('BEGIN IMMEDIATE')
+                if (is_erased_member(db, member['id'])
+                    or is_erased_web_payment(db, self.provider, 'intent', intent)
+                    or is_erased_web_payment(db, self.provider, 'invoice', invoice)):
+                    raise HTTPException(409, 'account_deletion_pending')
                 db.execute("UPDATE fz_mf_orders SET invoice=?,url=?,state='pending' WHERE intent=?",(invoice,url,intent))
                 db.execute('UPDATE fz_mf_sessions SET payment=? WHERE intent=?',(payment,intent))
                 job=hashlib.sha256((self.mode+':session:'+intent).encode()).hexdigest()
@@ -614,11 +623,17 @@ class MyFatoorahPack:
     def verify(self, payment, expected_invoice, member=None):
         identifier(payment); identifier(expected_invoice)
         with self.accounts.connect() as db:
+            if is_erased_web_payment(db, self.provider, 'invoice', expected_invoice):
+                return False
             order = db.execute('SELECT * FROM fz_mf_orders WHERE mode=? AND invoice=?',(self.mode,expected_invoice)).fetchone()
         if not order or (member and order['member'] != member): raise HTTPException(404,'payment_not_found')
         selected = stored_prepaid(order['plan'])
         expected_amount = Decimal(selected['amount_cents'])/100
         data = self.api('GET','/v3/payments/'+payment)
+        with self.accounts.connect() as db:
+            if (is_erased_web_payment(db, self.provider, 'invoice', expected_invoice)
+                or is_erased_member(db, order['member'])):
+                return False
         inv, txn, amt = data.get('Invoice',{}), data.get('Transaction',{}), data.get('Amount',{})
         if str(inv.get('Id','')) != expected_invoice or str(txn.get('PaymentId','')) != payment:
             raise HTTPException(409,'payment_mismatch')
@@ -654,6 +669,10 @@ class MyFatoorahPack:
         now, gid = int(time.time()), self.grant_id(expected_invoice)
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            if (is_erased_web_payment(db, self.provider, 'invoice', expected_invoice)
+                or is_erased_member(db, order['member'])):
+                return False
+            self.accounts.require_active(db, order['member'])
             refunded = db.execute('SELECT 1 FROM fz_mf_refunds WHERE mode=? AND invoice=?',(self.mode,expected_invoice)).fetchone()
             if refunded: return False
             prior = db.execute('SELECT * FROM fz_credit_grants WHERE id=?',(gid,)).fetchone()
@@ -705,6 +724,8 @@ class MyFatoorahPack:
             # Persist the tombstone even if a payment webhook arrives later.
             with self.accounts.connect() as db:
                 db.execute('BEGIN IMMEDIATE')
+                if discard_erased_web_event(db, self.provider, event):
+                    return
                 db.execute('INSERT OR IGNORE INTO fz_mf_refunds VALUES(?,?)',(self.mode,invoice))
                 gid = self.grant_id(invoice)
                 grant = db.execute('SELECT * FROM fz_credit_grants WHERE id=?',(gid,)).fetchone()
@@ -717,6 +738,9 @@ class MyFatoorahPack:
         invoice, payment = identifier(scalar(data,'Invoice.Id')), identifier(scalar(data,'Transaction.PaymentId'))
         job = hashlib.sha256((self.mode+':'+signed).encode()).hexdigest()
         with self.accounts.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if discard_erased_web_event(db, self.provider, event):
+                return
             db.execute('INSERT OR IGNORE INTO fz_mf_jobs(id,mode,invoice,payment) VALUES(?,?,?,?)',(job,self.mode,invoice,payment))
 
     def process_jobs(self):
@@ -725,7 +749,9 @@ class MyFatoorahPack:
             jobs=db.execute("SELECT * FROM fz_mf_jobs WHERE mode=? AND state='pending' AND next_try<=? LIMIT 20",(self.mode,int(time.time()))).fetchall()
         for job in jobs:
             try:
-                done=self.verify(job['payment'],job['invoice'])
+                with self.accounts.connect() as db:
+                    erased = is_erased_web_payment(db, self.provider, 'invoice', job['invoice'])
+                done=erased or self.verify(job['payment'],job['invoice'])
                 state='done' if done else 'pending'
             except HTTPException as exc:
                 LOG.warning('Findzia MF invoice=%s verification=%s',job['invoice'],exc.detail)
