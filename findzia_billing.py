@@ -74,6 +74,7 @@ class Credits:
         self.enabled = str(env.get('FINDZIA_CREDITS_ENABLED', 'true')).lower() in ('true', '1', 'yes')
         self.trial_budget = max(0, int(env.get('FINDZIA_TRIAL_BUDGET_CREDITS', '10000')))
         self.trial_daily_attempts = max(0, int(env.get('FINDZIA_TRIAL_DAILY_ATTEMPTS', '500')))
+        self.ios_trial_searches = max(0, int(env.get('FINDZIA_IOS_TRIAL_FREE_SEARCHES', '5')))
         self.prepaid_enabled = str(env.get('FINDZIA_PREPAID_PACKS_ENABLED', 'false')).lower() in ('true', '1', 'yes')
         # Preserve the installed gateway unless explicitly changed by the owner.
         default_provider = 'myfatoorah' if str(env.get('FINDZIA_MYFATOORAH_ENABLED','false')).lower() == 'true' else 'paddle'
@@ -142,7 +143,15 @@ class Credits:
 
     def public_config(self):
         return dict(build='156.7.73-photo-retry', pricing_build='156.7.54', enabled=self.enabled, available=self.available, trial_credits=7 if self.spaces_pricing else 10, credit_unit='flexible' if self.spaces_pricing else 'search', design_cost=1, search_cost=2 if self.spaces_pricing else 1, free_designs=3 if self.spaces_pricing else 0, free_searches=2 if self.spaces_pricing else 10,
-                    guest_trial=True,prepaid_enabled=self.prepaid_enabled,payment_provider=self.payment_provider,checkout_available=False, restore_available=False, plans=list(self.sale_plans))
+                    guest_trial=True,ios_free_searches=self.ios_trial_searches,prepaid_enabled=self.prepaid_enabled,payment_provider=self.payment_provider,checkout_available=False, restore_available=False, plans=list(self.sale_plans))
+
+    def trial_searches(self, client=None):
+        # The native offer does not change existing website cohorts. This marker
+        # chooses only a free allowance; it never authorizes account or paid data.
+        return self.ios_trial_searches if client == 'ios' else (2 if self.spaces_pricing else 10)
+
+    def trial_quantity(self, client=None):
+        return self.trial_searches(client) * (2 if self.spaces_pricing else 1) + (3 if self.spaces_pricing else 0)
 
     def ledger(self, db, member, grant, request, delta, reason, now):
         db.execute('INSERT INTO fz_credit_ledger(member,grant_id,request,delta,reason,created) VALUES(?,?,?,?,?,?)',
@@ -166,21 +175,22 @@ class Credits:
                 db.execute('BEGIN IMMEDIATE')
                 self.recover(db, now)
 
-    def claim(self, member, device):
+    def claim(self, member, device, client=None):
         self.check()
         if not isinstance(device, str) or not REQUEST_ID.fullmatch(device):
             raise HTTPException(400, 'device_id_required')
         now = int(time.time()); key = fingerprint(device)
         with self.accounts.connect() as db:
-            if db.execute('SELECT 1 FROM fz_trial_claims WHERE member=?', (member,)).fetchone():
+            if client != 'ios' and db.execute('SELECT 1 FROM fz_trial_claims WHERE member=?', (member,)).fetchone():
                 return
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            self._claim(db,member,key,now)
+            self._claim(db,member,key,now,client)
 
-    def _claim(self,db,member,key,now):
+    def _claim(self,db,member,key,now,client=None):
         self.accounts.require_active(db,member)
         if db.execute('SELECT 1 FROM fz_trial_claims WHERE member=?', (member,)).fetchone():
+            self._upgrade_ios_trial(db,member,now,client)
             return
         # Eligibility is consumed even when this browser has already claimed.
         # Rotating its identifier later cannot regrant this account's trial.
@@ -188,7 +198,8 @@ class Credits:
         if not used and db.execute("SELECT 1 FROM sqlite_master WHERE name='fz_erased_trial_devices'").fetchone():
             used = db.execute('SELECT 1 FROM fz_erased_trial_devices WHERE device=?', (key,)).fetchone()
         allocated = db.execute("SELECT COALESCE(SUM(quantity),0) FROM fz_credit_grants WHERE kind='trial'").fetchone()[0]
-        if not used and allocated + (7 if self.spaces_pricing else 10) > self.trial_budget:
+        quantity = self.trial_quantity(client)
+        if not used and allocated + quantity > self.trial_budget:
             # Pausing new trials must never lock a paying member out of
             # an existing balance. Leave their trial eligibility intact.
             paid = db.execute("SELECT 1 FROM fz_credit_grants WHERE member=? AND kind!='trial' AND remaining>0 AND revoked=0 AND starts<=? AND (expires IS NULL OR expires>?)", (member, now, now)).fetchone()
@@ -198,14 +209,58 @@ class Credits:
         db.execute('INSERT INTO fz_trial_claims VALUES(?,?,?)', (member, key, now))
         if not used:
             if self.spaces_pricing:
-                self.space_policy.claim(db,member,now)
+                self.space_policy.claim(db,member,now,self.trial_searches(client),client)
                 return
             gid = 'trial:' + member
             db.execute('INSERT INTO fz_credit_grants VALUES(?,?,?,?,?,?,?,?,0)',
-                       (gid, member, 'trial', 'trial', 10, 10, now, None))
-            self.ledger(db, member, gid, None, 10, 'trial', now)
+                       (gid, member, 'trial', 'ios_trial' if client == 'ios' else 'trial', quantity, quantity, now, None))
+            self.ledger(db, member, gid, None, quantity, 'trial', now)
 
-    def guest(self,device):
+    def _upgrade_ios_trial(self, db, member, now, client):
+        if client == 'ios' and self.spaces_pricing:
+            self.space_policy.upgrade_ios_trial(db,member,now)
+
+    def upgrade_ios_trial(self, member, client=None):
+        """Explicit native refresh may increase an old trial, never a preview.
+
+        The stored grant quantity is the migration marker. Paid grants, revoked
+        grants, and legacy ten-search grants are not rewritten.
+        """
+        self.check()
+        if client != 'ios' or not self.spaces_pricing:return
+        with self.accounts.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self.accounts.require_active(db,member)
+            self._upgrade_ios_trial(db,member,int(time.time()),client)
+
+    def guest_trial_status(self, device, client=None):
+        """Read only this device's trial summary, without allocating a guest.
+
+        Do not return a token, member/profile, linked account balance, or any
+        paid grant. A preview can fail temporarily when the trial budget is full.
+        """
+        self.check()
+        if not isinstance(device,str) or not REQUEST_ID.fullmatch(device):raise HTTPException(400,'device_id_required')
+        now=int(time.time());key=fingerprint(device)
+        with self.accounts.connect() as db:
+            db.execute('BEGIN')
+            guest=db.execute('SELECT member,linked_member FROM fz_guests WHERE device=?',(key,)).fetchone()
+            if guest:
+                self.accounts.require_active(db,guest['member'])
+                linked=bool(guest['linked_member'])
+                data=self._snapshot(db,guest['member'],now,client) if not linked else {}
+                return dict(ok=True,free_searches=data.get('free_searches',0),
+                            free_searches_total=data.get('free_searches_total',0),trial_linked=linked,preview=False)
+            used=db.execute('SELECT 1 FROM fz_trial_claims WHERE device=?',(key,)).fetchone()
+            if not used and db.execute("SELECT 1 FROM sqlite_master WHERE name='fz_erased_trial_devices'").fetchone():
+                used=db.execute('SELECT 1 FROM fz_erased_trial_devices WHERE device=?',(key,)).fetchone()
+            if used:return dict(ok=True,free_searches=0,free_searches_total=0,trial_linked=False,preview=False)
+            allocated=db.execute("SELECT COALESCE(SUM(quantity),0) FROM fz_credit_grants WHERE kind='trial'").fetchone()[0]
+            if allocated+self.trial_quantity(client)>self.trial_budget:raise HTTPException(429,'trial_budget_reached')
+            count=self.trial_searches(client)
+            return dict(ok=True,free_searches=count,free_searches_total=count,trial_linked=False,preview=True)
+
+    def guest(self,device,client=None):
         """Device is a random browser secret, never a fingerprint or account id.
 
         A deterministic server token makes simultaneous tabs/reloads idempotent.
@@ -219,9 +274,9 @@ class Credits:
         with self.accounts.connect() as db:
             db.execute('BEGIN')
             guest=db.execute('SELECT * FROM fz_guests WHERE device=?',(key,)).fetchone()
-            if guest:
+            if guest and client != 'ios':
                 self.accounts.require_active(db,guest['member'])
-                data=self._snapshot(db,guest['member'],now)
+                data=self._snapshot(db,guest['member'],now,client)
                 data.update(guest=True,guest_token=token,trial_linked=bool(guest['linked_member']))
                 return data
         with self.accounts.connect() as db:
@@ -230,7 +285,7 @@ class Credits:
             if not guest:
                 member='guest:'+secrets.token_hex(16)
                 db.execute('INSERT INTO fz_members(id,provider,subject,email,name,created) VALUES(?,?,?,?,?,?)',(member,'guest',key,'','',now))
-                self._claim(db,member,key,now)
+                self._claim(db,member,key,now,client)
                 # Upgrade from 156.3.8: its trial required a login on this exact
                 # browser. Move only that legacy free grant to the browser trial;
                 # paid grants, sessions and profile data always remain private.
@@ -248,7 +303,10 @@ class Credits:
                         db.execute('INSERT OR IGNORE INTO fz_helper_usage VALUES(?,?,?,?)',(member,use['day'],use['kind'],use['used']))
                 db.execute('INSERT INTO fz_guests VALUES(?,?,?,?,NULL)',(key,member,fingerprint(token),now))
                 guest=db.execute('SELECT * FROM fz_guests WHERE device=?',(key,)).fetchone()
-            data=self._snapshot(db,guest['member'],now)
+            self.accounts.require_active(db,guest['member'])
+            if not guest['linked_member']:
+                self._upgrade_ios_trial(db,guest['member'],now,client)
+            data=self._snapshot(db,guest['member'],now,client)
             data.update(guest=True,guest_token=token,trial_linked=bool(guest['linked_member']))
             return data
 
@@ -298,16 +356,30 @@ class Credits:
             elif grant:
                 # Link category-limited trials without granting another trial.
                 guest_trial=db.execute('SELECT * FROM fz_space_trial WHERE grant_id=?',(grant['id'],)).fetchone() if self.spaces_pricing else None
-                consumed=grant['quantity']-grant['remaining']
+                overflow=db.execute('SELECT search FROM fz_space_trial_overflow WHERE grant_id=?',(grant['id'],)).fetchone() if guest_trial else None
+                guest_overflow=overflow['search'] if overflow else 0
+                consumed=grant['quantity']-grant['remaining']+guest_overflow
                 for prior in db.execute("SELECT * FROM fz_credit_grants WHERE member=? AND kind='trial' AND revoked=0",(member,)).fetchall():
                     own_trial=db.execute('SELECT * FROM fz_space_trial WHERE grant_id=?',(prior['id'],)).fetchone() if self.spaces_pricing else None
                     if guest_trial and own_trial:
-                        design=max(0,own_trial['design']-(3-guest_trial['design']))
-                        search=max(0,own_trial['search']-(4-guest_trial['search']))
+                        design_total,search_total=self.space_policy.trial_totals(grant)
+                        design=max(0,own_trial['design']-max(0,design_total-guest_trial['design']))
+                        search_used=max(0,search_total-guest_trial['search'])+guest_overflow
+                        search=max(0,own_trial['search']-search_used)
+                        self.space_policy.retain_search_overflow(db,prior['id'],max(0,search_used-own_trial['search']))
                         debit=prior['remaining']-design-search
                         db.execute('UPDATE fz_space_trial SET design=?,search=? WHERE grant_id=?',(design,search,prior['id']))
                     else:
                         debit=min(consumed,prior['remaining']);consumed-=debit
+                        if own_trial:
+                            # A grandfathered flexible guest grant has no
+                            # category counters. Reconcile its consumed units
+                            # against search first, then design, so the retained
+                            # category counters still equal the retained grant.
+                            search=max(0,own_trial['search']-debit)
+                            design=max(0,own_trial['design']-max(0,debit-own_trial['search']))
+                            db.execute('UPDATE fz_space_trial SET design=?,search=? WHERE grant_id=?',(design,search,prior['id']))
+                            self.space_policy.retain_search_overflow(db,prior['id'],consumed)
                     db.execute('UPDATE fz_credit_grants SET remaining=remaining-? WHERE id=?',(debit,prior['id']))
                     if debit:self.ledger(db,member,prior['id'],None,-debit,'guest_usage_merge',now)
                 db.execute('UPDATE fz_credit_grants SET revoked=1 WHERE id=?',(grant['id'],))
@@ -320,7 +392,7 @@ class Credits:
             db.execute('UPDATE fz_guests SET linked_member=? WHERE member=?',(member,owner))
             return True
 
-    def _snapshot(self, db, member, now):
+    def _snapshot(self, db, member, now, client=None):
         rows = db.execute('SELECT * FROM fz_credit_grants WHERE member=? AND revoked=0 AND starts<=? AND (expires IS NULL OR expires>?)', (member, now, now)).fetchall()
         balances = {k: sum(r['remaining'] for r in rows if r['kind']==k) for k in ('trial','subscription','pack')}
         active = db.execute('SELECT * FROM fz_subscriptions WHERE member=? AND period_end>?', (member, now)).fetchone()
@@ -330,15 +402,19 @@ class Credits:
                     used=counts, subscription=dict(active) if active else None,
                     trial_claimed=bool(db.execute('SELECT 1 FROM fz_trial_claims WHERE member=?',(member,)).fetchone()),
                     plans=list(self.sale_plans), checkout_available=False, restore_available=False,
-                    helper_limits={'guide_per_search':4,'insights_per_search':5})
-        return self.space_policy.snapshot(db,member,data) if self.spaces_pricing else data
+                    helper_limits={'guide_per_search':4,'insights_per_search':5},
+                    free_searches=balances['trial'],
+                    free_searches_total=sum(r['quantity'] for r in rows if r['kind']=='trial'),
+                    trial_linked=bool(db.execute('SELECT 1 FROM fz_guests WHERE member=? AND linked_member IS NOT NULL',(member,)).fetchone()),
+                    preview=False)
+        return self.space_policy.snapshot(db,member,data,client) if self.spaces_pricing else data
 
-    def status(self, member):
+    def status(self, member, client=None):
         self.check(); now=int(time.time())
         with self.accounts.connect() as db:
             # A consistent read snapshot; maintenance handles stale reservations.
             db.execute('BEGIN')
-            return self._snapshot(db,member,now)
+            return self._snapshot(db,member,now,client)
 
     def reserve(self, member, request_id, path):
         self.check()
@@ -422,7 +498,7 @@ class Credits:
             cap=min(funded, attempts+1)*per_search
             used=db.execute('SELECT used FROM fz_helper_usage WHERE member=? AND day=? AND kind=?',(member,day,kind)).fetchone()
             if used and used['used']>=cap:raise HTTPException(429,'helper_limit')
-            # Trial helpers must not replenish forever after its ten searches.
+            # Trial helpers must not replenish after the original allowance.
             lifetime_funded=db.execute('SELECT COALESCE(SUM(quantity),0) FROM fz_credit_grants WHERE member=? AND revoked=0',(member,)).fetchone()[0]
             lifetime_used=db.execute('SELECT COALESCE(SUM(used),0) FROM fz_helper_usage WHERE member=? AND kind=?',(member,kind)).fetchone()[0]
             if lifetime_used >= lifetime_funded*per_search:raise HTTPException(429,'helper_limit')
@@ -640,19 +716,24 @@ def install_billing(app, accounts):
     @app.post('/api/billing/guest')
     async def guest(request:Request):
         accounts.allow_request(request);payload=await accounts.body(request)
-        return result(await service.runtime.run(service.guest,payload.get('device_id')))
+        return result(await service.runtime.run(service.guest,payload.get('device_id'),payload.get('client')))
+    @app.post('/api/billing/guest/status')
+    async def guest_status(request:Request):
+        accounts.allow_request(request);payload=await accounts.body(request)
+        return result(await service.runtime.run(service.guest_trial_status,payload.get('device_id'),payload.get('client')))
     @app.post('/api/billing/status')
     async def status(request:Request):
         accounts.allow_request(request);payload=await accounts.body(request)
         member=await service.runtime.run(service.actor,request)
         if member.get('guest'):
-            data=await service.runtime.run(service.status,member['id']);data['guest']=True
+            await service.runtime.run(service.upgrade_ios_trial,member['id'],payload.get('client'))
+            data=await service.runtime.run(service.status,member['id'],payload.get('client'));data['guest']=True
             return result(data)
         linked=True
         if payload.get('guest_token'):
             linked=await service.runtime.run(service.link_guest,member['id'],payload['guest_token'])
-        if linked:await service.runtime.run(service.claim,member['id'],payload.get('device_id'))
-        data=await service.runtime.run(service.status,member['id']);data.update(guest=False,trial_link_pending=not linked)
+        if linked:await service.runtime.run(service.claim,member['id'],payload.get('device_id'),payload.get('client'))
+        data=await service.runtime.run(service.status,member['id'],payload.get('client'));data.update(guest=False,trial_link_pending=not linked)
         return result(data)
     @app.post('/api/billing/checkout')
     async def checkout(request:Request):
