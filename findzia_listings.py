@@ -476,7 +476,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
     async def phone_delivery_failed(request: Request):
         member = await owner(request, True)
         data = await read_body(request)
-        await asyncio.to_thread(checks.browser_failure, member, data.get('challenge'), data.get('reason'))
+        await asyncio.to_thread(checks.browser_failure, member, data.get('challenge'), data.get('reason'), data.get('stage'))
         return reply({'received':True})
 
     @app.post('/api/listings/phone/confirm')

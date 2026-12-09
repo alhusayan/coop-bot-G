@@ -390,6 +390,7 @@ class MarketplaceTests(unittest.TestCase):
         with patch('findzia_firebase_phone.requests.post') as google:
             pending = submit('request', data)
             self.assertEqual(pending['phone'], '+96560000009')
+            self.assertFalse(pending['visible_captcha'])
             self.assertFalse(pending['verified'])
             self.assertEqual(submit('request', data)['detail'], 'otp_wait')
             confirmation = {**data, 'challenge':pending['challenge'], 'code':'123456'}
@@ -417,7 +418,14 @@ class MarketplaceTests(unittest.TestCase):
                 submit('delivery-failed', {'challenge':pending['challenge'], 'reason':'private untrusted input'}, 'second')
             self.assertIn('unknown', captured.output[0])
             self.assertNotIn('private', captured.output[0])
+            self.assertIn('ref=' + pending['challenge'][-8:].upper(), captured.output[0])
             self.assertEqual(submit('confirm', {**confirmation, **other, 'challenge':pending['challenge'], 'verification_id':'another-session'}, 'second')['detail'], 'otp_expired')
+            self.assertEqual(submit('request', other, 'second')['detail'], 'otp_wait')
+            later = time.time() + 65
+            with patch('findzia_listing_phone.time.time', return_value=later):
+                retry = submit('request', other, 'second')
+            self.assertTrue(retry['visible_captcha'])
+            self.assertFalse(retry['verified'])
 
     def test_sms_market_coverage_and_out_of_market_destination(self):
         tmp=tempfile.TemporaryDirectory()

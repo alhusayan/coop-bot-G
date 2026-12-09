@@ -193,6 +193,12 @@ class PhoneChecks:
             if db.execute("""SELECT 1 FROM listing_phone_checks WHERE phone=? AND owner!=? AND created>?
                              AND state IN ('sending','browser_sending','pending') LIMIT 1""",(phone,owner,now-600)).fetchone():
                 raise HTTPException(429, 'otp_limit')
+            show_captcha = False
+            if browser_delivery:
+                previous = db.execute("""SELECT state,sent FROM listing_phone_checks
+                    WHERE owner=? AND phone=? AND created>? ORDER BY created DESC LIMIT 1""",
+                    (owner,phone,now-86400)).fetchone()
+                show_captcha = bool(previous and previous['state'] == 'closed' and not previous['sent'])
             db.execute("""UPDATE listing_phone_checks SET state='closed',digest=''
                           WHERE owner=? AND phone=? AND state IN ('legacy','pending','sending','browser_sending')""",(owner,phone))
             state = 'browser_sending' if browser_delivery else 'sending'
@@ -201,7 +207,7 @@ class PhoneChecks:
             db.execute('INSERT INTO listing_sms_consent VALUES(?,?,?,?,?)',(key,owner,phone,now,getattr(self.sender, 'consent_notice', SMS_CONSENT)))
         pending = {'verified':False, 'challenge':key, 'retry_after':RESEND_DELAY, 'expires_in':CODE_LIFETIME}
         if browser_delivery:
-            return {**pending, 'phone':phone}
+            return {**pending, 'phone':phone, 'visible_captcha':show_captcha}
         try:
             if isinstance(self.sender, FirebasePhone):
                 sid = self.sender.start(phone, language, captcha)
@@ -223,14 +229,14 @@ class PhoneChecks:
             raise HTTPException(429, 'otp_limit')
         return pending
 
-    def browser_failure(self, owner, key, reason):
+    def browser_failure(self, owner, key, reason, stage=None):
         if not isinstance(key, str) or not re.fullmatch(r'[0-9a-f]{32}', key):
             raise HTTPException(422, 'otp_invalid')
         with closing(self.connect()) as db, db:
             closed = db.execute("""UPDATE listing_phone_checks SET state='closed'
                 WHERE id=? AND owner=? AND state='browser_sending'""", (key,owner)).rowcount
         if closed:
-            FirebasePhone.log_browser_failure(reason)
+            FirebasePhone.log_browser_failure(reason, stage, key[-8:].upper())
 
     def confirm(self, owner, phone, key, code, session=None):
         if not isinstance(key, str) or not re.fullmatch(r'[a-f0-9]{32}', key) or not isinstance(code, str) or not re.fullmatch(r'\d{6}', code):
