@@ -22,6 +22,7 @@ import {identifyPieces,inventoryRepairTarget,INVENTORY_VERSION,retainInventoryRe
 import {originalPage,savedOriginalView} from './original-page.mjs';
 import {updateDesignPicks} from './public/design-picks.js';
 import {createDetailsService} from './product-details.mjs';
+import {createAccountErasure,ERASURE_PATH,MAX_ERASURE_BYTES,retainBillingOwner} from './account-erasure.mjs';
 
 const ROOT=fileURLToPath(new URL('.',import.meta.url));
 const DATA=resolve(process.env.SPACES_DATA_DIR||resolve(ROOT,'data'));
@@ -29,7 +30,7 @@ mkdirSync(DATA,{recursive:true,mode:0o700});
 const STATE=resolve(DATA,'state.json');
 let state={jobs:{},quota:{}};
 try{state=JSON.parse(readFileSync(STATE,'utf8'));}catch{}
-const tasks=new Map(),itemTasks=new Map();
+const tasks=new Map(),itemTasks=new Map(),roomRequests=new Set();
 const trial=process.env.SPACES_TRIAL_TOKEN||'';
 const secret=trial||'development-only';
 const publicMode=process.env.SPACES_PUBLIC_LAUNCH==='true';
@@ -59,6 +60,7 @@ async function retrySettlements(){for(const j of Object.values(state.jobs))for(c
 const secure=process.env.NODE_ENV==='production';
 function persist(){state.revision=(state.revision||0)+1;writeFileSync(STATE+'.tmp',JSON.stringify(state),{mode:0o600});renameSync(STATE+'.tmp',STATE);}
 function cleanup(){for(const [id,j] of Object.entries(state.jobs)){if(j.owner!=='demo'&&!j.designs.some(d=>d.billing)&&Date.now()-j.created>86400000){delete state.jobs[id];rmSync(resolve(DATA,id),{recursive:true,force:true});}}for(const k of Object.keys(state.quota)){if(!k.startsWith(new Date().toISOString().slice(0,10)))delete state.quota[k];}persist();}
+for(const j of Object.values(state.jobs))retainBillingOwner(j);
 for(const j of Object.values(state.jobs))for(const d of j.designs||[]){if(['generating','analyzing','searching','adapting'].includes(d.status)){if(d.status==='analyzing'&&d.inventory_version!==INVENTORY_VERSION&&d.inventory_backup?.items?.length)d.items=d.inventory_backup.items;d.status=d.image?'ready':'error';d.error='INTERRUPTED';}for(const x of d.items||[]){if(x.status==='searching')x.status='idle';for(const o of [...(x.offers||[]),...(x.alternatives||[])])if(o.stock_version!==STOCK_VERSION&&o.availability!=='out_of_stock')o.availability='unknown';const before=(x.offers?.length||0)+(x.alternatives?.length||0);Object.assign(x,filterApprovedItem(x,j.options.market));if(before&&!x.offers.length&&!x.alternatives.length&&x.status!=='kept'){x.status='idle';x.phase='queued';}}}
 for(const j of Object.values(state.jobs))for(const d of j.designs||[])if(d.billing&&typeof d.billing.success!=='boolean')d.billing.success=!!d.image&&d.image!==d.billing.imageBefore;
 cleanup();
@@ -67,12 +69,22 @@ for(const j of Object.values(state.jobs))if(j.measurement?.status==='analyzing')
 setInterval(cleanup,3600000).unref();
 function sign(v){return createHmac('sha256',secret).update(v).digest('hex');}
 function constantEqual(a,b){const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);}
-function session(req){const raw=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('spaces_session='))?.slice(15)||'';const [id,stamp,sig]=raw.split('.');if(!/^[a-f0-9]{32}$/.test(id||'')||Number(stamp)<Date.now()||!sig||!constantEqual(sign(id+'.'+stamp),sig))return null;return id;}
+function sessionValue(raw){if(typeof raw!=='string'||raw.length>512)return null;const parts=raw.split('.'),[id,stamp,sig]=parts;if(parts.length!==3||!/^[a-f0-9]{32}$/.test(id||'')||!/^\d{13}$/.test(stamp||'')||Number(stamp)<Date.now()||!/^[a-f0-9]{64}$/.test(sig||'')||!constantEqual(sign(id+'.'+stamp),sig))return null;return id;}
+function session(req){const raw=String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('spaces_session='))?.slice(15)||'';return sessionValue(raw);}
 function cookie(id=randomBytes(16).toString('hex')){const stamp=Date.now()+7*86400000,value=id+'.'+stamp;return 'spaces_session='+value+'.'+sign(value)+'; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800'+(secure?'; Secure':'');}
+const accountErasure=createAccountErasure({state,directory:DATA,persist,sessionOwner:sessionValue,isBusy:({roomIds})=>{
+ const ids=new Set(roomIds);
+ // A reservation still awaiting the account server has no verified member yet.
+ // Wait for it instead of racing a new room into existence during deletion.
+ if(admissions.size||[...roomRequests].some(request=>!request.room||ids.has(request.room)))return true;
+ return [...tasks.keys(),...itemTasks.keys()].some(key=>key.split(':').some(part=>ids.has(part)));
+}});
+accountErasure.recover();
 const headers={'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow, noarchive','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(self), microphone=(), geolocation=(), payment=*', 'Content-Security-Policy':"default-src 'self'; script-src 'self' https://cdn.paddle.com https://*.myfatoorah.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.findzia.com https://*.paddle.com https://*.myfatoorah.com; frame-src 'self' https://*.paddle.com https://*.myfatoorah.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://*.paddle.com https://*.myfatoorah.com"};
 function send(res,status,value,extra={}){res.writeHead(status,{...headers,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...extra});res.end(typeof value==='string'?value:JSON.stringify(value));}
 function error(code,status=400){return Object.assign(Error(code),{status});}
 async function body(req){let size=0,chunks=[];for await(const b of req){size+=b.length;if(size>19*1024*1024)throw error('IMAGE_TOO_LARGE',413);chunks.push(b);}try{return JSON.parse(Buffer.concat(chunks));}catch{throw error('INVALID_INPUT');}}
+async function erasureBody(req){let size=0,chunks=[];for await(const b of req){size+=b.length;if(size>MAX_ERASURE_BYTES)throw error('ERASURE_REQUEST_TOO_LARGE',413);chunks.push(b);}return Buffer.concat(chunks);}
 function ownerJob(id,owner){const j=state.jobs[id];if(!j||j.owner!==owner&&j.owner!=='demo')throw error('NOT_FOUND',404);return j;}
 function mutateJob(id,owner){const j=ownerJob(id,owner);if(j.owner==='demo')throw error('DEMO_READ_ONLY',403);return j;}
 function publicJob(j){return {id:j.id,revision:state.revision||0,created:j.created,room:/[\u0600-\u06ff]/.test(j.room)?'Your room':j.room,options:j.options,original:'/media/'+j.id+'/original.jpg',demo:j.owner==='demo',designs:j.designs.map(({furnishing,inventory_backup,opened_image,billing,...d},i)=>({...d,title:STYLES[i].en,description:'',needs_rescan:d.matching_version!==3||d.inventory_version!==INVENTORY_VERSION,items:d.matching_version===3?(d.items||[]).map(x=>preferLocalResults(filterApprovedItem(x,j.options.market))).map(({furnishing_offers,...x})=>({...x,offers:(x.offers||[]).map(o=>({...o,purchase_unit:o.purchase_unit||(/pillow|cushion/i.test(x.name_en)&&/\b(?:cover|case)\b/i.test(o.title)?'Cover only · insert not included':null)})),occurrences:occurrences(x).map(v=>({...v,crop:v.crop?'/media/'+j.id+'/'+v.crop:null})),crop:x.crop?'/media/'+j.id+'/'+x.crop:null})):[],image:d.image?'/media/'+j.id+'/'+d.image:null}))};}
@@ -219,11 +231,13 @@ async function replacePiece(j,index,item,offer){
 }
 function makeJob(owner,opt,buffer,idempotency='',charges=[]){
  const id=randomBytes(12).toString('hex');mkdirSync(resolve(DATA,id),{recursive:true,mode:0o700});writeFileSync(resolve(DATA,id,'original.jpg'),buffer,{mode:0o600});
- const j={id,owner,created:Date.now(),idempotency,options:opt,room:opt.room==='auto'?'Your room':opt.room,designs:STYLES.map((s,i)=>({billing:charges[i],id:s.id,title:s.en,subtitle:s.en,description:s.description,palette:s.palette,status:'generating',generation_phase:'understanding',image:null,items:[],retries:0}))};state.jobs[id]=j;persist();return j;
+ const j={id,owner,created:Date.now(),idempotency,billing_mode:chargeDesigns?'metered':'unmetered',options:opt,room:opt.room==='auto'?'Your room':opt.room,designs:STYLES.map((s,i)=>({billing:charges[i],id:s.id,title:s.en,subtitle:s.en,description:s.description,palette:s.palette,status:'generating',generation_phase:'understanding',image:null,items:[],retries:0}))};retainBillingOwner(j,charges);state.jobs[id]=j;persist();return j;
 }
 export function createServer(){return http.createServer({requestTimeout:30000,headersTimeout:15000,maxHeaderSize:16384},async(req,res)=>{
+ const activeRequest={room:null};
  try{
  const u=new URL(req.url,'http://localhost');let path=u.pathname;
+ if(path===ERASURE_PATH){if(req.method!=='POST')throw error('NOT_FOUND',404);const raw=await erasureBody(req);return send(res,200,accountErasure.execute({method:req.method,path,headers:req.headers,raw}));}
  const lensMedia=path.match(/^\/lens-media\/([a-f0-9]{24})\/(crop-[0-2]-\d{1,2}(?:-r\d{13}(?:-review)?)?\.jpg)$/);
  if(lensMedia){
    const expires=Number(u.searchParams.get('expires')),sig=u.searchParams.get('sig')||'';
@@ -232,7 +246,7 @@ export function createServer(){return http.createServer({requestTimeout:30000,he
    res.writeHead(200,{...headers,'Content-Type':'image/jpeg','Cache-Control':'private, max-age=60'});return res.end(req.method==='HEAD'?undefined:readFileSync(f));
  }
 
-  if(path==='/healthz')return send(res,200,{ok:true,version:'spaces-1.0.0',public_launch:publicMode,flexible_credits:chargeDesigns,source_policy:SOURCE_POLICY_VERSION,lens:!!(process.env.SERPAPI_API_KEY||process.env.SEARCHAPI_API_KEY),generation:!!process.env.GEMINI_API_KEY,search:!!process.env.SERPER_API_KEY});
+  if(path==='/healthz')return send(res,200,{ok:true,version:'spaces-1.0.0',public_launch:publicMode,flexible_credits:chargeDesigns,account_erasure:(process.env.FINDZIA_SPACES_ENGINE_KEY||'').length>=32,source_policy:SOURCE_POLICY_VERSION,lens:!!(process.env.SERPAPI_API_KEY||process.env.SEARCHAPI_API_KEY),generation:!!process.env.GEMINI_API_KEY,search:!!process.env.SERPER_API_KEY});
  if(path.startsWith('/trial/')){
    const supplied=path.slice(7);if(!['GET','HEAD'].includes(req.method)||!trial||!constantEqual(supplied,trial))throw error('NOT_FOUND',404);
    // Keep the invitation in the address when Safari opens an in-app browser's page.
@@ -249,6 +263,7 @@ export function createServer(){return http.createServer({requestTimeout:30000,he
    if(!owner)throw error('TRIAL_LINK_REQUIRED',401);
    if(!['GET','HEAD'].includes(req.method)&&req.headers['sec-fetch-site']==='cross-site')throw error('FORBIDDEN',403);
  }
+ if(!['GET','HEAD'].includes(req.method)&&(path==='/api/jobs'||path.startsWith('/api/jobs/'))){activeRequest.room=path.match(/^\/api\/jobs\/([a-f0-9]{24})(?:\/|$)/)?.[1]||null;roomRequests.add(activeRequest);}
  if(path==='/api/config'&&req.method==='GET')return send(res,200,{markets:MARKETS,styles:STYLES.map(({prompt,...s})=>s),configured:!!process.env.GEMINI_API_KEY&&!!process.env.SERPER_API_KEY,demo:Object.values(state.jobs).find(j=>j.owner==='demo'&&j.designs.some(d=>d.image))?.id||null});
  const measurePath=path.match(/^\/api\/jobs\/([a-f0-9]{24})\/measure$/);
  if(measurePath){ownerJob(measurePath[1],owner);throw error('ROOM_MEASUREMENTS_REQUIRED',410);}
@@ -370,7 +385,7 @@ export function createServer(){return http.createServer({requestTimeout:30000,he
   for(const name of ['space-cover.webp','space-scene.css','space-scene-copy.js','design-studio.js','design-studio-copy.js','design-studio.css','store-links.js','spaces-typography.css','markets.js','findzia-shell.js','findzia-shell.css','local-catalog.js','hotspots.js','piece-intent.js','original-results.js','original-results-frame.css','design-picks.js','product-facts.js','product-summary.js','similar-review.js','spaces-theme.js','mobile-viewport.js','account-navigation.js','account-page.js','account-page.css','search-budget.js'])assets['/'+name]=name;
  if(assets[path]){const file=resolve(ROOT,'public',assets[path]),mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.txt':'text/plain'}[extname(file)];res.writeHead(200,{...headers,...(path==='/'&&publicMode?{'X-Robots-Tag':'index, follow'}:{}),'Content-Type':mime,'Cache-Control':(path==='/'||path.startsWith('/ios/auth/'))?'no-store':path==='/hero.webp'?'public, max-age=86400':'no-cache'});return res.end(req.method==='HEAD'?undefined:readFileSync(file));}
  throw error('NOT_FOUND',404);
- }catch(e){if(!res.headersSent)send(res,e.status||500,{error:e.status?e.message:'UNEXPECTED_ERROR'});else res.end();if(!e.status)console.error('SPACES_HTTP_ERROR',e.message);}
+ }catch(e){if(!res.headersSent)send(res,e.status||500,{error:e.status?e.message:'UNEXPECTED_ERROR'});else res.end();if(!e.status)console.error('SPACES_HTTP_ERROR',e.message);}finally{roomRequests.delete(activeRequest);}
 });}
 
 async function selfTest(){
