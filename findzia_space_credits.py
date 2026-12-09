@@ -20,6 +20,8 @@ class SpaceCreditPolicy:
             CREATE TABLE IF NOT EXISTS fz_space_conversions(grant_id TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS fz_space_trial(
               grant_id TEXT PRIMARY KEY,design INTEGER NOT NULL,search INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS fz_space_trial_overflow(
+              grant_id TEXT PRIMARY KEY,search INTEGER NOT NULL CHECK(search>=0));
             ''')
             db.execute('BEGIN IMMEDIATE')
             self.convert(db, int(time.time()))
@@ -38,20 +40,75 @@ class SpaceCreditPolicy:
                 db.execute('INSERT OR IGNORE INTO fz_space_allocations VALUES(?,?,?,?,?)',
                            (r['member'],r['request'],row['id'],2,'search'))
 
-    def claim(self, db, member, now):
+    @staticmethod
+    def trial_totals(grant):
+        # Category trials have always included three design units. Original
+        # quantity preserves each cohort's search cap, including after merging,
+        # reserving, refunding, or an idempotent native allowance upgrade.
+        return 3,max(0,grant['quantity']-3)
+
+    def claim(self, db, member, now, searches=2, client=None):
         gid='trial:'+member
-        db.execute('INSERT INTO fz_credit_grants VALUES(?,?,?,?,?,?,?,?,0)',(gid,member,'trial','space_trial',7,7,now,None))
-        db.execute('INSERT INTO fz_space_trial VALUES(?,?,?)',(gid,3,4))
-        self.c.ledger(db,member,gid,None,7,'trial',now)
+        search_units=searches*2;quantity=3+search_units
+        db.execute('INSERT INTO fz_credit_grants VALUES(?,?,?,?,?,?,?,?,0)',
+                   (gid,member,'trial','space_trial_ios' if client=='ios' else 'space_trial',quantity,quantity,now,None))
+        db.execute('INSERT INTO fz_space_trial VALUES(?,?,?)',(gid,3,search_units))
+        self.c.ledger(db,member,gid,None,quantity,'trial',now)
+
+    def upgrade_ios_trial(self, db, member, now):
+        """Increase only a live category trial, preserving all consumed units.
+
+        No startup-wide migration and no additional trial are created. If the
+        global trial budget cannot fund the difference, keep the actual old
+        allowance. Legacy flexible ten-search grants and purchases are untouched.
+        """
+        target=3+self.c.ios_trial_searches*2
+        rows=db.execute('''SELECT g.* FROM fz_credit_grants g JOIN fz_space_trial t ON t.grant_id=g.id
+            WHERE g.member=? AND g.kind='trial' AND g.plan IN ('space_trial','space_trial_ios')
+              AND g.revoked=0 AND g.starts<=? AND (g.expires IS NULL OR g.expires>?)''',(member,now,now)).fetchall()
+        for grant in rows:
+            if grant['quantity']<3 or (grant['quantity']-3)%2 or grant['quantity']>=target:continue
+            extra=target-grant['quantity']
+            allocated=db.execute("SELECT COALESCE(SUM(quantity),0) FROM fz_credit_grants WHERE kind='trial'").fetchone()[0]
+            if allocated+extra>self.c.trial_budget:continue
+            debt=db.execute('SELECT search FROM fz_space_trial_overflow WHERE grant_id=?',(grant['id'],)).fetchone()
+            overflow=debt['search'] if debt else 0
+            available=max(0,extra-overflow)
+            db.execute("UPDATE fz_credit_grants SET quantity=quantity+?,remaining=remaining+?,plan='space_trial_ios' WHERE id=?",
+                       (extra,available,grant['id']))
+            db.execute('UPDATE fz_space_trial SET search=search+? WHERE grant_id=?',(available,grant['id']))
+            if debt:
+                db.execute('UPDATE fz_space_trial_overflow SET search=? WHERE grant_id=?',(max(0,overflow-extra),grant['id']))
+            self.c.ledger(db,member,grant['id'],None,available,'ios_trial_search_allowance',now)
+
+    @staticmethod
+    def retain_search_overflow(db, grant, consumed):
+        # Combining two used trials may exceed the older cohort's entire cap.
+        # Retain that consumption so a later/budget-delayed cap increase cannot
+        # make those already-used searches free a second time.
+        if consumed>0:
+            db.execute('''INSERT INTO fz_space_trial_overflow VALUES(?,?)
+                ON CONFLICT(grant_id) DO UPDATE SET search=search+excluded.search''',(grant,consumed))
 
     def allowance(self, db, member, category):
         return db.execute(f'''SELECT COALESCE(SUM(t.{category}),0) FROM fz_space_trial t
           JOIN fz_credit_grants g ON g.id=t.grant_id WHERE g.member=? AND g.revoked=0''',(member,)).fetchone()[0]
 
-    def snapshot(self, db, member, data):
+    def snapshot(self, db, member, data, client=None):
+        now=int(time.time())
+        trials=db.execute('''SELECT g.*,t.search FROM fz_credit_grants g
+            LEFT JOIN fz_space_trial t ON t.grant_id=g.id
+            WHERE g.member=? AND g.kind='trial' AND g.revoked=0 AND g.starts<=?
+              AND (g.expires IS NULL OR g.expires>?)''',(member,now,now)).fetchall()
+        search_units=sum(r['remaining'] if r['search'] is None else min(r['remaining'],r['search']) for r in trials)
+        total_units=sum(r['quantity'] if r['search'] is None else self.trial_totals(r)[1] for r in trials)
         data.update(credit_unit='flexible',design_cost=1,search_cost=2,
                     free_designs=self.allowance(db,member,'design'),
-                    free_searches=self.allowance(db,member,'search')//2)
+                    # Web adds flexible_remaining separately, so retain its
+                    # category-only count. Native explicitly requests all free
+                    # searches, including grandfathered flexible trial grants.
+                    free_searches=search_units//2 if client=='ios' else self.allowance(db,member,'search')//2,
+                    free_searches_total=total_units//2)
         data['paid_remaining']=data['balances']['pack']+data['balances']['subscription']
         # Legacy trial units are flexible; new trial units retain their category.
         restricted=db.execute('''SELECT COALESCE(SUM(g.remaining),0) FROM fz_credit_grants g

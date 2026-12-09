@@ -60,6 +60,7 @@ class ErasureStoreTests(unittest.TestCase):
             db.execute('INSERT INTO fz_helper_usage VALUES(?,?,?,?)', (self.target, 1, 'guide', 1))
             db.execute('INSERT INTO fz_space_conversions VALUES(?)', ('grant-' + self.target,))
             db.execute('INSERT INTO fz_space_trial VALUES(?,?,?)', ('grant-' + self.target, 1, 2))
+            db.execute('INSERT INTO fz_space_trial_overflow VALUES(?,?)', ('grant-' + self.target, 2))
             db.execute('INSERT INTO fz_erasing_members VALUES(?,?,?)', (self.target, 'operation-1', self.now))
             before = dict(db.execute('SELECT * FROM fz_members WHERE id=?', (self.other,)).fetchone())
         result = self.erase()
@@ -72,7 +73,7 @@ class ErasureStoreTests(unittest.TestCase):
                           'fz_credit_ledger', 'fz_helper_usage', 'fz_space_allocations', 'fz_trial_claims',
                           'fz_provider_tokens', 'fz_erasing_members'):
                 self.assertEqual(db.execute(f'SELECT COUNT(*) FROM {table} WHERE member=?', (self.target,)).fetchone()[0], 0, table)
-            for table in ('fz_space_trial', 'fz_space_conversions'):
+            for table in ('fz_space_trial', 'fz_space_trial_overflow', 'fz_space_conversions'):
                 self.assertEqual(db.execute(f'SELECT COUNT(*) FROM {table} WHERE grant_id=?', ('grant-' + self.target,)).fetchone()[0], 0)
             self.assertTrue(is_erased_member(db, self.target))
             self.assertFalse(is_erased_member(db, self.other))

@@ -295,7 +295,7 @@ def erase_members(db, member_ids, now):
             if _exists(db, table):
                 db.execute(f'''DELETE FROM {table} WHERE member IN (SELECT id FROM {_TARGETS})
                     OR grant_id IN (SELECT id FROM {_GRANTS})''')
-        for table in ('fz_space_trial', 'fz_space_conversions'):
+        for table in ('fz_space_trial', 'fz_space_trial_overflow', 'fz_space_conversions'):
             if _exists(db, table):
                 db.execute(f'DELETE FROM {table} WHERE grant_id IN (SELECT id FROM {_GRANTS})')
         for table in ('fz_credit_grants', 'fz_trial_claims', 'fz_helper_usage', 'fz_subscriptions',
