@@ -54,6 +54,7 @@ def initialize(db):
         CREATE TABLE IF NOT EXISTS listing_draft_usage(owner TEXT NOT NULL, created INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS listing_draft_owner ON listing_draft_usage(owner,created);
         CREATE INDEX IF NOT EXISTS listing_draft_date ON listing_draft_usage(created);
+        CREATE TABLE IF NOT EXISTS listing_erased_owners(owner_hash TEXT PRIMARY KEY,created INTEGER NOT NULL);
     """)
     db.execute('BEGIN IMMEDIATE')
     columns = {row[1] for row in db.execute('PRAGMA table_info(listing_phone_checks)')}
@@ -173,6 +174,8 @@ class PhoneChecks:
         now, key = int(time.time()), secrets.token_hex(16)
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            if db.execute('SELECT 1 FROM listing_erased_owners WHERE owner_hash=?',(hashlib.sha256(owner.encode()).hexdigest(),)).fetchone():
+                raise HTTPException(401,'session_expired')
             if verified(db, owner, phone, now):
                 return {'verified':True}
             if not self.sender.ready:

@@ -179,11 +179,14 @@ class Credits:
             self._claim(db,member,key,now)
 
     def _claim(self,db,member,key,now):
+        self.accounts.require_active(db,member)
         if db.execute('SELECT 1 FROM fz_trial_claims WHERE member=?', (member,)).fetchone():
             return
         # Eligibility is consumed even when this browser has already claimed.
         # Rotating its identifier later cannot regrant this account's trial.
         used = db.execute('SELECT 1 FROM fz_trial_claims WHERE device=?', (key,)).fetchone()
+        if not used and db.execute("SELECT 1 FROM sqlite_master WHERE name='fz_erased_trial_devices'").fetchone():
+            used = db.execute('SELECT 1 FROM fz_erased_trial_devices WHERE device=?', (key,)).fetchone()
         allocated = db.execute("SELECT COALESCE(SUM(quantity),0) FROM fz_credit_grants WHERE kind='trial'").fetchone()[0]
         if not used and allocated + (7 if self.spaces_pricing else 10) > self.trial_budget:
             # Pausing new trials must never lock a paying member out of
@@ -217,6 +220,7 @@ class Credits:
             db.execute('BEGIN')
             guest=db.execute('SELECT * FROM fz_guests WHERE device=?',(key,)).fetchone()
             if guest:
+                self.accounts.require_active(db,guest['member'])
                 data=self._snapshot(db,guest['member'],now)
                 data.update(guest=True,guest_token=token,trial_linked=bool(guest['linked_member']))
                 return data
@@ -235,6 +239,7 @@ class Credits:
                     WHERE c.device=? AND m.provider IN ('google','apple') AND g.kind='trial'
                     AND g.revoked=0 ORDER BY c.created LIMIT 1""",(key,)).fetchone()
                 if legacy:
+                    self.accounts.require_active(db,legacy['member'])
                     if db.execute("SELECT 1 FROM fz_credit_requests WHERE grant_id=? AND state='reserved'",(legacy['id'],)).fetchone():
                         raise HTTPException(409,'trial_transfer_pending')
                     db.execute('UPDATE fz_credit_grants SET member=? WHERE id=?',(member,legacy['id']))
@@ -253,6 +258,7 @@ class Credits:
         with self.accounts.connect() as db:
             row=db.execute('SELECT member FROM fz_guests WHERE token_hash=?',(fingerprint(token),)).fetchone()
             if not row:raise HTTPException(401,'guest_session_expired')
+            self.accounts.require_active(db,row['member'])
             return {'id':row['member'],'guest':True}
 
     def actor(self,request):
@@ -276,6 +282,8 @@ class Credits:
             db.execute('BEGIN IMMEDIATE');self.recover(db,now)
             guest=db.execute('SELECT * FROM fz_guests WHERE token_hash=?',(fingerprint(token),)).fetchone()
             if not guest:raise HTTPException(401,'guest_session_expired')
+            self.accounts.require_active(db,member)
+            self.accounts.require_active(db,guest['member'])
             if guest['linked_member']:
                 # Switching accounts on one browser must not mint a fresh trial.
                 db.execute('INSERT OR IGNORE INTO fz_trial_claims VALUES(?,?,?)',(member,guest['device'],now))
@@ -339,6 +347,7 @@ class Credits:
         now=int(time.time()); day=now//86400*86400
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE'); self.recover(db,now)
+            self.accounts.require_active(db,member)
             previous=db.execute('SELECT r.state FROM fz_credit_requests r JOIN fz_credit_grants g ON g.id=r.grant_id WHERE (r.member=? OR g.member=?) AND r.request=?',(member,member,request_id)).fetchone()
             if previous:raise HTTPException(409,'search_in_progress' if previous['state']=='reserved' else 'search_already_processed')
             if db.execute("SELECT COUNT(*) FROM fz_credit_requests r JOIN fz_credit_grants g ON g.id=r.grant_id WHERE g.member=? AND r.state='reserved'",(member,)).fetchone()[0]>=2:
@@ -437,6 +446,10 @@ class Credits:
         payload=fingerprint(json.dumps([member,plan_id,amount_cents,currency,period_start,period_end,purchase_id]))
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
+            if (db.execute("SELECT 1 FROM sqlite_master WHERE name='fz_erased_member_ids'").fetchone()
+                    and db.execute('SELECT 1 FROM fz_erased_member_ids WHERE hash=?',(fingerprint(member),)).fetchone()):
+                return False
+            self.accounts.require_active(db,member)
             prior=db.execute('SELECT digest FROM fz_billing_events WHERE provider=? AND event=?',(provider,event_id)).fetchone()
             if prior:
                 if prior['digest']!=payload:raise ValueError('event_conflict')

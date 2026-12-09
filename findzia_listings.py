@@ -153,6 +153,7 @@ class Listings:
                     listing TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
                     PRIMARY KEY(kind,country,term,listing)) WITHOUT ROWID;
                 CREATE INDEX IF NOT EXISTS terms_by_listing ON terms(listing);
+                CREATE TABLE IF NOT EXISTS listing_erased_owners(owner_hash TEXT PRIMARY KEY,created INTEGER NOT NULL);
             """)
             initialize_checks(db)
             os.chmod(self.path, 0o600)
@@ -165,6 +166,8 @@ class Listings:
         fingerprint, now = digest.hexdigest(), int(time.time())
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            if db.execute('SELECT 1 FROM listing_erased_owners WHERE owner_hash=?',(hashlib.sha256(owner.encode()).hexdigest(),)).fetchone():
+                raise HTTPException(401,'session_expired')
             if not verified(db, owner, ad['phone'], now):
                 raise HTTPException(403, 'verify_phone')
             existing = db.execute(f"SELECT owner,{OWNER_FIELDS} FROM listings WHERE fingerprint=? AND state!='withdrawn'", (fingerprint,)).fetchone()
@@ -222,6 +225,8 @@ class Listings:
         now = int(time.time())
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
+            if db.execute('SELECT 1 FROM listing_erased_owners WHERE owner_hash=?',(hashlib.sha256(owner.encode()).hexdigest(),)).fetchone():
+                raise HTTPException(401,'session_expired')
             count, latest = db.execute('SELECT count(*),max(created) FROM listing_draft_usage WHERE owner=? AND created>?',
                                        (owner,now-DAY)).fetchone()
             total = db.execute('SELECT count(*) FROM listing_draft_usage WHERE created>?', (now-3600,)).fetchone()[0]

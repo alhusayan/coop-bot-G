@@ -28,6 +28,10 @@ _listings = install_listings(original.app, original.COUNTRY_CURRENCIES, original
                              lambda ad: review_listing(ad, key=original.GEMINI_API_KEY, model=original.PHOTO_IDENTITY_MODEL),
                              writer=lambda image, lang: draft_product(image, lang, key=original.GEMINI_API_KEY,
                                                                       model=original.PHOTO_IDENTITY_MODEL))
+from findzia_review_access import install_review_access
+from findzia_account_deletion import install_account_deletion
+install_review_access(original.app, original.app.state.findzia_accounts, original.app.state.findzia_credits)
+install_account_deletion(original.app, original.app.state.findzia_credits, _listings)
 install_services(original.app, original._serper_json, original.COUNTRY_NAMES,
                  lambda: bool(original.SERPER_API_KEY),
                  vision=lambda image: identify_service(image, key=original.GEMINI_API_KEY,

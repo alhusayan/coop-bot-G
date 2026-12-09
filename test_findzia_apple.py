@@ -117,4 +117,18 @@ class AppleCredits(unittest.TestCase):
         self.reject(self.txn(productId='com.findzia.spaces.credits180'),409)
         self.assertEqual(self.paid(),30)
 
+    def test_deleted_account_blocks_old_and_late_signed_transactions(self):
+        from findzia_erasure_store import erase_members
+        self.service.apply(self.txn(), expected_member=self.member)
+        with self.a.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            erase_members(db, [self.member], int(time.time()))
+        self.assertEqual(self.service.apply(self.txn()), 'deleted_account')
+        self.assertEqual(self.service.apply(self.txn(transactionId='10000000002')), 'deleted_account')
+        self.assertEqual(self.service.apply(self.txn(), revoke=True), 'deleted_account')
+        self.reject(self.txn(), 410, member=self.other)
+        with self.a.connect() as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM fz_members WHERE id=?', (self.member,)).fetchone())
+            self.assertIsNone(db.execute('SELECT 1 FROM fz_apple_transactions WHERE member=?', (self.member,)).fetchone())
+
 if __name__=='__main__':unittest.main()

@@ -22,21 +22,27 @@ def initialize(service):
 @contextmanager
 def creation(service, member):
     service.require(member)
-    # The staged release is inert until the prepaid catalog is enabled.
-    if not getattr(service.credits, 'prepaid_enabled', False):
-        yield
-        return
+    prepaid = getattr(service.credits, 'prepaid_enabled', False)
     gateway = 'myfatoorah' if service.provider.startswith('myfatoorah_') else 'paddle'
-    if gateway != service.credits.payment_provider:
+    if prepaid and gateway != service.credits.payment_provider:
         raise HTTPException(409, 'payment_provider_changed')
     owner, now = secrets.token_hex(24), int(time.time())
     with service.accounts.connect() as db:
+        # Account deletion takes the same SQLite writer lock when fencing new
+        # work. A previously authenticated checkout cannot lease after that.
+        db.execute('BEGIN IMMEDIATE')
+        service.accounts.require_active(db, member['id'])
         taken = db.execute('''INSERT INTO fz_checkout_creation_lock VALUES(?,?,?)
             ON CONFLICT(member) DO UPDATE SET owner=excluded.owner,expires=excluded.expires
             WHERE expires<=?''', (member['id'], owner, now+180, now)).rowcount
     if not taken:
         raise HTTPException(409, 'payment_creation_pending')
     try:
+        # Older recurring plans also need an admission lease during erasure.
+        # Preserve their existing cross-provider policy otherwise.
+        if not prepaid:
+            yield None
+            return
         with service.accounts.connect() as db:
             tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             if gateway == 'paddle' and 'fz_mf_orders' in tables:
