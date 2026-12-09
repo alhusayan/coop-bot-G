@@ -10,7 +10,7 @@ const messages = {
   pickMarket:'اختر دولة الإعلان', sendCode:'أرسل رمز التأكيد برسالة نصية', resendCode:'إعادة إرسال الرمز',
   confirmCode:'تأكيد الرقم', codeLabel:'رمز التأكيد', otpSending:'جارٍ إرسال الرمز…', otpChecking:'جارٍ التحقق…',
   otpSent:'أدخل الرمز المكوّن من ٦ أرقام الذي أرسلناه برسالة نصية. تنتهي صلاحيته بعد ٥ دقائق.',
-  otpVerified:'✓ تم تأكيد رقم التواصل', verify_phone:'أكّد رقم التواصل قبل إرسال الإعلان.',
+  otpVerified:'✓ تم تأكيد رقم التواصل', otpAlreadyVerified:'✓ سبق أن أكّدت هذا الرقم في حسابك. يمكنك متابعة إعلانك دون رمز جديد.', verify_phone:'أكّد رقم التواصل قبل إرسال الإعلان.',
   otp_captcha:'تعذّر إكمال فحص الأمان. حدّث الصفحة وأعد المحاولة.', otp_network:'تعذّر الاتصال بخدمة التحقق. تأكد من اتصالك وحاول مجدداً.', otp_service_config:'تحتاج خدمة الرسائل في Findzia إلى مراجعة إعداداتها. حاول لاحقاً.', otp_quota:'بلغت الخدمة حدّ إرسال الرسائل. حاول لاحقاً.', smsNotice:'بضغطك على الإرسال، توافق على مشاركة الرقم مع Google للتحقق منه ومنع إساءة الاستخدام واستلام رمز برسالة نصية.', smsTerms:'شروط الرسائل', smsPrivacy:'الخصوصية',
   otp_consent:'حدّث الصفحة واطلب رمزاً برسالة نصية.', otp_country:'استخدم رقم جوال من إحدى الدول المتاحة في Findzia.', otp_route:'خدمة الرسائل غير متاحة لهذا البلد حالياً.',
   otp_mobile:'أدخل رقم جوال يستقبل الرسائل النصية.',
@@ -53,7 +53,7 @@ const messages = {
   pickMarket:'Choose listing country', sendCode:'Send code by SMS', resendCode:'Resend code',
   confirmCode:'Verify number', codeLabel:'Verification code', otpSending:'Sending your code…', otpChecking:'Checking your code…',
   otpSent:'Enter the six-digit code we sent by SMS. It expires in five minutes.',
-  otpVerified:'✓ Contact number verified', verify_phone:'Verify the contact number before submitting your listing.',
+  otpVerified:'✓ Contact number verified', otpAlreadyVerified:'✓ You’ve already verified this number on your account. You can continue your listing without a new code.', verify_phone:'Verify the contact number before submitting your listing.',
   otp_captcha:'The security check could not finish. Refresh this page and try again.', otp_network:'Could not connect to the verification service. Check your connection and try again.', otp_service_config:'Findzia’s SMS settings need attention. Please try again later.', otp_quota:'The service has reached its SMS limit. Please try again later.', smsNotice:'By requesting a code, you agree to share this number with Google for verification and abuse prevention, and to receive a verification text.', smsTerms:'SMS terms', smsPrivacy:'Privacy',
   otp_consent:'Refresh the page and request a code by SMS.', otp_country:'Use a mobile number from one of Findzia’s supported countries.', otp_route:'SMS delivery to this country is currently unavailable.',
   otp_mobile:'Enter a mobile number that can receive text messages.',
@@ -270,7 +270,12 @@ async function phoneAction(confirming=false){
   phoneVerified=result.verified===true;challenge=phoneVerified?'':result.challenge;
   verificationId=phoneVerified?'':result.verificationId||'';
   resendAt=phoneVerified?0:Date.now()+result.retry_after*1000;
-  note('phone-feedback',phoneVerified?'otpVerified':'otpSent');if(phoneVerified){$('phone-code').value='';message('');}
+  if(phoneVerified){
+   note('phone-feedback',confirming?'otpVerified':'otpAlreadyVerified');
+   $('phone-code').value='';message('');
+  }else{
+   note('phone-feedback','otpSent');
+  }
  }catch(e){
   if(revision!==phoneRevision)return;
   if(e.status===401){root.fzAccount.expire();await signForDraft(confirming?'edit':'verify-sms');return;}
