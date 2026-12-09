@@ -340,6 +340,40 @@ class MarketplaceTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as expired:provider.check(sid,number,'222222')
             self.assertEqual(expired.exception.detail,'otp_expired')
 
+    def test_firebase_listing_sms(self):
+        app = FastAPI()
+        app.state.findzia_accounts = Accounts()
+        env = {'FINDZIA_FIREBASE_PROJECT_ID':'fixture-project', 'FINDZIA_FIREBASE_WEB_API_KEY':'fixture-web-key'}
+        with patch.dict(os.environ, env):
+            store = install_listings(app, {'kw':'KWD', 'cn':'CNY'}, {}, yes, self.db.path)
+        store.initialize()
+        client = TestClient(app)
+        headers = {'Origin':'https://findzia.com', 'Authorization':'Bearer owner'}
+        channel = client.get('/api/listings/phone/channel').json()
+        self.assertEqual(channel['countries'], ['KW'])
+        self.assertEqual(channel['firebase']['projectId'], 'fixture-project')
+        request = {'phone':'60000009', 'country':'KW', 'sms_consent':'listing-firebase-sms-v1'}
+        def submit(path, data):
+            return client.post('/api/listings/' + path, json=data, headers=headers)
+        with patch('findzia_firebase_phone.requests.post') as google:
+            self.assertEqual(submit('phone/request', request).json()['detail'], 'otp_captcha')
+            google.assert_not_called()
+            google.return_value = Mock(status_code=200)
+            google.return_value.json.return_value = {'sessionInfo':'example-session'}
+            pending = submit('phone/request', {**request, 'captcha':'fixture-captcha'}).json()
+            self.assertEqual(google.call_args.kwargs['json'], {'recaptchaToken':'fixture-captcha', 'phoneNumber':'+96560000009'})
+            self.assertNotIn('example-session', str(pending))
+            confirmation = {**request, 'challenge':pending['challenge'], 'code':'123456'}
+            google.return_value.json.return_value = {'localId':'uid', 'idToken':'token', 'phoneNumber':'+96560000008'}
+            self.assertEqual(submit('phone/confirm', confirmation).json()['detail'], 'otp_invalid')
+            google.return_value.json.return_value['phoneNumber'] = '+96560000009'
+            self.assertTrue(submit('phone/confirm', confirmation).json()['verified'])
+            self.assertEqual(google.call_args.kwargs['json'], {'sessionInfo':'example-session', 'code':'123456'})
+            self.assertEqual(submit('phone/confirm', confirmation).json()['detail'], 'otp_expired')
+            self.assertTrue(submit('phone/request', request).json()['verified'])
+        self.assertEqual(client.post('/api/listings', json=product(country='CN'), headers=headers).json()['detail'], 'market')
+        self.assertEqual(client.post('/api/listings', json=product(phone='+8613123456789'), headers=headers).json()['detail'], 'otp_country')
+
     def test_sms_market_coverage_and_out_of_market_destination(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -351,12 +385,15 @@ class MarketplaceTests(unittest.TestCase):
         with TestClient(app) as client:
             h={'Authorization':'Bearer owner','Origin':'https://findzia.com'}
             channel=client.get('/api/listings/phone/channel').json()
-            self.assertEqual(channel,{'channel':'sms','available':True,'countries':list(SITE_MARKETS)})
+            self.assertEqual(channel,{'channel':'sms','available':True,'countries':[c for c in SITE_MARKETS if c != 'CN']})
             for market in SITE_MARKETS:
                 phone=phonenumbers.example_number_for_type(market, phonenumbers.PhoneNumberType.MOBILE)
                 international=phonenumbers.format_number(phone,phonenumbers.PhoneNumberFormat.E164)
                 with self.subTest(market=market):
                     res=client.post('/api/listings/phone/request',headers=h,json={'country':market,'phone':international,'sms_consent':'listing-sms-v1'})
+                    if market == 'CN':
+                        self.assertEqual(res.status_code,422)
+                        continue
                     self.assertEqual(res.status_code,200,res.text)
                     challenge=res.json()['challenge']
                     res=client.post('/api/listings/phone/confirm',headers=h,json={'country':market,
@@ -367,9 +404,9 @@ class MarketplaceTests(unittest.TestCase):
                     db.execute('DELETE FROM listing_phone_checks')
             with closing(directory.connect()) as db:
                 evidence=db.execute('SELECT count(*),min(notice) FROM listing_sms_consent').fetchone()
-                self.assertEqual(tuple(evidence),(len(SITE_MARKETS),'listing-sms-v1'))
+                self.assertEqual(tuple(evidence),(len(SITE_MARKETS)-1,'listing-sms-v1'))
             sent=len(self.sender.calls)
-            for unlisted in ('NZ','JM'):
+            for unlisted in ('NZ','JM','CN'):
                 number=phonenumbers.example_number_for_type(unlisted, phonenumbers.PhoneNumberType.MOBILE)
                 formatted=phonenumbers.format_number(number,phonenumbers.PhoneNumberFormat.E164)
                 res=client.post('/api/listings/phone/request',headers=h,json={'country':'US','phone':formatted,'sms_consent':'listing-sms-v1'})

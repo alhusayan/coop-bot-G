@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageOps, ImageStat
 
 from findzia_service_photo import normalize_photo
+from findzia_firebase_phone import FirebasePhone
 from findzia_listing_phone import SMS_CONSENT, PhoneChecks, TwilioVerify, contact_number, initialize as initialize_checks, verified
 
 PUBLIC = 'https://findzia.com/listing?id='
@@ -86,7 +87,7 @@ def prepare(payload, currencies, decimals):
     title = field(payload, 'title', 2, 90)
     description = field(payload, 'description', 2 if kind == 'service' else 0, 300)
     area = field(payload, 'area', 2 if kind == 'service' else 0, 72)
-    phone = contact_number(payload.get('phone'), country)
+    phone = contact_number(payload.get('phone'), country, markets=currencies)
     price, currency = '', ''
     if kind == 'product':
         currency = currencies[country]
@@ -363,13 +364,13 @@ async def read_body(request):
 
 
 def install_listings(app, currencies, decimals, moderator, path=None, *, writer=None, sender=None, otp_secret=None):
-    currencies = {code.lower(): currency for code, currency in SITE_MARKETS.items() if code.lower() in currencies}
+    currencies = {code.lower(): currency for code, currency in SITE_MARKETS.items() if code.upper() != 'CN' and code.lower() in currencies}
     accounts = getattr(app.state, 'findzia_accounts', None)
     parent = Path(getattr(accounts, 'db_path', '') or '/data/accounts.sqlite3').parent
     store = Listings(path or os.getenv('FINDZIA_LISTINGS_DB') or str(parent/'findzia-listings.sqlite3'))
     wake = asyncio.Event()
     worker = phone_worker = None
-    sender = sender if sender is not None else TwilioVerify()
+    sender = sender if sender is not None else FirebasePhone()
     checks = PhoneChecks(store.connect, sender, otp_secret)
     draft_slots = asyncio.Semaphore(3)
 
@@ -448,16 +449,21 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
 
     @app.get('/api/listings/phone/channel')
     async def phone_channel():
-        return reply({'channel':'sms', 'available':sender.ready, 'countries':[code.upper() for code in currencies]})
+        data = {'channel':'sms', 'available':sender.ready, 'countries':[code.upper() for code in currencies]}
+        if isinstance(sender, FirebasePhone):
+            data['provider'] = 'firebase'
+            if sender.ready:
+                data['firebase'] = sender.web_config()
+        return reply(data)
 
     @app.post('/api/listings/phone/request')
     async def request_phone_code(request: Request):
         member = await owner(request, True)
         data = await read_body(request)
-        if data.get('sms_consent') != SMS_CONSENT:
+        if data.get('sms_consent') != getattr(sender, 'consent_notice', SMS_CONSENT):
             raise HTTPException(422, 'otp_consent')
         try:
-            return reply(await asyncio.to_thread(checks.request, member, phone_input(data), data.get('language')))
+            return reply(await asyncio.to_thread(checks.request, member, phone_input(data), data.get('language'), data.get('captcha')))
         except HTTPException as exc:
             delay = (exc.headers or {}).get('Retry-After')
             if delay is None:

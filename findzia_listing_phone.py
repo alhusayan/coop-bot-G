@@ -8,6 +8,8 @@ import secrets
 import time
 from contextlib import closing
 
+from findzia_firebase_phone import FirebasePhone
+
 import phonenumbers
 import requests
 from fastapi import HTTPException
@@ -167,7 +169,7 @@ class PhoneChecks:
         # Only used for an unexpired WhatsApp code issued just before the SMS switch.
         self.legacy_secret = secret if secret is not None else (os.getenv('FINDZIA_OTP_SECRET') or os.getenv('WHATSAPP_TOKEN') or '').encode()
 
-    def request(self, owner, phone, language):
+    def request(self, owner, phone, language, captcha=None):
         now, key = int(time.time()), secrets.token_hex(16)
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -175,6 +177,8 @@ class PhoneChecks:
                 return {'verified':True}
             if not self.sender.ready:
                 raise HTTPException(503, 'otp_unavailable')
+            if isinstance(self.sender, FirebasePhone) and (not isinstance(captcha, str) or not 1 <= len(captcha) <= 32768):
+                raise HTTPException(422, 'otp_captcha')
             for column, value in [('owner', owner), ('phone', phone)]:
                 count, latest = db.execute(f'SELECT count(*),max(created) FROM listing_phone_checks WHERE {column}=? AND created>?',
                                            (value, now-86400)).fetchone()
@@ -192,9 +196,12 @@ class PhoneChecks:
                           WHERE owner=? AND phone=? AND state IN ('legacy','pending','sending')""",(owner,phone))
             db.execute("INSERT INTO listing_phone_checks(id,owner,phone,created,digest,state) VALUES(?,?,?,?,'','sending')",
                        (key,owner,phone,now))
-            db.execute('INSERT INTO listing_sms_consent VALUES(?,?,?,?,?)',(key,owner,phone,now,SMS_CONSENT))
+            db.execute('INSERT INTO listing_sms_consent VALUES(?,?,?,?,?)',(key,owner,phone,now,getattr(self.sender, 'consent_notice', SMS_CONSENT)))
         try:
-            sid = self.sender.start(phone, language)
+            if isinstance(self.sender, FirebasePhone):
+                sid = self.sender.start(phone, language, captcha)
+            else:
+                sid = self.sender.start(phone, language)
         except HTTPException as exc:
             exc.headers = {**(exc.headers or {}), 'Retry-After':str(RESEND_DELAY)}
             with closing(self.connect()) as db, db:
