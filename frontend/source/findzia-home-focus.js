@@ -31,7 +31,6 @@
   const title=document.createElement('h1');title.tabIndex=-1;
   const actions=document.createElement('div');actions.className='experience-actions';
   const primary=document.createElement('button');primary.type='button';primary.className='experience-primary';
-  const secondary=document.createElement('button');secondary.type='button';secondary.className='experience-secondary';
   actions.append(primary);content.append(title,actions);entry.append(content);
   const setText=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
   const composer=mode=>window.FindziaHubBridge?.composer(mode);
@@ -40,9 +39,9 @@
    const home=$('#home');if(!home)return;home.prepend(entry);doc.dataset.experience='space';
    // Keep access errors and their retry action available in the new scene.
    for(const selector of ['#auth-notice','#retry-access']){const el=$(selector);if(el)content.append(el);}
-   actions.append(secondary);primary.onclick=()=>composer('photo');secondary.onclick=()=>$('#home [data-action="demo"]')?.click();
-   state=()=>{const source=$('[data-action="upload"]');primary.disabled=!!source?.disabled;secondary.disabled=!!$('#home [data-action="demo"]')?.disabled;};
-   observe=[$('[data-action="upload"]'),$('#home [data-action="demo"]')];
+   primary.onclick=()=>composer('photo');
+   state=()=>{const source=$('[data-action="upload"]');primary.disabled=!!source?.disabled;};
+   observe=[$('[data-action="upload"]')];
   }else if(project==='services'){
    const main=$('#services-main');if(!main)return;main.prepend(entry);doc.dataset.experience='services';
    primary.onclick=()=>$('#svc-browse')?.click();
@@ -66,7 +65,7 @@
   function render(){
    const language=root.dataset.lang||doc.lang,copy=words[language]||words.en;
    setText(title,copy[project==='space'?0:project==='services'?5:3]);
-   setText(primary,copy[project==='space'?1:project==='services'?6:4]);setText(secondary,copy[2]);state();
+   setText(primary,copy[project==='space'?1:project==='services'?6:4]);state();
   }
   // Observe only state-bearing attributes, never this adapter's own text.
   const observer=new MutationObserver(render);observer.observe(root,{attributes:true,attributeFilter:['data-lang','data-home-state']});

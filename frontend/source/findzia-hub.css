@@ -199,3 +199,19 @@ html[data-search-keyboard] .experience-nav{visibility:hidden}
  .experience-nav .icon{width:36px;height:36px;padding:7px;border-radius:12px}
 }
 @media(prefers-reduced-motion:reduce){.home-image .mode-photo,.experience-nav .icon{transition:none}}
+
+/* Give working views the area below the site header, including the former dock. */
+html[data-section-workspace] #project-layer {
+ inset:var(--header-height) 0 auto;width:100%;max-width:none;
+ height:calc(var(--section-bottom,var(--hub-height)) - var(--header-height));
+ border-radius:0;box-shadow:none;background:var(--bg);
+}
+html[data-section-workspace] .project-content{padding-bottom:env(safe-area-inset-bottom)}
+.back-button .home-label{display:none}
+html[data-section-workspace] .back-button{
+ display:inline-flex;align-items:center;justify-content:center;gap:3px;
+ width:auto;min-height:44px;padding:0 8px;font-size:14px;
+}
+html[data-section-workspace] .back-button .icon{width:16px;height:16px}
+html[data-section-workspace] .back-button .home-label{display:inline}
+@media(max-width:380px){html[data-section-workspace] .back-button .icon{display:none}}

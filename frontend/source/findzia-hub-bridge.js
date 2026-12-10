@@ -36,9 +36,10 @@ const $=selector=>document.querySelector(selector);
 const querySelector=()=>project==='services'?'#svc-query':project==='space'?'#design-request':'textarea[id^="fz-query-"]';
 function state(){
  const context=root?.fzRefineBridge?.context?.()||{},input=$(querySelector()),select=root?.querySelector('[data-profile-market-select]');
- const landing=project==='services'
-  ? document.documentElement.dataset.experienceStage==='start'
-  : ['shop','one'].includes(project)&&root?.dataset.homeState==='empty';
+ let landing=false;
+ if(project==='space')landing=!!$('#home:not(.hidden):not([hidden])');
+ else if(project==='services')landing=document.documentElement.dataset.experienceStage==='start';
+ else if(['shop','one'].includes(project))landing=root?.dataset.homeState==='empty'&&root?.dataset.searchLaunching!=='true';
  return {overlay:document.querySelector('dialog[open]')?.open===true,landing,scene:project==='space'&&Object.hasOwn(document.documentElement.dataset,'spaceScene'),query:input?.value||'',country:select?.value||context.country||'',countries:select?[...select.options].map(o=>o.value).filter(c=>/^[A-Z]{2}$/.test(c)):[],busy:project==='space'?!!space?.state().busy:project==='services'?!!$('#svc-submit')?.disabled:!!context.busy,cameraReady:project==='space'?!!space?.state().ready:!!root?.fzRefineBridge};
 }
 function publishState(){if(!embedded||!root)return;const data=state(),serialized=JSON.stringify(data);if(serialized===lastState)return;lastState=serialized;post({type:'header-state',...data})}
@@ -116,7 +117,9 @@ function mount(){
   });
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]'))post({type:'close'})});
   if(window.MutationObserver){
-   const observer=new MutationObserver(publishState);observer.observe(root,{attributes:true,attributeFilter:['data-home-state','data-lang']});
+   const observer=new MutationObserver(publishState);observer.observe(root,{attributes:true,attributeFilter:['data-home-state','data-search-launching','data-lang']});
+   const roomEntry=project==='space'&&$('#home');
+   if(roomEntry)observer.observe(roomEntry,{attributes:true,attributeFilter:['class','hidden']});
    // Dialogs live inside the frame; the parent composer must yield to them.
    observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['open','data-experience-stage']});
    for(const target of document.querySelectorAll('#svc-submit,[data-action="camera"],#generate-button'))observer.observe(target,{attributes:true,attributeFilter:['disabled','aria-busy']});

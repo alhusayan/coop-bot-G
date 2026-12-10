@@ -17,8 +17,8 @@ test('Design reveals interactive controls once, without waiting for the account'
  assert.equal(f.html.style['--hub-height'],'560px');
  message('ready');frame.fire('load');assert.equal(motions.length,1,'account and load do not restart the entrance');
  f.node('#close-layer').fire('click');f.groups['[data-project]'].find(x=>x.dataset.project==='space').fire('click');
- assert.equal(f.frames.length,1);assert.equal(frame.hidden,false);assert.equal(motions.length,1);
- assert.equal(f.node('#layer-status').hidden,true);
+ assert.equal(f.frames.length,2);assert.equal(frame.removed,true);assert.equal(motions.length,1);
+ assert.equal(f.frames.at(-1).dataset.surface,'pending');
 });
 
 test('late readiness from a hidden Design cannot reveal the new section',()=>{
