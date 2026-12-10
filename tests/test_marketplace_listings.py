@@ -102,14 +102,14 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(self.db.find('product','kw','chair'),[])
 
     def test_review_gate_local_search_media_and_withdrawal(self):
-        ad=product()
+        ad=product(keywords='armchair، reading chair')
         item=self.db.submit('alice',local(ad))
         self.assertEqual(self.db.submit('alice',local(ad))['id'], item['id'])
         self.missing(item['id'])
         self.db.review_one(yes)
         saved=self.db.public(item['id'])
         self.assertEqual((saved['price'],saved['currency']),('12.500','KWD'))
-        for query in ('oak chair','كرسي طعام'):
+        for query in ('oak chair','كرسي طعام','armchair','reading chair'):
             matches=self.db.find('product','KW',query)
             self.assertEqual([row['id'] for row in matches],[item['id']])
         self.assertFalse(self.db.find('product','US','chair'))
@@ -266,7 +266,7 @@ class MarketplaceTests(unittest.TestCase):
     def test_markets_draft_and_verification_endpoints(self):
         app=FastAPI()
         app.state.findzia_accounts=Accounts()
-        photo_writer=Mock(return_value={'title':'Oak chair','description':'Brown chair with curved legs.','price':'20'})
+        photo_writer=Mock(return_value={'title':'Oak chair','description':'Brown chair with curved legs.','keywords':['dining chair','seat'],'price':'20'})
         directory=install_listings(app,{'kw':'KWD','sa':'SAR','af':'AFN'},{'KWD':3},yes,self.db.path,
                                    sender=self.sender,otp_secret=b'test-only',writer=photo_writer)
         directory.initialize()
@@ -286,10 +286,14 @@ class MarketplaceTests(unittest.TestCase):
             **data,'challenge':received['challenge'],'code':self.sender.calls[-1][1]}).json()['verified'])
         resp=c.post('/api/listings',headers=h,json=product(phone=data['phone'],currency='USD'))
         self.assertEqual(resp.status_code,202)
-        self.assertEqual(c.post('/api/listings/product-draft',json={'photo':jpeg()},headers={'Origin':h['Origin']}).status_code,401)
+        self.assertEqual(c.post('/api/listings/product-draft',json={'photo':jpeg()}).status_code,403)
+        guest={'Origin':h['Origin']}
+        self.assertEqual(c.post('/api/listings/product-draft',json={'photo':jpeg()},headers=guest).json()['suggestion']['keywords'],'dining chair, seat')
+        self.assertEqual(c.post('/api/listings/product-draft',json={'photo':jpeg()},headers=guest).status_code,429)
+        self.assertEqual(c.post('/api/listings',json=product(),headers=guest).status_code,401)
         photo={'photo':jpeg(),'language':'ar','phone':'should not be shared','price':'899'}
         result=c.post('/api/listings/product-draft',json=photo,headers=h).json()['suggestion']
-        self.assertEqual(result,{'title':'Oak chair','description':'Brown chair with curved legs.'})
+        self.assertEqual(result,{'title':'Oak chair','description':'Brown chair with curved legs.','keywords':'dining chair, seat'})
         self.assertEqual(len(photo_writer.call_args.args),2)
         self.assertEqual(photo_writer.call_args.args[1],'ar')
         self.assertEqual(c.post('/api/listings/product-draft',json=photo,headers=h).status_code,429)
@@ -500,7 +504,7 @@ class MarketplaceTests(unittest.TestCase):
     def test_photo_writer_contract(self):
         response=Mock()
         with patch('findzia_listing_review.requests.post',return_value=response) as post:
-            suggestion={'usable':True,'title':'Red chair','description':'A chair with a curved back.'}
+            suggestion={'usable':True,'title':'Red chair','description':'A chair with a curved back.','keywords':['red chair','seat']}
             response.json.return_value={'candidates':[{'finishReason':'STOP','content':{'parts':[{'text':json.dumps(suggestion)}]}}]}
             got=draft_product(jpeg(),'en',key='fixture',model='gemini-2.5-flash')
             self.assertEqual(got['title'],'Red chair')

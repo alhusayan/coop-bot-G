@@ -7,29 +7,30 @@ const get = (storage, key) => { try { return storage.getItem(key); } catch { ret
 const language = (get(localStorage,'findzia-lang') || navigator.language || 'ar').split('-')[0] === 'ar' ? 'ar' : 'en';
 const messages = {
  ar: {
+  keywordLabel:'كلمات البحث', keywordEg:'افصل بين الكلمات بفاصلة', editDetails:'تعديل التفاصيل',options:'خيارات الإعلان', keywordError:'أدخل حتى ٨ كلمات أو عبارات، كل منها حتى ٤٠ حرفاً.',
   pickMarket:'اختر دولة الإعلان', sendCode:'أرسل رمز التأكيد برسالة نصية', resendCode:'إعادة إرسال الرمز',
   confirmCode:'تأكيد الرقم', codeLabel:'رمز التأكيد', otpSending:'جارٍ إرسال الرمز…', otpChecking:'جارٍ التحقق…',
   otpSent:'أدخل الرمز المكوّن من ٦ أرقام الذي أرسلناه برسالة نصية. تنتهي صلاحيته بعد ٥ دقائق.',
   otpVerified:'✓ تم تأكيد رقم التواصل', otpAlreadyVerified:'✓ سبق أن أكّدت هذا الرقم في حسابك. يمكنك متابعة إعلانك دون رمز جديد.', verify_phone:'أكّد رقم التواصل قبل إرسال الإعلان.',
-  otp_captcha:'تعذّر إكمال فحص الأمان. حدّث الصفحة وأعد المحاولة.', otp_network:'تعذّر الاتصال بخدمة التحقق. تأكد من اتصالك وحاول مجدداً.', otp_service_config:'تحتاج خدمة الرسائل في Findzia إلى مراجعة إعداداتها. حاول لاحقاً.', otp_quota:'بلغت الخدمة حدّ إرسال الرسائل. حاول لاحقاً.', smsNotice:'بضغطك على الإرسال، توافق على مشاركة الرقم مع Google للتحقق منه ومنع إساءة الاستخدام واستلام رمز برسالة نصية.', smsTerms:'شروط الرسائل', smsPrivacy:'الخصوصية',
+  otp_captcha:'تعذّر إكمال فحص الأمان. حدّث الصفحة وأعد المحاولة.', otp_network:'تعذّر الاتصال بخدمة التحقق. تأكد من اتصالك وحاول مجدداً.', otp_service_config:'تحتاج خدمة الرسائل في Findzia إلى مراجعة إعداداتها. حاول لاحقاً.', otp_quota:'بلغت الخدمة حدّ إرسال الرسائل. حاول لاحقاً.', smsNotice:'بطلب رسالة التحقق، توافق على مشاركة رقمك مع Google للتحقق ومنع إساءة الاستخدام.', smsTerms:'شروط الرسائل', smsPrivacy:'الخصوصية',
   otp_consent:'حدّث الصفحة واطلب رمزاً برسالة نصية.', otp_country:'استخدم رقم جوال من إحدى الدول المتاحة في Findzia.', otp_route:'خدمة الرسائل غير متاحة لهذا البلد حالياً.',
   otp_mobile:'أدخل رقم جوال يستقبل الرسائل النصية.',
   otp_wait:'انتظر انتهاء العدّاد قبل طلب رسالة أخرى.', otp_provider_restricted:'تعذّر إرسال الرمز. مزوّد الرسائل يقيّد الإرسال لهذا الرقم حالياً.',
   otp_limit:'جرّبت إرسال أكثر من رمز. انتظر قليلاً قبل المحاولة مجدداً.', otp_invalid:'تأكد من الأرقام الستة وحاول مجدداً.',
   otp_expired:'انتهت صلاحية الرمز. اطلب رمزاً جديداً.', otp_unavailable:'تعذّر طلب رسالة التحقق. مسودتك محفوظة في هذا التبويب.',
   otp_reference:'مرجع المحاولة', otp_checkbox:'أكمل فحص الأمان الظاهر لطلب الرسالة.', otp_browser:'افتح الإعلان في Safari أو Chrome واسمح بتخزين بيانات الموقع، ثم حاول مجدداً.',
-  writeDraft:'اكتب الاسم والوصف من الصورة', drafting:'جارٍ قراءة صورة المنتج…', draftReady:'راجع الاسم والوصف، ثم أضف السعر.',
+  writeDraft:'إعادة المحاولة', drafting:'جارٍ قراءة صورة المنتج…', draftReady:'راجع الاسم والوصف، ثم أضف السعر.',
   draftKept:'احتفظنا بالنص الذي كتبته.', draftEmpty:'تعذّر تمييز المنتج. جرّب صورة أقرب أو اكتب التفاصيل بنفسك.',
   draft_limit:'بلغت حد اقتراحات الصور مؤقتاً. تقدر تكتب التفاصيل بنفسك.',
   draft_unavailable:'تعذّر اقتراح وصف الآن. تقدر تكتب التفاصيل أو تحاول لاحقاً.',
   report:'إبلاغ عن الإعلان', mine:'إعلاناتي', choose:'ماذا تريد أن تضيف؟', product:'منتج للبيع', productHint:'أضف صورة المنتج وسعره',
-  service:'خدماتي كفنّي', serviceHint:'عرّف الناس بتخصصك ومنطقتك', changeKind:'تغيير نوع الإعلان',
+  service:'خدماتي كفنّي', serviceHint:'عرّف الناس بتخصصك ومنطقتك', changeKind:'تغيير النوع',
   price:'السعر', country:'الدولة', phone:'رقم التواصل للإعلان', whatsapp:'هذا الرقم يستقبل واتساب',
   consent:'أملك حق نشر الإعلان وأوافق على إظهار الرقم للتواصل.', rulesTitle:'ما شروط النشر؟',
   rules:'اكتب عرضاً حقيقياً واستخدم صورة واضحة تملك حق نشرها. نراجع النص والصورة قبل النشر. تُرفض الممنوعات والاحتيال والإعلانات المضللة أو المكررة. تجنّب الوثائق والعناوين الدقيقة وصور الأطفال. ينشر وليّ الأمر إعلان القاصر من حسابه وبرقم تواصله.',
   submit:'إرسال للمراجعة', again:'إضافة إعلان', productTitle:'اعرض منتجك', serviceTitle:'أضف خدمتك',
   nameProduct:'اسم المنتج', nameService:'اسمك المهني أو اسم المحل', trade:'ما الخدمة التي تقدمها؟',
-  description:'تفاصيل المنتج (اختياري)', area:'منطقة الخدمة', areaOpt:'المنطقة (اختياري)',
+  description:'وصف المنتج', area:'منطقة الخدمة', areaOpt:'المنطقة (اختياري)',
   productEg:'مثلاً، كرسي طعام من خشب البلوط', serviceEg:'مثلاً، ورشة الريان', tradeEg:'مثلاً، تصليح المكيفات وتنظيفها',
   areaEg:'مثلاً، السالمية', addPhoto:'أضف صورة المنتج', optPhoto:'أضف صورة لعملك (اختياري)', replace:'تغيير الصورة',
   preparing:'جارٍ تجهيز الصورة…', checking:'جارٍ إرسال إعلانك…', loading:'جارٍ التحميل…',
@@ -51,29 +52,30 @@ const messages = {
   productShort:'منتج', serviceShort:'خدمة', tryPhoto:'تعذّر قراءة الصورة. اختر صورة JPG أو PNG واضحة.'
  },
  en: {
+  keywordLabel:'Search keywords', keywordEg:'Separate keywords with commas', editDetails:'Edit details', options:'Listing options', keywordError:'Use up to 8 keywords or phrases, up to 40 characters each.',
   pickMarket:'Choose listing country', sendCode:'Send code by SMS', resendCode:'Resend code',
   confirmCode:'Verify number', codeLabel:'Verification code', otpSending:'Sending your code…', otpChecking:'Checking your code…',
   otpSent:'Enter the six-digit code we sent by SMS. It expires in five minutes.',
   otpVerified:'✓ Contact number verified', otpAlreadyVerified:'✓ You’ve already verified this number on your account. You can continue your listing without a new code.', verify_phone:'Verify the contact number before submitting your listing.',
-  otp_captcha:'The security check could not finish. Refresh this page and try again.', otp_network:'Could not connect to the verification service. Check your connection and try again.', otp_service_config:'Findzia’s SMS settings need attention. Please try again later.', otp_quota:'The service has reached its SMS limit. Please try again later.', smsNotice:'By requesting a code, you agree to share this number with Google for verification and abuse prevention, and to receive a verification text.', smsTerms:'SMS terms', smsPrivacy:'Privacy',
+  otp_captcha:'The security check could not finish. Refresh this page and try again.', otp_network:'Could not connect to the verification service. Check your connection and try again.', otp_service_config:'Findzia’s SMS settings need attention. Please try again later.', otp_quota:'The service has reached its SMS limit. Please try again later.', smsNotice:'Requesting an SMS shares your number with Google for verification and abuse prevention.', smsTerms:'SMS terms', smsPrivacy:'Privacy',
   otp_consent:'Refresh the page and request a code by SMS.', otp_country:'Use a mobile number from one of Findzia’s supported countries.', otp_route:'SMS delivery to this country is currently unavailable.',
   otp_mobile:'Enter a mobile number that can receive text messages.',
   otp_wait:'Wait for the countdown before requesting another text.', otp_provider_restricted:'The SMS provider currently restricts delivery to this number.',
   otp_limit:'Too many code requests. Wait before trying again.', otp_invalid:'Check the six digits and try again.',
   otp_expired:'This code has expired. Request a new one.', otp_unavailable:'Could not request the verification text. Your draft is saved in this tab.',
   otp_reference:'Reference', otp_checkbox:'Complete the security check to request your text.', otp_browser:'Open the listing in Safari or Chrome, allow site storage, and try again.',
-  writeDraft:'Write the name and description from my photo', drafting:'Reading your product photo…', draftReady:'Review the name and description, then add your price.',
+  writeDraft:'Try again', drafting:'Reading your product photo…', draftReady:'Review the name and description, then add your price.',
   draftKept:'Your own text was kept.', draftEmpty:'We couldn’t identify the product. Try a closer photo or enter the details yourself.',
   draft_limit:'You have reached the photo suggestion limit for now. You can enter the details yourself.',
   draft_unavailable:'Couldn’t suggest a description right now. Enter the details or try again later.',
   report:'Report listing', mine:'My listings', choose:'What would you like to list?', product:'Sell a product', productHint:'Add a photo and a price',
-  service:'Offer my services', serviceHint:'Tell people your trade and service area', changeKind:'Change listing type',
+  service:'Offer my services', serviceHint:'Tell people your trade and service area', changeKind:'Change type',
   price:'Price', country:'Country', phone:'Public contact number', whatsapp:'This number accepts WhatsApp',
   consent:'I have permission to post this listing and show this contact number.', rulesTitle:'What can I post?',
   rules:'Describe a genuine offer and use a clear photo you have permission to share. AI reviews the text and photo before publication. Prohibited goods and services, scams, misleading offers and duplicates are declined. Leave out documents, exact addresses and pictures of children. A parent or guardian should post for a minor using their own account and contact number.',
   submit:'Send for review', again:'Add a listing', productTitle:'List your product', serviceTitle:'List your service',
   nameProduct:'Product name', nameService:'Professional or business name', trade:'What service do you offer?',
-  description:'Product details (optional)', area:'Service area', areaOpt:'Area (optional)', productEg:'e.g. Oak dining chair',
+  description:'Product description', area:'Service area', areaOpt:'Area (optional)', productEg:'e.g. Oak dining chair',
   serviceEg:'e.g. Green Workshop', tradeEg:'e.g. AC cleaning and repair', areaEg:'e.g. Salmiya',
   addPhoto:'Add a product photo', optPhoto:'Add a photo of your work (optional)', replace:'Change photo',
   preparing:'Preparing your photo…', checking:'Sending your listing…', loading:'Loading…',
@@ -122,7 +124,18 @@ const savedMarket = key => {
 const manualCountry=savedMarket('findzia_manual_market_v1');
 let preferredCountry=manualCountry||savedMarket('findzia-market-country-v1'), countryTouched=false;
 let phoneRevision=0, phoneBusy=false, phoneVerified=false, challenge='', verificationId='', resendAt=0, resendTimer;
-let drafting=false, lastSuggestion={title:'',description:''};
+const copyFields=['title','description','keywords'];
+let drafting=false, lastSuggestion={};
+function previewCopy(){
+ const product=kind==='product';
+ $('copy-title').textContent=product?fields.title.value:'';
+ $('copy-title').hidden=!product||!fields.title.value;
+ $('description-preview').textContent=fields.description.value;
+ $('description-preview').hidden=!product||$('copy-details').open||!fields.description.value;
+}
+$('copy-details').addEventListener('toggle',previewCopy);
+for(const key of copyFields)fields[key].addEventListener('input',previewCopy);
+form.addEventListener('invalid',event=>{const panel=event.target.closest('details');if(panel)panel.open=true;},true);
 const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if(cls)e.className=cls; return e; };
 function button(key, fn, cls='secondary') {
  const b=el('button',t(key),cls); b.type='button'; b.addEventListener('click',fn); return b;
@@ -139,7 +152,7 @@ function message(key) {
  $('form-message').textContent=t(key); $('form-message').hidden=!key;
 }
 function errorText(error) {
- return ({phone:'phoneError',price:'priceError',consent:'invalid',market:'invalid',area:'invalid',title:'invalid',
+ return ({phone:'phoneError',price:'priceError',keywords:'keywordError',consent:'invalid',market:'invalid',area:'invalid',title:'invalid',
           description:'invalid',sign_in_required:'signNote',session_expired:'signNote'})[error.code] ||
         (t(error.code)?error.code:'unavailable');
 }
@@ -168,7 +181,7 @@ async function locateCountry(){
   const geo=await res.json(), code=String(geo.country||geo.country_code||'').toUpperCase();
   if(countryTouched||geo.source==='default'||!geo.ok)return;
   preferredCountry=Object.hasOwn(markets,code)?code:'';
-  if(preferredCountry!==fields.country.value){countries(preferredCountry);resetPhone();}
+  if(preferredCountry!==fields.country.value){countries(preferredCountry);resetPhone();if(kind==='product'&&preferredCountry)$('listing-options').open=false;}
  }catch{}
 }
 function note(id,key){
@@ -293,7 +306,7 @@ async function requestSms(target, revision) {
 }
 async function phoneAction(confirming=false){
  if(phoneBusy)return;
- if(!fields.country.value){fields.country.reportValidity();return;}
+ if(!fields.country.value){$('listing-options').open=true;fields.country.reportValidity();return;}
  if(!fields.phone.reportValidity())return;
  if(!token()){await signForDraft(confirming?'edit':'verify-sms');return;}
  if(confirming&&!/^[0-9٠-٩۰-۹]{6}$/.test($('phone-code').value)){note('phone-feedback','otp_invalid');$('phone-code').focus();return;}
@@ -329,30 +342,36 @@ $('phone-code').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();void phoneA
 fields.phone.addEventListener('input',resetPhone);
 async function writeDraft(){
  if(drafting||!photo||kind!=='product')return;
- if(!token()){await signForDraft('describe');return;}
- const version=photoVersion, before={title:fields.title.value,description:fields.description.value};
- drafting=true;$('write-draft').disabled=true;note('draft-feedback','drafting');
+ const version=photoVersion, before=Object.fromEntries(copyFields.map(key=>[key,fields[key].value]));
+ drafting=true;$('write-draft').hidden=true;note('draft-feedback','drafting');
  try{
   const {suggestion}=await post('/product-draft',{photo,language});
   if(version!==photoVersion)return;
-  if(!suggestion){note('draft-feedback','draftEmpty');return;}
-  let used=false;
-  for(const name of ['title','description']){
+  if(!suggestion){$('copy-details').open=true;note('draft-feedback','draftEmpty');return;}
+  for(const name of copyFields){
    if(fields[name].value===before[name]&&(!before[name].trim()||before[name]===lastSuggestion[name])){
-    fields[name].value=suggestion[name];lastSuggestion[name]=suggestion[name];used=true;
+    fields[name].value=suggestion[name]||'';lastSuggestion[name]=fields[name].value;
    }
   }
-  note('draft-feedback',used?'draftReady':'draftKept');saveDraft();
+  note('draft-feedback','');previewCopy();saveDraft();
  }catch(e){
   if(version!==photoVersion)return;
-  if(e.status===401){root.fzAccount.expire();await signForDraft('describe');}
-  else note('draft-feedback',e.code==='draft_limit'?'draft_limit':'draft_unavailable');
+  $('copy-details').open=true;$('write-draft').hidden=false;
+  note('draft-feedback',e.code==='draft_limit'?'draft_limit':'draft_unavailable');
  }finally{if(version===photoVersion){drafting=false;$('write-draft').disabled=false;}}
 }
 $('write-draft').onclick=writeDraft;
 function configure(nextKind, focus=true) {
  kind=nextKind;
  const product=kind==='product';
+ $('photo-file').required=product&&!photo;
+ $('copy-details').hidden=product&&!photo;
+ $('copy-details').open=!product||Boolean(fields.title.value&&!photo);
+ $('copy-edit').hidden=!product;
+ $('keywords-field').hidden=!product;
+ fields.keywords.placeholder=t('keywordEg');
+ $('listing-options').open=!product||!fields.country.value;
+ previewCopy();
  $('form-title').textContent=t(product?'productTitle':'serviceTitle');
  $('title-label').textContent=t(product?'nameProduct':'nameService');
  fields.title.placeholder=t(product?'productEg':'serviceEg');
@@ -371,7 +390,7 @@ function configure(nextKind, focus=true) {
 }
 function clearForm() {
  form.reset(); photo=''; photoVersion++; preparing=false; sending=false;
- drafting=false;lastSuggestion={title:'',description:''};$('write-draft').disabled=false;note('draft-feedback','');resetPhone();
+ drafting=false;lastSuggestion={};$('write-draft').hidden=true;$('write-draft').disabled=false;note('draft-feedback','');resetPhone();
  $('submit-listing').disabled=false; countries(preferredCountry); message('');
 }
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{if(b.dataset.kind!==kind)clearForm();configure(b.dataset.kind);});
@@ -392,20 +411,20 @@ $('photo-file').onchange=async event=>{
  const file=event.target.files[0];if(!file)return;
  const revision=++photoVersion;drafting=false;$('write-draft').disabled=false;note('draft-feedback','');preparing=true;$('submit-listing').disabled=true;message('preparing');
  try{const data=await shrink(file);if(revision!==photoVersion)return;photo=data;
-  for(const name of ['title','description'])if(lastSuggestion[name]&&fields[name].value===lastSuggestion[name])fields[name].value='';
-  lastSuggestion={title:'',description:''};configure(kind,false);message('');saveDraft();
-  if(kind==='product'&&token()&&(!fields.title.value.trim()||!fields.description.value.trim()))void writeDraft();}
+  for(const name of copyFields)if(lastSuggestion[name]&&fields[name].value===lastSuggestion[name])fields[name].value='';
+  lastSuggestion={};$('write-draft').hidden=true;configure(kind,false);message('');saveDraft();
+  if(kind==='product')void writeDraft();}
  catch{if(revision===photoVersion){photo='';configure(kind,false);message('tryPhoto');}}
  finally{if(revision===photoVersion){preparing=false;$('submit-listing').disabled=false;}}
 };
 function payload() {
- return {kind,country:fields.country.value,title:fields.title.value.trim(),description:fields.description.value.trim(),
+ return {kind,country:fields.country.value,title:fields.title.value.trim(),description:fields.description.value.trim(),keywords:kind==='product'?fields.keywords.value.trim():'',
          price:kind==='product'?fields.price.value.trim():'',area:fields.area.value.trim(),phone:typedPhone(),
          whatsapp:fields.whatsapp.checked,consent:fields.consent.checked,photo};
 }
 function fill(ad) {
  clearForm();const chosen=(ad.country||'').toUpperCase();if(markets[chosen]){countryTouched=true;countries(chosen);}photo=ad.photo||'';
- for(const name of ['title','description','price','area','phone'])fields[name].value=ad[name]||'';
+ for(const name of [...copyFields,'price','area','phone'])fields[name].value=ad[name]||'';
  showDialPrefix();fields.whatsapp.checked=!!ad.whatsapp;fields.consent.checked=!!ad.consent;configure(ad.kind);
 }
 async function signForDraft(intent='submit') {
@@ -426,7 +445,7 @@ async function submit() {
  }catch(e){
   if(e.status===401){root.fzAccount.expire();await signForDraft();}
   else if(e.code==='verify_phone'){phoneVerified=false;renderPhone();saveDraft();message('verify_phone');$('request-code').focus();}
-  else{message(errorText(e));if(['price','phone','title','description','area'].includes(e.code))fields[e.code].focus();}
+  else{message(errorText(e));if(['price','phone',...copyFields,'area'].includes(e.code)){const field=fields[e.code],panel=field.closest('details');if(panel)panel.open=true;field.focus();}}
  }finally{sending=false;$('submit-listing').disabled=false;$('change-kind').disabled=false;}
 }
 form.addEventListener('change',e=>{if(e.target!==$('phone-code')&&e.target!==$('photo-file')&&view==='compose')saveDraft();});
@@ -527,6 +546,7 @@ async function start() {
   catch{}await manage();return;
  }
  if(draft&&callback&&token()){
+  if(intent!=='describe'&&kind==='product'&&photo&&!fields.title.value.trim())void writeDraft();
   if(intent==='verify-sms')await phoneAction();
   else if(intent==='describe')await writeDraft();
   else if(intent==='submit')await submit();

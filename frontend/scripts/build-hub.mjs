@@ -10,7 +10,7 @@ const manifest=JSON.parse(readFileSync(resolve(out,'release.json'),'utf8'));
 const hash=body=>createHash('sha256').update(body).digest('hex');
 function emit(url,file,body,type,immutable=false){body=Buffer.from(body);const path=resolve(out,file);mkdirSync(dirname(path),{recursive:true});writeFileSync(path,body);manifest.routes[url]={file,sha256:hash(body),type,immutable};return url;}
 const files={
- 'home-calm.webp':'hub-art/home-calm.webp','retail-display.webp':'hub-art/retail-display.webp','cycle-workshop.webp':'hub-art/cycle-workshop.webp',
+ 'home-calm.webp':'hub-art/home-calm.webp','retail-display.webp':'hub-art/retail-display.webp','home-carpentry.webp':'hub-art/home-carpentry.webp',
  'findzia-home-copy.js':'findzia-home-copy.js','findzia-home-focus.js':'findzia-home-focus.js',
  'findzia-listings.js':'findzia-listings.js','findzia-listings.css':'findzia-listings.css',
  'findzia-boot.js':'findzia-boot.js','findzia-hub-bridge.css':'findzia-hub-bridge.css','findzia-hub.css':'findzia-hub.css','findzia-hub.js':'findzia-hub.js','findzia-hub-bridge.js':'findzia-hub-bridge.js'

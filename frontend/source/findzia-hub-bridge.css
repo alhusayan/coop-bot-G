@@ -147,3 +147,9 @@ html[data-hub-account-only] .fz-account::backdrop{background:transparent}
  }
  html[data-experience=shop] .experience-composer-space {display:none!important}
 }
+
+@media(pointer:coarse){
+ .original-results-bar{position:relative;touch-action:none;padding-block-start:20px!important}
+ .original-results-bar::before{content:"";position:absolute;inset-block-start:6px;inset-inline-start:calc(50% - 18px);width:36px;height:4px;border-radius:4px;background:currentColor;opacity:.28}
+}
+html .original-results-layer .original-results-back{border-radius:50%!important;background:color-mix(in srgb,currentColor 8%,transparent)!important}

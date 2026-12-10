@@ -76,6 +76,14 @@ def field(payload, key, minimum, maximum):
     return text
 
 
+def search_keywords(payload):
+    value = field(payload, 'keywords', 0, 240)
+    terms = list(dict.fromkeys(part.strip() for part in re.split('[,،]', value) if part.strip()))
+    if len(terms) > 8 or any(len(term) > 40 for term in terms):
+        raise HTTPException(422, 'keywords')
+    return ', '.join(terms)
+
+
 def prepare(payload, currencies, decimals):
     kind = payload.get('kind')
     country = payload.get('country')
@@ -111,7 +119,7 @@ def prepare(payload, currencies, decimals):
     if kind == 'product' and not photo:
         raise HTTPException(422, 'photo')
     return dict(kind=kind, country=country, title=title, description=description, area=area,
-                phone=phone, whatsapp=int(payload.get('whatsapp') is True),
+                keywords=search_keywords(payload) if kind == 'product' else '', phone=phone, whatsapp=int(payload.get('whatsapp') is True),
                 price=price, currency=currency, photo=photo)
 
 
@@ -156,11 +164,15 @@ class Listings:
                 CREATE TABLE IF NOT EXISTS listing_erased_owners(owner_hash TEXT PRIMARY KEY,created INTEGER NOT NULL);
             """)
             initialize_checks(db)
+            with db:
+                db.execute('BEGIN IMMEDIATE')
+                if 'keywords' not in {row[1] for row in db.execute('PRAGMA table_info(listings)')}:
+                    db.execute("ALTER TABLE listings ADD COLUMN keywords TEXT NOT NULL DEFAULT ''")
             os.chmod(self.path, 0o600)
             self.ready = True
 
     def submit(self, owner, ad):
-        data = {key: value for key, value in ad.items() if key != 'photo'}
+        data = {key: value for key, value in ad.items() if key != 'photo' and (key != 'keywords' or value)}
         digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).casefold().encode())
         digest.update(ad['photo'] or b'')
         fingerprint, now = digest.hexdigest(), int(time.time())
@@ -192,10 +204,10 @@ class Listings:
                 raise HTTPException(429, 'slow_down')
             key = uuid.uuid4().hex
             db.execute("""INSERT INTO listings(id,owner,fingerprint,kind,country,title,description,area,
-                price,currency,phone,whatsapp,photo,created,due)
+                keywords,price,currency,phone,whatsapp,photo,created,due)
                 VALUES(:id,:owner,:fingerprint,:kind,:country,:title,:description,:area,
-                :price,:currency,:phone,:whatsapp,:photo,:created,:created)""",
-                       dict(ad, id=key, owner=owner, fingerprint=fingerprint, created=now))
+                :keywords,:price,:currency,:phone,:whatsapp,:photo,:created,:created)""",
+                       dict(ad, keywords=ad.get('keywords', ''), id=key, owner=owner, fingerprint=fingerprint, created=now))
             return dict(db.execute(f'SELECT {OWNER_FIELDS} FROM listings WHERE id=?', (key,)).fetchone())
 
     def mine(self, owner):
@@ -204,7 +216,7 @@ class Listings:
                 f"SELECT {OWNER_FIELDS} FROM listings WHERE owner=? AND state!='withdrawn' ORDER BY created DESC, rowid DESC LIMIT 100", (owner,))]
 
     def owned(self, owner, key, draft=False):
-        fields = 'kind,country,title,description,area,price,phone,whatsapp' if draft else OWNER_FIELDS
+        fields = 'kind,country,title,description,keywords,area,price,phone,whatsapp' if draft else OWNER_FIELDS
         with closing(self.connect()) as db:
             row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND owner=? AND state!='withdrawn'",
                              (key, owner)).fetchone()
@@ -215,7 +227,7 @@ class Listings:
     def withdraw(self, owner, key):
         with closing(self.connect()) as db, db:
             found = db.execute("""UPDATE listings SET state='withdrawn',photo=NULL,thumbnail=NULL,
-                signature='',lease='',phone='',title='',description='',area='',areas=''
+                signature='',lease='',phone='',title='',description='',keywords='',area='',areas=''
                 WHERE id=? AND owner=?""", (key, owner))
             if not found.rowcount:
                 raise HTTPException(404, 'missing')
@@ -230,7 +242,12 @@ class Listings:
             count, latest = db.execute('SELECT count(*),max(created) FROM listing_draft_usage WHERE owner=? AND created>?',
                                        (owner,now-DAY)).fetchone()
             total = db.execute('SELECT count(*) FROM listing_draft_usage WHERE created>?', (now-3600,)).fetchone()[0]
-            if count >= 20 or (latest and now-latest < 5) or total >= 300:
+            guest = owner.startswith('guest-draft:')
+            if guest:
+                guest_total = db.execute("SELECT count(*) FROM listing_draft_usage WHERE owner LIKE 'guest-draft:%' AND created>?", (now-3600,)).fetchone()[0]
+                if guest_total >= 100:
+                    raise HTTPException(429, 'draft_limit')
+            if count >= (8 if guest else 20) or (latest and now-latest < 5) or total >= 300:
                 raise HTTPException(429, 'draft_limit')
             db.execute('INSERT INTO listing_draft_usage VALUES(?,?)', (owner, now))
 
@@ -259,7 +276,7 @@ class Listings:
                 raise ValueError('invalid_state')
             signature, thumbnail, tokens = '', None, set()
             if state == 'approved':
-                tokens = set(words(' '.join((row['title'], row['description'], *tags))))
+                tokens = set(words(' '.join((row['title'], row['description'], row['keywords'], *tags))))
                 if row['kind'] == 'product':
                     signature, thumbnail = photo_signature(row['photo'])
                     tokens.update(image_bands(signature))
@@ -493,7 +510,15 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
 
     @app.post('/api/listings/product-draft')
     async def product_draft(request: Request):
-        member = await owner(request, True)
+        if request.headers.get('authorization'):
+            member = await owner(request, True)
+        else:
+            if accounts is None or not store.ready:
+                raise HTTPException(503, 'unavailable')
+            if request.headers.get('origin') not in accounts.origins:
+                raise HTTPException(403, 'origin')
+            peer = request.client.host if request.client else 'unknown'
+            member = 'guest-draft:' + hashlib.sha256(peer.encode()).hexdigest()
         if writer is None or draft_slots.locked():
             raise HTTPException(503, 'draft_unavailable')
         data = await read_body(request)
@@ -512,7 +537,8 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
                     return reply({'suggestion':None})
                 title = field(result, 'title', 2, 90)
                 description = field(result, 'description', 2, 300)
-                return reply({'suggestion':{'title':title,'description':description}})
+                keywords = search_keywords({'keywords': ', '.join(result.get('keywords', []))})
+                return reply({'suggestion':{'title':title,'description':description,'keywords':keywords}})
             except Exception:
                 raise HTTPException(503, 'draft_unavailable') from None
 
