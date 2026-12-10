@@ -155,26 +155,17 @@ html:is([data-active-project=shop],[data-active-project=one],[data-active-projec
  background:linear-gradient(180deg,#243c2e12 0%,#19271f55 42%,#19271f44 64%,var(--bg) 90%);
 }
 
-/* The home photograph runs underneath the shared header and floating menu. */
-html:not([data-project-open]) .hub-shell {
- top:var(--hub-viewport-top,0px);bottom:auto;
- height:var(--hub-viewport-height,100dvh);max-width:none;padding:0;
-}
+/* Use the section frame for the home photograph and float its menu inside. */
 html:not([data-project-open]) .home-hero {
- border-radius:0;box-shadow:none;
- background:#c3ad91 url("__ASSET_home-atelier.webp__") 43% 34% / cover no-repeat;
+ background:var(--bg);
  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
          max(clamp(16px,3vh,32px),env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
 }
-html:not([data-project-open]) .home-image{display:none}
+html:not([data-project-open]) .home-image {
+ background:url("__ASSET_home-atelier.webp__") 50% 33% / cover no-repeat;
+}
+html:not([data-project-open]) .home-image img{display:none}
 html:not([data-project-open]) .home-hero:after{content:none}
-html:not([data-project-open]) .site-header{
- background:linear-gradient(to bottom,#f7f2e5ba,transparent);
-}
-html:not([data-project-open]) .wordmark{color:#203529}
-html:not([data-project-open]) .round-button{
- background:#fffaf0df;border-color:#fff8eb91;color:#203529;
-}
 html:not([data-project-open]) .home-content {
  width:100%;max-width:520px;margin:0 auto;padding:12px 12px 6px;
  background:#f7f3e9ed;border:1px solid #fffaf0cc;border-radius:24px;
