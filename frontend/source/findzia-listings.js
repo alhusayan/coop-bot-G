@@ -8,6 +8,7 @@ const language = (get(localStorage,'findzia-lang') || navigator.language || 'ar'
 const messages = {
  ar: {
   sellerLabel:'المعلن', sellerInfo:'معلومات البائع', showName:'عرض اسمي', showEmail:'عرض بريدي الإلكتروني',
+ callShort:'اتصال', smsShort:'رسالة', emailShort:'إيميل',
   contactOptions:'طرق التواصل', saveContacts:'حفظ', emailLabel:'بريد المعلن', contact_changed:'تغيّرت بيانات حسابك. حدّث الصفحة واختر ما تريد عرضه.',
   reviewName:'نراجع الاسم الجديد قبل ظهوره في الإعلان.',
   keywordLabel:'كلمات البحث', keywordEg:'افصل بين الكلمات بفاصلة', editDetails:'تعديل التفاصيل',options:'خيارات الإعلان', keywordError:'أدخل حتى ٨ كلمات أو عبارات، كل منها حتى ٤٠ حرفاً.',
@@ -56,6 +57,7 @@ const messages = {
  },
  en: {
   sellerLabel:'Advertiser', sellerInfo:'Seller details', showName:'Show my name', showEmail:'Show my email',
+ callShort:'Call', smsShort:'Text', emailShort:'Email',
   contactOptions:'Contact options', saveContacts:'Save', emailLabel:'Email advertiser', contact_changed:'Your account details changed. Refresh and select what to show.',
   reviewName:'A new public name goes through listing review.',
   keywordLabel:'Search keywords', keywordEg:'Separate keywords with commas', editDetails:'Edit details', options:'Listing options', keywordError:'Use up to 8 keywords or phrases, up to 40 characters each.',
@@ -148,6 +150,13 @@ function button(key, fn, cls='secondary') {
 }
 function link(key, href, cls='secondary') {
  const a=el('a', t(key),cls); a.href=href; return a;
+}
+function contactLink(channel,shortLabel,label,href){
+ const a=link(shortLabel,href,'contact-link');a.dataset.channel=channel;a.setAttribute('aria-label',t(label));
+ const badge=el('span','','contact-icon'), ns='http://www.w3.org/2000/svg';
+ const svg=document.createElementNS(ns,'svg'), use=document.createElementNS(ns,'use');
+ svg.setAttribute('class','icon');svg.setAttribute('aria-hidden','true');
+ use.setAttribute('href','#contact-'+channel);svg.append(use);badge.append(svg);a.prepend(badge);return a;
 }
 function show(id) {
  clearTimeout(timer); view=id;
@@ -570,13 +579,14 @@ async function detail() {
   $('ad-seller').hidden=!ad.seller_name;
   $('ad-seller').querySelector('bdi').textContent=ad.seller_name||'';
   const actions=$('contacts');
-  const messages=el('div','','contact-messages');
-  messages.append(link('sms','sms:'+ad.phone));
-  if(ad.whatsapp)messages.append(link('wa','https://wa.me/'+ad.phone.slice(1)));
-  actions.replaceChildren(link('call','tel:'+ad.phone,'primary'),messages);
+  const channels=el('div','','contact-channels');
+  channels.append(contactLink('call','callShort','call','tel:'+ad.phone),contactLink('sms','smsShort','sms','sms:'+ad.phone));
+  if(ad.whatsapp)channels.append(contactLink('wa','wa','wa','https://wa.me/'+ad.phone.slice(1)));
+  actions.replaceChildren(channels);
   if(ad.seller_email){
-   const mail=link('emailLabel','mailto:'+encodeURIComponent(ad.seller_email).replace('%40','@'),'secondary seller-email');
-   mail.append(el('bdi',ad.seller_email));actions.append(mail);
+   const href='mailto:'+encodeURIComponent(ad.seller_email).replace('%40','@');
+   channels.append(contactLink('email','emailShort','emailLabel',href));
+   const mail=link('emailLabel',href,'seller-email');mail.replaceChildren(el('bdi',ad.seller_email));actions.append(mail);
   }
   const report=link('report','mailto:info@findzia.com?subject='+encodeURIComponent(t('report')+' · '+id),'text-btn');
   actions.append(report);$('public-ad').hidden=false;status.hidden=true;
