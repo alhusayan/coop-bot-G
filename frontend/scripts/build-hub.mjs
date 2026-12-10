@@ -24,7 +24,7 @@ for(const [key,path] of Object.entries(files)){
  if(key==='findzia-hub-bridge.css')body=Buffer.concat([body,readFileSync(resolve(source,'findzia-experience.css'))]);if(key.endsWith('.css'))body=Buffer.from(body.toString().replace(/__ASSET_(.*?)__/g,(_,name)=>{if(!assets[name])throw Error('Missing CSS asset '+name);return assets[name]}));const ext=key.split('.').at(-1),file='assets/'+key.replace('.'+ext,'.'+hash(body).slice(0,16)+'.'+ext);
  assets[key]=emit('/'+file,file,body,ext,true);
 }
-const fonts='<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">';
+const fonts='<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Cairo:wght@400..800&display=swap" rel="stylesheet">';
 const bridgeTags=`${fonts}<script src="${assets['findzia-home-copy.js']}"></script><script defer src="${assets['findzia-home-focus.js']}"></script><link rel="stylesheet" href="${assets['findzia-hub-bridge.css']}"><script src="${assets['findzia-hub-bridge.js']}"></script>`;
 manifest.hubBridge={fonts,script:assets['findzia-hub-bridge.js'],style:assets['findzia-hub-bridge.css'],copy:assets['findzia-home-copy.js'],focus:assets['findzia-home-focus.js']};
 // Keep original account and billing modules in each project.
