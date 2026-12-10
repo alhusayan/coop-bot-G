@@ -7,7 +7,8 @@
  html[data-findzia-embedded] .experience-entry,
  html[data-findzia-embedded] #home,
  html[data-findzia-embedded] [data-spaces-content]:has(>#home:not(.hidden)){background:transparent!important}
- html[data-findzia-embedded] :is(.experience-entry:before,#home .scene-cover,#home .scene-shade){display:none!important}
+ html[data-findzia-embedded] .experience-entry::before,
+ html[data-findzia-embedded] :is(#home .scene-cover,#home .scene-shade){display:none!important}
  html[data-findzia-embedded] #home{animation:none!important}
  html[data-findzia-embedded] .fz-home[data-home-state=results]{background:var(--paper,#f3f2ed)!important;min-height:100svh!important;padding-bottom:100px!important}
  html[data-findzia-embedded] .experience-copy .fzb-search-notice{position:relative!important;background:var(--paper,#f3f2ed)!important;color:var(--ink,#1d2c24)!important;border-radius:16px!important;padding:16px!important;text-shadow:none!important}
@@ -93,4 +94,22 @@ html[data-hub-account-only] .fz-account::backdrop{background:transparent}
  html[data-experience=services] .svc-page:has(.experience-entry[hidden]){min-height:100svh!important;background:var(--paper,#f4f1e9)!important;color:var(--ink,#213a2e)!important}
  html[data-experience=services] .svc-page:has(.experience-entry[hidden]) #svc-form{background:var(--paper,#f4f1e9)!important;color:var(--ink,#213a2e)!important;border:1px solid var(--line)!important}
  html[data-experience=services] .svc-page:has(.experience-entry[hidden]) :is(#svc-cost,#svc-manual,#svc-locate,.svc-results-note,.svc-result-meta){color:var(--ink,#213a2e)!important}
+}
+
+/* Align the landing title and secondary action around the shared search field.
+   57% is the same point in the iframe measured by the hub. */
+@layer findzia-hub-static {
+ html:is([data-experience=shop],[data-experience=services][data-experience-stage=start]) .experience-copy {
+  position:absolute!important;inset:0!important;margin:auto!important;padding:12px!important;
+  display:grid!important;grid-template-rows:57fr 43fr;justify-items:center;align-items:start;
+  animation:none!important;pointer-events:none;
+ }
+ html:is([data-experience=shop],[data-experience=services][data-experience-stage=start]) .experience-copy h1 {
+  grid-row:1;align-self:end;max-width:24ch;margin:0 0 42px!important;
+  text-shadow:0 2px 12px #17251c99;
+ }
+ html:is([data-experience=shop],[data-experience=services][data-experience-stage=start]) .experience-copy :is(.experience-actions,[data-hub-search-notice]) {
+  grid-row:2;grid-column:1;max-width:100%;margin-top:42px;pointer-events:auto;
+ }
+ html[data-experience=shop] .experience-composer-space {display:none!important}
 }

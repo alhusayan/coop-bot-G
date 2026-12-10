@@ -12,9 +12,9 @@ let server,origin;
 before(async()=>{server=createServer({FINDZIA_PAYMENT_PROVIDER:'paddle'});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port});
 after(()=>new Promise(resolve=>server.close(resolve)));
 const get=path=>fetch(origin+path,{redirect:'manual'});
-test('one calm image, three home entrances, all local assets available',async()=>{
+test('three section images, three home entrances, all local assets available',async()=>{
  const response=await get('/'),html=await response.text();assert.equal(response.status,200);
- assert.equal([...html.matchAll(/data-project="(?:space|shop|services)"/g)].length,3);assert.equal([...html.matchAll(/<img\b/g)].length,1);assert.equal([...html.matchAll(/class="home-hero"/g)].length,1);assert.doesNotMatch(html,/collection-heading|project-grid|project-card|intent-picker|faq-section|__ASSET_/);
+ assert.equal([...html.matchAll(/data-project="(?:space|shop|services)"/g)].length,3);assert.equal([...html.matchAll(/<img\b/g)].length,3);assert.equal([...html.matchAll(/class="home-hero"/g)].length,1);assert.doesNotMatch(html,/collection-heading|project-grid|project-card|intent-picker|faq-section|__ASSET_/);
  for(const path of ['/?project=shop','/?project=space','/?project=services'])assert.ok(html.includes('href="'+path+'"'));
  assert.match(html,/<nav class="home-actions"[^>]*>\s*<a[^>]+data-project="space"/);assert.match(html,/data-t="spaceDetail"/);assert.match(html,/<dialog id="project-layer"/);assert.equal([...html.matchAll(/<header\b/g)].length,1);assert.doesNotMatch(html,/class="layer-toolbar"/);assert.ok(html.indexOf('</header>')<html.indexOf('<dialog id="project-layer"'));assert.match(html,/<form id="header-search"[^>]+hidden/);
  for(const asset of new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^" ]+)"/g)].map(m=>m[1]))){const r=await get(asset);assert.equal(r.status,200,asset);assert.match(r.headers.get('cache-control'),/immutable/)}
@@ -42,7 +42,7 @@ function hubFixture(href='https://findzia.com/',saved={}){
 }
 test('open, close, reopen and browser back preserve a single layer; forged messages ignored',()=>{
  const f=hubFixture();assert.equal(f.html.style['--hub-height'],'560px');f.window.visualViewport.height=488;f.listeners['viewport-resize']();assert.equal(f.html.style['--hub-height'],'560px');
- for(const [index,card]of f.groups['[data-project]'].entries()){card.fire('click');const frame=f.frames.at(-1);assert.equal(f.node('#project-layer').open,true);assert.equal(f.node('#experience-nav').hidden,true);assert.equal(f.node('#projects').hidden,false);assert.equal(new URL(frame.src).origin,'https://findzia.com');assert.equal(new URL(frame.src).searchParams.get('hubProject'),card.dataset.project);
+ for(const [index,card]of f.groups['[data-project]'].entries()){card.fire('click');const frame=f.frames.at(-1);assert.equal(f.node('#project-layer').open,true);assert.equal(f.node('#experience-nav').hidden,false);assert.equal(f.node('#projects').hidden,false);assert.equal(new URL(frame.src).origin,'https://findzia.com');assert.equal(new URL(frame.src).searchParams.get('hubProject'),card.dataset.project);
  f.listeners.message({origin:'https://evil.example',source:frame.contentWindow,data:{findziaHub:true,type:'close'}});assert.equal(f.node('#project-layer').open,true);
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});assert.equal(f.node('#layer-status').hidden,true);
  f.groups['[data-account]'][1].fire('click');assert.equal(f.messages.at(-1).data.type,'account');
@@ -194,23 +194,38 @@ test('cached account opens its sheet again after returning home',()=>{
  assert.equal(f.frames.length,1);assert.equal(f.messages.at(-1).data.type,'account');assert.equal(f.node('#experience-nav').hidden,true);
 });
 
-test('native Space scene hides the persistent search and section tabs; other sections keep their composer',()=>{
+test('native Space keeps the section tabs while other sections show their composer',()=>{
  const f=hubFixture(),open=key=>f.groups['[data-experience]'].find(x=>x.dataset.experience===key).fire('click');
  open('space');const frame=f.frames.at(-1),calls=[];
  frame.contentWindow.FindziaHubBridge={action:name=>{calls.push(name);return name==='state'?{scene:true,cameraReady:true}:true}};
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
- assert.equal(f.node('#header-search').hidden,true);assert.equal(f.node('#experience-nav').hidden,true);
+ assert.equal(f.node('#header-search').hidden,true);assert.equal(f.node('#experience-nav').hidden,false);
  assert.ok(!calls.includes('search'));
- open('shop');assert.equal(f.node('#header-search').hidden,false);assert.equal(f.node('#experience-nav').hidden,true);
+ open('shop');assert.equal(f.node('#header-search').hidden,false);assert.equal(f.node('#experience-nav').hidden,false);
  open('space');assert.equal(f.node('#header-search').hidden,true);assert.equal(f.frames.length,2);
 });
 
+test('service landing, service results and product landing keep the selected tab',()=>{
+ const f=hubFixture(),tabs=f.groups['[data-experience]'];
+ const choose=key=>tabs.find(tab=>tab.dataset.experience===key).fire('click');
+ const selected=()=>tabs.filter(tab=>tab.attributes['aria-current']==='true').map(tab=>tab.dataset.experience).join();
+ choose('services');
+ assert.equal(selected(),'services');
+ assert.equal(f.html.attributes['data-search-landing'],'');
+ const frame=f.frames.at(-1);
+ f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'header-state',landing:false}});
+ assert.equal(f.html.attributes['data-search-landing'],undefined);
+ assert.equal(f.node('#experience-nav').hidden,false);
+ choose('shop');
+ assert.equal(selected(),'shop');
+ assert.equal(f.html.attributes['data-search-landing'],'');
+});
 // Focusing must never initiate a search or expose active background controls.
 test('text focus isolates the composer and clears on dismiss, submit, and section navigation',()=>{
  const f=hubFixture(),q=f.node('#header-query');f.groups['[data-project]'][0].fire('click');
  const frame=f.frames.at(-1),calls=[];frame.contentWindow.FindziaHubBridge={action:(name,data)=>{calls.push(name);return name==='state'?{cameraReady:true}:true}};
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
- q.fire('focus');assert.equal(f.html.attributes['data-query-focus'],'');assert.equal(f.html.attributes['data-text-entry'],'');assert.equal(f.node('#project-content').inert,true);assert.equal(f.node('#experience-nav').inert,true);assert.ok(!calls.includes('search'));
+ q.fire('focus');assert.equal(f.html.attributes['data-query-focus'],'');assert.equal(f.html.attributes['data-text-entry'],'');assert.equal(f.node('#project-content').inert,true);assert.ok(!f.node('#experience-nav').inert);assert.ok(!calls.includes('search'));
  f.node('#search-dismiss').fire('pointerdown');assert.equal(f.html.attributes['data-query-focus'],undefined);assert.equal(f.node('#project-content').inert,false);
  q.fire('focus');q.value='chair';f.node('#header-search').fire('submit');assert.equal(calls.filter(x=>x==='search').length,1);assert.equal(f.html.attributes['data-text-entry'],undefined);
  q.fire('focus');f.groups['[data-experience]'][2].fire('click');assert.equal(f.html.attributes['data-query-focus'],undefined);assert.equal(f.node('#project-content').inert,false);

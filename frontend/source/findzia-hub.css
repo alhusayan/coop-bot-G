@@ -63,13 +63,8 @@ html[data-project-open] .site-header{border-bottom-color:transparent}
 #project-layer[open]{animation:experience-open .42s cubic-bezier(.2,.7,.3,1)}
 .project-content{padding:0;isolation:isolate}.project-content iframe{display:block;min-width:0}.project-content iframe[hidden]{display:none!important}
 #layer-status{color:#fffdf5;background:linear-gradient(180deg,#09100d00 35%,#09100d 100%),url('__ASSET_home-calm.webp__') center 55%/cover;justify-content:flex-end;padding:32px;text-shadow:0 1px 8px #0008}
-.experience-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px max(16px,calc((100% - 520px)/2)) 13px;background:#09100d;color:#fffdf5;flex:none;direction:inherit}
-.experience-nav button{min-height:53px;min-width:0;padding:8px 6px;border:1px solid transparent;background:transparent;border-radius:17px;color:#c5cdc4;display:flex;align-items:center;justify-content:center;gap:10px;font:inherit;font-size:14px;transition:background .2s,color .2s}
-.experience-nav button[aria-current=true]{background:#244f3f;color:#fffdf5;border-color:#386b55}
-.experience-nav button:focus-visible{outline:2px solid #fffdf5;outline-offset:2px}.experience-nav button:not([aria-current=true]):hover{background:#ffffff12;color:#fff}
 @keyframes experience-open{from{opacity:0}to{opacity:1}}
-@media(max-width:720px){#project-layer{inset:calc(var(--header-height) + 4px) 14px auto;width:calc(100% - 28px);height:calc(var(--hub-height) - var(--header-height) - 18px);border-radius:26px}.experience-nav{padding:9px 12px 11px;gap:5px}.experience-nav button{flex-direction:column;gap:5px;font-size:12px;line-height:1.3;min-height:62px;padding:7px 2px;border-radius:16px}.experience-nav .icon{width:22px;height:22px}}
-@media(max-height:450px){.experience-nav{padding-block:4px}.experience-nav button{min-height:40px;flex-direction:row}}
+@media(max-width:720px){#project-layer{inset:calc(var(--header-height) + 4px) 14px auto;width:calc(100% - 28px);height:calc(var(--hub-height) - var(--header-height) - 18px);border-radius:26px}}
 @media(prefers-reduced-motion:reduce){#project-layer[open]{animation:none}.experience-nav button{transition:none}}
 
 /* Quiet focus: the existing composer expands and the room recedes. */
@@ -80,13 +75,8 @@ html[data-query-focus] .header-search input{height:42px}
 .header-search .camera-button,.header-search .search-divider{transition:opacity .25s,transform .3s,width .3s,margin .3s,padding .3s}
 html[data-query-focus] .header-search .camera-button{width:0;padding:0;border-width:0;opacity:0;transform:scale(.7);pointer-events:none;visibility:hidden}
 html[data-query-focus] .header-search .search-divider{width:0;margin:0;opacity:0}
-.search-dismiss{position:fixed;inset:var(--header-height) 0 0;z-index:36;border:0;border-radius:0;padding:0;background:#09100d29;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s,visibility .3s;cursor:default}
+.search-dismiss{position:absolute;inset:0;z-index:3;border:0;border-radius:0;padding:0;background:#09100d29;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s,visibility .3s;cursor:default}
 html[data-query-focus] .search-dismiss{opacity:1;visibility:visible;pointer-events:auto;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
-.experience-nav{max-height:110px;overflow:hidden;transition:max-height .32s cubic-bezier(.2,.75,.25,1),padding .32s,opacity .24s,transform .32s}
-html[data-text-entry] .experience-nav{max-height:0;padding-block:0;opacity:0;transform:translateY(10px);pointer-events:none;visibility:hidden}
-.experience-nav button{transform:scale(.94);opacity:.65;transition:transform .4s cubic-bezier(.2,.75,.25,1),opacity .3s,background .3s,color .3s}
-.experience-nav button[aria-current=true]{transform:scale(1);opacity:1;box-shadow:0 3px 14px #00000012}
-.experience-nav button:active{transform:scale(.94)}
 .home-action{transition:opacity .3s,transform .35s,background .3s}
 .home-actions:has(.home-action:active) .home-action:not(:active){opacity:.55;transform:scale(.96)}
 .home-action:active{transform:scale(1.025)}
@@ -100,7 +90,7 @@ html[data-text-entry] .experience-nav{max-height:0;padding-block:0;opacity:0;tra
 
 /* Dock at rest. Focus uses one transform animation into a larger central field.
    The scene keeps its original height while the native keyboard opens/closes. */
-html[data-project-open] .header-search{position:fixed;z-index:41;top:calc(var(--hub-height) - max(38px,env(safe-area-inset-bottom)));left:50%;width:min(602px,calc(100% - 96px));max-width:602px;margin:0;transform:translate(-50%,-100%);transform-origin:center;background:#fffdf8;color:#1d2c24;border-color:#aab6a8;box-shadow:0 10px 28px #18372930,0 2px 6px #18372924,inset 0 1px 0 #fff;--ink:#1d2c24;--muted:#7a847a;--line:#d6dad1;--accent:#66836a;transition:box-shadow .3s,background .3s}
+html[data-project-open] .header-search{position:fixed;z-index:41;top:calc(var(--frame-bottom,var(--hub-height)) - 8px);left:50%;width:min(602px,calc(100% - 96px));max-width:602px;margin:0;transform:translate(-50%,-100%);transform-origin:center;background:#fffdf8;color:#1d2c24;border-color:#aab6a8;box-shadow:0 10px 28px #18372930,0 2px 6px #18372924,inset 0 1px 0 #fff;--ink:#1d2c24;--muted:#7a847a;--line:#d6dad1;--accent:#66836a;transition:box-shadow .3s,background .3s}
 html[data-project-open][data-query-focus] .header-search{top:var(--search-center-y,50%);width:min(760px,calc(100% - 32px));max-width:760px;min-height:76px;padding-block:10px;border-radius:32px;transform:translate(-50%,-50%);background:#fffdf8;box-shadow:0 16px 42px #18372940,0 3px 8px #18372924,inset 0 1px 0 #fff;transition:top .24s cubic-bezier(.2,.75,.25,1),box-shadow .3s,background .3s}
 html[data-project-open][data-search-opening] .header-search{transition:none;will-change:transform}
 html[data-project-open] .header-search input,html[data-project-open] .header-search .camera-button,html[data-project-open] .header-search .search-divider{transition:none}
@@ -115,7 +105,6 @@ html[data-query-focus] .header-row{filter:blur(5px);opacity:.45;pointer-events:n
 
 /* Safari can pan the visual viewport independently from the layout viewport. */
 
-html[data-query-focus] .search-dismiss{inset:var(--hub-viewport-top,0px) 0 auto;height:var(--hub-viewport-height,var(--hub-height))}
 #project-layer:focus{outline:none}
 
 /* One room behind every section. Foreground panels never lay it out again. */
@@ -156,3 +145,54 @@ html[data-active-project=space] #layer-status [data-t=loading]:before{content:''
 .home-add-listing{display:inline-flex;align-items:center;justify-content:center;gap:.28rem;min-height:44px;margin-top:4px;padding:4px 14px;color:#284a36;font-size:1rem;font-weight:650}
 .home-add-listing:hover,.menu-add-listing:hover{text-decoration:underline;text-underline-offset:4px}
 html[data-theme=dark] .home-add-listing{color:#d3e6ca}.menu-add-listing{display:block;padding:12px 14px;color:var(--ink);font:inherit;text-align:start}
+
+/* The room stays mounted while the section photographs dissolve over it. */
+.home-image .mode-photo {
+ position:absolute;inset:0;opacity:0;transition:opacity .55s ease-in-out;
+ filter:saturate(.77);pointer-events:none;
+}
+html:is([data-active-project=shop],[data-active-project=one]) .shop-photo,
+html[data-active-project=services] .pro-photo {opacity:1}
+html:is([data-active-project=shop],[data-active-project=one],[data-active-project=services]) .home-hero {
+ background:var(--bg);
+}
+html:is([data-active-project=shop],[data-active-project=one],[data-active-project=services]) .home-hero:after {
+ background:linear-gradient(180deg,#243c2e12 0%,#19271f55 42%,#19271f44 64%,var(--bg) 90%);
+}
+
+.experience-nav {
+ position:relative;z-index:4;flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ width:min(520px,calc(100% - 28px));margin:0 auto 12px;padding:8px 12px;
+ background:#f4f1e9f5;border:1px solid #ffffff80;border-radius:24px;box-shadow:0 6px 24px #203a2e12;
+}
+.experience-nav[hidden]{display:none}
+.experience-nav .home-add-listing{grid-column:1/-1;justify-self:center;margin:0;font-size:14px}
+.experience-nav button {
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+ background:transparent;border:0;border-radius:14px;color:#213a2e;font:inherit;font-size:14px;cursor:pointer;
+}
+.experience-nav .icon {
+ width:48px;height:48px;padding:11px;border:1px solid #cfd8c9;border-radius:16px;
+ background:#e7ebdf;color:#244f3f;transition:background-color .22s,color .22s;
+}
+.experience-nav [aria-current=true] .icon {background:#244f3f;border-color:#244f3f;color:#fffdf5}
+.experience-nav button:focus-visible {outline:2px solid currentColor;outline-offset:1px}
+html[data-theme=dark] .experience-nav {background:#17281ef5;border-color:#37483b}
+html[data-theme=dark] .experience-nav button {color:#f3f4eb}
+
+html[data-search-landing]:not([data-query-focus]) .header-search {
+ top:var(--landing-center-y,52%);transform:translate(-50%,-50%);
+ width:min(650px,calc(100% - 48px));max-width:650px;
+}
+/* Keep the switcher above the software keyboard in the visible viewport. */
+html[data-project-open] #project-layer {
+ height:calc(var(--hub-viewport-top,0px) + var(--hub-viewport-height,var(--hub-height)) - var(--header-height) - var(--section-insets,30px));
+}
+@media(max-width:720px){#project-layer{--section-insets:18px}}
+@media(max-height:500px){
+ .experience-nav{margin-bottom:4px;padding:3px 8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .experience-nav .home-add-listing{grid-column:auto;font-size:12px;padding-inline:2px}
+ .experience-nav button{flex-direction:row;min-height:44px}
+ .experience-nav .icon{width:36px;height:36px;padding:7px;border-radius:12px}
+}
+@media(prefers-reduced-motion:reduce){.home-image .mode-photo,.experience-nav .icon{transition:none}}

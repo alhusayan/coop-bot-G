@@ -53,7 +53,9 @@ __ANALYTICS__
 <div class="hub-shell">
 <main id="projects">
 <section class="home-hero" aria-labelledby="home-title">
-<div class="home-image"><img src="__ASSET_home-calm.webp__" alt="" width="1254" height="1254" fetchpriority="high" decoding="async"></div>
+<div class="home-image"><img src="__ASSET_home-calm.webp__" alt="" width="1254" height="1254" fetchpriority="high" decoding="async">
+<img class="mode-photo shop-photo" src="__ASSET_home-products.webp__" alt="" fetchpriority="low" decoding="async">
+<img class="mode-photo pro-photo" src="__ASSET_home-carpentry.webp__" alt="" fetchpriority="low" decoding="async"></div>
 <div class="home-content">
 <h1 id="home-title" data-t="choose">كل شيء لبيتك.</h1>
 <nav class="home-actions" aria-labelledby="home-title">
@@ -78,10 +80,12 @@ __ANALYTICS__
 <dialog id="project-layer" aria-labelledby="layer-title">
 <h2 id="layer-title" class="sr-only" dir="ltr">Findzia</h2>
 <div id="project-content" class="project-content"><div id="layer-status" role="status"><span data-t="loading">جاري الفتح…</span><button id="retry-project" type="button" hidden data-t="retry">حاول مرة ثانية</button></div></div>
-<nav id="experience-nav" class="experience-nav" aria-label="Findzia">
+<button type="button" id="search-dismiss" class="search-dismiss" aria-label="Close search" hidden tabindex="-1"></button>
+<nav hidden id="experience-nav" class="experience-nav" aria-label="Findzia">
  <button type="button" data-experience="space"><svg class="icon" aria-hidden="true"><use href="#i-home-design"/></svg><span data-t="designAction">صمّم</span></button>
  <button type="button" data-experience="shop"><svg class="icon" aria-hidden="true"><use href="#i-home-shop"/></svg><span data-t="shopAction">تسوّق</span></button>
  <button type="button" data-experience="services"><svg class="icon" aria-hidden="true"><use href="#i-home-pro"/></svg><span data-t="prosAction">مختصين</span></button>
+ <a class="home-add-listing" href="/sell"><span aria-hidden="true">＋</span><span data-ui="addListing">أضف إعلانك</span></a>
 </nav>
 </dialog>
 <dialog id="hub-menu" class="hub-sheet" aria-labelledby="menu-title">
@@ -91,6 +95,5 @@ __ANALYTICS__
 </dialog>
 <dialog id="hub-preferences" class="hub-sheet" aria-labelledby="preferences-title"><div class="sheet-head"><h2 id="preferences-title" data-ui="preferences">التفضيلات</h2><button class="icon-button" type="button" data-dismiss="hub-preferences" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="preference-fields"><label><span data-ui="country">الدولة</span><select id="hub-country"></select></label><label><span data-t="language">اللغة</span><select data-language></select></label><label><span data-t="appearance">المظهر</span><select id="hub-theme"><option value="auto" data-ui="auto">تلقائي</option><option value="light" data-ui="light">فاتح</option><option value="dark" data-ui="dark">داكن</option></select></label><a class="menu-add-listing" href="/sell?view=mine" data-ui="myListings">إعلاناتي</a></div></dialog>
 <dialog id="camera-source" class="hub-sheet camera-source" aria-labelledby="camera-title"><div class="sheet-head"><h2 id="camera-title" data-ui="photo">أضف صورة</h2><button class="icon-button" type="button" data-dismiss="camera-source" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="camera-choices"><button type="button" data-camera-source="camera" data-ui="takePhoto">التقط صورة</button><button type="button" data-camera-source="photos" data-ui="photos">اختر من الصور</button></div></dialog>
-<button type="button" id="search-dismiss" class="search-dismiss" aria-label="Close search" hidden tabindex="-1"></button>
 <div id="header-notice" role="status" hidden></div>
 </body></html>
