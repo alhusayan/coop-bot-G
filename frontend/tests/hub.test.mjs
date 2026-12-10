@@ -169,8 +169,8 @@ test('design-to-service handoff carries the requested work for review without su
 });
 test('all home entrance and instruction labels are pretranslated, with no forbidden wording',()=>{
  const context={window:{}};vm.runInNewContext(read('../source/findzia-home-copy.js'),context);const copy=context.window.FindziaHomeCopy;
- for(const lang of copy.languages)for(const key of ['choose','space','shop','one','services','instruction','serviceAction','photoUnknown','designAction','shopAction','prosAction'])assert.ok(copy.get(lang,key),lang+' '+key);
- assert.equal(copy.get('ar','services'),'خدمات البيت');assert.equal(copy.get('ar','one'),'اختَر لي');
+ for(const lang of copy.languages)for(const key of ['choose','space','shop','one','services','productHeading','serviceHeading','instruction','serviceAction','photoUnknown','designAction','shopAction','prosAction'])assert.ok(copy.get(lang,key),lang+' '+key);
+ assert.equal(copy.get('ar','services'),'الفنيون والخدمات');assert.equal(copy.get('ar','one'),'اختَر لي');
 });
 
 // Switching sections is navigation, not a new search or a reset of a design.

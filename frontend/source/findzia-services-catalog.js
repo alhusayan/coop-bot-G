@@ -1,5 +1,17 @@
-// Home navigation, never a whitelist. Free-text searches stay available.
+// Browse suggestions, never a whitelist. Free-text searches stay available.
 export const serviceDirectory=[
+ ["Vehicles & bicycles","السيارات والدراجات","business",[
+  ["Car mechanic","ميكانيكي سيارات"],["Car electrician","كهربائي سيارات"],["Tire repair","إصلاح إطارات"],["Bicycle repair","تصليح دراجات"]
+ ]],
+ ["Clothing & personal services","الملابس والخدمات الشخصية","business",[
+  ["Tailor","خياط"],["Clothing alterations","تعديل ملابس"],["Shoe repair","إصلاح أحذية"],["Barber","حلاق"],["Dry cleaning","تنظيف جاف"]
+ ]],
+ ["Technology & electronics","التقنية والإلكترونيات","electrical",[
+  ["Phone repair","تصليح هواتف"],["Laptop repair","تصليح كمبيوتر محمول"],["IT support","دعم تقني"],["Camera repair","تصليح كاميرات"]
+ ]],
+ ["Events & creative services","المناسبات والخدمات الإبداعية","business",[
+  ["Photographer","مصور"],["Graphic designer","مصمم جرافيك"],["Event planner","منظم مناسبات"],["Catering","تجهيز بوفيهات"]
+ ]],
  [
   "Repairs & maintenance",
   "الإصلاح والصيانة",

@@ -3,23 +3,23 @@
 (()=>{
  'use strict';
  const words={
-  ar:['مساحتك، بتصميم جديد.','أضف صورتك','جرّب مثال','كل قطعة لبيتك.','ابحث عن قطعة','المختص المناسب لبيتك.','اختر الخدمة'],
-  en:['Your room. Reimagined.','Add your photo','Try an example','Find your next piece.','Find a piece','The right pro for your home.','Choose a service'],
-  fr:['Votre pièce, réinventée.','Ajouter une photo','Voir un exemple','Trouvez la bonne pièce.','Chercher un produit','Le bon pro pour votre maison.','Choisir un service'],
-  de:['Ihr Raum. Neu gedacht.','Foto hinzufügen','Beispiel ansehen','Das passende Stück.','Produkt suchen','Die richtigen Profis fürs Zuhause.','Service wählen'],
-  es:['Tu espacio, renovado.','Añade tu foto','Prueba un ejemplo','Encuentra tu próxima pieza.','Busca un producto','El profesional para tu hogar.','Elige un servicio'],
-  it:['Il tuo spazio, reinventato.','Aggiungi una foto','Prova un esempio','Trova il pezzo giusto.','Cerca un prodotto','Il professionista per casa tua.','Scegli un servizio'],
-  pt:['Seu espaço, renovado.','Adicione sua foto','Veja um exemplo','Encontre a peça certa.','Buscar um produto','O profissional para sua casa.','Escolha um serviço'],
-  ru:['Ваш интерьер по-новому.','Добавить фото','Посмотреть пример','Найдите нужную вещь.','Найти товар','Мастер для вашего дома.','Выбрать услугу'],
-  zh:['让你的空间焕然一新。','添加照片','查看示例','找到心仪的家居好物。','查找商品','为你的家找对师傅。','选择服务'],
-  ja:['あなたの空間を、新しく。','写真を追加','実例を見る','ぴったりのアイテムを。','商品を探す','住まいに合う専門家を。','サービスを選ぶ'],
-  ko:['내 공간, 새로운 모습.','사진 추가','예시 보기','우리 집에 맞는 제품.','제품 찾기','우리 집에 맞는 전문가.','서비스 선택'],
-  hi:['आपका कमरा, नए रूप में।','अपनी तस्वीर जोड़ें','उदाहरण देखें','सही सामान खोजें।','उत्पाद खोजें','आपके घर के लिए सही विशेषज्ञ।','सेवा चुनें'],
-  ur:['آپ کی جگہ، ایک نئے انداز میں۔','اپنی تصویر شامل کریں','مثال دیکھیں','اپنے گھر کا سامان تلاش کریں۔','مصنوعات تلاش کریں','آپ کے گھر کے لیے صحیح ماہر۔','خدمت منتخب کریں'],
-  id:['Ruang Anda, wajah baru.','Tambahkan foto','Coba contoh','Temukan barang yang pas.','Cari produk','Ahli yang tepat untuk rumah.','Pilih layanan'],
-  ms:['Ruang anda, wajah baharu.','Tambah foto','Cuba contoh','Cari barangan yang sesuai.','Cari produk','Pakar yang sesuai untuk rumah.','Pilih perkhidmatan'],
-  nl:['Jouw ruimte, opnieuw bedacht.','Voeg je foto toe','Bekijk een voorbeeld','Vind het juiste item.','Zoek een product','De juiste vakman voor je huis.','Kies een dienst'],
-  tr:['Alanınız, yeniden tasarlandı.','Fotoğrafınızı ekleyin','Bir örnek deneyin','Doğru parçayı bulun.','Ürün ara','Eviniz için doğru uzman.','Hizmet seçin']
+  ar:["مساحتك، بتصميم جديد.", "أضف صورتك", "اختر الخدمة"],
+  en:["Your room. Reimagined.", "Add your photo", "Choose a service"],
+  fr:["Votre pièce, réinventée.", "Ajouter une photo", "Choisir un service"],
+  de:["Ihr Raum. Neu gedacht.", "Foto hinzufügen", "Service wählen"],
+  es:["Tu espacio, renovado.", "Añade tu foto", "Elige un servicio"],
+  it:["Il tuo spazio, reinventato.", "Aggiungi una foto", "Scegli un servizio"],
+  pt:["Seu espaço, renovado.", "Adicione sua foto", "Escolha um serviço"],
+  ru:["Ваш интерьер по-новому.", "Добавить фото", "Выбрать услугу"],
+  zh:["让你的空间焕然一新。", "添加照片", "选择服务"],
+  ja:["あなたの空間を、新しく。", "写真を追加", "サービスを選ぶ"],
+  ko:["내 공간, 새로운 모습.", "사진 추가", "서비스 선택"],
+  hi:["आपका कमरा, नए रूप में।", "अपनी तस्वीर जोड़ें", "सेवा चुनें"],
+  ur:["آپ کی جگہ، ایک نئے انداز میں۔", "اپنی تصویر شامل کریں", "خدمت منتخب کریں"],
+  id:["Ruang Anda, wajah baru.", "Tambahkan foto", "Pilih layanan"],
+  ms:["Ruang anda, wajah baharu.", "Tambah foto", "Pilih perkhidmatan"],
+  nl:["Jouw ruimte, opnieuw bedacht.", "Voeg je foto toe", "Kies een dienst"],
+  tr:["Alanınız, yeniden tasarlandı.", "Fotoğrafınızı ekleyin", "Hizmet seçin"]
  };
  function mount(){
   const doc=document.documentElement,root=document.querySelector('.fz-home'),project=doc.dataset.hubProject;
@@ -64,8 +64,10 @@
   }
   function render(){
    const language=root.dataset.lang||doc.lang,copy=words[language]||words.en;
-   setText(title,copy[project==='space'?0:project==='services'?5:3]);
-   setText(primary,copy[project==='space'?1:project==='services'?6:4]);state();
+   const homeCopy=window.FindziaHomeCopy;
+   setText(title,project==='space'?copy[0]:homeCopy.get(language,project==='services'?'serviceHeading':'productHeading'));
+   if(project==='space'||project==='services')setText(primary,copy[project==='space'?1:2]);
+   state();
   }
   // Observe only state-bearing attributes, never this adapter's own text.
   const observer=new MutationObserver(render);observer.observe(root,{attributes:true,attributeFilter:['data-lang','data-home-state']});

@@ -10,8 +10,7 @@
  html[data-findzia-embedded] .experience-entry{position:relative!important;isolation:isolate!important;min-height:100svh!important;display:flex!important;align-items:flex-end!important;justify-content:center!important;background:#09100d url('__ASSET_home-calm.webp__') center 55%/cover no-repeat!important;color:#fffdf5!important;margin:0!important;padding:0!important;width:100%!important;text-align:center!important;overflow:hidden!important}
  html[data-findzia-embedded] .experience-entry:before{content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(180deg,transparent 25%,#09100d08 42%,#09100d70 65%,#09100df5 94%,#09100d 100%);pointer-events:none}
  html[data-findzia-embedded] .experience-copy{width:100%!important;max-width:650px!important;padding:60px 24px 24px!important;animation:experience-copy-in .45s ease-out both}
- html[data-findzia-embedded] .experience-copy h1{font:500 clamp(28px,5vw,44px)/1.3 'DM Sans','Noto Sans Arabic',Arial,sans-serif!important;letter-spacing:-.8px!important;text-wrap:balance!important;margin:0 0 22px!important;color:#fffdf5!important}
- html[data-findzia-embedded][dir=rtl] .experience-copy h1{letter-spacing:0!important;line-height:1.6!important}
+ html[data-findzia-embedded] .experience-copy h1{margin:0 0 22px!important}
  html[data-findzia-embedded] .experience-actions{display:flex!important;align-items:center!important;justify-content:center!important;flex-wrap:wrap!important;gap:8px!important}
  html[data-findzia-embedded] .experience-actions button{font:500 15px/1.5 'DM Sans','Noto Sans Arabic',Arial,sans-serif!important;border-radius:18px!important;min-height:52px!important;padding:13px 23px!important;border:1px solid #ffffff40!important;cursor:pointer!important;max-width:100%!important;transition:transform .2s,background .2s!important}
  html[data-findzia-embedded] .experience-primary{color:#fffdf5!important;background:#244f3f!important;border-color:#386b55!important}
@@ -110,7 +109,6 @@
  html[data-experience=services] .svc-market{border-radius:24px!important}
  @media(max-width:600px){
   html[data-findzia-embedded] .experience-copy{padding:50px 20px 23px!important}
-  html[data-findzia-embedded] .experience-copy h1{font-size:clamp(27px,7vw,36px)!important}
   html[data-experience=space] .view:not(.hidden):not(#home){padding:10px 10px 20px!important}
   html[data-experience=space] #setup>.back{top:20px!important;inset-inline-start:20px!important}
   html[data-experience=space] #design-form{padding:20px 16px!important}

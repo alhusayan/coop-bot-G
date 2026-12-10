@@ -72,9 +72,9 @@ test('saved areas validate persisted values and spelling assistance respects cou
   ['Abu Dhabi','KW','Abu Dhabi'],['St Albans','GB','St Albans'],['حولي، الكويت','KW','حولي، الكويت'],['Block 10','KW','Block 10']
  ])assert.equal(normalizeServiceArea(input,country),expected,input);
 });
-test('home directory includes custom work and maintenance without acting as a search whitelist',()=>{
+test('service directory includes home and non-home trades without acting as a search whitelist',()=>{
  assert.ok(serviceDirectory.length>=7);assert.ok(serviceCount>=90);
- const names=serviceDirectory.flatMap(g=>g[3].map(r=>r[0]));assert.ok(names.includes('Wood wall panel installation'));assert.ok(names.includes('Home EV charger installation'));assert.ok(!names.includes('Car mechanic'));
+ const names=serviceDirectory.flatMap(g=>g[3].map(r=>r[0]));assert.ok(names.includes('Wood wall panel installation'));assert.ok(names.includes('Home EV charger installation'));assert.ok(names.includes('Car mechanic'));assert.ok(names.includes('Tailor'));
  for(const group of serviceDirectory){assert.ok(group[0]&&group[1]&&group[3].length);for(const row of group[3])assert.ok(row[0]&&row[1]);}
 });
 test('GPS and geocoding are enabled only for the services document',async()=>{
