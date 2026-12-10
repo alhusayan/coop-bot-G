@@ -20,7 +20,7 @@ html[data-project-open] .site-header{border-bottom-color:var(--line)}
 @media(max-width:360px){.header-row{gap:2px}.wordmark{font-size:34px}.round-button{width:36px;height:40px;padding:7px}.header-actions,.header-start{gap:1px}}
 @media(max-height:450px){.header-row{height:54px}.header-search{margin-bottom:6px;padding-block:2px}.header-search input{height:34px}.header-search .icon-button{width:38px;height:38px}.hub-shell{padding-top:calc(var(--header-height) + 4px)}}
 
-/* One calm room. Three direct, accessible entrances. */
+/* The hero and its three section entrances. */
 .hub-shell{max-width:1440px;height:var(--hub-height);min-height:560px;padding-inline:max(24px,env(safe-area-inset-left)) max(24px,env(safe-area-inset-right));padding-top:calc(var(--header-height) + 6px);padding-bottom:max(24px,env(safe-area-inset-bottom));gap:0}
 main{display:flex;flex:1;min-height:0}
 .home-hero{position:relative;display:flex;align-items:flex-end;flex:1;min-width:0;min-height:430px;isolation:isolate;overflow:hidden;border-radius:32px;background:#09100d;color:#fffdf5;box-shadow:0 8px 32px #17251c0b;animation:none}
@@ -119,17 +119,13 @@ html[data-project-open] .home-content{visibility:hidden;pointer-events:none}
 @media(max-width:720px){.header-row{height:68px}}
 
 
-/* Warm entry shelf; the room keeps exactly the same geometry in every section. */
-html:not([data-project-open]) .home-hero:after{background:linear-gradient(transparent 48%,#f4f1e92b 72%,#f4f1e9 100%)}
+/* Home navigation colours. */
 html:not([data-project-open]) .home-hero{background:#f4f1e9}
-html:not([data-project-open]) .home-content{max-width:660px;width:calc(100% - 32px);padding:22px 18px 16px;margin:0 auto 16px;background:#f4f1e9f5;border:1px solid #ffffff80;border-radius:24px;box-shadow:0 8px 32px #203a2e0c}
-html:not([data-project-open]) .home-content h1{color:#213a2e;text-shadow:none;font-size:clamp(24px,3vw,34px);margin-bottom:14px}
-html:not([data-project-open]) .home-action{color:#213a2e;min-height:88px}
-html:not([data-project-open]) .home-action-icon{background:#e7ebdf;border-color:#cfd8c9;color:#244f3f;box-shadow:none}
+html:not([data-project-open]) .home-content h1{color:#213a2e;text-shadow:none;font-size:clamp(24px,3vw,34px);margin-bottom:8px}
+html:not([data-project-open]) .home-action{color:#213a2e;min-height:72px;gap:6px;padding:3px 2px}
+html:not([data-project-open]) .home-action-icon{width:46px;height:46px;border-radius:16px;background:#e7ebdf;border-color:#cfd8c9;color:#244f3f;box-shadow:none}
 html:not([data-project-open]) .design-action .home-action-icon{background:#244f3f;color:#fffdf5;border-color:#244f3f}
-html[data-theme=dark]:not([data-project-open]) .home-content{background:#17281ef5;border-color:#37483b}
 html[data-theme=dark]:not([data-project-open]) :is(.home-content h1,.home-action){color:#f3f4eb}
-html[data-theme=dark]:not([data-project-open]) .home-hero:after{background:linear-gradient(transparent 48%,#15251d2b 72%,#15251d 100%)}
 html[data-theme=dark]:not([data-project-open]) .home-hero{background:#15251d}
 
 /* Design keeps the same bright room while its foreground controls load. */
@@ -147,7 +143,9 @@ html[data-active-project=space] #layer-status:has(#retry-project[hidden]){opacit
 .home-add-listing:hover,.menu-add-listing:hover{text-decoration:underline;text-underline-offset:4px}
 html[data-theme=dark] .home-add-listing{color:#d3e6ca}.menu-add-listing{display:block;padding:12px 14px;color:var(--ink);font:inherit;text-align:start}
 
-/* The room stays mounted while the section photographs dissolve over it. */
+/* Within each section the three scenes occupy the same surface. */
+.home-photos,.home-scene{position:absolute;inset:0}
+.home-scene img{position:absolute;inset:0}
 .home-image .mode-photo {
  position:absolute;inset:0;opacity:0;transition:opacity .55s ease-in-out;
  filter:saturate(.77);pointer-events:none;
@@ -161,45 +159,57 @@ html:is([data-active-project=shop],[data-active-project=one],[data-active-projec
  background:linear-gradient(180deg,#243c2e12 0%,#19271f55 42%,#19271f44 64%,var(--bg) 90%);
 }
 
-/* The landing page shares its three photographs with the individual sections. */
+/* A warm mat separates the photographs from the navigation. Size the frames
+   first so a square source image cannot enlarge its grid track on mobile. */
+html:not([data-project-open]) .home-hero {
+ display:grid;
+ grid-template:minmax(0,1fr) auto / minmax(0,1fr);
+ align-items:stretch;
+ padding:clamp(8px,1.3vw,18px);
+ gap:clamp(8px,1vw,14px);
+}
+html:not([data-project-open]) .home-hero:after{content:none}
 html:not([data-project-open]) .home-image {
- inset:0;
+ position:relative;inset:auto;z-index:0;
+ display:grid;place-items:center;
+ min-width:0;min-height:0;
+ container-type:size;
+}
+html:not([data-project-open]) .home-photos {
+ --photo-gap:clamp(6px,.9vw,12px);
+ position:static;
  display:grid;
  grid-template-columns:repeat(3,minmax(0,1fr));
- grid-template-rows:minmax(0,1fr);
- grid-template-areas:"design shop pro";
- gap:2px;
- background:var(--bg);
+ gap:var(--photo-gap);
+ width:min(100%,calc(300cqh + 2 * var(--photo-gap)));
 }
-html:not([data-project-open]) .home-image img {
- position:static;
- min-width:0;min-height:0;
- opacity:1;
- filter:none;
- transition:none;
+html:not([data-project-open]) .home-scene {
+ position:relative;inset:auto;
+ display:block;min-width:0;min-height:0;overflow:hidden;
+ aspect-ratio:1;
+ border-radius:clamp(10px,1.2vw,18px);
+ opacity:1;filter:none;transition:none;
 }
-html:not([data-project-open]) .design-photo{grid-area:design}
-html:not([data-project-open]) .shop-photo{grid-area:shop;object-position:56% 56%}
-html:not([data-project-open]) .pro-photo{grid-area:pro;object-position:63% 40%}
+html:not([data-project-open]) .home-scene img{object-fit:contain;object-position:center}
+html:not([data-project-open]) .home-content {
+ width:100%;max-width:660px;
+ margin:0 auto;padding:8px 12px 4px;
+}
+html:not([data-project-open]) .home-add-listing{margin-top:0}
 @media(orientation:portrait){
- html:not([data-project-open]) .home-hero {
-  display:grid;
-  grid-template: minmax(0,1fr) auto / minmax(0,1fr);
- }
- html:not([data-project-open]) .home-image {
-  position:relative;align-self:stretch;
+ html:not([data-project-open]) .home-photos {
   grid-template-columns:repeat(2,minmax(0,1fr));
-  grid-template-rows:minmax(0,1.12fr) minmax(0,1fr);
-  grid-template-areas:"design design" "shop pro";
+  grid-template-rows:minmax(0,1fr) auto;
+  width:min(100%,93cqh);
+  height:min(100%,150cqw);
  }
- html:not([data-project-open]) .home-image .design-photo{object-position:50% 60%}
- html:not([data-project-open]) .home-content{z-index:1;margin-top:-14px}
- html:not([data-project-open]) .home-hero:after{content:none}
+ html:not([data-project-open]) .design-photo{grid-column:1/-1;aspect-ratio:auto}
+ html:not([data-project-open]) .design-photo img{object-fit:cover;object-position:50% 51%}
 }
 @media(orientation:landscape) and (max-height:500px){
  html:not([data-project-open]) .home-content {
   display:flex;align-items:center;justify-content:space-evenly;gap:8px;
-  width:calc(100% - 16px);max-width:780px;margin:0 auto 8px;padding:5px 10px;
+  width:100%;max-width:780px;margin:0 auto;padding:2px 6px;
  }
  html:not([data-project-open]) .home-content h1{flex:0 1 auto;max-width:10em;margin:0;font-size:clamp(15px,2.4vw,20px);line-height:1.2}
  html:not([data-project-open]) .home-actions{flex:1 1 auto;max-width:330px;gap:2px;margin:0}
