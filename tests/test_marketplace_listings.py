@@ -546,6 +546,24 @@ class MarketplaceTests(unittest.TestCase):
             response.json.return_value={'promptFeedback':{'blockReason':'SAFETY'}}
             self.assertIsNone(draft_product(jpeg(),'en',key='fixture',model='test'))
 
+    def test_service_review_without_price_or_photo(self):
+        ad = product(kind='service', title='معلم سيراميك', description='تركيب السيراميك وتبديل البلاط')
+        del ad['price'], ad['photo']
+        key = self.db.submit('alice', local(ad))['id']
+        approved = dict(decision='approve', reason='clear', confidence=.96,
+                        terms=['تركيب سيراميك', 'tile installation'], areas=['Salmiya'])
+        with patch('findzia_listing_review.generate', return_value=approved) as generate:
+            self.db.review_one(lambda row: review(row, key='fixture', model='test'))
+        parts, policy, *_ = generate.call_args.args
+        self.assertEqual(len(parts), 1)
+        fields = json.loads(parts[0]['text'])
+        self.assertEqual(fields['kind'], 'service')
+        self.assertEqual(fields['description'], ad['description'])
+        self.assertNotIn('price', fields)
+        self.assertNotIn('currency', fields)
+        self.assertIn('Neither a price nor a photo is required', policy)
+        self.assertEqual(self.db.owned('alice', key)['state'], 'approved')
+
     def test_multimodal_contract_and_fail_closed_responses(self):
         good={'decision':'approve','reason':'clear','confidence':.97,'terms':['chair','كرسي'],'areas':[]}
         self.assertEqual(verdict(good)[0],'approved')
@@ -558,6 +576,8 @@ class MarketplaceTests(unittest.TestCase):
             response.json.return_value={'candidates':[{'finishReason':'STOP','content':{'parts':[{'text':json.dumps(good)}]}}]}
             self.assertEqual(review(ad,key='fixture',model='gemini-2.5-flash')[0],'approved')
             body=post.call_args.kwargs['json']
+            fields = json.loads(body['contents'][0]['parts'][0]['text'])
+            self.assertEqual((fields['price'], fields['currency']), ('12.500', 'KWD'))
             self.assertEqual(body['contents'][0]['parts'][1]['inlineData']['mimeType'],'image/jpeg')
             self.assertNotIn(ad['phone'],body['contents'][0]['parts'][0]['text'])
             response.json.return_value={'promptFeedback':{'blockReason':'SAFETY'}}

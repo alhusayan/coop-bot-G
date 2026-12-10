@@ -44,6 +44,9 @@ const messages = {
   fraud:'يتضمن الإعلان مؤشرات احتيال أو انتحال أو ترويج مزعج.', unsafe:'يتضمن الإعلان محتوى غير آمن للنشر.',
   privacy:'احذف البيانات الخاصة أو صور الأشخاص والوثائق من الإعلان.', unclear:'وضّح ما تعرضه واكتب تفاصيل حقيقية يمكن فهمها.',
   photo:'أضف صورة واضحة للمنتج نفسه، من دون وثائق أو بيانات تواصل.', misleading:'راجع السعر والادعاءات وتأكد أنها تطابق العرض.',
+  serviceMisleading:'راجع وصف الخدمة وتأكد أن المعلومات والوعود فيه تطابق العمل الذي تقدّمه.',
+  serviceUnclear:'وضّح نوع الخدمة واذكر مثالاً على العمل الذي تنفّذه للعميل.',
+  servicePhoto:'احذف الصورة أو استبدلها بصورة واضحة لعملك من دون بيانات شخصية.',
   publicLink:'فتح الإعلان', edit:'تعديل الإعلان', withdraw:'سحب الإعلان', confirmWithdraw:'سحب هذا الإعلان من البحث؟',
   cancel:'إلغاء', yesWithdraw:'نعم، اسحب الإعلان', empty:'ما عندك إعلانات إلى الآن.', sign:'تسجيل الدخول',
   signNote:'سجّل الدخول إلى Findzia لمتابعة إعلاناتك.', signDraft:'سجّل الدخول للمتابعة. حفظنا بيانات إعلانك.',
@@ -93,6 +96,9 @@ const messages = {
   fraud:'The listing shows signs of a scam, impersonation or spam.', unsafe:'The listing contains material that is unsafe to publish.',
   privacy:'Remove personal information, documents or identifiable people.', unclear:'Describe the actual product or service in more detail.',
   photo:'Add a clear photo of the actual product, without documents or contact details.', misleading:'Check the price and make sure the claims match the offer.',
+  serviceMisleading:'Check that the description and any claims match the work you offer.',
+  serviceUnclear:'Name the service and give an example of the work you do for customers.',
+  servicePhoto:'Remove the photo or replace it with a clear photo of your work without personal details.',
   publicLink:'View listing', edit:'Revise listing', withdraw:'Withdraw listing', confirmWithdraw:'Withdraw this listing from search?',
   cancel:'Cancel', yesWithdraw:'Yes, withdraw', empty:'You have no listings yet.', sign:'Sign in',
   signNote:'Sign in to Findzia to manage your listings.', signDraft:'Sign in to continue. Your draft is saved.',
@@ -452,7 +458,7 @@ function selectedContacts(form){
 }
 function payload() {
  return {kind,country:fields.country.value,title:fields.title.value.trim(),description:fields.description.value.trim(),keywords:kind==='product'?fields.keywords.value.trim():'',
-         price:kind==='product'?fields.price.value.trim():'',area:fields.area.value.trim(),phone:typedPhone(),
+         ...(kind==='product'?{price:fields.price.value.trim()}:{}),area:fields.area.value.trim(),phone:typedPhone(),
          whatsapp:fields.whatsapp.checked,...selectedContacts(form),consent:fields.consent.checked,photo};
 }
 function fill(ad) {
@@ -491,11 +497,18 @@ async function revise(id) {
   if(ad.kind==='product'&&!ad.photo)message('draftPhoto');
  }catch(e){manageMessage(errorText(e));}
 }
+function reviewReason(ad) {
+ if(ad.kind==='service'){
+  const serviceKey={misleading:'serviceMisleading',unclear:'serviceUnclear',photo:'servicePhoto'}[ad.reason];
+  if(serviceKey)return t(serviceKey);
+ }
+ return t(ad.reason);
+}
 function showReceipt(ad, initial=true) {
  const id=ad.id;activeId=id;
  if(initial){show('receipt');$('receipt-title').focus({preventScroll:true});}
  $('receipt-title').textContent=t(ad.state);
- $('receipt-detail').textContent=t(ad.reason || ({queued:'queuedNote',approved:'approvedNote'})[ad.state]);
+ $('receipt-detail').textContent=ad.reason?reviewReason(ad):t(({queued:'queuedNote',approved:'approvedNote'})[ad.state]);
  const actions=$('receipt-actions');actions.replaceChildren();
  if(ad.state==='approved')actions.append(link('publicLink','/listing?id='+id,'primary'));
  if(['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>revise(id),'primary'));
@@ -558,7 +571,7 @@ async function manage() {
    if(['approved','queued'].includes(ad.state))actions.append(button('contactOptions',()=>editContacts(ad)));
    if(['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>revise(ad.id)));
    actions.append(button('withdraw',()=>withdraw(ad,actions)));
-   row.append(h,el('p',t(ad.state)+(ad.reason?' · '+t(ad.reason):'')),actions);box.append(row);
+   row.append(h,el('p',t(ad.state)+(ad.reason?' · '+reviewReason(ad):'')),actions);box.append(row);
   }
   if(items.some(x=>x.state==='queued'))timer=setTimeout(manage,7000);
  }catch(e){
