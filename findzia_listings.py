@@ -84,6 +84,24 @@ def search_keywords(payload):
     return ', '.join(terms)
 
 
+def seller_contacts(payload, member):
+    """Publish only the exact account values the advertiser opted to display."""
+    result = {}
+    for key in ('name', 'email'):
+        column = 'seller_' + key
+        value = payload.get(column, '')
+        if value != '' and (not isinstance(value, str) or value != member.get(key)):
+            raise HTTPException(422, 'contact_changed')
+        result[column] = value
+    if result['seller_name']:
+        field(result, 'seller_name', 1, 100)
+    email = result['seller_email']
+    if email and (not re.fullmatch(r'[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+', email)
+                  or email.lower().endswith(('@privaterelay.appleid.com', '@private.icloud.com'))):
+        raise HTTPException(422, 'contact_changed')
+    return result
+
+
 def prepare(payload, currencies, decimals):
     kind = payload.get('kind')
     country = payload.get('country')
@@ -123,7 +141,7 @@ def prepare(payload, currencies, decimals):
                 price=price, currency=currency, photo=photo)
 
 
-PUBLIC_FIELDS = 'id,kind,country,title,description,area,price,currency,phone,whatsapp,photo IS NOT NULL AS has_photo'
+PUBLIC_FIELDS = 'id,kind,country,title,description,area,price,currency,phone,whatsapp,seller_name,seller_email,photo IS NOT NULL AS has_photo'
 OWNER_FIELDS = 'id,kind,title,state,reason,created'
 
 
@@ -166,13 +184,15 @@ class Listings:
             initialize_checks(db)
             with db:
                 db.execute('BEGIN IMMEDIATE')
-                if 'keywords' not in {row[1] for row in db.execute('PRAGMA table_info(listings)')}:
-                    db.execute("ALTER TABLE listings ADD COLUMN keywords TEXT NOT NULL DEFAULT ''")
+                columns = {row[1] for row in db.execute('PRAGMA table_info(listings)')}
+                for column in ('keywords', 'seller_name', 'seller_email'):
+                    if column not in columns:
+                        db.execute(f"ALTER TABLE listings ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
             os.chmod(self.path, 0o600)
             self.ready = True
 
     def submit(self, owner, ad):
-        data = {key: value for key, value in ad.items() if key != 'photo' and (key != 'keywords' or value)}
+        data = {key: value for key, value in ad.items() if key not in ('photo', 'seller_name', 'seller_email') and (key != 'keywords' or value)}
         digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).casefold().encode())
         digest.update(ad['photo'] or b'')
         fingerprint, now = digest.hexdigest(), int(time.time())
@@ -204,19 +224,20 @@ class Listings:
                 raise HTTPException(429, 'slow_down')
             key = uuid.uuid4().hex
             db.execute("""INSERT INTO listings(id,owner,fingerprint,kind,country,title,description,area,
-                keywords,price,currency,phone,whatsapp,photo,created,due)
+                keywords,price,currency,phone,whatsapp,seller_name,seller_email,photo,created,due)
                 VALUES(:id,:owner,:fingerprint,:kind,:country,:title,:description,:area,
-                :keywords,:price,:currency,:phone,:whatsapp,:photo,:created,:created)""",
-                       dict(ad, keywords=ad.get('keywords', ''), id=key, owner=owner, fingerprint=fingerprint, created=now))
+                :keywords,:price,:currency,:phone,:whatsapp,:seller_name,:seller_email,:photo,:created,:created)""",
+                       dict(ad, keywords=ad.get('keywords', ''), seller_name=ad.get('seller_name', ''),
+                            seller_email=ad.get('seller_email', ''), id=key, owner=owner, fingerprint=fingerprint, created=now))
             return dict(db.execute(f'SELECT {OWNER_FIELDS} FROM listings WHERE id=?', (key,)).fetchone())
 
     def mine(self, owner):
         with closing(self.connect()) as db:
             return [dict(row) for row in db.execute(
-                f"SELECT {OWNER_FIELDS} FROM listings WHERE owner=? AND state!='withdrawn' ORDER BY created DESC, rowid DESC LIMIT 100", (owner,))]
+                f"SELECT {OWNER_FIELDS},whatsapp,seller_name,seller_email FROM listings WHERE owner=? AND state!='withdrawn' ORDER BY created DESC, rowid DESC LIMIT 100", (owner,))]
 
     def owned(self, owner, key, draft=False):
-        fields = 'kind,country,title,description,keywords,area,price,phone,whatsapp' if draft else OWNER_FIELDS
+        fields = 'kind,country,title,description,keywords,area,price,phone,whatsapp,seller_name,seller_email' if draft else OWNER_FIELDS
         with closing(self.connect()) as db:
             row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND owner=? AND state!='withdrawn'",
                              (key, owner)).fetchone()
@@ -224,10 +245,27 @@ class Listings:
             raise HTTPException(404, 'missing')
         return dict(row)
 
+    def update_contacts(self, owner, key, whatsapp, seller_name, seller_email):
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute("SELECT state,seller_name FROM listings WHERE id=? AND owner=? AND state IN ('approved','queued')",
+                             (key, owner)).fetchone()
+            if not row:
+                raise HTTPException(404, 'missing')
+            state = row['state']
+            if row['seller_name'] != seller_name and (seller_name or state == 'queued'):
+                # A new public display name is reviewed like other seller-written text.
+                state = 'queued'
+                db.execute("UPDATE listings SET state='queued',lease='',due=?,attempts=0 WHERE id=?", (int(time.time()), key))
+                db.execute('DELETE FROM terms WHERE listing=?', (key,))
+            db.execute("UPDATE listings SET whatsapp=?,seller_name=?,seller_email=? WHERE id=?",
+                       (whatsapp, seller_name, seller_email, key))
+            return {'state':state}
+
     def withdraw(self, owner, key):
         with closing(self.connect()) as db, db:
             found = db.execute("""UPDATE listings SET state='withdrawn',photo=NULL,thumbnail=NULL,
-                signature='',lease='',phone='',title='',description='',keywords='',area='',areas=''
+                signature='',lease='',phone='',seller_email='',seller_name='',title='',description='',keywords='',area='',areas=''
                 WHERE id=? AND owner=?""", (key, owner))
             if not found.rowcount:
                 raise HTTPException(404, 'missing')
@@ -440,22 +478,26 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def owner(request, mutate=False):
+    async def account(request, mutate=False):
         if accounts is None or not store.ready:
             raise HTTPException(503, 'unavailable')
         if mutate and request.headers.get('origin') not in accounts.origins:
             raise HTTPException(403, 'origin')
-        member = await asyncio.to_thread(accounts.member, accounts.token(request))
-        return member['id']
+        return await asyncio.to_thread(accounts.member, accounts.token(request))
+
+    async def owner(request, mutate=False):
+        return (await account(request, mutate))['id']
 
     def reply(data, code=200):
         return JSONResponse(data, status_code=code, headers={'Cache-Control':'no-store'})
 
     @app.post('/api/listings')
     async def submit(request: Request):
-        member = await owner(request, True)
-        ad = await asyncio.to_thread(prepare, await read_body(request), currencies, decimals)
-        result = await asyncio.to_thread(store.submit, member, ad)
+        member = await account(request, True)
+        data = await read_body(request)
+        ad = await asyncio.to_thread(prepare, data, currencies, decimals)
+        ad.update(seller_contacts(data, member))
+        result = await asyncio.to_thread(store.submit, member['id'], ad)
         wake.set()
         return reply(result, 202 if result['state'] == 'queued' else 200)
 
@@ -553,6 +595,18 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
     @app.get('/api/listings/mine')
     async def mine(request: Request):
         return reply({'items': await asyncio.to_thread(store.mine, await owner(request))})
+
+    @app.post('/api/listings/{key}/contacts')
+    async def update_contacts(key: str, request: Request):
+        member = await account(request, True)
+        data = await read_body(request)
+        if type(data.get('whatsapp')) is not bool or not {'seller_email','seller_name'} <= data.keys():
+            raise HTTPException(422, 'invalid')
+        contacts = seller_contacts(data, member)
+        result = await asyncio.to_thread(store.update_contacts, member['id'], key, data['whatsapp'], **contacts)
+        if result['state'] == 'queued':
+            wake.set()
+        return reply(result)
 
     @app.post('/api/listings/{key}/withdraw')
     async def withdraw(key: str, request: Request):

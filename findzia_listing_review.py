@@ -27,6 +27,7 @@ English and Arabic, covering the specific item/trade, ordinary synonyms, and any
 Never add adjacent products, unrelated services, speculative brands, locations or claims to the terms.
 For an area, give just its Arabic and English names/transliterations in areas, no invented service
 coverage. The service must be a real trade or skill; the area must be plausible for the market. A quoted price may be inexpensive; price alone is not proof of fraud.
+A seller may share their display name. Review it for impersonation, spam or abuse.
 Request changes for unrelated or misleading seller-supplied search keywords.
 Return only the requested structured output."""
 TEXT_ARRAY = {'type': 'ARRAY', 'items': {'type': 'STRING'}}
@@ -78,6 +79,8 @@ def review(listing, *, key, model):
     if not key:
         raise RuntimeError('review_unavailable')
     fields = {name: listing[name] for name in ('kind', 'country', 'area', 'title', 'description', 'price', 'currency')}
+    if 'seller_name' in listing.keys() and listing['seller_name']:
+        fields['seller_display_name'] = listing['seller_name']
     fields['keywords'] = keywords
     parts = [{'text': json.dumps(fields, ensure_ascii=False)}]
     if listing['photo']:
