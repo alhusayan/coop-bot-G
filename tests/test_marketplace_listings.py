@@ -220,6 +220,38 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(client.post('/api/listings/'+key+'/withdraw',headers=h).status_code,200)
         self.assertEqual(client.get('/api/listings/'+key).status_code,404)
 
+    def test_public_seller_contacts_are_opt_in_and_owned(self):
+        app=FastAPI()
+        accounts=Accounts()
+        app.state.findzia_accounts=accounts
+        directory=install_listings(app, {'kw':'KWD'}, {'KWD':3}, yes, self.db.path)
+        directory.initialize()
+        client=TestClient(app)
+        h={'Authorization':'Bearer owner','Origin':'https://findzia.com'}
+        member={'id':'alice','email':'merchant+shop@example.test','name':'Acme Store'}
+        choices={'whatsapp':True,'seller_name':'Acme Store','seller_email':member['email']}
+        with patch.object(accounts,'member',return_value=member):
+            self.assertEqual(client.post('/api/listings',json=product(seller_email='other@example.test'),headers=h).status_code,422)
+            key=client.post('/api/listings',json=product(),headers=h).json()['id']
+            path='/api/listings/'+key
+            directory.review_one(yes)
+            ad=client.get(path).json()
+            self.assertEqual((ad['seller_name'],ad['seller_email']),('',''))
+            self.assertEqual(client.post(path+'/contacts',json=choices,headers=h).json()['state'],'queued')
+            self.assertEqual(client.get(path).status_code,404)
+            directory.review_one(yes)
+            ad=client.get(path).json()
+            self.assertEqual((ad['seller_name'],ad['seller_email'],ad['whatsapp']),('Acme Store',member['email'],1))
+            hidden={'whatsapp':False,'seller_email':'','seller_name':''}
+            self.assertEqual(client.post(path+'/contacts',json=hidden,headers=h).json()['state'],'approved')
+            self.assertEqual(client.get(path).json()['seller_email'],'')
+            other=client.post('/api/listings',headers=h,json=product(title='Leather armchair',**choices)).json()['id']
+            directory.review_one(yes)
+            self.assertEqual(client.get('/api/listings/'+other).json()['seller_email'],member['email'])
+            member['email']='hidden@privaterelay.appleid.com'
+            self.assertEqual(client.post(path+'/contacts',json={**choices,'seller_email':member['email']},headers=h).status_code,422)
+        self.assertEqual(client.post(path+'/contacts',json=hidden,headers={**h,'Authorization':'Bearer second'}).status_code,404)
+
     def test_phone_challenge_is_bound_limited_and_single_use(self):
         phone, owner = '+96560000005', 'bob'
         req = self.checks.request(owner, phone, 'en')

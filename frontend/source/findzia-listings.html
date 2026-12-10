@@ -44,6 +44,8 @@
 <p id="description-preview" dir="auto" hidden></p>
 <label id="price-wrap"><span data-t="price">السعر</span><span class="amount"><input name="price" type="text" inputmode="decimal" maxlength="15" dir="ltr"><bdi id="currency"></bdi></span></label>
 <label><span data-t="phone">رقم التواصل للإعلان</span><span class="phone-number" dir="ltr"><bdi id="dial-prefix" hidden></bdi><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></span></label>
+<label class="check"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span></label>
+<details id="seller-options" hidden><summary data-t="sellerInfo">معلومات البائع</summary><div id="seller-choices" class="edit-fields"></div></details>
 <div class="phone-check">
 <p id="sms-notice" class="inline-note"><span data-t="smsNotice">بضغطك على الإرسال، توافق على مشاركة الرقم مع Google للتحقق منه ومنع إساءة الاستخدام واستلام رمز برسالة نصية.</span> <span lang="en" dir="ltr">Standard message and data rates may apply.</span> <a class="sms-link" href="/policies/terms-of-service#listing-sms" target="_blank" rel="noopener" data-t="smsTerms">شروط الرسائل</a> · <a class="sms-link" href="/policies/privacy-policy#listing-sms" target="_blank" rel="noopener" data-t="smsPrivacy">الخصوصية</a></p>
 <div id="phone-captcha"></div>
@@ -54,7 +56,6 @@
 <details id="listing-options"><summary data-t="options">خيارات الإعلان</summary><div class="edit-fields">
 <div class="pair"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
 <label><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
-<label class="check"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span></label>
 </div></details>
 <label class="check"><input type="checkbox" required name="consent"><span data-t="consent">أملك حق نشر الإعلان وأوافق على إظهار الرقم للتواصل.</span></label>
 <details><summary data-t="rulesTitle">ما شروط النشر؟</summary><p data-t="rules"></p></details>
@@ -67,8 +68,14 @@
 <div id="receipt-actions" class="actions"></div>
 </section>
 <section id="manage" class="panel" hidden><h1 data-t="mine">إعلاناتي</h1><p id="manage-message" role="status"></p><div id="my-items"></div><a class="text-btn" href="/sell" data-t="again">إضافة إعلان</a></section>
+<section id="contact-edit" class="panel" hidden>
+<h1 data-t="contactOptions">طرق التواصل</h1><p id="editing-title" dir="auto"></p>
+<form id="edit-contacts"><label class="check"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span></label>
+<div id="edit-choices" class="edit-fields"></div><p id="edit-note" class="notice" role="status" hidden></p>
+<button class="primary" type="submit" data-t="saveContacts">حفظ</button><button type="button" class="text-btn" id="cancel-contacts" data-t="cancel">إلغاء</button></form>
+</section>
 <section id="detail" class="panel" hidden><p id="detail-status" role="status"></p><article id="public-ad" hidden>
-<img id="detail-photo" alt="" hidden><h1 id="ad-title" dir="auto"></h1><p id="ad-price"></p><p id="ad-description" dir="auto"></p><p id="ad-area"></p><div id="contacts" class="actions"></div>
+<img id="detail-photo" alt="" hidden><h1 id="ad-title" dir="auto"></h1><p id="ad-price"></p><p id="ad-description" dir="auto"></p><p id="ad-seller" hidden><span data-t="sellerLabel">المعلن</span> · <bdi></bdi></p><p id="ad-area"></p><div id="contacts" class="actions"></div>
 </article></section>
 <noscript>يرجى تفعيل JavaScript لإضافة إعلان. Please enable JavaScript to add a listing.</noscript>
 </main></body></html>
