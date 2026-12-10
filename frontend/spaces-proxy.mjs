@@ -12,13 +12,17 @@ export function transformSpace(path,text,bridge){
  if(path==='/app.js')return text+`
 window.FindziaHubBridge?.connectSpace({state:()=>({ready:state.auth===true,busy:submitting,hasImage:!!state.image}),review:()=>view('setup'),serviceQuery:()=>{const item=selected()?.items?.find(x=>x.id===(pointFocus?.id??state.itemId));return item?translate(item.service_query_en||'Make and install: '+item.name_en,item.service_query_ar||'تنفيذ وتركيب: '+(item.name_ar||item.name_en)):translate('Home interior decoration','ديكور داخلي للمنزل')}});
 `;
+ if(path==='/original-results.js')return text
+  .replace('m5 12 4 4L19 6','M6 6l12 12M18 6 6 18')
+  .replace("text('Done','تم')","text('Close store options','إغلاق خيارات المتاجر')")
+  .replace('back.focus({preventScroll:true})','layer.tabIndex=-1;layer.focus({preventScroll:true})');
  if(path==='/markets.js')return text.replace("return read('spaces-language-choice-'+market+'-v1')", "return read('findzia-lang')||read('spaces-language-choice-'+market+'-v1')");
  return text;
 }
 export function proxySpace(req,res,bridge,request=https.request){
  const path=(req.url||'').split('?')[0];
  if(!isSpacePath(path))throw Error('Invalid Space route');
- const transformed=['/space','/space/','/account','/findzia/account.js','/markets.js','/app.js'].includes(path);
+ const transformed=['/space','/space/','/account','/findzia/account.js','/markets.js','/app.js','/original-results.js'].includes(path);
  const pass={};for(const name of ['accept','accept-language','content-type','content-length','cookie','authorization','origin','idempotency-key','sec-fetch-site','sec-fetch-mode','range'])if(req.headers[name])pass[name]=req.headers[name];
  // Transform identity bytes, with no stale upstream conditional cache response.
  pass['accept-encoding']='identity';if(!transformed&&req.headers['if-none-match'])pass['if-none-match']=req.headers['if-none-match'];

@@ -25,8 +25,8 @@
 <section id="choose" class="panel">
 <h1 data-t="choose">ماذا تريد أن تضيف؟</h1>
 <div class="choices">
-<button type="button" data-kind="product"><span class="choice-icon"><svg class="icon" aria-hidden="true"><use href="#box"/></svg></span><span><strong data-t="product">منتج للبيع</strong><small data-t="productHint">أضف صورة المنتج وسعره</small></span></button>
-<button type="button" data-kind="service"><span class="choice-icon"><svg class="icon" aria-hidden="true"><use href="#tool"/></svg></span><span><strong data-t="service">خدماتي كفنّي</strong><small data-t="serviceHint">عرّف الناس بتخصصك ومنطقتك</small></span></button>
+<button type="button" data-kind="product"><span class="choice-icon"><svg class="icon" aria-hidden="true"><use href="#box"/></svg></span><span><strong data-t="product">منتج للبيع</strong></span></button>
+<button type="button" data-kind="service"><span class="choice-icon"><svg class="icon" aria-hidden="true"><use href="#tool"/></svg></span><span><strong data-t="service">خدماتي كفنّي</strong></span></button>
 </div>
 </section>
 <section id="compose" class="panel" hidden>
@@ -34,12 +34,15 @@
 <h1 id="form-title"></h1>
 <form id="ad-form">
 <label id="photo-field" class="photo-field"><input type="file" id="photo-file" accept="image/*"><img id="preview" alt="" hidden><svg class="icon" aria-hidden="true"><use href="#photo"/></svg><span id="photo-label"></span></label>
-<div id="draft-assist" hidden><button type="button" class="secondary" id="write-draft" data-t="writeDraft">اكتب الاسم والوصف من الصورة</button><p id="draft-feedback" class="inline-note" role="status" hidden></p></div>
+<div id="draft-assist" hidden><button type="button" class="secondary" id="write-draft" hidden data-t="writeDraft">إعادة المحاولة</button><p id="draft-feedback" class="inline-note" role="status" hidden></p></div>
+<details id="copy-details"><summary><strong id="copy-title" dir="auto"></strong><span id="copy-edit" data-t="editDetails">تعديل التفاصيل</span></summary>
+<div class="edit-fields">
 <label><span id="title-label"></span><input name="title" minlength="2" maxlength="90" required dir="auto"></label>
-<label id="price-wrap"><span data-t="price">السعر</span><span class="amount"><input name="price" type="text" inputmode="decimal" maxlength="15" dir="ltr"><bdi id="currency"></bdi></span></label>
 <label><span id="description-label"></span><textarea name="description" maxlength="300" dir="auto" rows="2"></textarea></label>
-<div class="pair"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
-<label><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
+<label id="keywords-field"><span data-t="keywordLabel">كلمات البحث</span><input name="keywords" maxlength="240" dir="auto"></label>
+</div></details>
+<p id="description-preview" dir="auto" hidden></p>
+<label id="price-wrap"><span data-t="price">السعر</span><span class="amount"><input name="price" type="text" inputmode="decimal" maxlength="15" dir="ltr"><bdi id="currency"></bdi></span></label>
 <label><span data-t="phone">رقم التواصل للإعلان</span><span class="phone-number" dir="ltr"><bdi id="dial-prefix" hidden></bdi><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></span></label>
 <div class="phone-check">
 <p id="sms-notice" class="inline-note"><span data-t="smsNotice">بضغطك على الإرسال، توافق على مشاركة الرقم مع Google للتحقق منه ومنع إساءة الاستخدام واستلام رمز برسالة نصية.</span> <span lang="en" dir="ltr">Standard message and data rates may apply.</span> <a class="sms-link" href="/policies/terms-of-service#listing-sms" target="_blank" rel="noopener" data-t="smsTerms">شروط الرسائل</a> · <a class="sms-link" href="/policies/privacy-policy#listing-sms" target="_blank" rel="noopener" data-t="smsPrivacy">الخصوصية</a></p>
@@ -48,7 +51,11 @@
 <div id="code-entry" hidden><label><span data-t="codeLabel">رمز التأكيد</span><input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="••••••"></label>
 <button type="button" class="secondary" id="confirm-code" data-t="confirmCode">تأكيد الرقم</button></div>
 <p id="phone-feedback" class="inline-note" role="status" hidden></p></div>
+<details id="listing-options"><summary data-t="options">خيارات الإعلان</summary><div class="edit-fields">
+<div class="pair"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
+<label><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
 <label class="check"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span></label>
+</div></details>
 <label class="check"><input type="checkbox" required name="consent"><span data-t="consent">أملك حق نشر الإعلان وأوافق على إظهار الرقم للتواصل.</span></label>
 <details><summary data-t="rulesTitle">ما شروط النشر؟</summary><p data-t="rules"></p></details>
 <p class="notice" id="form-message" role="status" hidden></p>

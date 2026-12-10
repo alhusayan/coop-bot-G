@@ -55,13 +55,13 @@ __ANALYTICS__
 <section class="home-hero" aria-labelledby="home-title">
 <div class="home-image"><img src="__ASSET_home-calm.webp__" alt="" width="1254" height="1254" fetchpriority="high" decoding="async">
 <img class="mode-photo shop-photo" src="__ASSET_retail-display.webp__" alt="" fetchpriority="low" decoding="async">
-<img class="mode-photo pro-photo" src="__ASSET_cycle-workshop.webp__" alt="" fetchpriority="low" decoding="async"></div>
+<img class="mode-photo pro-photo" src="__ASSET_home-carpentry.webp__" alt="" fetchpriority="low" decoding="async"></div>
 <div class="home-content">
 <h1 id="home-title" data-t="choose">من أين نبدأ؟</h1>
 <nav class="home-actions" aria-labelledby="home-title">
 <a href="/?project=space" class="home-action design-action" data-project="space" aria-describedby="design-purpose">
 <span class="home-action-icon"><svg class="icon" aria-hidden="true"><use href="#i-home-design"/></svg></span>
-<span data-t="designAction">صمّم</span><span class="sr-only" id="design-purpose" data-t="spaceDetail">من صورتك إلى تصميم، ثم تسوّق القطع.</span>
+<span class="design-caption"><span data-t="designAction">صمّم</span><small class="design-beta" lang="en">Beta</small></span><span class="sr-only" id="design-purpose" data-t="spaceDetail">من صورتك إلى تصميم، ثم تسوّق القطع.</span>
 </a>
 <a href="/?project=shop" class="home-action" data-project="shop" aria-describedby="shop-purpose">
 <span class="home-action-icon"><svg class="icon" aria-hidden="true"><use href="#i-home-shop"/></svg></span>
@@ -82,7 +82,7 @@ __ANALYTICS__
 <div id="project-content" class="project-content"><div id="layer-status" role="status"><span data-t="loading">جاري الفتح…</span><button id="retry-project" type="button" hidden data-t="retry">حاول مرة ثانية</button></div></div>
 <button type="button" id="search-dismiss" class="search-dismiss" aria-label="Close search" hidden tabindex="-1"></button>
 <nav hidden id="experience-nav" class="experience-nav" aria-label="Findzia">
- <button type="button" data-experience="space"><svg class="icon" aria-hidden="true"><use href="#i-home-design"/></svg><span data-t="designAction">صمّم</span></button>
+ <button type="button" data-experience="space"><svg class="icon" aria-hidden="true"><use href="#i-home-design"/></svg><span class="design-caption"><span data-t="designAction">صمّم</span><small class="design-beta" lang="en">Beta</small></span></button>
  <button type="button" data-experience="shop"><svg class="icon" aria-hidden="true"><use href="#i-home-shop"/></svg><span data-t="shopAction">تسوّق</span></button>
  <button type="button" data-experience="services"><svg class="icon" aria-hidden="true"><use href="#i-home-pro"/></svg><span data-t="prosAction">مختصين</span></button>
  <a class="home-add-listing" href="/sell"><span aria-hidden="true">＋</span><span data-ui="addListing">أضف إعلانك</span></a>
@@ -90,7 +90,7 @@ __ANALYTICS__
 </dialog>
 <dialog id="hub-menu" class="hub-sheet" aria-labelledby="menu-title">
 <div class="sheet-head"><h2 id="menu-title" data-ui="menu">القائمة</h2><button class="icon-button" type="button" data-dismiss="hub-menu" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
-<nav class="project-nav"><button type="button" id="menu-home" data-ui="home">الرئيسية</button><button type="button" data-go="space" data-t="space">صمّم بيتك</button><button type="button" data-go="shop" data-t="shop">المنتجات</button><button type="button" data-go="services" data-t="services">الفنيون والخدمات</button></nav>
+<nav class="project-nav"><button type="button" id="menu-home" data-ui="home">الرئيسية</button><button type="button" data-go="space"><span data-t="space">صمّم بيتك</span> <small class="design-beta" lang="en">Beta</small></button><button type="button" data-go="shop" data-t="shop">المنتجات</button><button type="button" data-go="services" data-t="services">الفنيون والخدمات</button></nav>
 <div class="menu-bottom"><a class="menu-add-listing" href="/sell" data-ui="addListing">أضف إعلانك</a><button id="section-options" type="button" data-ui="sectionOptions" hidden>خيارات القسم</button><button id="menu-preferences" type="button" data-ui="preferences">اللغة والمظهر</button></div>
 </dialog>
 <dialog id="hub-preferences" class="hub-sheet" aria-labelledby="preferences-title"><div class="sheet-head"><h2 id="preferences-title" data-ui="preferences">التفضيلات</h2><button class="icon-button" type="button" data-dismiss="hub-preferences" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div><div class="preference-fields"><label><span data-ui="country">الدولة</span><select id="hub-country"></select></label><label><span data-t="language">اللغة</span><select data-language></select></label><label><span data-t="appearance">المظهر</span><select id="hub-theme"><option value="auto" data-ui="auto">تلقائي</option><option value="light" data-ui="light">فاتح</option><option value="dark" data-ui="dark">داكن</option></select></label><a class="menu-add-listing" href="/sell?view=mine" data-ui="myListings">إعلاناتي</a></div></dialog>

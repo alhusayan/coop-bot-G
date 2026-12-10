@@ -32,3 +32,12 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 .phone-number{display:flex;align-items:center;gap:.5rem;min-width:0}
 .phone-number input{min-width:0;flex:1}
 #dial-prefix{font-variant-numeric:tabular-nums;background:var(--tint);border:1px solid var(--line);border-radius:10px;padding:.55em .65em}
+
+.edit-fields{display:grid;gap:12px;margin-block:12px 4px;color:var(--ink)}
+#copy-details>summary{display:flex;align-items:baseline;justify-content:space-between;gap:12px;list-style:none}
+#copy-details>summary::-webkit-details-marker{display:none}
+#copy-title{font-size:1.06rem;color:var(--ink);overflow-wrap:anywhere}
+#copy-edit{font-size:.88rem;text-decoration:underline;text-underline-offset:3px;flex:none}
+#description-preview{margin:-9px 0 0;font-size:.94rem}
+#copy-details:has(#copy-edit[hidden])>summary{display:none}
+#draft-assist:has([hidden] + [hidden]){display:none}

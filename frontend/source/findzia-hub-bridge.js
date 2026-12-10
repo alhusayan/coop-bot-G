@@ -29,8 +29,36 @@ if(embedded){
   navigateAuth(value){const url=new URL(value);if(url.protocol!=='https:'||!['https://accounts.google.com','https://appleid.apple.com'].includes(url.origin))throw Error('invalid_redirect');parent.location.assign(url.href)}
  };
 }
+if(entry==='space'){
+ let drag=null;
+ document.addEventListener('pointerdown',event=>{
+  const bar=event.target.closest('.original-results-bar');
+  if(!bar||event.pointerType==='mouse'||!event.isPrimary||event.target.closest('button,a'))return;
+  bar.setPointerCapture(event.pointerId);
+  drag={bar,id:event.pointerId,x:event.clientX,y:event.clientY};
+ });
+ function resetDrag(){
+  drag?.bar.closest('dialog')?.style.removeProperty('translate');
+  drag=null;
+ }
+ document.addEventListener('pointermove',event=>{
+  if(!drag||drag.id!==event.pointerId)return;
+  const dy=event.clientY-drag.y;
+  if(dy>0&&dy>Math.abs(event.clientX-drag.x))
+   drag.bar.closest('dialog').style.translate='0 '+Math.min(dy,160)+'px';
+ });
+ document.addEventListener('pointerup',event=>{
+  if(!drag||event.pointerId!==drag.id)return;
+  const {bar,x,y}=drag;resetDrag();
+  const dy=event.clientY-y;
+  if(dy>=60&&dy>1.5*Math.abs(event.clientX-x))bar.querySelector('.original-results-back')?.click();
+ });
+ document.addEventListener('lostpointercapture',resetDrag);
+ document.addEventListener('pointercancel',resetDrag);
+}
 const read=key=>{try{return localStorage.getItem(key)}catch{return null}};
 let space=null,lastState='',countryApplying=false;
+let accountFromHub=false;
 let root=null,pendingAccount=params.get('account')==='1',applying=false;
 const $=selector=>document.querySelector(selector);
 const querySelector=()=>project==='services'?'#svc-query':project==='space'?'#design-request':'textarea[id^="fz-query-"]';
@@ -55,7 +83,7 @@ function action(name,data={}){
  if(name==='services'&&project==='space'){if(space?.state().busy)return false;const q=String(typeof data.query==='string'?data.query:space?.serviceQuery?.()||'').trim().slice(0,180);if(q.length<2)return false;post({type:'navigate',project:'services',q,country:/^[A-Z]{2}$/.test(data.country||'')?data.country:read('findzia-market-country-v1')||''});return true;}
  if(name==='menu')return click('[data-dark-menu-open]');
  if(name==='market')return click('[data-dark-market-open]');
- if(name==='account'){pendingAccount=true;openAccount();return true}
+ if(name==='account'){accountFromHub=true;pendingAccount=true;openAccount();return true}
  if(name==='search'){
   if(!setQuery(data.query)||state().busy)return false;
   if(project==='space'){if(!space?.state().hasImage)return 'needs-photo';space.review();publishState();return true}
@@ -90,7 +118,16 @@ applyLanguage(read('findzia-lang'));applyCountry(read('findzia-market-country-v1
 function mount(){
  root=document.querySelector('.fz-home');if(!root)return;
  if(!embedded){const brand=root.querySelector('header div.fz-brand');if(brand){const link=document.createElement('a');link.className=brand.className;link.href='/';link.setAttribute('aria-label','Findzia');while(brand.firstChild)link.append(brand.firstChild);brand.replaceWith(link)}}
- root.addEventListener('fz:account-ready',()=>{mounted();const account=root.querySelector('.fz-account');if(project==='account')account?.addEventListener('close',()=>post({type:'close'}));});
+ root.addEventListener('fz:account-ready',mounted);
+ if(embedded){
+  root.addEventListener('fz:account-closed',()=>{
+   if(project==='account'||accountFromHub)post({type:'close'});
+   accountFromHub=false;
+  });
+  root.addEventListener('fz:account-session',()=>{
+   if((project==='account'||accountFromHub)&&!root.fzAccount?.session())root.fzAccount?.close();
+  });
+ }
  document.addEventListener('change',event=>{
   if(applying)return;
   if(event.target.matches('[data-profile-language-select],#spaces-language,[data-account-preference="language"]')){const language=read('findzia-lang')||event.target.value;applyLanguage(language);post({type:'language',language})}
@@ -133,7 +170,7 @@ function mount(){
 window.addEventListener('message',event=>{
  if(!embedded||event.origin!==location.origin||event.source!==parent||event.data?.findziaHub!==true)return;
  if(event.data.type==='preferences'){applyLanguage(read('findzia-lang')||event.data.language);applyCountry(event.data.country||read('findzia-market-country-v1'));appearance();publishState()}
- if(event.data.type==='account'){pendingAccount=true;openAccount()}
+ if(event.data.type==='account'){accountFromHub=true;pendingAccount=true;openAccount()}
 });
 window.addEventListener('storage',event=>{if(event.key==='findzia-lang')applyLanguage(read('findzia-lang'));if(event.key==='findzia-appearance-v1')appearance();if(event.key==='findzia-market-country-v1')applyCountry(read('findzia-market-country-v1'));if(event.key==='findzia-account-v1-session')post({type:'account-state'})});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
