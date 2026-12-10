@@ -17,12 +17,37 @@
 }
 /* The surrounding portal owns the top-level close control and safe area. */
 @layer findzia-hub-static {
- html[data-hub-project=space] #home .scene-bottom{left:50%!important;right:auto!important;bottom:16px!important;transform:translateX(-50%)!important;width:calc(100% - 32px)!important;max-width:660px!important;padding:22px 20px 16px!important;gap:12px!important;background:#fffdf8!important;color:#213a2e!important;border:1px solid #dce2d6!important;border-radius:24px!important;box-shadow:0 8px 28px #203a2e12!important}
- html[data-hub-project=space] #home h1{font-size:clamp(24px,3vw,34px)!important;margin:0 0 2px!important}
- html[data-hub-project=space] #home .scene-primary{min-width:210px!important;min-height:54px!important;background:#2c624a!important;border-color:#3f785c!important;color:#fffdf5!important;box-shadow:0 5px 14px #244f3f24,inset 0 1px 0 #ffffff20!important}
- html[data-hub-project=space] #home .scene-link{color:#425b4b!important}
- html[data-hub-project=space][data-findzia-theme=dark] #home .scene-bottom{background:#17281e!important;color:#f3f4eb!important;border-color:#37483b!important}
- html[data-hub-project=space][data-findzia-theme=dark] #home .scene-link{color:#c1d4c4!important}
+ /* Match the Shop field's center in the shared project frame. Only the
+    primary action has a solid surface, so the room remains visible. */
+ html[data-hub-project=space] #home:has(.notice:not(.hidden)){overflow-y:auto!important}
+ html[data-hub-project=space] #home .scene-bottom {
+  position:absolute!important;inset:calc(57% - 28px) 0 auto!important;transform:none!important;
+  width:calc(100% - 32px)!important;max-width:540px!important;margin:0 auto!important;
+  display:flex!important;align-items:center!important;gap:6px!important;padding:0!important;
+  background:transparent!important;color:#20392d!important;border:0!important;box-shadow:none!important;
+ }
+ html[data-hub-project=space] #home h1 {
+  position:absolute!important;bottom:calc(100% + 12px)!important;inset-inline:0;
+  color:#fffdf5!important;text-shadow:0 1px 6px #2a1f16bf,0 2px 18px #2a1f1680;
+  font-size:clamp(24px,4vw,36px)!important;line-height:1.25!important;margin:0!important;text-align:center!important;
+ }
+ html[data-hub-project=space] #home .scene-primary {
+  min-height:56px!important;padding:8px 24px!important;border-radius:999px!important;
+  background:#fffdf8!important;border:1px solid #c0c9bb!important;color:#244f3f!important;
+  box-shadow:0 3px 14px #203a2e26!important;
+ }
+ html[data-hub-project=space] #home .scene-primary .icon {
+  padding:4px;box-sizing:border-box;width:28px!important;height:28px!important;
+  background:#244f3f;border-radius:50%;color:#fffdf8;
+ }
+ html[data-hub-project=space] #home .scene-link {
+  color:#20392d!important;text-decoration:underline;text-underline-offset:3px;
+ }
+ html[data-hub-project=space] #home .scene-link:not(.hidden) span,
+ html[data-hub-project=space] #home #retry-access:not(.hidden),
+ html[data-hub-project=space] #home .notice:not(.hidden) {
+  background:#fffdf8e8!important;color:#20392d!important;border-radius:12px;padding:3px 10px!important;
+ }
 }
 html[data-findzia-embedded] {scroll-padding-top:8px}
 html[data-hub-account-only] .fz-home>:not(.fz-account){visibility:hidden!important}
