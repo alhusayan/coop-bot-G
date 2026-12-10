@@ -4,7 +4,7 @@
  html[data-findzia-embedded]{--paper:#f3f2ed;--ink:#1d2c24;--muted:#7a847a;--line:#d6dad1;--green:#315342;--light:#e7ece3;background:var(--paper)!important;color:var(--ink)!important;scrollbar-width:thin}
  html[data-findzia-embedded][data-findzia-theme=dark],html[data-findzia-embedded][data-theme=dark]{--paper:#0e1b16;--ink:#f4f4e9;--muted:#aab6ac;--line:#304338;--green:#b6ccb0;--light:#20362a}
  html[data-findzia-embedded] body{margin:0!important;background:var(--paper)!important;overflow-x:hidden!important}
- html[data-findzia-embedded] :is(.fz-home,.svc-page,.svc-market,[data-spaces-content],.experience-entry){font-family:'DM Sans','Noto Sans Arabic',Arial,sans-serif!important}
+ html[data-findzia-embedded] :is(.fz-home,.svc-page,.svc-market,[data-spaces-content],.experience-entry){font-family:'DM Sans','Cairo',Arial,sans-serif!important}
  html[data-findzia-embedded] :is(button,input,select,textarea){touch-action:manipulation}
  html[data-findzia-embedded] :is(button,a):focus-visible{outline:2px solid #83a783!important;outline-offset:3px!important}
  html[data-findzia-embedded] .experience-entry{position:relative!important;isolation:isolate!important;min-height:100svh!important;display:flex!important;align-items:flex-end!important;justify-content:center!important;background:#09100d url('__ASSET_home-calm.webp__') center 55%/cover no-repeat!important;color:#fffdf5!important;margin:0!important;padding:0!important;width:100%!important;text-align:center!important;overflow:hidden!important}
@@ -12,7 +12,7 @@
  html[data-findzia-embedded] .experience-copy{width:100%!important;max-width:650px!important;padding:60px 24px 24px!important;animation:experience-copy-in .45s ease-out both}
  html[data-findzia-embedded] .experience-copy h1{margin:0 0 22px!important}
  html[data-findzia-embedded] .experience-actions{display:flex!important;align-items:center!important;justify-content:center!important;flex-wrap:wrap!important;gap:8px!important}
- html[data-findzia-embedded] .experience-actions button{font:500 15px/1.5 'DM Sans','Noto Sans Arabic',Arial,sans-serif!important;border-radius:18px!important;min-height:52px!important;padding:13px 23px!important;border:1px solid #ffffff40!important;cursor:pointer!important;max-width:100%!important;transition:transform .2s,background .2s!important}
+ html[data-findzia-embedded] .experience-actions button{font:500 15px/1.5 'DM Sans','Cairo',Arial,sans-serif!important;border-radius:18px!important;min-height:52px!important;padding:13px 23px!important;border:1px solid #ffffff40!important;cursor:pointer!important;max-width:100%!important;transition:transform .2s,background .2s!important}
  html[data-findzia-embedded] .experience-primary{color:#fffdf5!important;background:#244f3f!important;border-color:#386b55!important}
  html[data-findzia-embedded] .experience-secondary{color:#fffdf5!important;background:#ffffff10!important}
  html[data-findzia-embedded] .experience-actions button:active{transform:scale(.97)!important}
@@ -135,7 +135,7 @@
 
 /* A paper-and-sage search scene, shared by Compare and Pick for me. */
 @layer findzia-hub-embed {
- html[data-findzia-embedded] .fz-home .fz-one{width:100%!important;max-width:860px!important;padding:4px 10px 10px!important;margin:0 auto!important;gap:10px!important;color:var(--ink)!important;font-family:'DM Sans','Noto Sans Arabic',Arial,sans-serif!important}
+ html[data-findzia-embedded] .fz-home .fz-one{width:100%!important;max-width:860px!important;padding:4px 10px 10px!important;margin:0 auto!important;gap:10px!important;color:var(--ink)!important;font-family:'DM Sans','Cairo',Arial,sans-serif!important}
  html[data-findzia-embedded] .fz-home .fz-one .fz-one-stage{height:clamp(390px,var(--one-image-height,440px),620px)!important;min-height:0!important;width:100%!important;border:1px solid var(--line)!important;border-radius:24px!important;background:var(--paper)!important;color:var(--ink)!important;box-shadow:none!important;overflow:hidden!important}
  html[data-findzia-embedded] .fz-one :is(.fz-one-aura,.fz-one-shade,.fz-one-scan,.fz-one-spark){display:none!important}
  html[data-findzia-embedded] .fz-one .fz-one-heading{inset:20px 20px auto!important;max-width:none!important;text-align:start!important;background:none!important;border:0!important;border-radius:0!important;padding:0!important;box-shadow:none!important;backdrop-filter:none!important;color:var(--ink)!important;text-shadow:none!important;font-size:14px!important;line-height:1.5!important;font-weight:400!important}
@@ -161,7 +161,7 @@
  html[data-findzia-embedded] .fz-one .fz-one-log-caption{font-size:11px!important;color:var(--muted)!important;line-height:1.5!important}
  html[data-findzia-embedded] .fz-one .fz-one-log-caption:before{background:var(--green)!important;box-shadow:none!important}
  html[data-findzia-embedded] .fz-one .fz-one-log-lines{height:98px!important}
- html[data-findzia-embedded] .fz-one .fz-one-log-line{height:18px!important;min-height:18px!important;font:400 10px/18px 'DM Sans','Noto Sans Arabic',Arial,sans-serif!important}
+ html[data-findzia-embedded] .fz-one .fz-one-log-line{height:18px!important;min-height:18px!important;font:400 10px/18px 'DM Sans','Cairo',Arial,sans-serif!important}
  html[data-findzia-embedded] .fz-one :is(.fz-one-log-mark,.fz-one-log-site,.fz-one-log-price){color:var(--ink)!important}
  html[data-findzia-embedded] .fz-one .fz-one-log-product{color:var(--muted)!important}
  html[data-findzia-embedded] .fz-one .fz-one-actions{gap:4px!important;flex-wrap:wrap!important;padding:0!important}

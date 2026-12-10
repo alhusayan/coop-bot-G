@@ -6,7 +6,7 @@
 #shopify-section-__FINDZIA_SECTION__ #findzia-home-__FINDZIA_SECTION__[data-services] .fza-nav-footer{display:block;max-width:none;margin:0;border:0}
 #shopify-section-__FINDZIA_SECTION__ #findzia-home-__FINDZIA_SECTION__[data-services] [data-dark-menu] .fza-main-nav{display:grid;align-items:stretch;gap:0}
 .svc-page,.svc-market{--svc-paper:#f4f3f1;--svc-surface:#fff;--svc-ink:#23382d;--svc-muted:#616d64;--svc-line:#dce2db;--svc-soft:#e9eee6;--svc-green:#2d5442;color:var(--svc-ink);font-family:"Sora",Arial,sans-serif;line-height:1.6}
-[data-lang=ar] .svc-page,[data-lang=ar] .svc-market{font-family:"Alexandria",Tahoma,sans-serif}
+[data-lang=ar] .svc-page,[data-lang=ar] .svc-market{font-family:"Cairo",Tahoma,sans-serif}
 [data-theme=dark] :is(.svc-page,.svc-market){--svc-paper:#111917;--svc-surface:#1b2822;--svc-ink:#f0f4ed;--svc-muted:#b5c2b8;--svc-line:#3d5043;--svc-soft:#253b2f;--svc-green:#38684f}
 .svc-page{max-width:1080px;margin:auto;padding:0 24px 30px}
 .svc-page *,.svc-market *{box-sizing:border-box}

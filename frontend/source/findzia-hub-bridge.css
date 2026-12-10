@@ -1,3 +1,9 @@
+/* Arabic text in the embedded storefront, services, design and account views. */
+@layer findzia-arabic {
+ :is(html:lang(ar), [data-lang="ar"]) :is(body,main,section,h1,h2,h3,h4,p,label,button,input,select,textarea,summary,.experience-entry,.svc-page,.svc-market) {
+  font-family:"Cairo",Tahoma,sans-serif!important;
+ }
+}
 /* The hub owns the only room bitmap and its geometry. */
 @layer findzia-hub-static {
  html[data-findzia-embedded]{--spaces-viewport-height:100vh!important;--spaces-viewport-top:0px!important}
@@ -28,7 +34,7 @@
  }
  /* One heading style across the native Design page and both search pages. */
  html[data-findzia-embedded] :is(#home .scene-bottom h1,.experience-copy h1) {
-  font:500 clamp(28px,5vw,44px)/1.3 'DM Sans','Noto Sans Arabic',Arial,sans-serif!important;
+  font:500 clamp(28px,5vw,44px)/1.3 'DM Sans','Cairo',Arial,sans-serif!important;
   letter-spacing:-.8px!important;text-wrap:balance!important;text-align:center!important;
   color:#fffdf5!important;text-shadow:0 2px 12px #17251c99!important;
  }
