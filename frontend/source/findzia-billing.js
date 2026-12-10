@@ -62,7 +62,7 @@
     const tf=(en,values,arabic)=>window.FindziaI18n?.format(en,values,root,arabic)||(ar()&&arabic?arabic:en).replace(/\{(\w+)\}/g,(all,key)=>String(values[key]??all));
     const rtl=()=>['ar','ur'].includes(root.dataset.lang);
     let configReady=null;
-    let status=null, config=null, error='', flight=null, stamp=0, active=0, revision=0, guestFlight=null, linkTimer=null;
+    let status=null, config=null, error='', flight=null, stamp=0, revision=0, guestFlight=null, linkTimer=null;
     let noticeCode='', noticeKey='', allowedView=null, blockedSearch=null;
     let paddleConfig=null, paymentBusy=false, paymentMessage='', paymentState='pending', paymentTxn='', paymentRevision=0, walletDialog=null;
     let checkoutView=null, mfConfig=null, paymentConfigFlight=null, paymentConfigAt=0;
@@ -78,17 +78,11 @@
     let device;
     try{device=localStorage.getItem('findzia-device-v1');if(!/^[a-zA-Z0-9_-]{20,100}$/.test(device||'')){device=uid();localStorage.setItem('findzia-device-v1',device);}}
     catch(_){device=uid();}
-    const notice=code=>{noticeCode=code;paint();
-      if(code==='credits_exhausted')requestAnimationFrame(()=>{
-        if(hint.hidden||!hint.isConnected)return;
-        const header=root.dataset.homeState==='empty'?null:root.querySelector('[data-fixed-header]');
-        const inset=header?Math.max(0,header.getBoundingClientRect().bottom):0;
-        hint.style.scrollMarginTop=(inset+12)+'px';
-        const rect=hint.getBoundingClientRect();
-        if(rect.top<inset||rect.bottom>(window.visualViewport?.height||window.innerHeight||800))hint.scrollIntoView?.({block:'start',behavior:'auto'});
-      });
-    };
-    function reportSearchBlock(code){root.dispatchEvent(new CustomEvent('fz:search-blocked',{bubbles:true,detail:{code,message:message(code)}}));}
+    const notice=code=>{noticeCode=code==='credits_exhausted'?'':code;paint();};
+    function reportSearchBlock(code){
+      root.dispatchEvent(new CustomEvent('fz:search-blocked',{bubbles:true,detail:{code,message:message(code)}}));
+      if(code==='credits_exhausted')account.open('creditLimit');
+    }
     function blockSearch(code){
       root.querySelectorAll('dialog[data-refine-dialog][open],dialog.fz-guide[open]').forEach(dialog=>dialog.close());
       notice(code);reportSearchBlock(code);return false;
@@ -116,34 +110,16 @@
         const data=await response.json();if(!response.ok||!data.ok)throw Object.assign(Error(data.error||data.detail||'credits_unavailable'),{code:response.status});return data;
       }finally{clearTimeout(timer);}
     }
-    // A limit card sits above the home composer or above the results in normal flow.
-    // Existing results stay in place; only a confirmed zero balance shows the purchase card.
+    // Inline feedback is for search errors. A rejected search opens credit recovery separately.
     const hint=el('div','fzb-search-notice');hint.id=root.id+'-credit-notice';hint.hidden=true;
     hint.dataset.billingNotice='';hint.setAttribute('role','status');hint.setAttribute('aria-live','polite');hint.setAttribute('aria-atomic','true');
     const inputs=[root.querySelector('[id^="fz-query-"]'),root.querySelector('[data-dark-input]')].filter(Boolean);
     function paintNotice(){
-      const context=bridge.context();
-      // The final credit authorizes the entire search. A zero balance is only
-      // a limit on the NEXT search; wait for this stream and its photos/cards.
-      const busy=active>0||context.busy||context.media_pending||status?.reserved>0;
-      const requested=noticeCode||(status?.remaining===0?'credits_exhausted':'');
-      const code=busy&&requested==='credits_exhausted'?'':requested;
-      const home=root.dataset.homeState==='empty',limited=code==='credits_exhausted';
-      const anchor=home?(root.querySelector('[data-hub-search-notice]')||root.querySelector('[data-dark-form]')):limited?root.querySelector('[data-results-body]'):root.querySelector('[data-search-card]');
-      const before=home||limited;
-      if(anchor&&(before?anchor.previousElementSibling:anchor.nextElementSibling)!==hint){if(before)anchor.before(hint);else anchor.after(hint);}
-      const key=JSON.stringify([code,root.dataset.lang,config?.plans||status?.plans||[]]);hint.dir=rtl()?'rtl':'ltr';
-      hint.className='fzb-search-notice'+(limited?' fzb-credit-card':'');
-      hint.hidden=!code;
-      if(key!==noticeKey){noticeKey=key;hint.replaceChildren();
-        if(code==='credits_exhausted'){
-          const title=el('h2','fzb-credit-title',tr('You’re out of search credits','انتهى الرصيد'));
-          title.id=hint.id+'-title';
-          const packs=el('div','fzb-credit-pack-list');
-          hint.append(title,packs);
-          if(!renderCreditPacks(packs))packs.append(button(tr('Add credits','إضافة رصيد'),()=>account.open('plans'),'fzb-credit-action'));
-        }else if(code){hint.append(document.createTextNode(message(code)));}
-      }
+      const code=noticeCode,home=root.dataset.homeState==='empty';
+      const anchor=home?(root.querySelector('[data-hub-search-notice]')||root.querySelector('[data-dark-form]')):root.querySelector('[data-search-card]');
+      if(anchor&&(home?anchor.previousElementSibling:anchor.nextElementSibling)!==hint){if(home)anchor.before(hint);else anchor.after(hint);}
+      const key=JSON.stringify([code,root.dataset.lang]);hint.dir=rtl()?'rtl':'ltr';hint.hidden=!code;
+      if(key!==noticeKey){noticeKey=key;hint.textContent=code?message(code):'';}
       for(const input of inputs){const ids=new Set((input.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));
         ids.delete(hint.id);if(code)ids.add(hint.id);if(ids.size)input.setAttribute('aria-describedby',[...ids].join(' '));else input.removeAttribute('aria-describedby');}
     }
@@ -169,53 +145,75 @@
       if(guestFlight)return guestFlight;
       guestFlight=(async()=>{const data=await json('/guest',{device_id:device},false);
         guestToken=data.guest_token;try{localStorage.setItem(guestKey,guestToken);}catch(_){}
-        if(!account.member()){status=data;stamp=Date.now();error='';}
+        if(!account.session()?.access_token){status=data;stamp=Date.now();error='';}
       })();try{await guestFlight;}finally{guestFlight=null;}
     }
     async function refresh(force=false,activate=false){
       await account.ready;
-      if(flight){await flight;if(!force)return status;}
+      const generation=revision;
+      if(flight){
+        await flight;
+        if(generation!==revision)return null;
+        if(!force||flight)return flight||status;
+      }
       // Merely opening Findzia does not allocate a trial or run a paid provider.
       if(!account.session()?.access_token&&!guestToken&&!activate){paint();return null;}
       if(!force&&status&&Date.now()-stamp<4000)return status;
-      let generation=revision;
       flight=(async()=>{try{
         let data;
         if(!account.session()?.access_token){
           await ensureGuest();
+          if(generation!==revision)return null;
           try{data=await json('/status',{});}catch(e){
-            if(e.code!==401)throw e;
+            if(e.code!==401||generation!==revision)throw e;
             guestToken='';try{localStorage.removeItem(guestKey);}catch(_){}
-            await ensureGuest();data=await json('/status',{});
+            await ensureGuest();
+            if(generation!==revision)return null;
+            data=await json('/status',{});
           }
         }else{
           try{data=await json('/status',{device_id:device,guest_token:guestToken||undefined});}
           catch(e){
+            if(generation!==revision) return null;
             if(e.message==='guest_session_expired'&&guestToken){guestToken='';try{localStorage.removeItem(guestKey);}catch(_){}
               data=await json('/status',{device_id:device});
-            }else if(e.code===401){account.expire();revision++;generation=revision;await ensureGuest();data=await json('/status',{});}
+            }else if(e.code===401){account.expire();return null;}
             else throw e;
           }
         }
-        if(generation===revision){status=data;stamp=Date.now();error='';if(noticeCode==='credits_exhausted'&&data.remaining>0)noticeCode='';}
+        if(generation!==revision)return null;
+        status=data;stamp=Date.now();error='';
+        if(coversSearch(data,lastRequirement))account.dismissCreditLimit?.();
         clearTimeout(linkTimer);if(data.trial_link_pending)linkTimer=setTimeout(()=>refresh(true),3000);
         return data;
       }catch(e){if(generation===revision)error=e.message;return null;}
-      finally{flight=null;paint();}})();return flight;
+      finally{if(generation===revision){flight=null;paint();}}})();return flight;
+    }
+    let lastRequirement={};
+    function coversSearch(data,requirement){
+      const design=requirement.kind==='design';
+      const needed=design?(requirement.units||1):(data.search_cost||1);
+      const available=data.credit_unit==='flexible'
+        ? (data.flexible_remaining||0)+(design?(data.free_designs||0):(data.free_searches||0)*2)
+        : data.remaining;
+      return available>=needed;
     }
     async function beforeSearch(payload,launch={}){
       // The search endpoint atomically checks/reserves credit. A failed
       // informational status call must not block a valid authenticated search.
       // No client-side balance is invented, and 401/402 responses still block.
+      const sessionRevision=revision;
+      const requirement={kind:payload?.kind,units:payload?.units};
+      lastRequirement=requirement;
       const data=await refresh(false,true);
-      if(launch.signal?.aborted)return false;
+      if(launch.signal?.aborted||sessionRevision!==revision)return false;
       if(!data){
         const transient=!['session_expired','guest_session_expired','sign_in_required','trial_transfer_pending',
           'credits_exhausted','trial_daily_limit','trial_budget_reached','retry_limit'].includes(error);
         if(!transient||!credential())return blockSearch(error||'credits_unavailable');
       }
       if(data?.trial_link_pending)return blockSearch('trial_transfer_pending');
-      if(data){const design=payload?.kind==='design',needed=design?(payload.units||1):(data.search_cost||1),available=data.credit_unit==='flexible'?(data.flexible_remaining||0)+(design?(data.free_designs||0):(data.free_searches||0)*2):data.remaining;if(available<needed)return blockSearch('credits_exhausted');}
+      if(data&&!coversSearch(data,requirement))return blockSearch('credits_exhausted');
       noticeCode='';blockedSearch=null;paintNotice();
       allowedView=launch.previous||{snapshot:bridge.snapshot(),homeState:root.dataset.homeState};
       return true;
@@ -975,6 +973,7 @@
       const headers=new Headers(options.headers||{}), charge=searches.has(target.pathname),generation=bridge.context().generation,previous=allowedView;
       if(!credential())await abortable(ensureGuest(),options.signal);
       if(options.signal?.aborted)throw new DOMException('Aborted','AbortError');
+      const sessionRevision=revision;
       headers.set('Authorization','Bearer '+credential());
       if(charge){
         // A stream-to-JSON fallback or reconnect belongs to the same search.
@@ -984,28 +983,30 @@
         const key=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
         if(!operations.has(key))operations.set(key,uid());
         if(operations.size>60)operations.delete(operations.keys().next().value);
-        headers.set('X-Findzia-Request-Id',operations.get(key));active++;
+        headers.set('X-Findzia-Request-Id',operations.get(key));
       }
       try{
         const response=await fetch(url,{...options,headers,credentials:'omit'});
         if(!response.ok){let data;try{data=await response.clone().json();}catch(_){}const code=data?.error||data?.detail;
-          if(response.status===401){if(account.member())account.expire();await refresh(true,true);}
-          if(charge)active=Math.max(0,active-1);
-          if(response.status===402)await refresh(true);
+          if(sessionRevision!==revision)throw new DOMException('Account changed','AbortError');
+          if(response.status===401){if(account.session())account.expire();await refresh(true,true);}
+          if(response.status===402){
+            await refresh(true);
+            if(sessionRevision!==revision)throw new DOMException('Account changed','AbortError');
+          }
           if(charge&&limitCodes.has(code)&&generation===bridge.context().generation){blockedSearch={generation,previous};notice(code);}
           return response;
         }
         if(!charge)return response;
-        if(!response.body){active=Math.max(0,active-1);return response;}
+        if(!response.body)return response;
         // One reader; pass through chunks immediately. No tee buffering or second search.
         const reader=response.body.getReader();let finished=false;
-        const finish=()=>{if(finished)return;finished=true;options.signal?.removeEventListener('abort',finish);active=Math.max(0,active-1);setTimeout(()=>refresh(true),100);};
+        const finish=()=>{if(finished)return;finished=true;options.signal?.removeEventListener('abort',finish);setTimeout(()=>refresh(true),100);};
         options.signal?.addEventListener('abort',finish,{once:true});
         if(options.signal?.aborted)finish();
         const stream=new ReadableStream({async pull(controller){try{const chunk=await reader.read();if(chunk.done){controller.close();finish();}else controller.enqueue(chunk.value);}catch(e){controller.error(e);finish();}},cancel(reason){finish();return reader.cancel(reason);}});
         return new Response(stream,{status:response.status,statusText:response.statusText,headers:response.headers});
-      }catch(e){if(charge){active=Math.max(0,active-1);setTimeout(()=>refresh(true),300);}throw e;}
-      finally{if(charge)setTimeout(()=>refresh(true),300);}
+      }finally{if(charge)setTimeout(()=>refresh(true),300);}
     }
     function renderUsage(body){
       
@@ -1088,7 +1089,20 @@
       return JSON.stringify([status,error,paddleConfig?.management_available,paddleConfig?.checkout_available]);
     }
     root.fzBilling={renderStamp,viewPurchases,restorePurchases,fetch:paidFetch,beforeSearch,refresh,renderUsage,renderPlans,renderCreditPacks,renderCheckout,planSummary,selectedPlan,beforeSignIn,handleSearchError,notice,status:()=>status,label:()=>status?tf('Credits remaining: {count}',{count:status.remaining},'الرصيد المتبقي: {count}'):tr('3 free designs + 2 free product searches','3 تصاميم مجانية + بحثان مجانيان عن المنتجات')};
-    root.addEventListener('fz:account-session',()=>{clearTimeout(recoveryTimer);recoveryTimer=null;queuedPlan='';pendingCheckoutIntent='';startingPayment=false;feedbackEpoch++;closeMF();closeWallet();revision++;status=null;stamp=0;error='';noticeCode='';paddleConfig=null;mfConfig=null;paymentConfigAt=0;paymentConfigFlight=null;paymentBusy=false;paymentMessage='';paymentState='pending';paymentTxn='';memoryPlan=null;paymentConfig().then(async()=>{account.render();if(await confirmMyFatoorah())return;if(account.member()&&selectedPlan()&&resumePlan())startPayment();});refresh(true);});
+    root.addEventListener('fz:account-session',event=>{
+      clearTimeout(recoveryTimer);clearTimeout(linkTimer);recoveryTimer=null;queuedPlan='';pendingCheckoutIntent='';startingPayment=false;feedbackEpoch++;
+      closeMF();closeWallet();const current=++revision;
+      flight=null;status=null;stamp=0;error='';noticeCode='';allowedView=null;blockedSearch=null;
+      paintNotice();account.dismissCreditLimit?.();
+      paddleConfig=null;mfConfig=null;paymentConfigAt=0;paymentConfigFlight=null;paymentBusy=false;paymentMessage='';paymentState='pending';paymentTxn='';memoryPlan=null;
+      paymentConfig().then(async()=>{
+        if(current!==revision)return;account.render();
+        // Another embedded page only needs the new balance, never a second checkout.
+        if(event.detail?.synced||!account.session()||await confirmMyFatoorah())return;
+        if(account.member()&&selectedPlan()&&resumePlan())startPayment();
+      });
+      refresh(true);
+    });
     root.addEventListener('fz:account-view',e=>{
       if(e.detail.to!=='checkout')clearCompletedFeedback();
       if(e.detail.to!=='plans'&&startingPayment&&!checkoutView?.revealed&&!mfView){
@@ -1115,7 +1129,7 @@
     });
     window.addEventListener('pageshow',event=>{if(event.persisted){account.render();refresh(true);}});
     window.addEventListener('focus',()=>refresh(true));
-    window.addEventListener('storage',ev=>{if(ev.key===guestKey){guestToken=ev.newValue||'';revision++;stamp=0;refresh(true);}});
+    window.addEventListener('storage',ev=>{if(ev.key===guestKey){guestToken=ev.newValue||'';if(!account.session()){revision++;flight=null;status=null;stamp=0;notice('');refresh(true);}}});
     configReady=json('/config',undefined,false).then(c=>{config=c;paint();}).catch(()=>{error='credits_unavailable';paint();});
     captureMyFatoorahReturn();
     (async()=>{await account.ready;await paymentConfig();await refresh(true);paint();
@@ -1152,16 +1166,6 @@
     .fz-home .fzb-search-notice{box-sizing:border-box;display:block;margin:9px 8px 2px;padding:0;border:0;background:none;color:var(--fz-muted,#737a73);font:inherit;font-size:12px;line-height:1.8;letter-spacing:normal;text-align:start;overflow-wrap:break-word}
     .fz-home .fzb-search-notice[hidden]{display:none!important}
     .fz-home .fz-dark-bottom>.fzb-search-notice{margin:0 8px 12px}
-    .fz-home .fzb-search-notice.fzb-credit-card{width:100%;max-width:640px;margin:12px auto 18px;padding:20px;border:1px solid var(--fz-line,#e1e5df);border-radius:22px;background:var(--fz-surface,#fff);color:var(--fz-ink,#29372f);box-shadow:0 6px 24px #1c302108;text-align:start;line-height:1.5}
-    .fz-home .fzb-credit-title{margin:0 0 6px;padding:0;color:inherit;font:inherit;font-size:17px;line-height:1.45;font-weight:650;letter-spacing:normal}
-    .fz-home .fzb-credit-copy{margin:0;padding:0;color:var(--fz-muted,#68736c);font:inherit;font-size:14px;line-height:1.6;letter-spacing:normal}
-    .fz-home .fzb-credit-action{box-sizing:border-box;appearance:none;display:block;width:100%;min-height:46px;margin:18px 0 0;padding:11px 18px;border:1px solid transparent;border-radius:999px;background:#edf3ed;color:#365542;font:inherit;font-size:15px;line-height:1.5;font-weight:650;letter-spacing:normal;cursor:pointer;text-align:center}
-    .fz-home .fzb-credit-action:hover{background:#e3ede3}.fz-home .fzb-credit-action:focus-visible{outline:2px solid currentColor;outline-offset:3px}
-    .fz-home[data-theme=dark] .fzb-credit-card{box-shadow:0 6px 24px #0002}
-    .fz-home[data-theme=dark] .fzb-credit-copy{color:#bac6bd}
-    .fz-home[data-theme=dark] .fzb-credit-action{background:#2e4337;color:#e2f0e6}
-    .fz-home[data-theme=dark] .fzb-credit-action:hover{background:#3b5143}
-
     .fzb-credit-packs{display:grid;gap:8px;margin:16px 0 0;width:100%;text-align:start}
     .fzb-credit-packs .fzb-credit-pack{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:68px;margin:0;padding:13px 15px;border:1px solid #244f3f28;border-radius:16px;background:var(--fz-surface,#f9faf7);color:var(--fz-ink,#24382d);font:inherit;text-align:start;cursor:pointer;box-shadow:none;transition:transform .2s,background .2s}
     .fzb-credit-pack:active{transform:scale(.98)}.fzb-credit-pack-info{display:grid;gap:3px}.fzb-credit-pack-info strong{font-size:14px;font-weight:600}.fzb-credit-pack-info>span{font-size:12px;opacity:.7}

@@ -61,7 +61,7 @@ test('keyboard resize scrolls only the focused city field when it would be cover
 });
 test('results use a short heading and labelled icon-only contacts',()=>{
  const f=fixture();f.context.results={query:'A very long request that belongs in the search input',area:'Salmiya',items:[{title:'Fixture carpenter',tel:'tel:+96555551234',phone:'+96555551234',website:'https://example.com',whatsapp_source:'https://example.com',whatsapp:'https://wa.me/96555551234'}]};
- f.run(section('function node(','const cats='));f.run(section('function text(','function creditLabel'));f.run(section('function safeLink(','function showCreditLimit'));f.run('renderResults(false)');
+ f.run(section('function node(','const cats='));f.run(section('function text(','function creditLabel'));f.run(section('function safeLink(','const areaStorageKey='));f.run('renderResults(false)');
  assert.equal(f.$('#svc-results-title').textContent,'resultsHeading');
  const card=f.$('#svc-cards').children[0],actions=card.children[1];
  for(const contact of actions.children.slice(0,2)){assert.equal(contact.textContent,'');assert.ok(contact.attrs['aria-label'].includes('Fixture carpenter'));assert.ok(contact.children.length)}
@@ -133,7 +133,7 @@ test('details show only source-backed Instagram profiles, without duplicate webs
   ['https://example.com','','',1]
  ]){
   const f=fixture();f.context.results={area:'Kuwait',items:[{title:'Fixture carpenter',website,instagram,instagram_source:source}]};
-  f.run(section('function node(','const cats='));f.run(section('function text(','function creditLabel'));f.run(section('function safeLink(','function showCreditLimit'));f.run('renderResults(false)');
+  f.run(section('function node(','const cats='));f.run(section('function text(','function creditLabel'));f.run(section('function safeLink(','const areaStorageKey='));f.run('renderResults(false)');
   const card=f.$('#svc-cards').children[0],detail=card.children[2],links=detail.children.at(-1).children;
   assert.equal(links.length,expected);
   const social=links.find(a=>a.textContent==='instagram');

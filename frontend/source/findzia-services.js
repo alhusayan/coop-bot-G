@@ -3,7 +3,7 @@ const root=document.querySelector('[data-services]'),$=s=>root.querySelector(s);
 const api='https://api.findzia.com',assets=JSON.parse(root.dataset.serviceAssets);
 const read=(key,fallback='')=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
 const write=(key,value)=>{try{localStorage.setItem(key,value);}catch{}};
-const {serviceCountries:codes,initialServiceCountry,serviceSearchCredits,serviceResults,serviceWhatsApp,serviceInstagram,serviceLocation,savedServiceArea,normalizeServiceArea}=await import(assets.state);
+const {serviceCountries:codes,initialServiceCountry,serviceResults,serviceWhatsApp,serviceInstagram,serviceLocation,savedServiceArea,normalizeServiceArea}=await import(assets.state);
 let country=initialServiceCountry(read,{zone:Intl.DateTimeFormat().resolvedOptions().timeZone,languages:navigator.languages||[navigator.language]});
 let language=read('findzia-lang',navigator.language?.split('-')[0]||'en');
 const {serviceDirectory}=await import(assets.catalog);
@@ -200,7 +200,6 @@ function renderResults(focus=true){
  });
  if(focus&&view.total){if(history.state?.findziaServices!=='results')history.pushState({findziaServices:'results'},'',location.href);$('#svc-results-title').focus({preventScroll:true});$('#svc-results').scrollIntoView({behavior:motion(),block:'start'});}
 }
-function showCreditLimit(){notice(t('noSearchCredit'));const packs=node('div','svc-credit-packs');if(root.fzBilling?.renderCreditPacks?.(packs)){$('#svc-message').append(packs);$('#svc-message').scrollIntoView({behavior:motion(),block:'start'});return;}const button=node('button','',t('addCredits'));button.type='button';button.onclick=()=>root.fzAccount.open('plans');$('#svc-message').append(button);$('#svc-message').scrollIntoView({behavior:motion(),block:'center'});}
 const areaStorageKey='findzia-services-area-v3',areasStorageKey='findzia-services-areas-v1';
 function savedAreas(){try{const value=JSON.parse(read(areasStorageKey));return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}catch{return {};}}
 function remember(){
@@ -315,8 +314,7 @@ $('#svc-form').addEventListener('submit',async event=>{
   normalizeArea();
   notice(t('checking'),true);
   if(!await root.fzBilling.beforeSearch({kind:pendingPhoto?'image':'text',query:$('#svc-query').value,country})){
-   if(ticket!==generation)return;const status=root.fzBilling.status(),available=serviceSearchCredits(status);
-   if(available!==null&&available<(status.search_cost||creditConfig?.search_cost||1))showCreditLimit();else notice('');return;
+   if(ticket===generation)notice('');return;
   }
   if(ticket!==generation)return;retrieving=true;document.activeElement?.blur();
   const payload={query:$('#svc-query').value.trim(),area:$('#svc-area').value.trim(),country,language};
@@ -328,7 +326,7 @@ $('#svc-form').addEventListener('submit',async event=>{
   let response,data;
   try{response=await root.fzBilling.fetch(api+'/api/services/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal});data=await response.json();}finally{clearTimeout(timeout);}
   if(ticket!==generation)return;
-  if(!response.ok){if(root.fzBilling.handleSearchError(data)){if(data.error==='credits_exhausted')showCreditLimit();else notice('');return;}throw Error(data.error||'search');}
+  if(!response.ok){if(root.fzBilling.handleSearchError(data)){notice('');return;}throw Error(data.error||'search');}
   if(data.photo&&data.photo.status!=='clear'){notice('');photoChoices(data.photo);return;}
   if(data.photo)$('#svc-query').value=data.query;
   results=data;clearPhoto();notice(data.items.length?'':t('empty'));renderResults();

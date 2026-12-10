@@ -147,10 +147,7 @@ function mount(){
   root.addEventListener('fz:search-state',publishState);
   root.addEventListener('fz:search-blocked',event=>{
    post({type:'search-blocked',code:event.detail?.code,message:event.detail?.message});
-   // The launch already switches to results while credit checks run. Remember
-   // that this is still a landing attempt so its recovery cannot be hidden.
-   const fromHome=root.dataset.homeState==='empty'||root.dataset.searchLaunching==='true';
-   if(event.detail?.code==='credits_exhausted'&&(project==='space'||fromHome))root.fzAccount?.open('plans');
+
   });
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]'))post({type:'close'})});
   if(window.MutationObserver){

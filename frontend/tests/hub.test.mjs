@@ -349,16 +349,17 @@ test('dismissing or navigating during the opening motion cannot reopen the keybo
 });
 
 
-test('blocked camera launch exposes the reason and credit recovery after switching to results',()=>{
+test('credit recovery leaves the parent search field clear and other failures remain visible',()=>{
  const child=projectFixture('shop');child.root.dataset.homeState='results';child.root.dataset.searchLaunching='true';
  child.rootEvents['fz:search-blocked']({detail:{code:'credits_exhausted',message:'Choose a search pack.'}});
- assert.equal(child.records.at(-1),'account:plans');
  const blocked=child.posts.find(x=>x.type==='search-blocked');assert.equal(blocked.message,'Choose a search pack.');
  const f=hubFixture('https://findzia.com/?project=shop'),frame=f.frames.at(-1);
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,...blocked}});
- assert.equal(f.node('#header-notice').hidden,false);assert.equal(f.node('#header-notice').textContent,blocked.message);
+ assert.equal(f.node('#header-notice').hidden,true);
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'header-state',landing:true,busy:false}});
- assert.equal(f.node('#header-notice').hidden,false,'returning home cannot swallow the failure');
+ assert.equal(f.node('#header-notice').hidden,true);
+ f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'search-blocked',code:'credits_unavailable',message:'Please try again.'}});
+ assert.equal(f.node('#header-notice').hidden,false);assert.equal(f.node('#header-notice').textContent,'Please try again.');
 });
 test('every section keeps the same backdrop during dialogs, child typing and toolbar changes',()=>{
  const f=hubFixture();f.window.innerWidth=390;f.listeners.resize();

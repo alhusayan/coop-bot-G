@@ -20,9 +20,19 @@ textarea{resize:vertical}.amount{display:flex;align-items:center;gap:12px}.amoun
 .primary,.secondary{font-weight:650;border-radius:12px;min-height:46px;padding:10px 18px;text-align:center;display:inline-flex;justify-content:center;align-items:center;gap:6px}.primary{border:1px solid var(--accent);background:var(--accent);color:var(--on-accent)}.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
 details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{overflow-wrap:anywhere}#change-kind{margin:0 0 10px}.notice:not([hidden]){border-inline-start:3px solid var(--orange);padding-inline-start:10px;margin:0}
 #detail-photo{display:block;max-height:380px;width:100%;object-fit:contain;background:var(--tint);border-radius:14px;margin-bottom:18px}#ad-title{overflow-wrap:anywhere}#ad-price{font-weight:700;font-size:1.3rem;color:var(--ink)}#receipt-detail,.actions{margin-top:16px}
-.seller-email{flex-direction:column;gap:0}.seller-email bdi{font-size:.88rem;font-weight:400;overflow-wrap:anywhere;max-width:100%}
+.seller-email{justify-self:center;max-width:100%;color:var(--muted);font-size:.9rem;overflow-wrap:anywhere}
 .check bdi{overflow-wrap:anywhere}.edit-fields:empty{display:none}
-.contact-messages{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px}
+.contact-channels{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:6px;border:1px solid var(--line);border-radius:20px}
+.contact-link{display:grid;justify-items:center;align-content:center;gap:5px;padding:7px 2px;border-radius:14px;font-weight:600;font-size:.86rem;text-align:center}
+.contact-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--tint);color:var(--accent)}
+.contact-icon .icon{width:22px;height:22px;stroke-width:1.75}
+.contact-link[data-channel=call] .contact-icon{background:var(--accent);color:var(--on-accent)}
+.contact-link[data-channel=wa] .contact-icon{color:#20734c;background:#e3f3e8}
+.contact-link[data-channel=email] .contact-icon{color:#875337;background:#f8ebdf}
+:root:is([data-findzia-theme=dark],[data-theme=dark]) .contact-link[data-channel=wa] .contact-icon{color:#a4dfb5;background:#253e30}
+:root:is([data-findzia-theme=dark],[data-theme=dark]) .contact-link[data-channel=email] .contact-icon{color:#f0c9a9;background:#3e3027}
+@media(hover:hover){.contact-link:hover{background:var(--page)}}
+.contact-link:active{background:var(--tint)}
 .mine-row{padding-block:12px;border-bottom:1px solid var(--line)}.mine-row h2{font-size:1.08rem;margin:.2rem 0;overflow-wrap:anywhere}.mine-row p{margin:.2rem 0 .65rem}.mine-row .actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}
 @media(max-width:360px){.pair{grid-template-columns:1fr}.panel{padding:16px}.choices button{padding:13px}}
 
