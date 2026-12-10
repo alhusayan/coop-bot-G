@@ -43,7 +43,8 @@
  html[data-hub-project=space] #home .scene-link {
   color:#20392d!important;text-decoration:underline;text-underline-offset:3px;
  }
- html[data-hub-project=space] #home .scene-link:not(.hidden) span,
+ html[data-hub-project=space] #home [data-action=demo]{display:none!important}
+
  html[data-hub-project=space] #home #retry-access:not(.hidden),
  html[data-hub-project=space] #home .notice:not(.hidden) {
   background:#fffdf8e8!important;color:#20392d!important;border-radius:12px;padding:3px 10px!important;

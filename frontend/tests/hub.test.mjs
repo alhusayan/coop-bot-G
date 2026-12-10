@@ -181,7 +181,7 @@ test('section switching resumes the same frame and ignores hidden-frame navigati
  open('services');const services=f.frames.at(-1);assert.equal(space.hidden,true);
  f.listeners.message({origin:'https://findzia.com',source:space.contentWindow,data:{findziaHub:true,type:'navigate',project:'shop',q:'ignored'}});assert.equal(f.frames.length,2);
  open('space');assert.equal(f.frames.length,2);assert.equal(space.hidden,false);assert.equal(services.hidden,true);assert.equal(f.node('#header-query').value,'warm oak');assert.ok(!calls.some(x=>['search','prepare'].includes(x.name)));
- f.node('#close-layer').fire('click');open('space');assert.equal(f.frames.length,2);assert.equal(space.hidden,false);
+ f.node('#close-layer').fire('click');open('space');assert.equal(f.frames.length,3);assert.equal(space.removed,true);
 });
 test('returning to Services with a new request resets results for review, without billing or submitting',()=>{
  const f=projectFixture('services');let resets=0;f.root.fzRefineBridge.newSearch=()=>resets++;
@@ -215,10 +215,22 @@ test('service landing, service results and product landing keep the selected tab
  const frame=f.frames.at(-1);
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'header-state',landing:false}});
  assert.equal(f.html.attributes['data-search-landing'],undefined);
- assert.equal(f.node('#experience-nav').hidden,false);
+ assert.equal(f.node('#experience-nav').hidden,true);
  choose('shop');
  assert.equal(selected(),'shop');
  assert.equal(f.html.attributes['data-search-landing'],'');
+});
+test('the three section menus are limited to their landing screens',()=>{
+ for(const key of ['space','shop','one','services']){
+  const f=hubFixture('https://findzia.com/?project='+key),frame=f.frames[0];
+  const stage=landing=>f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,
+   data:{findziaHub:true,type:'header-state',landing}});
+  stage(true);assert.equal(f.node('#experience-nav').hidden,false);
+  stage(false);assert.equal(f.node('#experience-nav').hidden,true);
+  assert.equal(f.html.attributes['data-section-workspace'],'');
+  stage(true);assert.equal(f.node('#experience-nav').hidden,false);
+  assert.equal(f.html.attributes['data-section-workspace'],undefined);
+ }
 });
 // Focusing must never initiate a search or expose active background controls.
 test('text focus isolates the composer and clears on dismiss, submit, and section navigation',()=>{
@@ -259,7 +271,7 @@ test('home Design stays in Space after shopping, cached reopening and keyboard a
  assert.equal(f.location.search,'?project=space');assert.equal(f.html.dataset.activeProject,'space');assert.equal(shop.hidden,true);
  f.listeners.message({origin:'https://findzia.com',source:shop.contentWindow,data:{findziaHub:true,type:'navigate',project:'shop'}});
  assert.equal(f.location.search,'?project=space');f.node('#close-layer').fire('click');card('space').fire('click');
- assert.equal(f.frames.length,2);assert.equal(space.hidden,false);assert.equal(shop.hidden,true);
+ assert.equal(f.frames.length,3);assert.equal(space.removed,true);assert.equal(shop.hidden,true);
 });
 
 test('one product composer docks in the photograph, expands with blur and follows result state',()=>{
