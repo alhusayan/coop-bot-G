@@ -205,7 +205,11 @@ all('[data-project]').forEach(card=>card.addEventListener('click',event=>{if(eve
 all('[data-experience]').forEach(button=>{
  // Keep the keyboard from moving the tapped button before its click fires.
  button.addEventListener('pointerdown',event=>{if(queryFocused)event.preventDefault()});
- button.addEventListener('click',()=>openProject(button.dataset.experience));
+ button.addEventListener('click',event=>{
+  openProject(button.dataset.experience);
+  // Safari can leave focus on the previous tab after a tap.
+  if(event.detail>0)$('#layer-title').focus({preventScroll:true});
+ });
 });
 all('[data-account]').forEach(button=>button.addEventListener('click',()=>{if(active)send({type:'account'});else openProject('account')}));
 all('[data-theme-toggle]').forEach(button=>button.addEventListener('click',()=>{save('findzia-appearance-v1',html.dataset.theme==='dark'?'light':'dark');syncTheme();send({type:'preferences',language:lang,theme:read('findzia-appearance-v1')})}));

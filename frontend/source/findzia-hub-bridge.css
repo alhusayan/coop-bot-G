@@ -26,10 +26,19 @@
   display:flex!important;align-items:center!important;gap:6px!important;padding:0!important;
   background:transparent!important;color:#20392d!important;border:0!important;box-shadow:none!important;
  }
+ /* One heading style across the native Design page and both search pages. */
+ html[data-findzia-embedded] :is(#home .scene-bottom h1,.experience-copy h1) {
+  font:500 clamp(28px,5vw,44px)/1.3 'DM Sans','Noto Sans Arabic',Arial,sans-serif!important;
+  letter-spacing:-.8px!important;text-wrap:balance!important;text-align:center!important;
+  color:#fffdf5!important;text-shadow:0 2px 12px #17251c99!important;
+ }
+ @media(max-width:600px){
+  html[data-findzia-embedded] :is(#home .scene-bottom h1,.experience-copy h1){font-size:clamp(27px,7vw,36px)!important}
+ }
+ html[data-findzia-embedded][dir=rtl] :is(#home .scene-bottom h1,.experience-copy h1){letter-spacing:0!important;line-height:1.6!important}
  html[data-hub-project=space] #home h1 {
   position:absolute!important;bottom:calc(100% + 12px)!important;inset-inline:0;
-  color:#fffdf5!important;text-shadow:0 1px 6px #2a1f16bf,0 2px 18px #2a1f1680;
-  font-size:clamp(24px,4vw,36px)!important;line-height:1.25!important;margin:0!important;text-align:center!important;
+  margin:0!important;
  }
  html[data-hub-project=space] #home .scene-primary {
   min-height:56px!important;padding:8px 24px!important;border-radius:999px!important;
@@ -80,7 +89,7 @@ html[data-hub-account-only] .fz-account::backdrop{background:transparent}
 
 @layer findzia-hub-embed {
  html[data-findzia-embedded] .fz-home[data-home-focus] :is(.fz-store-scene,.fz-store-toggle){display:none!important}
- html[data-findzia-embedded] .fz-home[data-home-focus] .fz-dark-home{position:relative!important;isolation:isolate!important;background:linear-gradient(180deg,#07120e26,#07120ed9),url('__ASSET_home-products.webp__') center 45%/cover no-repeat!important;color:#fff!important}
+ html[data-findzia-embedded] .fz-home[data-home-focus] .fz-dark-home{position:relative!important;isolation:isolate!important;background:linear-gradient(180deg,#07120e26,#07120ed9),url('__ASSET_retail-display.webp__') center 45%/cover no-repeat!important;color:#fff!important}
  html[data-findzia-embedded] .fz-home[data-home-focus] .fz-dark-main{min-height:calc(100svh - 205px)!important;align-items:center!important;justify-content:flex-end!important;gap:12px!important;padding:clamp(28px,8vh,72px) 24px!important;text-align:center!important;position:relative!important}
  html[data-findzia-embedded] .fz-home[data-home-focus] .fz-dark-title{font-size:clamp(32px,7vw,56px)!important;line-height:1.3!important;color:#fff!important;margin:0!important}
  html[data-findzia-embedded] .fz-home[data-home-focus] .fz-dark-description{font-size:clamp(15px,3.5vw,20px)!important;line-height:1.6!important;color:#f2f1e7!important;margin:0!important;max-width:32ch!important}
@@ -131,8 +140,7 @@ html[data-hub-account-only] .fz-account::backdrop{background:transparent}
   animation:none!important;pointer-events:none;
  }
  html:is([data-experience=shop],[data-experience=services][data-experience-stage=start]) .experience-copy h1 {
-  grid-row:1;align-self:end;max-width:24ch;margin:0 0 42px!important;
-  text-shadow:0 2px 12px #17251c99;
+  position:absolute;inset-inline:12px;bottom:calc(43% + 40px);max-width:28ch;margin:0 auto!important;
  }
  html:is([data-experience=shop],[data-experience=services][data-experience-stage=start]) .experience-copy :is(.experience-actions,[data-hub-search-notice]) {
   grid-row:2;grid-column:1;max-width:100%;margin-top:42px;pointer-events:auto;
