@@ -14,7 +14,7 @@ const validLang=value=>Object.hasOwn(languages,value)?value:'en';
 const sessions=new Map();
 let isReady=false,spaceScene=false,searchLanding=false,noticeTimer=null,pendingQuery=null;
 let queryFocused=false,childTyping=false,overlayOpen=false;
-let searchMotion=null,searchOpening=false,searchViewport=null,viewportRelease=null,sceneViewport=null;
+let searchMotion=null,searchOpening=false,searchViewport=null,sceneViewport=null;
 let lang=validLang(read('findzia-lang')||html.lang),active=null,frame=null,returnFocus=null,loadTimer=null;
 const header=$('#main-header'),search=$('#header-search'),query=$('#header-query');
 const layer=$('#project-layer'),content=$('#project-content'),status=$('#layer-status'),retry=$('#retry-project');
@@ -34,7 +34,6 @@ function searchFocus(value){
  const product=!!active&&active!=='account',from=!value&&product?search.getBoundingClientRect():null;
  cancelSearchMotion();
  if(value&&product){
-  clearTimeout(viewportRelease);viewportRelease=null;
   const v=window.visualViewport;
   searchViewport??={height:Math.min(window.innerHeight,v?.height||window.innerHeight),top:v?.offsetTop||0};
  }
@@ -66,11 +65,10 @@ function animateSearch(from,finished){
 }
 function releaseSearchViewport(){
  if(queryFocused)return;
- clearTimeout(viewportRelease);
- // Let the native keyboard finish closing before the scene uses its height again.
  const height=Math.min(window.innerHeight,window.visualViewport?.height||window.innerHeight);
- if(searchViewport&&height<searchViewport.height-80){viewportRelease=setTimeout(()=>{searchViewport=null;viewportRelease=null;viewport()},500);return}
- searchViewport=null;viewportRelease=null;viewport();
+ // Safari can blur the input before the keyboard finishes its closing animation.
+ if(searchViewport&&height<searchViewport.height-80)return;
+ searchViewport=null;viewport();
 }
 function openProductSearch(){
  if(query.disabled||search.hidden||queryFocused)return;
@@ -134,15 +132,21 @@ function viewport(){
  // The room is a persistent surface. Keyboard, toolbar and dialog changes
  // only affect foreground controls; a new width is a real layout change.
  const width=window.innerWidth||html.clientWidth||0;
- if(!sceneViewport||Math.abs(width-sceneViewport.width)>1)sceneViewport={width,height};
+ if(sceneViewport&&Math.abs(width-sceneViewport.width)>1){
+  sceneViewport=null;
+  searchViewport=queryFocused?{height:window.innerHeight,top:0}:null;
+ }
+ sceneViewport??={width,height};
+ const sectionBottom=searchViewport?searchViewport.top+searchViewport.height:top+height;
+ html.style.setProperty('--section-bottom',Math.round(sectionBottom)+'px');
+ html.toggleAttribute('data-search-keyboard',!!searchViewport&&height<searchViewport.height-80);
  html.style.setProperty('--hub-height',Math.round(sceneViewport.height)+'px');
  html.style.setProperty('--hub-viewport-height',Math.round(height)+'px');
  html.style.setProperty('--hub-viewport-top',Math.round(top)+'px');
  if(queryFocused&&searchViewport){
   // Center once before keyboard presentation; only move if the keys would cover it.
   const center=searchViewport.top+searchViewport.height/2;
-  const footerHeight=$('#experience-nav').offsetHeight||0;
-  html.style.setProperty('--search-center-y',Math.round(Math.max(top+48,Math.min(center,top+height-footerHeight-64)))+'px');
+  html.style.setProperty('--search-center-y',Math.round(Math.max(top+48,Math.min(center,top+height-58)))+'px');
  }
  if(!queryFocused&&!searchMotion&&searchViewport&&height>=searchViewport.height-80)releaseSearchViewport();
  measureHeader();

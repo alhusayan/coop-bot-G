@@ -136,9 +136,10 @@ html[data-theme=dark]:not([data-project-open]) .home-hero{background:#15251d}
 html[data-active-project=space] .home-hero:after{background:linear-gradient(transparent 48%,#f4f1e92b 72%,#f4f1e9 100%)}
 html[data-theme=dark][data-active-project=space] .home-hero:after{background:linear-gradient(transparent 48%,#15251d2b 72%,#15251d 100%)}
 .project-content iframe[data-surface=pending]{opacity:0;pointer-events:none}
-html[data-active-project=space] #layer-status{justify-content:flex-end;gap:12px;padding:24px;color:var(--ink);text-shadow:none}
-html[data-active-project=space] #layer-status [data-t=loading]{display:flex;align-items:center;justify-content:center;gap:12px;width:min(660px,100%);min-height:120px;padding:24px;background:var(--bg);border:1px solid var(--line);border-radius:24px;box-shadow:0 8px 28px #203a2e12}
+html[data-active-project=space] #layer-status{inset:calc(57% - 28px) 16px auto;justify-content:flex-start;gap:6px;padding:0;color:var(--ink);text-shadow:none}
+html[data-active-project=space] #layer-status [data-t=loading]{display:flex;align-items:center;justify-content:center;gap:12px;max-width:100%;min-height:56px;padding:8px 24px;background:var(--bg);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 28px #203a2e12}
 html[data-active-project=space] #layer-status [data-t=loading]:before{content:'';width:22px;height:22px;border:2px solid var(--line);border-top-color:#357151;border-radius:50%;animation:entry-loading .9s linear infinite}
+html[data-active-project=space] #layer-status:has(#retry-project:not([hidden])) [data-t=loading]:before{display:none}
 @keyframes entry-loading{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){html[data-active-project=space] #layer-status [data-t=loading]:before{animation:none}}
 
@@ -182,12 +183,14 @@ html[data-theme=dark] .experience-nav button {color:#f3f4eb}
 
 html[data-search-landing]:not([data-query-focus]) .header-search {
  top:var(--landing-center-y,52%);transform:translate(-50%,-50%);
- width:min(650px,calc(100% - 48px));max-width:650px;
+ width:min(650px,calc(100% - 48px));max-width:650px;min-height:56px;
 }
-/* Keep the switcher above the software keyboard in the visible viewport. */
+/* The keyboard covers the switcher at its resting position. Keep its layout
+   space even when Safari pans the visual viewport over part of it. */
 html[data-project-open] #project-layer {
- height:calc(var(--hub-viewport-top,0px) + var(--hub-viewport-height,var(--hub-height)) - var(--header-height) - var(--section-insets,30px));
+ height:calc(var(--section-bottom,var(--hub-height)) - var(--header-height) - var(--section-insets,30px));
 }
+html[data-search-keyboard] .experience-nav{visibility:hidden}
 @media(max-width:720px){#project-layer{--section-insets:18px}}
 @media(max-height:500px){
  .experience-nav{margin-bottom:4px;padding:3px 8px;grid-template-columns:repeat(4,minmax(0,1fr))}

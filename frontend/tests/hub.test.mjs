@@ -298,6 +298,27 @@ test('search finishes moving before enabling the keyboard, while its scene stays
  animation.onfinish();f.window.visualViewport.height=540;f.listeners['viewport-resize']();assert.equal(f.html.style['--hub-height'],'560px','the background remains fixed after keyboard dismissal');
 });
 
+test('product and service keyboards leave the section dock at its pre-focus position',()=>{
+ for(const project of ['shop','services']){
+  const f=hubFixture('https://findzia.com/?project='+project);
+  const visual=f.window.visualViewport, bottom=()=>f.html.style['--section-bottom'];
+  const restingBottom=bottom();
+  f.node('#header-query').fire('focus');
+  assert.equal(f.html.attributes['data-search-keyboard'],undefined);
+  visual.height=280;visual.offsetTop=26;f.listeners['viewport-resize']();
+  assert.equal(bottom(),restingBottom);
+  assert.equal(f.html.attributes['data-search-keyboard'],'');
+  f.node('#search-dismiss').fire('pointerdown');
+  visual.offsetTop=0;f.listeners['viewport-scroll']();
+  assert.equal(bottom(),restingBottom,'blur can precede keyboard dismissal');
+  visual.height=560;f.listeners['viewport-resize']();
+  assert.equal(bottom(),restingBottom);
+  assert.equal(f.html.attributes['data-search-keyboard'],undefined);
+  visual.height=530;f.listeners['viewport-resize']();
+  assert.equal(bottom(),'530px','regular viewport changes resume after dismissal');
+ }
+});
+
 test('dismissing or navigating during the opening motion cannot reopen the keyboard',()=>{
  for(const dismiss of ['outside','account','navigate']){
   const f=hubFixture('https://findzia.com/?project=shop'),frame=f.frames.at(-1);
