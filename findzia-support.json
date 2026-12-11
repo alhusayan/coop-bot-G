@@ -146,5 +146,119 @@
         "contact"
       ]
     }
+  ],
+  "ios_topics": [
+    {
+      "id": "ios_search",
+      "en": {
+        "question": "How do I find a product?",
+        "answer": "In Products, type the name or use the camera or photo library. You can choose the search mode, then review local and international results when available. Retailers confirm final prices, stock and shipping."
+      },
+      "ar": {
+        "question": "كيف أبحث عن منتج؟",
+        "answer": "في قسم المنتجات، اكتب اسم المنتج أو استخدم الكاميرا أو مكتبة الصور. يمكنك اختيار وضع البحث ثم مراجعة النتائج المحلية والعالمية حسب توفرها. المتجر يؤكد السعر النهائي والتوفر والشحن."
+      },
+      "actions": [
+        "contact"
+      ]
+    },
+    {
+      "id": "ios_services",
+      "en": {
+        "question": "How do I find a local professional?",
+        "answer": "Open Find a pro, enter a trade or service and review available results. Contact the provider directly to confirm availability, qualifications and pricing. Findzia does not guarantee any provider."
+      },
+      "ar": {
+        "question": "كيف أبحث عن فني؟",
+        "answer": "افتح قسم البحث عن الفنيين، واكتب المهنة أو الخدمة وراجع النتائج المتاحة. تواصل مع مقدم الخدمة للتأكد من التوفر والمؤهلات والأسعار. لا تضمن Findzia أي مقدم خدمة."
+      },
+      "actions": [
+        "contact"
+      ]
+    },
+    {
+      "id": "ios_design",
+      "en": {
+        "question": "How do I design a room?",
+        "answer": "Open Design (Beta), add a room photo and follow the design steps. Select an item in the generated design and choose Find in stores to look for matches. Results are suggestions, not a guarantee of an exact product or fit."
+      },
+      "ar": {
+        "question": "كيف أصمم غرفة؟",
+        "answer": "افتح قسم التصميم التجريبي، وأضف صورة للغرفة واتبع خطوات التصميم. اختر قطعة في التصميم واضغط البحث في المتاجر للعثور على منتجات مشابهة. النتائج اقتراحات ولا تضمن تطابق المنتج أو مقاسه."
+      },
+      "actions": [
+        "contact"
+      ]
+    },
+    {
+      "id": "ios_signin",
+      "en": {
+        "question": "How do I sign in?",
+        "answer": "Use the same Apple or Google sign-in method you originally used for your Findzia account. If sign-in fails, check your connection and retry. Contact support if the problem persists. Never send passwords or verification codes."
+      },
+      "ar": {
+        "question": "كيف أسجل الدخول؟",
+        "answer": "استخدم نفس طريقة تسجيل الدخول عبر Apple أو Google التي استخدمتها لحساب Findzia. إذا تعذر الدخول، تحقق من الاتصال وحاول مجدداً. تواصل مع الدعم إذا استمرت المشكلة. لا ترسل كلمة المرور أو رموز التحقق."
+      },
+      "actions": [
+        "contact"
+      ]
+    },
+    {
+      "id": "ios_credits",
+      "en": {
+        "question": "I purchased credits but cannot see them.",
+        "answer": "Open Account → Credit packs and check your balance while signed into the same Findzia account. iPhone credit packs are one-time Apple in-app purchases, not subscriptions. Do not pay again if a purchase is pending. Email info@findzia.com with the Apple transaction reference, app version and a description, hiding sensitive details. Support cannot access your balance or change a purchase."
+      },
+      "ar": {
+        "question": "اشتريت رصيداً ولم يظهر، ماذا أفعل؟",
+        "answer": "افتح الحساب ثم باقات الرصيد وتحقق من الرصيد وأنت مسجل بنفس حساب Findzia. باقات الآيفون مشتريات لمرة واحدة عبر Apple وليست اشتراكات. لا تكرر الدفع إذا كانت العملية معلقة. راسل info@findzia.com بمرجع العملية وإصدار التطبيق ووصف المشكلة مع إخفاء البيانات الحساسة. المساعد لا يستطيع فحص رصيدك أو تعديل مشترياتك."
+      },
+      "actions": [
+        "contact"
+      ]
+    },
+    {
+      "id": "ios_refunds",
+      "en": {
+        "question": "How do I request a refund?",
+        "answer": "For an iPhone purchase billed by Apple, use Apple's Report a Problem service at reportaproblem.apple.com to request a refund; Apple decides eligibility. Website purchases are separate. For merchandise bought from an outside retailer, contact the retailer. Findzia support cannot promise or issue refunds."
+      },
+      "ar": {
+        "question": "كيف أطلب استرداد مبلغ؟",
+        "answer": "لمشتريات الآيفون التي تم تحصيلها عبر Apple، استخدم خدمة الإبلاغ عن مشكلة على reportaproblem.apple.com لطلب الاسترداد؛ تحدد Apple الأهلية. مشتريات الموقع منفصلة. للسلع المشتراة من متجر خارجي، تواصل مع المتجر. لا يستطيع مساعد Findzia ضمان أو تنفيذ الاسترداد."
+      },
+      "actions": [
+        "contact"
+      ]
+    },
+    {
+      "id": "ios_deletion",
+      "en": {
+        "question": "How do I delete my account or guest data?",
+        "answer": "In the iPhone app, sign in and open Account → Delete account. When signed out, use Account → Delete guest data. Review the confirmation before proceeding. If you cannot access the option, email info@findzia.com. The AI assistant cannot delete data or make account changes."
+      },
+      "ar": {
+        "question": "كيف أحذف حسابي أو بيانات الضيف؟",
+        "answer": "في تطبيق الآيفون، سجّل الدخول وافتح الحساب ثم حذف الحساب. عند عدم تسجيل الدخول، استخدم خيار حذف بيانات الضيف في الحساب. راجع رسالة التأكيد قبل المتابعة. إذا تعذر الوصول إلى الخيار، راسل info@findzia.com. لا يستطيع مساعد الذكاء الاصطناعي حذف البيانات أو تعديل الحساب."
+      },
+      "actions": [
+        "contact"
+      ]
+    },
+    {
+      "id": "ios_help",
+      "en": {
+        "question": "How can I contact support?",
+        "answer": "Email info@findzia.com with a description, app version, device model and steps to reproduce the issue. If helpful, attach a screenshot with personal details hidden. Do not send passwords, verification codes or card details. The AI support chat does not spend search credits or access private account records."
+      },
+      "ar": {
+        "question": "كيف أتواصل مع الدعم؟",
+        "answer": "راسل info@findzia.com مع وصف المشكلة وإصدار التطبيق وطراز الجهاز وخطوات ظهور المشكلة. يمكنك إرفاق لقطة شاشة مع إخفاء البيانات الشخصية. لا ترسل كلمات المرور أو رموز التحقق أو بيانات البطاقة. لا يخصم مساعد الدعم رصيد البحث ولا يصل إلى معلومات الحساب الخاصة."
+      },
+      "actions": [
+        "contact"
+      ]
+    }
   ]
 }
