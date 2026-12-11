@@ -12,12 +12,5 @@
     "test": "node --test tests/server.test.mjs tests/motion.test.cjs tests/launch.test.cjs tests/image-deadline.test.cjs",
     "test:locales": "node scripts/build.mjs && node --test tests/locales.test.mjs tests/locale-delivery.test.mjs",
     "test:hub": "npm run build && node --test tests/hub.test.mjs tests/photo-launch.test.cjs"
-  },
-  "dependencies": {
-    "@tesseract.js-data/ara": "1.0.0",
-    "@tesseract.js-data/eng": "1.0.0",
-    "esbuild": "0.25.12",
-    "tesseract.js": "6.0.1",
-    "three": "0.180.0"
   }
 }
