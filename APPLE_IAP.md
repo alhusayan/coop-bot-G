@@ -8,7 +8,12 @@ Configuration on the primary account API:
 
 - `FINDZIA_IAP_APP_APPLE_ID`: numeric App Store Connect app ID for `com.findzia.spaces`.
 - `FINDZIA_IAP_ENABLED=true`: expose production purchases after product/account setup is complete. Default false.
-- `FINDZIA_IAP_SANDBOX_MEMBERS`: explicit comma-separated Findzia member IDs for sandbox/TestFlight/review. Sandbox is denied for all other members, even with production purchases enabled. Arrange reviewer access before submitting an app.
+- `FINDZIA_IAP_SANDBOX_MEMBERS`: explicit comma-separated Findzia member IDs for sandbox/TestFlight/review. Preserve existing reviewer IDs when authorizing an additional tester.
+- `FINDZIA_IAP_SANDBOX_APPLE_EMAIL_HASHES`: optional, additive comma-separated SHA-256 hashes for specifically authorized Apple private-relay identities. Hash the exact ASCII `privaterelay.appleid.com` address after removing surrounding whitespace and lowercasing it; configure the full 64-character hexadecimal digest. Default empty; malformed entries are ignored. Never place a real address or its configured digest in source, app bundles, or logs.
+
+Sandbox is denied unless the authenticated or transaction-owning member matches an explicitly allowed member ID or the additional Apple identity policy, even when production purchases are enabled. The additional policy queries only that member's stored identity, requires an active Apple-provider account with a nonempty subject, and compares the entire hash of its strict private-relay email. The existing OAuth flow stores email only when Apple's verified identity token marks it verified; profile edits cannot change email, provider, or subject. No request-supplied email, account merging, wildcard, or domain-only authorization is used.
+
+Both purchase context and verified Sandbox transaction delivery use the same eligibility policy. `FINDZIA_IAP_ENABLED=false` can remain in place while a specifically authorized owner or reviewer tests purchases. The additional variable does not replace the existing member-ID list or affect web checkout. Valid Apple verifier configuration is still required; this allowance cannot repair a missing app ID or verifier setup. Arrange reviewer access before submitting an app.
 
 POST `/api/billing/apple/context` and `/transactions` require a first-party Origin and valid account Bearer session. The app uses a server-issued stable UUID as StoreKit appAccountToken. Signed product identity determines credits; price/currency may vary by storefront and is not trusted as a client input. Transaction IDs are unique within their Apple environment. Grant insertion, ledger insertion and refund tombstones use the same SQLite transaction.
 

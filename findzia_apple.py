@@ -34,6 +34,11 @@ class ApplePurchases:
         env = os.environ if config is None else config
         self.live = str(env.get('FINDZIA_IAP_ENABLED', 'false')).lower() == 'true'
         self.test_members = {s.strip() for s in env.get('FINDZIA_IAP_SANDBOX_MEMBERS', '').split(',') if s.strip()}
+        self.test_apple_email_hashes = {
+            entry.strip().lower()
+            for entry in env.get('FINDZIA_IAP_SANDBOX_APPLE_EMAIL_HASHES', '').split(',')
+            if re.fullmatch(r'[0-9a-fA-F]{64}', entry.strip())
+        }
         self.verifiers = {}
         app_id = str(env.get('FINDZIA_IAP_APP_APPLE_ID', ''))
         if self.accounts.available:
@@ -61,13 +66,39 @@ class ApplePurchases:
             for environment in (Environment.PRODUCTION, Environment.SANDBOX):
                 self.verifiers[environment.value] = SignedDataVerifier(roots, True, environment, BUNDLE_ID, int(app_id))
 
+    def _sandbox_allowed(self, db, member):
+        """Authorize only the current account's existing trusted Apple identity.
+
+        OAuth stores email only from a verified identity-token email claim;
+        the profile API cannot change provider, subject, or email. This policy
+        neither links accounts by email nor accepts an email from the caller.
+        """
+        self.accounts.require_active(db, member)
+        if member in self.test_members:
+            return True
+        if not self.test_apple_email_hashes:
+            return False
+        identity = db.execute('SELECT provider,subject,email FROM fz_members WHERE id=?', (member,)).fetchone()
+        if (not identity or identity['provider'] != 'apple'
+                or not isinstance(identity['subject'], str) or not identity['subject'].strip()
+                or not isinstance(identity['email'], str)):
+            return False
+        email = identity['email'].strip()
+        if not email.isascii():
+            return False
+        email = email.lower()
+        if not re.fullmatch(r'[a-z0-9][a-z0-9._+-]{0,63}@privaterelay\.appleid\.com', email):
+            return False
+        return fingerprint(email) in self.test_apple_email_hashes
+
     def context(self, member):
-        enabled = bool(self.verifiers and (self.live or member in self.test_members))
-        if not enabled:
+        if not self.verifiers:
             return dict(enabled=False, app_account_token=None, product_ids=[])
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             self.accounts.require_active(db,member)
+            if not self.live and not self._sandbox_allowed(db, member):
+                return dict(enabled=False, app_account_token=None, product_ids=[])
             db.execute('INSERT OR IGNORE INTO fz_apple_accounts VALUES(?,?)', (member, str(uuid.uuid4())))
             token = db.execute('SELECT token FROM fz_apple_accounts WHERE member=?', (member,)).fetchone()['token']
         return dict(enabled=True, app_account_token=token, product_ids=list(PRODUCTS))
@@ -120,7 +151,7 @@ class ApplePurchases:
                 raise HTTPException(409, 'apple_account_mismatch')
             member = owner['member']
             self.accounts.require_active(db,member)
-            if environment == 'Sandbox' and member not in self.test_members:
+            if environment == 'Sandbox' and not self._sandbox_allowed(db, member):
                 raise HTTPException(403, 'apple_sandbox_not_allowed')
             prior = db.execute('SELECT * FROM fz_apple_transactions WHERE environment=? AND transaction_id=?', (environment, transaction)).fetchone()
             if prior and (prior['member'] != member or prior['product'] != product):
