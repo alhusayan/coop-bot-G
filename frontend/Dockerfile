@@ -1,7 +1,8 @@
 # Docker Official Images on ECR avoid Docker Hub pull limits on shared builders.
 FROM public.ecr.aws/docker/library/node:22-alpine AS build
 WORKDIR /app
-COPY package.json trial.json ./
+COPY package.json package-lock.json trial.json ./
+RUN npm ci --no-audit --no-fund
 COPY scripts ./scripts
 COPY source ./source
 COPY test-version ./test-version
