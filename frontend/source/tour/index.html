@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f6f4ed"><title>Floor plan studio · Findzia</title>
+__FONTS__<link rel="stylesheet" href="__CSS__"><script type="module" src="__JS__"></script></head>
+<body><header><a class="brand" href="/" aria-label="Findzia">Findzia</a><a href="/?project=space" data-t="design">Back to Design</a></header>
+<main><section class="intro"><div><small>FINDZIA DESIGN <b>Beta</b></small><h1 data-t="title">Floor plan studio</h1></div><label class="upload"><input id="file" type="file" accept="image/png,image/jpeg,image/webp"><span data-t="upload">Upload floor plan</span></label></section>
+<section class="sheet"><div class="bar"><h2 id="name"></h2><button id="swap"></button></div>
+<div id="stage"><canvas id="map" tabindex="0" aria-label="Floor plan"></canvas><canvas id="view" tabindex="0" hidden aria-label="Walkthrough"></canvas>
+<div id="pad" hidden dir="ltr"><button data-motion="left">↶</button><button data-motion="forward">↑</button><button data-motion="right">↷</button><button data-motion="back">↓</button></div>
+<a id="shop" hidden target="_blank" rel="noopener"></a></div>
+<div class="foot" id="editor"><label><span data-t="tool">Plan tools</span><select id="tool"></select></label><button id="undo" data-t="undo">Undo</button></div>
+<p id="hint" role="status"></p></section></main></body></html>

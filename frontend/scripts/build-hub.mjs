@@ -25,6 +25,18 @@ for(const [key,path] of Object.entries(files)){
  assets[key]=emit('/'+file,file,body,ext,true);
 }
 const fonts='<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Cairo:wght@400..800&display=swap" rel="stylesheet">';
+// Keep the walkthrough independent of the room-photo and shopping bundles.
+const tourAssets={};
+for(const name of ['plan.js','view.js','studio.js','style.css']){
+ let body=readFileSync(resolve(source,'tour',name),'utf8');
+ if(name==='studio.js')for(const dependency of ['plan.js','view.js'])body=body.replace('./'+dependency,tourAssets[dependency]);
+ const ext=name.split('.').at(-1),file='assets/tour-'+name.replace('.'+ext,'.'+hash(body).slice(0,16)+'.'+ext);
+ tourAssets[name]=emit('/'+file,file,body,ext,true);
+}
+const tourPage=readFileSync(resolve(source,'tour/index.html'),'utf8').replace('__FONTS__',fonts)
+ .replace('__CSS__',tourAssets['style.css']).replace('__JS__',tourAssets['studio.js']);
+emit('/floor-plan','floor-plan/index.html',tourPage,'html');
+manifest.routes['/floor-plan/']=manifest.routes['/floor-plan'];
 const bridgeTags=`${fonts}<script src="${assets['findzia-home-copy.js']}"></script><script defer src="${assets['findzia-home-focus.js']}"></script><link rel="stylesheet" href="${assets['findzia-hub-bridge.css']}"><script src="${assets['findzia-hub-bridge.js']}"></script>`;
 manifest.hubBridge={fonts,script:assets['findzia-hub-bridge.js'],style:assets['findzia-hub-bridge.css'],copy:assets['findzia-home-copy.js'],focus:assets['findzia-home-focus.js']};
 // Keep original account and billing modules in each project.

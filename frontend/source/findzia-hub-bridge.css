@@ -159,3 +159,12 @@ html[data-hub-account-only] .fz-account::backdrop{background:transparent}
  .original-results-bar::before{content:"";position:absolute;inset-block-start:6px;inset-inline-start:calc(50% - 18px);width:36px;height:4px;border-radius:4px;background:currentColor;opacity:.28}
 }
 html .original-results-layer .original-results-back{border-radius:50%!important;background:color-mix(in srgb,currentColor 8%,transparent)!important}
+
+#home .floor-plan-entry {
+ display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+ padding:4px 18px;border-radius:999px;background:#fffdf4ed;color:#244f3f;
+ font:inherit;font-weight:600;text-decoration:none;box-shadow:0 2px 10px #182d2026;
+}
+
+html:lang(ar) .floor-plan-entry [lang=en],
+html:not(:lang(ar)) .floor-plan-entry [lang=ar]{display:none}
