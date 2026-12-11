@@ -57,8 +57,10 @@ class Support:
             while len(self.visitors) > 2048: self.visitors.popitem(last=False)
         return True
 
-    def facts(self, language):
+    def facts(self, language, platform='web'):
         lang = 'ar' if language == 'ar' else 'en'
+        if platform == 'ios':
+            return [{'id': t['id'], 'question': t[lang]['question'], 'answer': t[lang]['answer'], 'actions': t['actions']} for t in KNOWLEDGE['ios_topics']]
         packs = []
         for p in self.plans():
             if p.get('interval') != 'once': continue
@@ -75,13 +77,14 @@ class Support:
             'unavailable': ('ما قدرت أوصل للمساعد حاليًا. جرّب السؤال مرة ثانية، أو اختَر أحد الأسئلة الشائعة. وتقدر تتواصل مع info@findzia.com.' if ar else 'I could not reach the assistant just now. Retry your question or choose a common question. You can also contact info@findzia.com.')}
         return {'ok': True, 'answer': answers[reason], 'sources': [], 'actions': ['contact'] if reason != 'other' else [], 'mode': 'unavailable' if reason == 'unavailable' else 'guide'}
 
-    def answer(self, question, language, history, topic):
-        facts = self.facts(language)
+    def answer(self, question, language, history, topic, platform='web'):
+        facts = self.facts(language, platform)
         # Common questions stay usable even during a model outage. Custom questions use AI.
         exact = next((f for f in facts if f['id'] == topic and f['question'] == question), None)
         if exact: return dict(ok=True, answer=exact['answer'], sources=[exact['id']], actions=exact['actions'], mode='guide')
         try:
-            value = self.judge(PROMPT, {'knowledge': facts, 'language': language, 'conversation': history, 'question': question}, tokens=900, timeout=8)
+            prompt = PROMPT if platform == 'web' else PROMPT + '\nThis conversation is about the iPhone app, not the website. Use only the iPhone knowledge supplied. Do not infer web credit costs, offers, payment providers or account features for iPhone; if not documented, refer to support. If the question is about the website, ask the user to select Website.'
+            value = self.judge(prompt, {'knowledge': facts, 'language': language, 'conversation': history, 'question': question}, tokens=900, timeout=8)
             if not isinstance(value, dict): raise ValueError('invalid_reply')
             scope = value.get('scope')
             if scope in ('other', 'unknown'): return self.fallback(language, scope)
@@ -116,18 +119,20 @@ def install(app, *, judge, plans, request_ip, enabled=lambda: True):
             async for chunk in request.stream():
                 if len(body) + len(chunk) > 50000: return JSONResponse({'ok': False}, status_code=413)
                 body.extend(chunk)
-            args = validate(json.loads(body))
+            data = json.loads(body)
+            args = validate(data)
+            platform = 'ios' if data.get('platform') == 'ios' else 'web'
         except ClientDisconnect:
             return Response(status_code=204)
         except (ValueError, TypeError, UnicodeError):
             return JSONResponse({'ok': False, 'error': 'invalid_support_request'}, status_code=400)
-        exact = next((f for f in service.facts(args[1]) if f['id'] == args[3] and f['question'] == args[0]), None)
+        exact = next((f for f in service.facts(args[1], platform) if f['id'] == args[3] and f['question'] == args[0]), None)
         if exact:
             return dict(ok=True, answer=exact['answer'], sources=[exact['id']], actions=exact['actions'], mode='guide')
         if not service.slots.acquire(blocking=False):
             return JSONResponse({'ok': False, 'error': 'support_busy'}, status_code=503, headers={'Retry-After': '3'})
         try:
-            future = service.pool.submit(service.answer, *args)
+            future = service.pool.submit(service.answer, *args, platform=platform)
         except Exception:
             service.slots.release()
             return JSONResponse({'ok': False}, status_code=503)
