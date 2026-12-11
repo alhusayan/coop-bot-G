@@ -7,10 +7,6 @@ for(const path of ['/ios/auth/callback','/ios/auth/callback.js'])assets.add(path
 for(const name of ['original.css','fonts.css','motion.css','boot.js','i18n.js','motion.js','support.js','account.js','billing.js','fonts/OFL-Cairo.txt'])assets.add('/findzia/'+name);
 export function isSpacePath(path){return path==='/space'||path==='/space/'||path==='/account'||assets.has(path)||/^\/api\/(?:config|findzia-results|jobs(?:\/[a-f0-9]{24}(?:\/(?:measure|product-details(?:\/[a-f0-9]{64})?|catalog\/[0-2]\/\d{1,2}|(?:select|retry|search|focus|replace|results|picks)(?:\/\d+)?))?)?)$/.test(path)||/^\/(?:media|lens-media)\/[a-f0-9]{24}\/[a-zA-Z0-9_.-]+$/.test(path)}
 export function transformSpace(path,text,bridge){
- if(path==='/space'||path==='/space/'){
-  const link='<a class="floor-plan-entry" href="/floor-plan" target="_top"><span lang="ar">ارفع مخططاً</span><span lang="en">Upload floor plan</span></a>';
-  text=text.replace(/(<button\b[^>]*data-action=["']add-photo["'][^>]*>[\s\S]*?<\/button>)/i,button=>button+link);
- }
  if(path==='/space'||path==='/space/'||path==='/account')return text.replace(/src=(["'])(\/app\.js(?:\?[^"']*)?)\1/g,(_,quote,url)=>`src=${quote}${url}${url.includes('?')?'&':'?'}hubHeader=20261017.3${quote}`).replace('<head>',`<head>${bridge.fonts||''}${bridge.copy?`<script src="${bridge.copy}"></script><script defer src="${bridge.focus}"></script>`:''}<link rel="stylesheet" href="${bridge.style}"><script src="${bridge.script}"></script>`);
  if(path==='/findzia/account.js')return text.replace('const dest=new URL(location.href);','const dest=new URL(window.FindziaHubBridge?.authReturnURL()||location.href);').replace('location.assign(url.href);','if(window.FindziaHubBridge)window.FindziaHubBridge.navigateAuth(url.href);else location.assign(url.href);');
  if(path==='/app.js')return text+`
