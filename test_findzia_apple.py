@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 from fastapi import HTTPException
 from findzia_accounts import Accounts
-from findzia_billing import Credits
+from findzia_billing import Credits, fingerprint
 from findzia_apple import ApplePurchases, BUNDLE_ID
 
 class AppleCredits(unittest.TestCase):
@@ -130,5 +130,153 @@ class AppleCredits(unittest.TestCase):
         with self.a.connect() as db:
             self.assertIsNone(db.execute('SELECT 1 FROM fz_members WHERE id=?', (self.member,)).fetchone())
             self.assertIsNone(db.execute('SELECT 1 FROM fz_apple_transactions WHERE member=?', (self.member,)).fetchone())
+
+    # Fictional identities only; never insert a real operator address or digest.
+    relay_fixture = 'fixture-owner@privaterelay.appleid.com'
+
+    def set_apple_identity(self, *, member=None, provider='apple', subject='verified-fixture-subject', email=None):
+        with self.a.connect() as db:
+            db.execute('UPDATE fz_members SET provider=?,subject=?,email=? WHERE id=?',
+                       (provider,subject,self.relay_fixture if email is None else email,member or self.member))
+
+    def owner_sandbox(self, **config):
+        self.set_apple_identity()
+        return ApplePurchases(self.c, {
+            'FINDZIA_IAP_ENABLED': 'false',
+            'FINDZIA_IAP_APP_APPLE_ID': '1234567890',
+            'FINDZIA_IAP_SANDBOX_APPLE_EMAIL_HASHES': fingerprint(self.relay_fixture),
+            **config,
+        })
+
+    def test_private_relay_hash_allows_context_and_verified_sandbox_delivery_once_with_live_off(self):
+        service=self.owner_sandbox()
+        self.assertFalse(service.live)
+        context=service.context(self.member)
+        self.assertTrue(context['enabled'])
+        self.assertEqual(context['app_account_token'],self.token)
+        self.assertFalse(service.context(self.other)['enabled'])
+        # The real signature verifier is tested separately; exercise its verified
+        # output through the same deliver/owner/transaction/ledger boundary.
+        service.verify=Mock(return_value=self.txn(environment='Sandbox'))
+        self.assertEqual(service.deliver(self.member,'verified-test-jws')['status'],'credited')
+        self.assertEqual(service.deliver(self.member,'verified-test-jws')['status'],'already_credited')
+        self.assertEqual(self.paid(),30)
+        with self.a.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM fz_credit_ledger WHERE reason='apple_verified_purchase'").fetchone()[0],1)
+
+    def test_private_relay_policy_denies_other_providers_subjects_and_addresses(self):
+        service=self.owner_sandbox()
+        cases=[
+            dict(provider='google'), dict(provider='demo'), dict(provider='guest'),
+            dict(subject=''), dict(subject='   '), dict(email=''),
+            dict(email='different-fixture@privaterelay.appleid.com'),
+            dict(email=self.relay_fixture+'.invalid'),
+            dict(email='fixture-owner@private.icloud.com'),
+            dict(email='fixture-owner@example.test'),
+            dict(email='fixture-ow\u043der@privaterelay.appleid.com'),
+        ]
+        for identity in cases:
+            with self.subTest(identity=identity):
+                self.set_apple_identity(**identity)
+                self.assertFalse(service.context(self.member)['enabled'])
+                with self.assertRaises(HTTPException) as denied:
+                    service.apply(self.txn(environment='Sandbox'),expected_member=self.member)
+                self.assertEqual((denied.exception.status_code,denied.exception.detail),(403,'apple_sandbox_not_allowed'))
+        self.assertEqual(self.paid(),0)
+
+    def test_private_relay_hash_configuration_is_exact_and_malformed_values_fail_closed(self):
+        digest=fingerprint(self.relay_fixture)
+        for configured in ('', 'invalid', digest[:-1], digest+'0', 'sha256:'+digest):
+            with self.subTest(configured=configured):
+                service=self.owner_sandbox(FINDZIA_IAP_SANDBOX_APPLE_EMAIL_HASHES=configured)
+                self.assertFalse(service.context(self.member)['enabled'])
+        service=self.owner_sandbox(FINDZIA_IAP_SANDBOX_APPLE_EMAIL_HASHES=' invalid, '+digest.upper()+' , ')
+        self.set_apple_identity(email='  '+self.relay_fixture.upper()+'  ')
+        self.assertTrue(service.context(self.member)['enabled'])
+        # Even an exact configured hash cannot authorize a non-relay email.
+        service=self.owner_sandbox(FINDZIA_IAP_SANDBOX_APPLE_EMAIL_HASHES=fingerprint('fixture-owner@example.test'))
+        self.set_apple_identity(email='fixture-owner@example.test')
+        self.assertFalse(service.context(self.member)['enabled'])
+
+    def test_private_relay_policy_rejects_unicode_before_lowercase_hash_matching(self):
+        service=self.owner_sandbox(FINDZIA_IAP_SANDBOX_APPLE_EMAIL_HASHES=
+                                  fingerprint('kelvin-fixture@privaterelay.appleid.com'))
+        # U+212A lowercases to ASCII k, but the original identity is not ASCII.
+        self.set_apple_identity(email='\u212aelvin-fixture@privaterelay.appleid.com')
+        self.assertFalse(service.context(self.member)['enabled'])
+        with self.assertRaises(HTTPException) as denied:
+            service.apply(self.txn(environment='Sandbox'),expected_member=self.member)
+        self.assertEqual((denied.exception.status_code,denied.exception.detail),(403,'apple_sandbox_not_allowed'))
+        self.assertEqual(self.paid(),0)
+
+    def test_private_relay_allowance_is_additive_to_existing_reviewer_member_ids(self):
+        service=self.owner_sandbox(FINDZIA_IAP_SANDBOX_MEMBERS=self.other)
+        self.set_apple_identity(member=self.other,provider='demo',subject='review-fixture',email='')
+        self.assertEqual(service.test_members,{self.other})
+        self.assertTrue(service.context(self.member)['enabled'])
+        review=service.context(self.other)
+        self.assertTrue(review['enabled'])
+        self.assertNotEqual(review['app_account_token'],self.token)
+        txn=self.txn(environment='Sandbox',appAccountToken=review['app_account_token'],
+                     productId='com.findzia.spaces.credits80')
+        self.assertEqual(service.apply(txn,expected_member=self.other),'credited')
+        self.assertEqual(self.c.status(self.other)['paid_remaining'],80)
+        self.assertEqual(self.paid(),0)
+
+    def test_denied_context_does_not_create_account_mapping_and_verifiers_are_still_required(self):
+        service=self.owner_sandbox()
+        self.assertEqual(service.context(self.other),dict(enabled=False,app_account_token=None,product_ids=[]))
+        with self.a.connect() as db:
+            self.assertIsNone(db.execute('SELECT 1 FROM fz_apple_accounts WHERE member=?',(self.other,)).fetchone())
+        missing=self.owner_sandbox(FINDZIA_IAP_APP_APPLE_ID='')
+        self.assertFalse(missing.context(self.member)['enabled'])
+        with self.assertRaises(HTTPException) as denied:
+            missing.deliver(self.member,'x'*101)
+        self.assertEqual((denied.exception.status_code,denied.exception.detail),(503,'apple_purchases_unavailable'))
+
+    def test_private_relay_policy_preserves_account_binding_and_signature_validation(self):
+        service=self.owner_sandbox()
+        other_token=self.service.context(self.other)['app_account_token']
+        with self.assertRaises(HTTPException) as wrong_owner:
+            service.apply(self.txn(environment='Sandbox',appAccountToken=other_token),expected_member=self.member)
+        self.assertEqual((wrong_owner.exception.status_code,wrong_owner.exception.detail),(409,'apple_account_mismatch'))
+        with self.assertRaises(HTTPException) as unsigned:
+            service.deliver(self.member,'x'*101)
+        self.assertEqual(unsigned.exception.status_code,400)
+        self.assertEqual(self.paid(),0)
+
+    def test_private_relay_policy_rejects_pending_and_erased_accounts(self):
+        from findzia_erasure_store import erase_members
+        service=self.owner_sandbox()
+        with self.a.connect() as db:
+            db.execute('INSERT INTO fz_erasing_members VALUES(?,?,?)',(self.member,'pending-fixture',int(time.time())))
+        for action in (lambda:service.context(self.member),
+                       lambda:service.apply(self.txn(environment='Sandbox'),expected_member=self.member)):
+            with self.assertRaises(HTTPException) as pending:
+                action()
+            self.assertEqual((pending.exception.status_code,pending.exception.detail),(409,'account_deletion_pending'))
+        with self.a.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            erase_members(db,[self.member],int(time.time()))
+        with self.assertRaises(HTTPException) as deleted:
+            service.context(self.member)
+        self.assertEqual(deleted.exception.status_code,401)
+        with self.assertRaises(HTTPException) as late:
+            service.apply(self.txn(environment='Sandbox'),expected_member=self.member)
+        self.assertEqual((late.exception.status_code,late.exception.detail),(410,'apple_account_deleted'))
+
+    def test_private_relay_policy_keeps_refund_before_delivery_and_duplicate_refund_guards(self):
+        service=self.owner_sandbox()
+        before=self.txn(environment='Sandbox')
+        self.assertEqual(service.apply(before,revoke=True),'revoked')
+        self.assertEqual(service.apply(before,expected_member=self.member),'revoked')
+        self.assertEqual(self.paid(),0)
+        after=self.txn(environment='Sandbox',transactionId='10000000002')
+        self.assertEqual(service.apply(after,expected_member=self.member),'credited')
+        self.assertEqual(self.paid(),30)
+        for _ in range(2):
+            self.assertEqual(service.apply(after,revoke=True),'revoked')
+        self.assertEqual(service.apply(after,expected_member=self.member),'revoked')
+        self.assertEqual(self.paid(),0)
 
 if __name__=='__main__':unittest.main()
