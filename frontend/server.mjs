@@ -21,7 +21,7 @@ const common = {
   'Permissions-Policy': 'payment=*, camera=(self), microphone=(self)',
   'Content-Security-Policy': csp,
 };
-const types = {webp:'image/webp',html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json; charset=utf-8', txt:'text/plain; charset=utf-8', xml:'application/xml; charset=utf-8', svg:'image/svg+xml'};
+const types = {glb:'model/gltf-binary',bin:'application/octet-stream',webp:'image/webp',html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json; charset=utf-8', txt:'text/plain; charset=utf-8', xml:'application/xml; charset=utf-8', svg:'image/svg+xml'};
 for (const [url, entry] of Object.entries(manifest.routes)) {
   // Load only build-manifest entries, never a path supplied by an HTTP client.
   const path = resolve(base, entry.file);
@@ -29,7 +29,7 @@ for (const [url, entry] of Object.entries(manifest.routes)) {
   const body = readFileSync(path), hash = createHash('sha256').update(body).digest('hex');
   if (hash !== entry.sha256) throw Error('Build integrity mismatch: ' + entry.file);
   // Precompress the complete language bundle once, never on each visitor request.
-  const encoded = entry.type==='js' && entry.file.includes('findzia-i18n.') ? {
+  const encoded = entry.type==='js' && (entry.file.includes('findzia-i18n.') || entry.file.startsWith('assets/tour-')) ? {
     br: brotliCompressSync(body,{params:{[zlibConstants.BROTLI_PARAM_QUALITY]:5}}),
     gzip: gzipSync(body),
   } : null;
@@ -110,6 +110,9 @@ export function createServer(env=process.env) {
         .replace("script-src 'self'", "script-src 'self' https://www.gstatic.com https://www.recaptcha.net")
         .replace("frame-src 'self'", "frame-src 'self' https://www.google.com https://recaptcha.google.com https://www.recaptcha.net")
         .replace("connect-src 'self'", "connect-src 'self' https://identitytoolkit.googleapis.com https://recaptchaenterprise.googleapis.com https://www.gstatic.com https://www.recaptcha.net");
+    }
+    if(path==='/floor-plan'||path==='/floor-plan/'||path==='/assets/tour-ocr-v6/worker.min.js'){
+      headers['Content-Security-Policy']=csp.replace("script-src 'self'","script-src 'self' 'wasm-unsafe-eval'").replace("connect-src 'self'","connect-src 'self' blob: data:");
     }
     if(path==='/trial/services'||path==='/trial/services/'){headers['Content-Security-Policy']=csp.replace("connect-src 'self'","connect-src 'self' https://api.bigdatacloud.net");headers['Permissions-Policy']+=', geolocation=(self)';}
     if(entry.type===types.html&&['/search','/search/','/trial/original','/trial/original/','/pages/findzia','/jp','/jp/','/trial/one-55321448a0352f1ff18b','/trial/one-55321448a0352f1ff18b/','/trial/services','/trial/services/'].includes(path)){headers['X-Frame-Options']='SAMEORIGIN';headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("frame-ancestors 'none'","frame-ancestors 'self'");}

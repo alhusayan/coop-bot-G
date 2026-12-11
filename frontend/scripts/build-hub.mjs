@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
+import {build} from 'esbuild';
 const base=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const source=resolve(base,'source'),out=resolve(base,'public');
 const manifest=JSON.parse(readFileSync(resolve(out,'release.json'),'utf8'));
@@ -26,15 +27,35 @@ for(const [key,path] of Object.entries(files)){
 }
 const fonts='<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Cairo:wght@400..800&display=swap" rel="stylesheet">';
 // Keep the walkthrough independent of the room-photo and shopping bundles.
-const tourAssets={};
-for(const name of ['plan.js','view.js','studio.js','style.css']){
- let body=readFileSync(resolve(source,'tour',name),'utf8');
- if(name==='studio.js')for(const dependency of ['plan.js','view.js'])body=body.replace('./'+dependency,tourAssets[dependency]);
- const ext=name.split('.').at(-1),file='assets/tour-'+name.replace('.'+ext,'.'+hash(body).slice(0,16)+'.'+ext);
- tourAssets[name]=emit('/'+file,file,body,ext,true);
+const tourOutput=resolve(out,'assets');
+const studio=await build({
+ entryPoints:[resolve(source,'tour/studio.js')],outdir:tourOutput,bundle:true,splitting:true,format:'esm',
+ entryNames:'tour-[name]-[hash]',chunkNames:'tour-[name]-[hash]',target:'es2022',minify:true,write:false,
+ legalComments:'inline'
+});
+let tourJS;
+for(const file of studio.outputFiles){
+ const path='assets/'+file.path.slice(tourOutput.length+1);
+ const url=emit('/'+path,path,file.contents,'js',true);
+ if(path.startsWith('assets/tour-studio-'))tourJS=url;
 }
+if(!tourJS)throw Error('Missing studio entry');
+for(const name of ['oak.webp','oak-normal.webp','oak-rough.webp','garden.webp','walnut.webp','wool.webp','plaster.webp','sofa.glb']){
+ const path='assets/tour-art-v2/'+name;
+ emit('/'+path,path,readFileSync(resolve(source,'tour/art',name)),name.endsWith('glb')?'glb':'webp',true);
+}
+for(const [name,dependency,type] of [
+ ['worker.min.js','tesseract.js/dist/worker.min.js','js'],
+ ['core.wasm.js','tesseract.js-core/tesseract-core-lstm.wasm.js','js'],
+ ['ara.traineddata.gz','@tesseract.js-data/ara/4.0.0_best_int/ara.traineddata.gz','bin'],
+ ['eng.traineddata.gz','@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz','bin']
+]){
+ const path='assets/tour-ocr-v6/'+name;
+ emit('/'+path,path,readFileSync(resolve(base,'node_modules',dependency)),type,true);
+}
+const tourCSS=readFileSync(resolve(source,'tour/style.css')),cssFile='assets/tour-style.'+hash(tourCSS).slice(0,16)+'.css';
 const tourPage=readFileSync(resolve(source,'tour/index.html'),'utf8').replace('__FONTS__',fonts)
- .replace('__CSS__',tourAssets['style.css']).replace('__JS__',tourAssets['studio.js']);
+ .replace('__CSS__',emit('/'+cssFile,cssFile,tourCSS,'css',true)).replace('__JS__',tourJS);
 emit('/floor-plan','floor-plan/index.html',tourPage,'html');
 manifest.routes['/floor-plan/']=manifest.routes['/floor-plan'];
 const bridgeTags=`${fonts}<script src="${assets['findzia-home-copy.js']}"></script><script defer src="${assets['findzia-home-focus.js']}"></script><link rel="stylesheet" href="${assets['findzia-hub-bridge.css']}"><script src="${assets['findzia-hub-bridge.js']}"></script>`;
