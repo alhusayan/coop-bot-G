@@ -241,10 +241,7 @@ appLink?.addEventListener('click',event=>{
 const iphoneBrowser=window.navigator?.userAgent||'';
 const appStrip=$('#iphone-strip');
 const iphoneWeb=/iPhone/.test(iphoneBrowser)&&!window.navigator?.standalone&&!window.matchMedia?.('(display-mode: standalone)').matches;
-const usesAppStrip=/(CriOS|FxiOS|EdgiOS|OPiOS)\//.test(iphoneBrowser);
-const shopAppLink=$('#shop-iphone-link');
-if(shopAppLink)shopAppLink.hidden=!iphoneWeb||usesAppStrip;
-if(appStrip&&iphoneWeb&&usesAppStrip){
+if(appStrip&&iphoneWeb){
  const dismissedKey='findzia-iphone-promo-dismissed';
  appStrip.hidden=Date.now()-Number(read(dismissedKey))<30*24*60*60*1000;
  $('#dismiss-iphone-strip').addEventListener('click',()=>{

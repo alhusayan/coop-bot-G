@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-itunes-app" content="app-id=6843628069">
 <meta name="theme-color" content="#f3f2ed">
 <meta name="description" content="صمّم مساحتك، وابحث عن أي منتج بالاسم أو الصورة، وقارن الأسعار، واعثر على مختص قريب منك.">
 <meta property="og:title" content="Findzia — Design your space, shop products and find local services">
@@ -41,11 +40,11 @@ __ANALYTICS__
 <!-- Keep the header above project layers, outside the fixed room's stacking context. -->
 <header class="site-header" id="main-header">
 <div class="header-inner">
-<aside id="iphone-strip" class="iphone-strip" hidden>
-  <button id="dismiss-iphone-strip" class="icon-button" type="button" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-  <img src="__ASSET_findzia-ios-icon.webp__" width="40" height="40" alt="" loading="lazy">
-  <div class="iphone-strip-name"><strong lang="en">Findzia</strong><span data-t="iphoneApp">تطبيق الآيفون</span></div>
+<aside id="iphone-strip" class="iphone-strip" hidden aria-labelledby="iphone-strip-title">
+  <img src="__ASSET_findzia-ios-icon.webp__" width="34" height="34" alt="" loading="lazy">
+  <strong id="iphone-strip-title" data-t="appStripTitle">Findzia للآيفون</strong>
   <a class="iphone-get" href="https://apps.apple.com/app/id6843628069" data-t="getIphoneApp">تحميل</a>
+  <button id="dismiss-iphone-strip" class="icon-button" type="button" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
 </aside>
 <div class="header-row">
 <div class="header-start"><button id="open-menu" class="icon-button round-button" type="button" aria-label="القائمة" aria-haspopup="dialog" aria-controls="hub-menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button><button id="close-layer" class="icon-button back-button" type="button" aria-label="الرئيسية" hidden><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg><span class="home-label" data-ui="home">الرئيسية</span></button></div>
@@ -73,11 +72,6 @@ __ANALYTICS__
 <h2 id="layer-title" class="sr-only" tabindex="-1" autofocus dir="ltr">Findzia</h2>
 <div id="project-content" class="project-content"><div id="layer-status" role="status"><span data-t="loading">جاري الفتح…</span><button id="retry-project" type="button" hidden data-t="retry">حاول مرة ثانية</button></div></div>
 <button type="button" id="search-dismiss" class="search-dismiss" aria-label="Close search" hidden tabindex="-1"></button>
-<a id="shop-iphone-link" href="https://apps.apple.com/app/id6843628069" hidden>
- <img src="__ASSET_findzia-ios-icon.webp__" width="32" height="32" alt="">
- <span class="shop-app-caption"><span data-t="iphoneApp">تطبيق الآيفون</span><strong dir="ltr">App Store</strong></span>
- <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
-</a>
 <nav hidden id="experience-nav" class="experience-nav" aria-label="Findzia">
  <button type="button" data-experience="space"><svg class="icon" aria-hidden="true"><use href="#i-home-design"/></svg><span class="design-caption"><span data-t="designAction">صمّم</span><small class="design-beta" lang="en">Beta</small></span></button>
  <button type="button" data-experience="shop"><svg class="icon" aria-hidden="true"><use href="#i-home-shop"/></svg><span data-t="shopAction">تسوّق</span></button>
