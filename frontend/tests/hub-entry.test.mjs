@@ -16,14 +16,14 @@ test('Design reveals interactive controls once, without waiting for the account'
  assert.equal(f.node('#layer-status').hidden,true);assert.equal(motions[0].options.duration,240);
  assert.equal(f.html.style['--hub-height'],'560px');
  message('ready');frame.fire('load');assert.equal(motions.length,1,'account and load do not restart the entrance');
- f.node('#close-layer').fire('click');f.groups['[data-project]'].find(x=>x.dataset.project==='space').fire('click');
- assert.equal(f.frames.length,2);assert.equal(frame.removed,true);assert.equal(motions.length,1);
+ f.node('#close-layer').fire('click');f.groups['[data-experience]'].find(x=>x.dataset.experience==='space').fire('click');
+ assert.equal(f.frames.length,3);assert.equal(frame.removed,true);assert.equal(motions.length,1);
  assert.equal(f.frames.at(-1).dataset.surface,'pending');
 });
 
 test('late readiness from a hidden Design cannot reveal the new section',()=>{
  const f=hubFixture('https://findzia.com/?project=space'),space=f.frames[0];
- f.groups['[data-project]'].find(x=>x.dataset.project==='services').fire('click');
+ f.groups['[data-experience]'].find(x=>x.dataset.experience==='services').fire('click');
  const services=f.frames.at(-1);
  f.listeners.message({origin:'https://findzia.com',source:space.contentWindow,data:{findziaHub:true,type:'surface-ready'}});
  assert.equal(services.dataset.surface,'pending');assert.equal(f.node('#layer-status').hidden,false);

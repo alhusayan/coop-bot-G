@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-theme="light">
+<html lang="ar" dir="rtl" data-theme="light" data-project-open data-active-project="shop">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f3f2ed">
 <meta name="description" content="صمّم مساحتك، وابحث عن أي منتج بالاسم أو الصورة، وقارن الأسعار، واعثر على مختص قريب منك.">
 <meta property="og:title" content="Findzia — Design your space, shop products and find local services">
-<meta property="og:image" content="https://findzia.com__ASSET_home-atelier.webp__">
+<meta property="og:image" content="https://findzia.com__ASSET_retail-display.webp__">
 <title>Findzia</title>
 <link rel="canonical" href="https://findzia.com/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -15,7 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Cairo:wght@400..800&display=swap" rel="stylesheet">
 <script src="__ASSET_findzia-boot.js__"></script>
 <script>(()=>{try{const l=localStorage.getItem('findzia-lang')||localStorage.getItem('findzia-hub-language')||navigator.language.split('-')[0];document.documentElement.lang=l;document.documentElement.dir=['ar','ur'].includes(l)?'rtl':'ltr';if(!localStorage.getItem('findzia-lang'))localStorage.setItem('findzia-lang',l);localStorage.removeItem('findzia-hub-language');}catch{}document.documentElement.dataset.theme=document.documentElement.dataset.findziaTheme||'light';})();</script>
-<link rel="preload" as="image" href="__ASSET_home-atelier.webp__" fetchpriority="high">
+<link rel="preload" as="image" href="__ASSET_retail-display.webp__" fetchpriority="high">
 <link rel="stylesheet" href="__ASSET_findzia-hub.css__">
 <script src="__ASSET_findzia-home-copy.js__"></script>
 <script defer src="__ASSET_findzia-hub.js__"></script>
@@ -52,29 +52,11 @@ __ANALYTICS__
 </header>
 <div class="hub-shell">
 <main id="projects">
-<section class="home-hero" aria-labelledby="home-title">
+<section class="home-hero" aria-hidden="true">
 <div class="home-image" aria-hidden="true">
 <img src="__ASSET_home-calm.webp__" alt="" width="1254" height="1254" loading="lazy" decoding="async">
-<img class="mode-photo shop-photo" src="__ASSET_retail-display.webp__" alt="" width="1254" height="1254" loading="lazy" decoding="async">
+<img class="mode-photo shop-photo" src="__ASSET_retail-display.webp__" alt="" width="1254" height="1254" fetchpriority="high" decoding="async">
 <img class="mode-photo pro-photo" src="__ASSET_home-carpentry.webp__" alt="" width="1254" height="1254" loading="lazy" decoding="async">
-</div>
-<div class="home-content">
-<h1 id="home-title" data-t="choose">من أين نبدأ؟</h1>
-<nav class="home-actions" aria-labelledby="home-title">
-<a href="/?project=space" class="home-action design-action" data-project="space" aria-describedby="design-purpose">
-<span class="home-action-icon"><svg class="icon" aria-hidden="true"><use href="#i-home-design"/></svg></span>
-<span class="design-caption"><span data-t="designAction">صمّم</span><small class="design-beta" lang="en">Beta</small></span><span class="sr-only" id="design-purpose" data-t="spaceDetail">من صورتك إلى تصميم، ثم تسوّق القطع.</span>
-</a>
-<a href="/?project=shop" class="home-action" data-project="shop" aria-describedby="shop-purpose">
-<span class="home-action-icon"><svg class="icon" aria-hidden="true"><use href="#i-home-shop"/></svg></span>
-<span data-t="shopAction">تسوّق</span><span class="sr-only" id="shop-purpose" data-t="shop">المنتجات</span>
-</a>
-<a href="/?project=services" class="home-action" data-project="services" aria-describedby="services-purpose">
-<span class="home-action-icon"><svg class="icon" aria-hidden="true"><use href="#i-home-pro"/></svg></span>
-<span data-t="prosAction">مختصين</span><span class="sr-only" id="services-purpose" data-t="services">الفنيون والخدمات</span>
-</a>
-</nav>
-<a class="home-add-listing" href="/sell"><span aria-hidden="true">＋</span><span data-ui="addListing">أضف إعلانك</span></a>
 </div>
 </section>
 </main>
