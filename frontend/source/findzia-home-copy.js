@@ -17,24 +17,24 @@
  "ms":["Nak mula di mana?","Produk","Pilih untuk saya","Reka rumah anda","Pakar dan perkhidmatan","Foto anda. Rekaan baharu. Cari produknya.","Ambil foto atau taip di atas","Cari mengikut nama atau foto dan bandingkan harga.","Satu pilihan daripada pilihan tersedia.","Nama produk","Bidang atau perkhidmatan","Terangkan ruang atau rekaan anda…","Banding harga","Cari pakar","Apa yang diperlukan dalam foto ini? Taip perkhidmatan di atas. Tiada kredit digunakan.","Apakah produk yang anda cari?","Apakah perkhidmatan yang anda perlukan?"],
  "nl":["Waar beginnen we?","Producten","Kies voor mij","Ontwerp je huis","Vakmensen en diensten","Jouw foto. Een nieuw ontwerp. Vind de producten.","Maak boven een foto of typ","Zoek op naam of foto en vergelijk prijzen.","Eén keuze uit de beschikbare opties.","Productnaam","Beroep of dienst","Beschrijf je ruimte of ontwerp…","Vergelijk prijzen","Vind een vakman","Wat heb je nodig op deze foto? Typ de dienst hierboven. Geen tegoed gebruikt.","Welk product zoek je?","Welke dienst heb je nodig?"],
  "tr":["Nereden başlayalım?","Ürünler","Benim için seç","Evini tasarla","Uzmanlar ve hizmetler","Fotoğrafınız. Yeni tasarım. Ürünleri bulun.","Yukarıdan fotoğraf çekin veya yazın","İsim veya fotoğrafla arayın ve fiyatları karşılaştırın.","Mevcut seçeneklerden tek bir seçim.","Ürün adı","Meslek veya hizmet","Alanınızı veya tasarımınızı anlatın…","Fiyatları karşılaştır","Uzman bul","Bu fotoğrafta neye ihtiyacınız var? Hizmeti yukarıya yazın. Kredi kullanılmadı.","Hangi ürünü arıyorsunuz?","Hangi hizmete ihtiyacınız var?"]
-};const actionKeys=['designAction','shopAction','prosAction'];const actionLabels={"ar":["صمّم","تسوّق","مختصين"],"en":["Design","Shop","Find a pro"],"fr":["Créer","Acheter","Pros"],"de":["Gestalten","Einkaufen","Fachleute"],"es":["Diseñar","Comprar","Profesionales"],"it":["Progetta","Acquista","Esperti"],"pt":["Projetar","Comprar","Profissionais"],"ru":["Дизайн","Покупки","Мастера"],"zh":["设计","购物","找师傅"],"ja":["デザイン","買い物","専門家"],"ko":["디자인","쇼핑","전문가"],"hi":["डिज़ाइन","खरीदारी","विशेषज्ञ"],"ur":["ڈیزائن","خریداری","ماہرین"],"id":["Desain","Belanja","Cari ahli"],"ms":["Reka","Beli","Cari pakar"],"nl":["Ontwerp","Winkelen","Vakmensen"],"tr":["Tasarla","Alışveriş","Uzmanlar"]};const appKeys=['iphoneApp','getIphoneApp','scanIphoneApp'];
+};const actionKeys=['designAction','shopAction','prosAction'];const actionLabels={"ar":["صمّم","تسوّق","مختصين"],"en":["Design","Shop","Find a pro"],"fr":["Créer","Acheter","Pros"],"de":["Gestalten","Einkaufen","Fachleute"],"es":["Diseñar","Comprar","Profesionales"],"it":["Progetta","Acquista","Esperti"],"pt":["Projetar","Comprar","Profissionais"],"ru":["Дизайн","Покупки","Мастера"],"zh":["设计","购物","找师傅"],"ja":["デザイン","買い物","専門家"],"ko":["디자인","쇼핑","전문가"],"hi":["डिज़ाइन","खरीदारी","विशेषज्ञ"],"ur":["ڈیزائن","خریداری","ماہرین"],"id":["Desain","Belanja","Cari ahli"],"ms":["Reka","Beli","Cari pakar"],"nl":["Ontwerp","Winkelen","Vakmensen"],"tr":["Tasarla","Alışveriş","Uzmanlar"]};const appKeys=['iphoneApp','getIphoneApp','scanIphoneApp','appStripTitle'];
 const appLabels={
- ar:['تطبيق الآيفون','تحميل','امسح الرمز بكاميرا الآيفون لتنزيل Findzia.'],
- en:['iPhone app','Get','Scan with your iPhone camera to get Findzia.'],
- fr:['App iPhone','Obtenir','Scannez le code avec votre iPhone pour télécharger Findzia.'],
- de:['iPhone-App','Laden','Scanne den Code mit deinem iPhone, um Findzia zu laden.'],
- es:['App para iPhone','Descargar','Escanea el código con tu iPhone para descargar Findzia.'],
- it:['App per iPhone','Scarica','Scansiona il codice con il tuo iPhone per scaricare Findzia.'],
- pt:['App para iPhone','Baixar','Escaneie o código com o iPhone para baixar o Findzia.'],
- ru:['Для iPhone','Скачать','Отсканируйте код камерой iPhone, чтобы скачать Findzia.'],
- zh:['iPhone 应用','下载','用 iPhone 相机扫描二维码下载 Findzia。'],
- ja:['iPhoneアプリ','入手','iPhoneのカメラでコードを読み取り、Findziaをダウンロード。'],
- ko:['iPhone 앱','받기','iPhone 카메라로 코드를 스캔해 Findzia를 다운로드하세요.'],
- hi:['iPhone ऐप','डाउनलोड','Findzia डाउनलोड करने के लिए अपने iPhone के कैमरे से कोड स्कैन करें।'],
- ur:['آئی فون ایپ','ڈاؤن لوڈ','Findzia ڈاؤن لوڈ کرنے کے لیے آئی فون کے کیمرے سے کوڈ اسکین کریں۔'],
- id:['Aplikasi iPhone','Unduh','Pindai kode dengan kamera iPhone untuk mengunduh Findzia.'],
- ms:['Aplikasi iPhone','Muat turun','Imbas kod dengan kamera iPhone untuk memuat turun Findzia.'],
- nl:['iPhone-app','Download','Scan de code met je iPhone-camera om Findzia te downloaden.'],
- tr:['iPhone uygulaması','İndir','Findzia’yı indirmek için kodu iPhone kameranızla tarayın.']
+ ar:['تطبيق الآيفون','تحميل','امسح الرمز بكاميرا الآيفون لتنزيل Findzia.','Findzia للآيفون'],
+ en:['iPhone app','Get','Scan with your iPhone camera to get Findzia.','Findzia for iPhone'],
+ fr:['App iPhone','Obtenir','Scannez le code avec votre iPhone pour télécharger Findzia.','Findzia pour iPhone'],
+ de:['iPhone-App','Laden','Scanne den Code mit deinem iPhone, um Findzia zu laden.','Findzia für iPhone'],
+ es:['App para iPhone','Descargar','Escanea el código con tu iPhone para descargar Findzia.','Findzia para iPhone'],
+ it:['App per iPhone','Scarica','Scansiona il codice con il tuo iPhone per scaricare Findzia.','Findzia per iPhone'],
+ pt:['App para iPhone','Baixar','Escaneie o código com o iPhone para baixar o Findzia.','Findzia para iPhone'],
+ ru:['Для iPhone','Скачать','Отсканируйте код камерой iPhone, чтобы скачать Findzia.','Findzia для iPhone'],
+ zh:['iPhone 应用','下载','用 iPhone 相机扫描二维码下载 Findzia。','Findzia iPhone 版'],
+ ja:['iPhoneアプリ','入手','iPhoneのカメラでコードを読み取り、Findziaをダウンロード。','iPhone版 Findzia'],
+ ko:['iPhone 앱','받기','iPhone 카메라로 코드를 스캔해 Findzia를 다운로드하세요.','iPhone용 Findzia'],
+ hi:['iPhone ऐप','डाउनलोड','Findzia डाउनलोड करने के लिए अपने iPhone के कैमरे से कोड स्कैन करें।','iPhone के लिए Findzia'],
+ ur:['آئی فون ایپ','ڈاؤن لوڈ','Findzia ڈاؤن لوڈ کرنے کے لیے آئی فون کے کیمرے سے کوڈ اسکین کریں۔','آئی فون کے لیے Findzia'],
+ id:['Aplikasi iPhone','Unduh','Pindai kode dengan kamera iPhone untuk mengunduh Findzia.','Findzia untuk iPhone'],
+ ms:['Aplikasi iPhone','Muat turun','Imbas kod dengan kamera iPhone untuk memuat turun Findzia.','Findzia untuk iPhone'],
+ nl:['iPhone-app','Download','Scan de code met je iPhone-camera om Findzia te downloaden.','Findzia voor iPhone'],
+ tr:['iPhone uygulaması','İndir','Findzia’yı indirmek için kodu iPhone kameranızla tarayın.','iPhone için Findzia']
 };
 window.FindziaHomeCopy={languages:Object.keys(rows),get:(language,key)=>appKeys.includes(key)?(appLabels[language]||appLabels.en)[appKeys.indexOf(key)]:actionKeys.includes(key)?(actionLabels[language]||actionLabels.en)[actionKeys.indexOf(key)]:(rows[language]||rows.en)[keys.indexOf(key)]||''};})();
