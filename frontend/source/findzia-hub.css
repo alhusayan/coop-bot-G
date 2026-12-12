@@ -119,13 +119,6 @@ html[data-project-open] .home-content{visibility:hidden;pointer-events:none}
 @media(max-width:720px){.header-row{height:68px}}
 
 
-/* Home navigation colours. */
-html:not([data-project-open]) .home-content h1{color:#213a2e;text-shadow:none;font-size:clamp(24px,3vw,34px);margin-bottom:8px}
-html:not([data-project-open]) .home-action{color:#213a2e;min-height:72px;gap:6px;padding:3px 2px}
-html:not([data-project-open]) .home-action-icon{width:46px;height:46px;border-radius:16px;background:#e7ebdf;border-color:#cfd8c9;color:#244f3f;box-shadow:none}
-html:not([data-project-open]) .design-action .home-action-icon{background:#244f3f;color:#fffdf5;border-color:#244f3f}
-html[data-theme=dark]:not([data-project-open]) :is(.home-content h1,.home-action){color:#f3f4eb}
-
 /* Design keeps the same bright room while its foreground controls load. */
 html[data-active-project=space] .home-hero:after{background:linear-gradient(transparent 48%,#f4f1e92b 72%,#f4f1e9 100%)}
 html[data-theme=dark][data-active-project=space] .home-hero:after{background:linear-gradient(transparent 48%,#15251d2b 72%,#15251d 100%)}
@@ -153,40 +146,6 @@ html:is([data-active-project=shop],[data-active-project=one],[data-active-projec
 }
 html:is([data-active-project=shop],[data-active-project=one],[data-active-project=services]) .home-hero:after {
  background:linear-gradient(180deg,#243c2e12 0%,#19271f55 42%,#19271f44 64%,var(--bg) 90%);
-}
-
-/* Use the section frame for the home photograph and float its menu inside. */
-html:not([data-project-open]) .home-hero {
- background:var(--bg);
- padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
-         max(clamp(16px,3vh,32px),env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
-}
-html:not([data-project-open]) .home-image {
- background:url("__ASSET_home-atelier.webp__") 50% 33% / cover no-repeat;
-}
-html:not([data-project-open]) .home-image img{display:none}
-html:not([data-project-open]) .home-hero:after{content:none}
-html:not([data-project-open]) .home-content {
- width:100%;max-width:520px;margin:0 auto;padding:12px 12px 6px;
- background:#f7f3e9ed;border:1px solid #fffaf0cc;border-radius:24px;
- box-shadow:0 8px 32px #211b142e,0 2px 5px #211b1410;
- -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-}
-html[data-theme=dark]:not([data-project-open]) .home-content{
- background:#172820ed;border-color:#97ac9759;
-}
-html:not([data-project-open]) .home-add-listing{margin-top:0}
-@media(orientation:landscape) and (max-height:500px){
- html:not([data-project-open]) .home-content {
-  display:flex;align-items:center;justify-content:space-evenly;gap:8px;
-  max-width:740px;padding:4px 10px;
- }
- html:not([data-project-open]) .home-content h1{flex:0 1 auto;max-width:10em;margin:0;font-size:clamp(15px,2.4vw,20px);line-height:1.2}
- html:not([data-project-open]) .home-actions{flex:1 1 auto;max-width:330px;gap:2px;margin:0}
- html:not([data-project-open]) .home-action{min-height:48px;padding:2px;gap:2px;font-size:12px}
- html:not([data-project-open]) .home-action-icon{width:32px;height:32px;border-radius:10px}
- html:not([data-project-open]) .home-action-icon .icon{width:19px;height:19px}
- html:not([data-project-open]) .home-add-listing{flex:0 1 auto;margin:0;padding:3px 5px;font-size:13px}
 }
 
 .experience-nav {
