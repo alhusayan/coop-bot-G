@@ -204,3 +204,32 @@ html[data-section-workspace] .back-button .home-label{display:inline}
 @media(max-width:380px){html[data-section-workspace] .back-button .icon{display:none}}
 
 :root:lang(ar){font-family:"Cairo",Tahoma,sans-serif}
+
+/* App discovery sits in the header so the search surface stays clear. */
+.iphone-desktop-link,.menu-iphone-link,.iphone-store-link,.iphone-get{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ min-height:44px;font-size:14px;font-weight:600;
+}
+.iphone-desktop-link{display:none;border:1px solid var(--line);border-radius:24px;padding:0 15px;white-space:nowrap}
+.iphone-desktop-link .icon,.menu-iphone-link .icon{width:17px;height:19px}
+@media(min-width:820px) and (hover:hover) and (pointer:fine){.iphone-desktop-link{display:inline-flex}}
+.iphone-desktop-link:hover,.menu-iphone-link:hover{background:color-mix(in srgb,var(--ink) 6%,var(--bg))}
+.menu-iphone-link{justify-content:flex-start;width:100%;padding:4px 12px;border-radius:12px}
+.iphone-strip{display:flex;direction:ltr;gap:10px;align-items:center;padding-block:5px;border-bottom:1px solid var(--line)}
+[dir=rtl] .iphone-strip{direction:rtl}
+.iphone-strip img,.iphone-download .sheet-head img{border-radius:22%;box-shadow:0 0 0 1px var(--line)}
+.iphone-strip .icon-button{width:44px;height:44px;color:var(--muted)}
+.iphone-strip .icon-button .icon{width:16px;height:16px}
+.iphone-strip-name{flex:1;display:grid;font-size:12px;line-height:1.35;color:var(--muted)}
+.iphone-strip-name strong{font-size:16px;color:var(--ink)}
+.iphone-get,.iphone-store-link{border-radius:24px;background:var(--ink);color:var(--bg);padding:0 18px}
+@media(max-height:520px){.iphone-strip{display:none}}
+html:is([data-section-workspace],[data-project-overlay],[data-active-project=account],[data-text-entry]) .iphone-strip{display:none}
+.iphone-download{width:min(350px,calc(100% - 28px));padding:24px;text-align:center}
+.iphone-download .sheet-head{margin-bottom:12px}
+.iphone-download h2{font-size:24px;line-height:1.4;margin:0}
+.iphone-download p{font-size:15px;line-height:1.55;margin:6px auto 18px}
+.iphone-qr{display:block;background:white;margin:0 auto 16px;width:185px;height:185px;border-radius:8px;image-rendering:pixelated}
+.iphone-store-link .icon{width:15px;height:15px}
+
+html[data-iphone-unavailable] :is(.iphone-strip,.iphone-desktop-link,.menu-iphone-link){display:none}
