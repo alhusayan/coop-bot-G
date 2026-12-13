@@ -9,7 +9,7 @@
       },
       "ar": {
         "question": "شلون أبحث بالصورة أو بالنص؟",
-        "answer": "اضغط الكاميرا وصوّر المنتج أو اختر صورة واضحة له. للبحث بالنص، اكتب اسم المنتج أو الماركة أو الموديل، ثم اضغط العدسة أو زر البحث بالكيبورد. تقدر تضيف تفاصيل للبحث بالصورة. الأفضل يكون منتج واحد وخلفية واضحة. كل بحث جديد بالنص أو الصورة يستخدم رصيد بحث واحد."
+        "answer": "اضغط الكاميرا وصوّر المنتج أو اختر صورة واضحة له. للبحث بالنص، اكتب اسم المنتج أو الماركة أو الموديل، ثم اضغط العدسة أو زر البحث بالكيبورد. تقدر تضيف تفاصيل للبحث بالصورة. الأفضل يكون منتج واحد وخلفية واضحة. كل بحث جديد بالنص أو الصورة يستهلك وحدتين من الرصيد."
       },
       "actions": [
         "new_search"
@@ -19,11 +19,11 @@
       "id": "credits",
       "en": {
         "question": "How do credits work?",
-        "answer": "Eligible new users receive 3 free designs and 2 free product searches, once only. One design image costs 1 credit; searching one product costs 2 credits. Current one-time packs: {packs}. Purchased credits never expire. No subscriptions or auto-renewal. Sign in to link your remaining trial and purchase credits. Tax and the final total appear at checkout. Technical failures and empty searches restore credits. Saved results, comparing, store visits and help are free."
+        "answer": "Eligible new users receive 3 free designs and 5 free product searches, once only. One design image costs 1 credit; searching one product costs 2 credits. Current one-time packs: {packs}. Purchased credits never expire. No subscriptions or auto-renewal. Sign in to link your remaining trial and purchase credits. Tax and the final total appear at checkout. Technical failures and empty searches restore credits. Saved results, comparing, store visits and help are free."
       },
       "ar": {
         "question": "كيف يُستخدم الرصيد؟",
-        "answer": "يحصل المستخدم الجديد المؤهل على 3 تصاميم وبحثين عن المنتجات مجانًا لمرة واحدة. صورة التصميم برصيد والبحث عن منتج برصيدين. الباقات الحالية بدفعة واحدة: {packs}. الرصيد المدفوع لا ينتهي، وبدون اشتراك أو تجديد تلقائي. سجّل الدخول لربط الرصيد التجريبي المتبقي وشراء رصيد. تظهر الضريبة والمبلغ النهائي عند الدفع. نرجع الرصيد للفشل التقني والبحث دون نتائج. عرض النتائج المحفوظة والمقارنة وزيارة المتاجر والمساعدة مجانية."
+        "answer": "يحصل المستخدم الجديد المؤهل على 3 تصاميم و5 عمليات بحث عن المنتجات مجانًا لمرة واحدة. صورة التصميم برصيد والبحث عن منتج برصيدين. الباقات الحالية بدفعة واحدة: {packs}. الرصيد المدفوع لا ينتهي، وبدون اشتراك أو تجديد تلقائي. سجّل الدخول لربط الرصيد التجريبي المتبقي وشراء رصيد. تظهر الضريبة والمبلغ النهائي عند الدفع. نرجع الرصيد للفشل التقني والبحث دون نتائج. عرض النتائج المحفوظة والمقارنة وزيارة المتاجر والمساعدة مجانية."
       },
       "actions": [
         "plans",
