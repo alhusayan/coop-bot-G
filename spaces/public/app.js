@@ -2,7 +2,7 @@ import {MARKETS,orderedMarkets,browserMarket,detectMarket,savedMarket} from './m
 import {productKey,updateDesignPicks,hasSavedResults,savedPickImage} from './design-picks.js';
 import {createOriginalLayer} from './original-results.js?v=20261019-studio1';
 import {bindStoreLinks} from './store-links.js';
-import {mountFindzia} from './findzia-shell.js?v=20261019-studio1';
+import {mountFindzia} from './findzia-shell.js?v=20261213-trial5';
 import {pieceViews,pickPhotoCandidates} from './hotspots.js';
 import {canShopPiece,canServicePiece,pieceName,serviceQuery,serviceDestination} from './piece-intent.js';
 import {createLocalCatalog} from './local-catalog.js';
