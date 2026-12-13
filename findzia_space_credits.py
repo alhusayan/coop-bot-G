@@ -47,7 +47,7 @@ class SpaceCreditPolicy:
         # reserving, refunding, or an idempotent native allowance upgrade.
         return 3,max(0,grant['quantity']-3)
 
-    def claim(self, db, member, now, searches=2, client=None):
+    def claim(self, db, member, now, searches, client=None):
         gid='trial:'+member
         search_units=searches*2;quantity=3+search_units
         db.execute('INSERT INTO fz_credit_grants VALUES(?,?,?,?,?,?,?,?,0)',
@@ -55,14 +55,14 @@ class SpaceCreditPolicy:
         db.execute('INSERT INTO fz_space_trial VALUES(?,?,?)',(gid,3,search_units))
         self.c.ledger(db,member,gid,None,quantity,'trial',now)
 
-    def upgrade_ios_trial(self, db, member, now):
+    def upgrade_trial(self, db, member, now, client):
         """Increase only a live category trial, preserving all consumed units.
 
         No startup-wide migration and no additional trial are created. If the
         global trial budget cannot fund the difference, keep the actual old
         allowance. Legacy flexible ten-search grants and purchases are untouched.
         """
-        target=3+self.c.ios_trial_searches*2
+        target=self.c.trial_quantity(client)
         rows=db.execute('''SELECT g.* FROM fz_credit_grants g JOIN fz_space_trial t ON t.grant_id=g.id
             WHERE g.member=? AND g.kind='trial' AND g.plan IN ('space_trial','space_trial_ios')
               AND g.revoked=0 AND g.starts<=? AND (g.expires IS NULL OR g.expires>?)''',(member,now,now)).fetchall()
@@ -74,12 +74,12 @@ class SpaceCreditPolicy:
             debt=db.execute('SELECT search FROM fz_space_trial_overflow WHERE grant_id=?',(grant['id'],)).fetchone()
             overflow=debt['search'] if debt else 0
             available=max(0,extra-overflow)
-            db.execute("UPDATE fz_credit_grants SET quantity=quantity+?,remaining=remaining+?,plan='space_trial_ios' WHERE id=?",
-                       (extra,available,grant['id']))
+            db.execute("UPDATE fz_credit_grants SET quantity=quantity+?,remaining=remaining+?,plan=? WHERE id=?",
+                       (extra,available,'space_trial_ios' if client=='ios' else grant['plan'],grant['id']))
             db.execute('UPDATE fz_space_trial SET search=search+? WHERE grant_id=?',(available,grant['id']))
             if debt:
                 db.execute('UPDATE fz_space_trial_overflow SET search=? WHERE grant_id=?',(max(0,overflow-extra),grant['id']))
-            self.c.ledger(db,member,grant['id'],None,available,'ios_trial_search_allowance',now)
+            self.c.ledger(db,member,grant['id'],None,available,'ios_trial_search_allowance' if client=='ios' else 'web_trial_search_allowance',now)
 
     @staticmethod
     def retain_search_overflow(db, grant, consumed):

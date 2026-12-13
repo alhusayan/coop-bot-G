@@ -29,6 +29,10 @@ class IOSGuestTrialTests(unittest.TestCase):
         self.addCleanup(lambda: asyncio.run(c.runtime.close()))
         return c
 
+    def old_web(self):
+        # Simulate a grant issued before web and iOS shared the same allowance.
+        return self.credits(FINDZIA_IOS_TRIAL_FREE_SEARCHES='2')
+
     def member(self, provider='google'):
         member = uuid.uuid4().hex
         with self.accounts.connect() as db:
@@ -66,7 +70,7 @@ class IOSGuestTrialTests(unittest.TestCase):
             db.execute('INSERT INTO fz_credit_grants VALUES(?,?,?,?,?,?,?,?,0)',
                        ('paid:'+member, member, 'pack', 'space_app_review', quantity, quantity, int(time.time()), None))
 
-    def test_native_preview_five_is_read_only_and_web_configuration_is_preserved(self):
+    def test_preview_is_read_only_and_web_and_native_share_category_limits(self):
         for spaces in (False, True):
             with self.subTest(spaces=spaces):
                 c = self.credits(spaces)
@@ -75,7 +79,11 @@ class IOSGuestTrialTests(unittest.TestCase):
                 self.assertEqual(c.guest_trial_status(uuid.uuid4().hex, 'ios'), expected)
                 self.assertEqual(self.stored(), before)
                 config = c.public_config()
-                self.assertEqual(config['free_searches'], 2 if spaces else 10)
+                self.assertEqual(config['free_searches'], 5 if spaces else 10)
+                self.assertEqual(config['trial_credits'], 13 if spaces else 10)
+                if spaces:
+                    self.assertEqual(c.guest_trial_status(uuid.uuid4().hex), expected)
+                    self.assertEqual(self.stored(), before)
                 self.assertEqual(config['ios_free_searches'], 5)
 
     def test_five_successes_exhaust_native_searches_but_preserve_designs_and_paid_grants(self):
@@ -121,7 +129,7 @@ class IOSGuestTrialTests(unittest.TestCase):
 
     def test_old_two_search_trial_upgrades_total_once_preserving_active_and_spent_searches(self):
         c = self.credits()
-        device, member, _ = self.guest(c, client=None)
+        device, member, _ = self.guest(self.old_web(), client=None)
         self.add_paid(member)
         paid_before = self.grant(member, 'pack')
         self.search(c, member)
@@ -143,7 +151,7 @@ class IOSGuestTrialTests(unittest.TestCase):
 
     def test_exhausted_old_trial_adds_only_the_remaining_three_searches(self):
         c = self.credits()
-        device, member, _ = self.guest(c, client=None)
+        device, member, _ = self.guest(self.old_web(), client=None)
         self.search(c, member)
         self.search(c, member)
         self.assertEqual(c.guest(device, 'ios')['free_searches'], 3)
@@ -154,14 +162,14 @@ class IOSGuestTrialTests(unittest.TestCase):
 
     def test_budget_limits_preview_temporarily_and_does_not_reset_old_allowance(self):
         c = self.credits(FINDZIA_TRIAL_BUDGET_CREDITS='12')
-        device, member, _ = self.guest(c, client=None)
+        device, member, _ = self.guest(self.old_web(), client=None)
         before = self.stored()
         self.problem(429, 'trial_budget_reached', lambda: c.guest_trial_status(uuid.uuid4().hex, 'ios'))
         self.assertEqual(self.stored(), before)
         self.assertEqual(c.guest(device, 'ios')['free_searches_total'], 2)
         self.assertEqual(self.grant(member)['quantity'], 7)
         c.trial_budget = 13
-        c.upgrade_ios_trial(member, 'ios')
+        c.upgrade_trial(member, 'ios')
         self.assertEqual(c.status(member, 'ios')['free_searches_total'], 5)
 
     def test_sign_in_transfers_remaining_trial_without_new_allocation_or_guest_account_data(self):
@@ -195,26 +203,26 @@ class IOSGuestTrialTests(unittest.TestCase):
 
     def test_pending_deletion_blocks_preview_and_upgrade(self):
         c = self.credits()
-        device, member, _ = self.guest(c, client=None)
+        device, member, _ = self.guest(self.old_web(), client=None)
         with self.accounts.connect() as db:
             db.execute('INSERT INTO fz_erasing_members VALUES(?,?,?)', (member, 'pending-test', int(time.time())))
         before = self.stored()
         self.problem(409, 'account_deletion_pending', lambda: c.guest_trial_status(device, 'ios'))
-        self.problem(409, 'account_deletion_pending', lambda: c.upgrade_ios_trial(member, 'ios'))
+        self.problem(409, 'account_deletion_pending', lambda: c.upgrade_trial(member, 'ios'))
         self.assertEqual(self.stored(), before)
 
     def test_revoked_and_expired_trials_are_not_upgraded(self):
         c = self.credits()
         for expired in (False, True):
             with self.subTest(expired=expired):
-                device, member, _ = self.guest(c, client=None)
+                device, member, _ = self.guest(self.old_web(), client=None)
                 with self.accounts.connect() as db:
                     if expired:
                         db.execute('UPDATE fz_credit_grants SET expires=? WHERE member=?', (int(time.time())-1, member))
                     else:
                         db.execute('UPDATE fz_credit_grants SET revoked=1 WHERE member=?', (member,))
                 before = self.stored()
-                c.upgrade_ios_trial(member, 'ios')
+                c.upgrade_trial(member, 'ios')
                 self.assertEqual(self.stored(), before)
                 self.assertEqual(c.guest_trial_status(device, 'ios')['free_searches'], 0)
 
@@ -223,9 +231,9 @@ class IOSGuestTrialTests(unittest.TestCase):
             with self.subTest(own=own_client, guest=guest_client):
                 c = self.credits()
                 member = self.member()
-                c.claim(member, uuid.uuid4().hex, own_client)
+                (c if own_client else self.old_web()).claim(member, uuid.uuid4().hex, own_client)
                 self.add_paid(member)
-                _, guest, token = self.guest(c, client=guest_client)
+                _, guest, token = self.guest(c if guest_client else self.old_web(), client=guest_client)
                 self.search(c, guest)
                 paid_before = self.grant(member, 'pack')
                 self.assertTrue(c.link_guest(member, token))
@@ -255,7 +263,7 @@ class IOSGuestTrialTests(unittest.TestCase):
             with self.subTest(old_used=old_used, guest_used=guest_used):
                 c = self.credits()
                 member = self.member()
-                c.claim(member, uuid.uuid4().hex)
+                self.old_web().claim(member, uuid.uuid4().hex)
                 for _ in range(old_used):
                     self.search(c, member)
                 device, guest, token = self.guest(c)
@@ -295,7 +303,7 @@ class IOSGuestTrialTests(unittest.TestCase):
         c = self.credits()
         old_member = self.member()
         old_device = uuid.uuid4().hex
-        c.claim(old_member, old_device)
+        self.old_web().claim(old_member, old_device)
         device, guest, token = self.guest(c)
         for _ in range(5):
             self.search(c, guest)
@@ -311,6 +319,32 @@ class IOSGuestTrialTests(unittest.TestCase):
         self.assertTrue(c.link_guest(destination, moved['guest_token']))
         self.assertEqual(c.status(destination, 'ios')['free_searches'], 0)
         self.assertEqual(c.status(destination, 'ios')['free_searches_total'], 5)
+
+    def test_existing_web_trial_adds_only_the_difference_once_for_guest_and_member(self):
+        old, current = self.old_web(), self.credits()
+        device, guest, token = self.guest(old, client=None)
+        self.search(old,guest)
+        rid = uuid.uuid4().hex
+        old.reserve(guest,rid,'/internal/spaces/design')
+        old.finish(guest,rid,True)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            snapshots = list(pool.map(lambda _: current.guest(device), range(2)))
+        for data in snapshots:
+            self.assertEqual((data['free_designs'],data['free_searches'],data['remaining']),(2,4,10))
+        self.assertEqual(current.guest(device,'ios')['free_searches'],4)
+        member = self.member()
+        old.claim(member,uuid.uuid4().hex)
+        self.search(old,member)
+        self.search(old,member)
+        self.add_paid(member)
+        paid = self.grant(member,'pack')
+        self.assertTrue(current.link_guest(member,token))
+        for client in (None,'ios',None):
+            current.claim(member,device,client)
+            data = current.status(member,client)
+            self.assertEqual((data['free_designs'],data['free_searches']),(2,2))
+        self.assertEqual(self.grant(member,'pack'),paid)
+        self.assertEqual(current.guest(device)['free_searches'],0)
 
     def test_real_routes_pass_native_marker_and_preview_has_no_bearer_or_pii(self):
         app = FastAPI()
@@ -335,15 +369,18 @@ class IOSGuestTrialTests(unittest.TestCase):
             preview = client.post('/api/billing/guest/status', json={'device_id': device, 'client': 'ios'}, headers=headers)
             self.assertEqual(set(preview.json()), {'ok', 'free_searches', 'free_searches_total', 'trial_linked', 'preview'})
             self.assertNotIn(token, preview.text)
+            web_device = uuid.uuid4().hex
+            web = client.post('/api/billing/guest', json={'device_id': web_device}, headers=headers).json()
+            self.assertEqual((web['free_designs'],web['free_searches'],web['remaining']), (3,5,13))
             old_device = uuid.uuid4().hex
-            old_guest = client.post('/api/billing/guest', json={'device_id': old_device}, headers=headers)
-            self.assertEqual(old_guest.json()['free_searches'], 2)
+            old_guest = self.old_web().guest(old_device)
+            self.assertEqual(old_guest['free_searches'], 2)
             before = self.stored()
             old_preview = client.post('/api/billing/guest/status', json={'device_id': old_device, 'client': 'ios'}, headers=headers)
             self.assertEqual(old_preview.json()['free_searches_total'], 2)
             self.assertEqual(self.stored(), before)
-            upgraded = client.post('/api/billing/status', json={'device_id': old_device, 'client': 'ios'},
-                                    headers={**headers, 'Authorization': 'Bearer '+old_guest.json()['guest_token']})
+            upgraded = client.post('/api/billing/status', json={'device_id': old_device},
+                                    headers={**headers, 'Authorization': 'Bearer '+old_guest['guest_token']})
             self.assertEqual(upgraded.status_code, 200)
             self.assertEqual(upgraded.json()['free_searches_total'], 5)
 

@@ -23,7 +23,7 @@ class DesignGateway(unittest.IsolatedAsyncioTestCase):
  async def test_batch_charge_success_partial_refund_and_no_double_spend(self):
   ids=[uuid.uuid4().hex for _ in range(3)]
   status,data=await self.call(DESIGN_RESERVE,{'requests':ids});self.assertEqual(status,200)
-  self.assertEqual(self.c.status(self.member)['remaining'],4)
+  self.assertEqual(self.c.status(self.member)['remaining'],10)
   status,repeat=await self.call(DESIGN_RESERVE,{'requests':ids});self.assertEqual(data,repeat)
   for i,ref in enumerate(data['reservations']):
    status,_=await self.call(DESIGN_FINISH,{**ref,'success':i!=2},token='');self.assertEqual(status,200)
@@ -34,6 +34,6 @@ class DesignGateway(unittest.IsolatedAsyncioTestCase):
   ids=[uuid.uuid4().hex]
   status,_=await self.call(DESIGN_RESERVE,{'requests':ids},token='');self.assertEqual(status,401)
   status,_=await self.call(DESIGN_RESERVE,{'requests':ids},operation=DESIGN_FINISH);self.assertEqual(status,400)
-  self.assertEqual(self.c.status(self.member)['remaining'],7)
+  self.assertEqual(self.c.status(self.member)['remaining'],13)
 
 if __name__=='__main__':unittest.main()

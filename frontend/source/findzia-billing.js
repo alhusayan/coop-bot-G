@@ -1010,7 +1010,7 @@
     }
     function renderUsage(body){
       
-      if(!status&&!account.member()&&!error){body.append(el('p','fza-caption',tr('3 free designs + 2 free product searches','3 تصاميم مجانية + بحثان مجانيان عن المنتجات')),button(tr('Start searching','ابدأ البحث'),()=>account.close()));return;}
+      if(!status&&!account.member()&&!error){body.append(el('p','fza-caption',tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات')),button(tr('Start searching','ابدأ البحث'),()=>account.close()));return;}
       if(!status){body.append(el('p','fza-caption',error?message(error):tr('Loading…','جاري التحميل…')),button(tr('Try again','حاول مجددًا'),()=>refresh(true)));return;}
       const summary=el('div','fza-usage-summary');summary.append(el('span','',tr('Credits remaining','الرصيد المتبقي')),el('strong','',String(status.remaining)));body.append(summary);
       const group=el('div','fza-group');for(const [key,en,arabic] of [['subscription','Credits','الرصيد'],['trial','Free trial','التجربة المجانية'],['pack','Top-up credits','رصيد الشحن']]){if(!Number(status.balances?.[key]))continue;const row=el('div','fza-metric');row.append(el('span','',tr(en,arabic)),el('strong','',String(status.balances[key])));group.append(row);}body.append(group);
@@ -1045,7 +1045,7 @@
       if(paymentMessage&&!['success','restored'].includes(paymentState)){const msg=el('p','fza-payment-message',paymentMessage);msg.setAttribute('role','status');body.append(msg);appendPaymentCheck(body);}
       const intro=el('section','fzb-plans-intro');
       intro.append(el('h2','',tr('Choose your pack','اختر باقتك')));
-      const promises=el('p','fzb-plan-promises');promises.append(el('span','',tr('One-time payment','دفعة واحدة')),el('span','',tr('No expiry','بدون انتهاء')));intro.append(promises);intro.append(el('p','fza-caption',tr('1 design = 1 credit. 1 product search = 2 credits.','التصميم برصيد واحد. البحث عن منتج برصيدين.')),el('p','fza-caption',tr('3 free designs + 2 free product searches','3 تصاميم مجانية + بحثان مجانيان عن المنتجات')));body.append(intro);
+      const promises=el('p','fzb-plan-promises');promises.append(el('span','',tr('One-time payment','دفعة واحدة')),el('span','',tr('No expiry','بدون انتهاء')));intro.append(promises);intro.append(el('p','fza-caption',tr('1 design = 1 credit. 1 product search = 2 credits.','التصميم برصيد واحد. البحث عن منتج برصيدين.')),el('p','fza-caption',tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات')));body.append(intro);
       const visible=plans.filter(p=>p.interval==='once');
       const list=el('div','fzb-plans');
       for(const plan of visible){
@@ -1088,7 +1088,7 @@
       if(view==='checkout')return JSON.stringify([paymentMessage,paymentState,paymentBusy,selectedPlan(),paymentTxn,mfConfig?.enabled]);
       return JSON.stringify([status,error,paddleConfig?.management_available,paddleConfig?.checkout_available]);
     }
-    root.fzBilling={renderStamp,viewPurchases,restorePurchases,fetch:paidFetch,beforeSearch,refresh,renderUsage,renderPlans,renderCreditPacks,renderCheckout,planSummary,selectedPlan,beforeSignIn,handleSearchError,notice,status:()=>status,label:()=>status?tf('Credits remaining: {count}',{count:status.remaining},'الرصيد المتبقي: {count}'):tr('3 free designs + 2 free product searches','3 تصاميم مجانية + بحثان مجانيان عن المنتجات')};
+    root.fzBilling={renderStamp,viewPurchases,restorePurchases,fetch:paidFetch,beforeSearch,refresh,renderUsage,renderPlans,renderCreditPacks,renderCheckout,planSummary,selectedPlan,beforeSignIn,handleSearchError,notice,status:()=>status,label:()=>status?tf('Credits remaining: {count}',{count:status.remaining},'الرصيد المتبقي: {count}'):tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات')};
     root.addEventListener('fz:account-session',event=>{
       clearTimeout(recoveryTimer);clearTimeout(linkTimer);recoveryTimer=null;queuedPlan='';pendingCheckoutIntent='';startingPayment=false;feedbackEpoch++;
       closeMF();closeWallet();const current=++revision;

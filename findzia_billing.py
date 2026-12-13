@@ -142,13 +142,12 @@ class Credits:
             raise HTTPException(503, 'credits_unavailable')
 
     def public_config(self):
-        return dict(build='156.7.73-photo-retry', pricing_build='156.7.54', enabled=self.enabled, available=self.available, trial_credits=7 if self.spaces_pricing else 10, credit_unit='flexible' if self.spaces_pricing else 'search', design_cost=1, search_cost=2 if self.spaces_pricing else 1, free_designs=3 if self.spaces_pricing else 0, free_searches=2 if self.spaces_pricing else 10,
+        return dict(build='156.7.73-photo-retry', pricing_build='156.7.54', enabled=self.enabled, available=self.available, trial_credits=self.trial_quantity(), credit_unit='flexible' if self.spaces_pricing else 'search', design_cost=1, search_cost=2 if self.spaces_pricing else 1, free_designs=3 if self.spaces_pricing else 0, free_searches=self.trial_searches(),
                     guest_trial=True,ios_free_searches=self.ios_trial_searches,prepaid_enabled=self.prepaid_enabled,payment_provider=self.payment_provider,checkout_available=False, restore_available=False, plans=list(self.sale_plans))
 
     def trial_searches(self, client=None):
-        # The native offer does not change existing website cohorts. This marker
-        # chooses only a free allowance; it never authorizes account or paid data.
-        return self.ios_trial_searches if client == 'ios' else (2 if self.spaces_pricing else 10)
+        # Web and iOS share the category offer. Preserve legacy search-only plans.
+        return self.ios_trial_searches if self.spaces_pricing or client == 'ios' else 10
 
     def trial_quantity(self, client=None):
         return self.trial_searches(client) * (2 if self.spaces_pricing else 1) + (3 if self.spaces_pricing else 0)
@@ -175,13 +174,23 @@ class Credits:
                 db.execute('BEGIN IMMEDIATE')
                 self.recover(db, now)
 
+    def _needs_trial_upgrade(self, db, member, now):
+        # Keep the common web path read-only. Recheck under the write lock.
+        if not self.spaces_pricing:
+            return False
+        return bool(db.execute('''SELECT 1 FROM fz_credit_grants
+            WHERE member=? AND kind='trial' AND plan IN ('space_trial','space_trial_ios')
+            AND revoked=0 AND starts<=? AND (expires IS NULL OR expires>?)
+            AND quantity>=3 AND quantity<?''',(member,now,now,self.trial_quantity())).fetchone())
+
     def claim(self, member, device, client=None):
         self.check()
         if not isinstance(device, str) or not REQUEST_ID.fullmatch(device):
             raise HTTPException(400, 'device_id_required')
         now = int(time.time()); key = fingerprint(device)
         with self.accounts.connect() as db:
-            if client != 'ios' and db.execute('SELECT 1 FROM fz_trial_claims WHERE member=?', (member,)).fetchone():
+            if (client != 'ios' and db.execute('SELECT 1 FROM fz_trial_claims WHERE member=?', (member,)).fetchone()
+                    and not self._needs_trial_upgrade(db,member,now)):
                 return
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
@@ -190,7 +199,7 @@ class Credits:
     def _claim(self,db,member,key,now,client=None):
         self.accounts.require_active(db,member)
         if db.execute('SELECT 1 FROM fz_trial_claims WHERE member=?', (member,)).fetchone():
-            self._upgrade_ios_trial(db,member,now,client)
+            self._upgrade_trial(db,member,now,client)
             return
         # Eligibility is consumed even when this browser has already claimed.
         # Rotating its identifier later cannot regrant this account's trial.
@@ -216,22 +225,25 @@ class Credits:
                        (gid, member, 'trial', 'ios_trial' if client == 'ios' else 'trial', quantity, quantity, now, None))
             self.ledger(db, member, gid, None, quantity, 'trial', now)
 
-    def _upgrade_ios_trial(self, db, member, now, client):
-        if client == 'ios' and self.spaces_pricing:
-            self.space_policy.upgrade_ios_trial(db,member,now)
+    def _upgrade_trial(self, db, member, now, client):
+        if self.spaces_pricing:
+            self.space_policy.upgrade_trial(db,member,now,client)
 
-    def upgrade_ios_trial(self, member, client=None):
-        """Explicit native refresh may increase an old trial, never a preview.
+    def upgrade_trial(self, member, client=None):
+        """Explicit balance refresh may increase an old trial, never a preview.
 
         The stored grant quantity is the migration marker. Paid grants, revoked
         grants, and legacy ten-search grants are not rewritten.
         """
         self.check()
-        if client != 'ios' or not self.spaces_pricing:return
+        if not self.spaces_pricing:return
+        if client != 'ios':
+            with self.accounts.connect() as db:
+                if not self._needs_trial_upgrade(db,member,int(time.time())):return
         with self.accounts.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             self.accounts.require_active(db,member)
-            self._upgrade_ios_trial(db,member,int(time.time()),client)
+            self._upgrade_trial(db,member,int(time.time()),client)
 
     def guest_trial_status(self, device, client=None):
         """Read only this device's trial summary, without allocating a guest.
@@ -274,7 +286,7 @@ class Credits:
         with self.accounts.connect() as db:
             db.execute('BEGIN')
             guest=db.execute('SELECT * FROM fz_guests WHERE device=?',(key,)).fetchone()
-            if guest and client != 'ios':
+            if guest and client != 'ios' and not self._needs_trial_upgrade(db,guest['member'],now):
                 self.accounts.require_active(db,guest['member'])
                 data=self._snapshot(db,guest['member'],now,client)
                 data.update(guest=True,guest_token=token,trial_linked=bool(guest['linked_member']))
@@ -305,7 +317,7 @@ class Credits:
                 guest=db.execute('SELECT * FROM fz_guests WHERE device=?',(key,)).fetchone()
             self.accounts.require_active(db,guest['member'])
             if not guest['linked_member']:
-                self._upgrade_ios_trial(db,guest['member'],now,client)
+                self._upgrade_trial(db,guest['member'],now,client)
             data=self._snapshot(db,guest['member'],now,client)
             data.update(guest=True,guest_token=token,trial_linked=bool(guest['linked_member']))
             return data
@@ -726,7 +738,7 @@ def install_billing(app, accounts):
         accounts.allow_request(request);payload=await accounts.body(request)
         member=await service.runtime.run(service.actor,request)
         if member.get('guest'):
-            await service.runtime.run(service.upgrade_ios_trial,member['id'],payload.get('client'))
+            await service.runtime.run(service.upgrade_trial,member['id'],payload.get('client'))
             data=await service.runtime.run(service.status,member['id'],payload.get('client'));data['guest']=True
             return result(data)
         linked=True

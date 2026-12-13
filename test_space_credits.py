@@ -21,16 +21,16 @@ class SpaceCredits(unittest.TestCase):
   self.c.apply_verified_purchase(provider='test',event_id=self.rid(),purchase_id=self.rid(),member=member or self.member,plan_id=plan,amount_cents=amount,currency='USD')
  def test_trial_categories_and_partial_failure(self):
   ids=self.reserve(count=3);self.finish(ids[:2]);self.finish(ids[2:],False)
-  data=self.c.status(self.member);self.assertEqual((data['free_designs'],data['free_searches']),(1,2))
+  data=self.c.status(self.member);self.assertEqual((data['free_designs'],data['free_searches']),(1,5))
   self.finish(self.reserve());
   with self.assertRaises(HTTPException):self.reserve()
-  for _ in range(2):self.finish(self.reserve('/api/search/image/stream'))
+  for _ in range(5):self.finish(self.reserve('/api/search/image/stream'))
   self.assertEqual(self.c.status(self.member)['remaining'],0)
   with self.assertRaises(HTTPException):self.reserve('/api/search/image/stream')
  def test_purchased_units_never_expire_or_repeat(self):
   self.purchase();self.assertEqual(self.c.status(self.member)['paid_remaining'],30)
   self.finish(self.reserve(count=3))
-  for _ in range(2):self.finish(self.reserve('/api/search/image/stream'))
+  for _ in range(5):self.finish(self.reserve('/api/search/image/stream'))
   ids=self.reserve('/api/search/image/stream');self.assertEqual(self.c.status(self.member)['remaining'],28)
   self.finish(ids,False);self.finish(ids,False);self.assertEqual(self.c.status(self.member)['remaining'],30)
   self.finish(self.reserve());self.assertEqual(self.c.status(self.member)['remaining'],29)
@@ -38,14 +38,14 @@ class SpaceCredits(unittest.TestCase):
  def test_atomic_batch_insufficient_and_idempotent(self):
   ids=self.reserve(count=3)
   self.assertEqual(self.c.space_policy.reserve(self.member,ids,DESIGN_PATH),[{'member':self.member,'request':r} for r in ids])
-  self.assertEqual(self.c.status(self.member)['remaining'],4)
+  self.assertEqual(self.c.status(self.member)['remaining'],10)
   self.finish(ids)
   with self.assertRaises(HTTPException):self.reserve(count=3)
-  self.assertEqual(self.c.status(self.member)['remaining'],4)
+  self.assertEqual(self.c.status(self.member)['remaining'],10)
  def test_split_grants_refund_exactly(self):
   # Consume the trial first, then split a 2-unit search across two grants.
   self.finish(self.reserve(count=3))
-  for _ in range(2):self.finish(self.reserve('/api/search/image/stream'))
+  for _ in range(5):self.finish(self.reserve('/api/search/image/stream'))
   self.purchase();self.purchase()
   with self.accounts.connect() as db:db.execute("UPDATE fz_credit_grants SET remaining=1 WHERE kind='pack'")
   ids=self.reserve('/api/search/image/stream');self.assertEqual(self.c.status(self.member)['remaining'],0)
@@ -61,7 +61,7 @@ class SpaceCredits(unittest.TestCase):
    db.execute('UPDATE fz_credit_requests SET created=?',(int(time.time())-7200,))
    self.c.recover(db,int(time.time()))
   self.assertEqual(self.c.status(self.member)['free_designs'],3)
-  self.assertEqual(self.c.status(self.member)['remaining'],7)
+  self.assertEqual(self.c.status(self.member)['remaining'],13)
  def test_new_catalog_only_and_exact_prices(self):
   plans=self.c.public_config()['plans'];self.assertEqual([(p['credits'],p['amount_cents'],p['interval']) for p in plans],[(30,699,'once'),(80,1499,'once'),(180,2999,'once')])
 

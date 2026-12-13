@@ -14,16 +14,20 @@ from unittest.mock import patch
 
 from fastapi import HTTPException
 from starlette.responses import Response, StreamingResponse
+from findzia_accounts import Accounts as AccountService
 from findzia_billing import Credits
 from findzia_spaces_gateway import SpacesImageGateway, PATH
 
 ORIGIN='https://findzia-spaces-production.up.railway.app'
 class Accounts:
+    require_active=staticmethod(AccountService.require_active)
     available=True
     origins={ORIGIN}
     def __init__(self,path):
         self.db_path=str(path)
-        with self.connect() as db: db.execute('CREATE TABLE fz_members(id TEXT PRIMARY KEY)')
+        with self.connect() as db:
+            db.execute('CREATE TABLE fz_members(id TEXT PRIMARY KEY)')
+            db.execute('CREATE TABLE fz_erasing_members(member TEXT PRIMARY KEY)')
     @contextmanager
     def connect(self):
         db=sqlite3.connect(self.db_path);db.row_factory=sqlite3.Row
