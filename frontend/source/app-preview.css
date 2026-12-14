@@ -18,6 +18,12 @@ html[data-app-home] #app-landing{
 .app-center{min-width:0;width:min(100%,534px);margin:auto;text-align:center}
 .app-emblem{display:block;margin:0 auto 12px;width:54px;height:54px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
 .room-mark{stroke-width:3.1}
+:is([data-active-project=shop],[data-active-project=one],[data-active-project=services]) .app-emblem{
+ width:62px;height:62px;overflow:visible
+}
+.lens-subject{color:var(--active)}
+.lens-dot,.lens-helmet{fill:var(--copper)}
+
 [data-active-project=space] :is(.finder-mark,.lookup-controls),
 html:not([data-active-project=space]) :is(.room-mark,.room-controls),
 html:not([data-active-project=services]) .app-trades{display:none}
@@ -91,6 +97,7 @@ html[data-writing] #app-landing #app-camera{color:var(--ink);background:none}
 @media(max-height:540px){html[data-app-home] #app-landing{padding-block:10px}.app-emblem{display:none}#app-question{font-size:24px;margin-bottom:12px}#experience-nav.app-tabs{margin-bottom:5px}#experience-nav.app-tabs button{min-height:45px;flex-direction:row;gap:6px}}
 @media(max-height:430px){html[data-writing] .site-header{visibility:hidden}html[data-app-home][data-writing] #project-layer[open]{inset-block-start:var(--hub-viewport-top,0px);height:var(--hub-viewport-height,100dvh)}}
 @media(prefers-reduced-motion:no-preference){
- .app-center.arrive{animation:app-enter .24s ease-out}
+ .app-center.arrive>:not(.app-emblem){animation:app-enter .24s ease-out}
+ [data-active-project=space] .app-center.arrive .app-emblem{animation:app-enter .24s ease-out}
  @keyframes app-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 }

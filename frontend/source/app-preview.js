@@ -43,6 +43,95 @@
   if(!writing)input.blur();
   sizeText();
  }
+ // The same paths turn from bag to worker. Interpolate SVG coordinates directly
+ // so WebKit doesn't need CSS path() animation or a third-party player.
+ function createFinder(emblem){
+  const select=name=>emblem.querySelector('.lens-'+name);
+  const rim=select('rim'),ring=select('ring'),dot=select('dot'),subject=select('subject'),helmet=select('helmet');
+  const stem=select('stem'),glint=select('glint');
+  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const shapes=[...emblem.querySelectorAll('path[data-pro]')].map(path=>{
+   const number=/-?\d+(?:\.\d+)?/g,bag=path.getAttribute('d'),pro=path.dataset.pro;
+   const start=bag.match(number).map(Number),end=pro.match(number).map(Number);
+   return amount=>{
+    let i=0;
+    path.setAttribute('d',!amount?bag:amount===1?pro:bag.replace(number,()=>{
+     const j=i++;
+     return (start[j]+(end[j]-start[j])*amount).toFixed(2);
+    }));
+   };
+  });
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const ease=t=>{t=Math.min(1,Math.max(t,0));return t*t*(3-2*t)};
+  let id=0,current=0,target=null,oldY;
+  function draw(value){
+   current=value;
+   for(const shape of shapes)shape(value);
+   const h=ease((value-.45)/.55);
+   helmet.setAttribute('opacity',h);
+   helmet.setAttribute('transform','translate(23 19) scale('+(.65+.35*h)+' '+(.2+.8*h)+') translate(-23 -19)');
+  }
+  function finish(){
+   cancelAnimationFrame(id);
+   id=0;
+   if(target!==null)draw(target);
+   emblem.style.transform='';
+   glint.setAttribute('opacity','0');
+   for(const el of [stem,rim,subject])el.removeAttribute('transform');
+   ring.removeAttribute('stroke-dasharray');
+   dot.setAttribute('r','2.85');
+  }
+  function change(key,replay=false){
+   const next=key==='services'?1:key==='shop'||key==='one'?0:null;
+   if(next===target&&!replay)return;
+   const entering=target===null||replay,from=current;
+   cancelAnimationFrame(id);
+   target=next;
+   if(next===null||motion.matches){finish();return}
+   emblem.style.transform='';
+   const y=emblem.getBoundingClientRect().top;
+   const offset=entering?0:Math.max(-70,Math.min(70,(oldY??y)-y));
+   oldY=y;
+   const direction=next?1:-1;
+   // Follow the ring round to the signature dot, then settle into focus.
+   const started=performance.now(),duration=entering?880:730;
+   function tick(now){
+    const t=Math.max(0,(now-started)/duration);
+    if(t>=1){finish();return}
+    const pulse=Math.sin(Math.PI*ease(t));
+    const tilt=direction*(entering?-23*(1-ease(t/.72)):14*pulse)-direction*4*Math.sin(2*Math.PI*t)*pulse;
+    rim.setAttribute('transform','rotate('+tilt+' 23 23)');
+    const shine=Math.sin(Math.PI*ease((t-.44)/.46));
+    dot.setAttribute('r',2.85-1.6*shine);
+    glint.setAttribute('opacity',shine);
+    glint.setAttribute('transform','translate(32.7 8.07) scale('+shine+') translate(-32.7 -8.07)');
+    if(entering){
+     ring.setAttribute('stroke-dasharray',(.5+101*ease(t/.59))+' 120');
+     const extend=ease((t-.175)/.26);
+     stem.setAttribute('transform','translate(36 36) scale('+extend+') translate(-36 -36)');
+    }else{
+     ring.removeAttribute('stroke-dasharray');
+     stem.removeAttribute('transform');
+    }
+    if(offset)emblem.style.transform='translateY('+offset*(1-ease(t/.64))+'px)';
+    const pop=entering?ease((t-.12)/.50)+.08*Math.sin(Math.PI*ease((t-.47)/.48)):1-.2*pulse;
+    const twist=direction*(entering?-18*(1-ease(t/.62)):-8*pulse);
+    subject.setAttribute('transform','translate(23 23) rotate('+twist+') scale('+pop+') translate(-23 -23)');
+    draw(entering?next:mix(from,next,ease((t-.09)/.72)));
+    id=requestAnimationFrame(tick);
+   }
+   tick(started);
+  }
+  motion.addEventListener?.('change',finish);
+  window.addEventListener('pagehide',finish);
+  return change;
+ }
+ const changeFinder=createFinder($('.app-emblem'));
+ // A second tap on the selected tab replays the reveal without reloading its frame.
+ $('#experience-nav').addEventListener('click',event=>{
+  const tab=event.target.closest('button[data-experience]');
+  if(tab&&project===tab.dataset.experience&&previousHome)changeFinder(project,true);
+ });
  function sync(){
   const key=root.dataset.activeProject,lang=root.lang;
   const home=['shop','one','services','space'].includes(key)&&!root.hasAttribute('data-section-workspace')&&!root.hasAttribute('data-project-overlay');
@@ -67,6 +156,7 @@
   if($('#app-question').textContent!==heading)$('#app-question').textContent=heading;
   input.placeholder=copy(key==='services'?'servicesQuery':'shopQuery');
   input.setAttribute('aria-label',input.placeholder);
+  changeFinder(home?key:null);
   if(home&&!$('#retry-project').hidden)message(copy('error'),true);
  }
  new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['lang','data-active-project','data-section-workspace','data-project-overlay']});

@@ -2,8 +2,24 @@
  <div class="app-center">
   <svg class="app-emblem" aria-hidden="true" viewBox="0 0 54 54">
    <g class="finder-mark">
-    <path d="M34.19 15.45 A13.5 13.5 0 1 1 22.06 9.53 M33 33l11 11"/>
-    <circle cx="34" cy="10" r="3" fill="var(--copper)" stroke="none"/>
+    <g class="lens-rim">
+     <path class="lens-ring" d="M36.83 11.8A17.8 17.8 0 1 1 27.61 5.81" stroke-width="3.15"/>
+     <path class="lens-stem" d="M36 36 48 48" stroke-width="4.2"/>
+     <path class="lens-glint" fill="var(--copper)" stroke="none" opacity="0" d="M32.7 1.5Q33.4 7.3 39.3 8.07Q33.4 8.8 32.7 14.6Q32 8.8 26.1 8.07Q32 7.3 32.7 1.5Z"/>
+     <circle class="lens-dot" cx="32.7" cy="8.07" r="2.85" fill="var(--copper)" stroke="none"/>
+    </g>
+    <g class="lens-subject" stroke="none" fill="currentColor">
+     <path class="lens-arch" d="M18.7 20V18C18.7 11.6 27.3 11.6 27.3 18V20"
+      data-pro="M16 19.2V18.5C16 10.35 30 10.35 30 18.5V19.2" fill="none" stroke="var(--copper)" stroke-width="2.5"/>
+     <path class="lens-body" d="M14.3 21Q14.5 18.6 17 18.6H19L23 18.6L27 18.6H29Q31.5 18.6 31.7 21L32.3 30Q32.5 33 29.2 33H16.8Q13.5 33 13.7 30Z"
+      data-pro="M13.6 31.8Q14.6 28.3 18.6 27.7H19L23 31.1L27 27.7H27.4Q31.4 28.3 32.4 31.8L32.55 32.3Q32.85 33.8 31.2 33.8H14.8Q13.15 33.8 13.45 32.3Z"/>
+     <path class="lens-face" d="M18.2 24.5C18.2 24.5 27.8 24.5 27.8 24.5Z"
+      data-pro="M18.2 21.9C18.2 28.45 27.8 28.45 27.8 21.9Z"/>
+     <g class="lens-helmet" fill="var(--copper)" opacity="0">
+      <path d="M15.6 19.5C15.6 15.4 18.2 12.4 21 12.2V16.3H25V12.2C27.8 12.4 30.4 15.4 30.4 19.5Z"/>
+      <path d="M23 12V16.5M14.4 19.3H31.6" stroke="var(--copper)" stroke-width="2.35"/>
+     </g>
+    </g>
    </g>
    <g class="room-mark">
     <path d="M8 25 25.5 10 32 15.5M12 23v17a3 3 0 0 0 3 3h22a3 3 0 0 0 3-3V27M21 42V29h10v13"/>
