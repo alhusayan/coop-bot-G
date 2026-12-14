@@ -47,6 +47,18 @@ let html=readFileSync(resolve(source,'findzia-hub.html'),'utf8').replace('__ANAL
 html=html.replace(/__ASSET_(.*?)__/g,(_,name)=>{if(!assets[name])throw Error('Missing hub asset: '+name);return assets[name];});
 if(/__ASSET_|__ANALYTICS__/.test(html))throw Error('Unresolved hub asset');
 emit('/','index.html',html,'html');manifest.routes['/index.html']=manifest.routes['/'];manifest.routes['/home']=manifest.routes['/'];manifest.routes['/home/']=manifest.routes['/'];
+// The trial uses the production masthead and the same project frames, on its own unlisted URL.
+const trialPath='/trial/app-6f2b91';
+const trialModule=name=>readFileSync(resolve(source,'app-preview.'+name),'utf8');
+const preview=html.replace(/<link rel="preload" as="image"[^>]+>/,'')
+ .replace(/<section class="home-hero"[^]*?<\/section>/,'')
+ .replace(/<nav hidden id="experience-nav"[^]*?<\/nav>/,()=>trialModule('html'))
+ .replace('<title>Findzia</title>','<title>Findzia</title><meta name="robots" content="noindex,nofollow,noarchive">')
+ .replace('</head>',()=>'<style>'+trialModule('css')+'</style></head>')
+ .replace('</body>',()=>'<script>'+trialModule('js')+'</script></body>');
+emit(trialPath,'trial/app-preview/index.html',preview,'html');
+manifest.routes[trialPath].preview=true;
+manifest.routes[trialPath+'/']=manifest.routes[trialPath];
 const accountScript = Object.keys(manifest.routes).find(path => /^\/assets\/findzia-account\.[a-f0-9]+\.js$/.test(path));
 if (!accountScript) throw Error('Missing account module for listings');
 const listingPage = readFileSync(resolve(source,'findzia-listings.html'),'utf8')

@@ -456,3 +456,19 @@ test('page restoration reconciles the selected section with the URL',()=>{
  const query=hubFixture('https://findzia.com/?q=chair');query.listeners.pageshow();
  assert.equal(query.html.dataset.activeProject,'shop');assert.equal(query.frames.length,1);
 });
+
+test('app preview uses the live masthead on an isolated, unindexed route',async()=>{
+ const response=await get('/trial/app-6f2b91');
+ assert.equal(response.status,200);
+ assert.match(response.headers.get('x-robots-tag'),/noindex/);
+ assert.equal(response.headers.get('cache-control'),'no-store');
+ const preview=await response.text(),home=await (await get('/')).text();
+ const header=page=>page.match(/<header class="site-header"[^]*?<\/header>/)[0];
+ assert.equal(header(preview),header(home));
+ assert.doesNotMatch(home,/app-landing|app-preview|app-tabs/);
+ assert.doesNotMatch(preview,/class="home-hero"|__WORKER__|__ASSET_/);
+ assert.equal(new Set([...preview.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1])).size,[...preview.matchAll(/\sid="/g)].length);
+ for(const id of ['room-photo','room-camera','room-example','app-search','app-album','app-camera','app-post'])assert.ok(preview.includes('id="'+id+'"'));
+ for(const target of ['kind=service','kind=product','view=mine'])assert.ok(preview.includes('href="/sell?'+target+'"'));
+ assert.equal(preview,await (await get('/trial/app-6f2b91/')).text());
+});

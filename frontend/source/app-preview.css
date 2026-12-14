@@ -1,0 +1,95 @@
+/* Only the trial page loads these rules. Keep the live masthead and results UI. */
+:root{--copper:#c77a45;--lens:#9e521f;--paper:#f7f5ef;--surface:#fffefa;--quiet:#69716c;--ink-soft:#1d2c2410;--edge:#1c342835;--active:#244f3f}
+:root[data-theme=dark]{--paper:#171a18;--surface:#262b28;--quiet:#b3bdb7;--ink-soft:#ffffff12;--edge:#edf5e336;--active:#cae5d7;--copper:#e59762}
+html[data-app-home],html[data-app-home] .site-header{background:var(--paper)}
+#app-landing{display:none}
+html[data-app-home] :is(#header-search,#close-layer){display:none!important}
+html[data-app-home] #project-layer[open]{
+ inset:var(--header-height) 0 auto;width:100%;max-width:none;margin:0;
+ height:calc(var(--section-bottom,100dvh) - var(--header-height));
+ border-radius:0;box-shadow:none;animation:none;background:var(--paper);color:var(--ink)
+}
+html[data-app-home] #project-content{position:absolute;inset:0;visibility:hidden;pointer-events:none}
+html[data-app-home] #app-landing{
+ display:flex;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;
+ padding:16px max(22px,env(safe-area-inset-right)) clamp(24px,8vh,76px) max(22px,env(safe-area-inset-left))
+}
+.app-center{width:min(100%,534px);margin:auto;text-align:center}
+.app-emblem{display:block;margin:0 auto 12px;width:54px;height:54px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.room-mark{stroke-width:3.1}
+[data-active-project=space] :is(.finder-mark,.lookup-controls),
+html:not([data-active-project=space]) :is(.room-mark,.room-controls),
+html:not([data-active-project=services]) .app-trades{display:none}
+#app-question,#post-question{font-family:-apple-system,BlinkMacSystemFont,'DM Sans','Cairo',sans-serif;font-size:clamp(30px,8.65vw,34px);font-weight:600;line-height:1.16;letter-spacing:-.035em;text-wrap:balance;margin:0 auto 25px}
+#app-question:lang(ar),#post-question:lang(ar){font-family:Cairo,sans-serif;letter-spacing:0;line-height:1.45;font-weight:700}
+.app-pill{
+ display:flex;align-items:center;gap:0;padding:7px;
+ min-height:60px;background:var(--surface);border:1px solid var(--edge);border-radius:32px;
+ box-shadow:0 4px 13px #19281d0b,0 1px 3px #19281d06;transition:box-shadow .18s,border-radius .2s
+}
+#app-landing button,#experience-nav button{font-family:inherit;color:inherit;padding:0;background:transparent;border:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;border-radius:24px}
+#app-landing .icon{width:22px;height:22px;stroke-width:1.8;flex:none}
+#app-landing .lens{background:var(--lens);color:white;width:44px;height:44px;flex:none}
+#app-landing .lens .icon{width:23px;height:23px}
+#app-landing #room-photo{flex:1;justify-content:flex-start;gap:11px;padding-inline:12px 4px;font-size:17px;font-weight:500;text-align:start}
+#room-photo .icon{color:var(--active)}
+#app-landing #room-example{margin-top:12px;gap:7px;font-weight:500;font-size:15px;color:var(--active);padding-inline:14px}
+#app-landing #room-example .icon{height:16px;width:16px}
+[dir=rtl] .forward{transform:scaleX(-1)}
+#app-search .lookup-symbol{margin-inline:10px 9px;width:21px;height:21px}
+#app-text{flex:1;min-width:0;width:100%;padding:0 2px;outline:none;resize:none;background:none;color:inherit;border:0;font:inherit;font-size:17px;line-height:25px;height:25px;max-height:128px;overflow-y:auto;appearance:none;caret-color:var(--active)}
+#app-text:placeholder-shown{direction:inherit}
+#app-text::placeholder{color:var(--quiet);opacity:1}
+.app-tools{display:flex;align-items:center;gap:2px}
+#app-landing #app-clear,html:not([data-writing]):not([data-active-project=services]) #app-landing #app-send,
+[data-active-project=services] #app-landing :is(#app-camera,#app-album){display:none}
+[data-active-project=services]:not([data-writing]) #app-send svg{transform:rotate(90deg)}
+[dir=rtl][data-active-project=services]:not([data-writing]) #app-send svg{transform:rotate(-90deg)}
+.app-trades{margin-top:12px;display:flex;flex-wrap:wrap;gap:0 8px;justify-content:center}
+#app-landing .app-trades button{position:relative;isolation:isolate;font-size:14px;font-weight:500;padding:0 12px}
+.app-trades button:before{content:'';position:absolute;inset:6px 0;z-index:-1;background:var(--ink-soft);border-radius:99px}
+#app-alert{font-size:14px;color:var(--quiet);margin:15px auto 0;max-width:360px;overflow-wrap:anywhere}
+#app-landing #app-retry{color:var(--active);font-weight:600;text-decoration:underline}
+#app-landing :is(#app-album,#room-example,#room-photo,#app-clear):hover,.app-trades button:hover:before{background:var(--ink-soft)}
+#app-landing button:active,.app-tabs button:active{transform:scale(.96)}
+#experience-nav.app-tabs{
+ display:grid;width:min(480px,calc(100% - 32px));margin:0 auto max(16px,env(safe-area-inset-bottom));
+ grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border-radius:42px;
+ padding:5px;border:1px solid color-mix(in srgb,var(--edge) 38%,transparent);
+ box-shadow:0 5px 26px #172a2110,0 1px 4px #182b2108;flex:none
+}
+#experience-nav.app-tabs button{flex-direction:column;gap:4px;min-width:0;min-height:56px;font-size:11px;font-weight:600;line-height:1.2;color:var(--quiet);border-radius:32px;transition:background .18s,color .18s}
+#experience-nav.app-tabs button:lang(ar){font-size:12px;line-height:1.45}
+#experience-nav.app-tabs [aria-current=true]{background:var(--ink-soft);color:var(--active)}
+#experience-nav.app-tabs svg{height:24px;width:25px}
+#experience-nav.app-tabs .worker-icon{width:28px}
+#experience-nav.app-tabs .post-icon{color:var(--copper)}
+#experience-nav.app-tabs button:hover{color:var(--active)}
+#experience-nav.app-tabs span{max-width:100%;overflow-wrap:anywhere}
+html[data-writing] #experience-nav,html[data-writing] :is(.app-emblem,#app-question,.app-trades,.lookup-symbol){display:none}
+html[data-writing] #app-landing{padding:10px max(16px,env(safe-area-inset-left)) 16px}
+html[data-writing] #project-layer[open]{height:calc(var(--hub-viewport-height,100dvh) - var(--header-height) + var(--hub-viewport-top,0px))}
+html[data-writing] #app-search{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:start;padding:10px 12px 12px;gap:12px 6px;border-radius:24px;box-shadow:0 7px 25px #142d2010}
+html[data-writing] #app-text{min-height:58px;padding:9px 6px 2px;max-height:min(128px,20dvh)}
+html[data-writing] #app-landing #app-clear{display:flex}
+html[data-writing] .app-tools{grid-column:1/-1}
+html[data-writing] #app-landing #app-send{margin-inline-start:auto;color:#fff;background:#264d3d}
+html[data-writing] #app-landing #app-send:disabled{cursor:default;opacity:.68;color:var(--ink);background:var(--ink-soft)}
+html[data-writing] #app-landing #app-camera{color:var(--ink);background:none}
+#post-options{width:min(452px,calc(100% - 28px));background:var(--paper);text-align:center}
+#post-options [data-dismiss]{display:grid;place-items:center;margin-inline-start:auto}
+#post-question{font-size:29px;max-width:320px;margin-bottom:24px}
+#post-options a{display:flex;align-items:center;gap:14px;text-align:start;padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line);margin-top:10px}
+#post-options a small{display:block;font-size:14px;color:var(--quiet);margin-top:3px}
+#post-options .forward{width:16px;margin-inline-start:auto}
+#post-options a:last-child{justify-content:center;background:none;border:none;font-size:15px;font-weight:600}
+#post-options a:hover{background:var(--ink-soft)}
+#post-options a:last-child .icon{width:19px}
+@media(min-width:800px){#app-question{font-size:38px}.app-center{padding-bottom:16px}#experience-nav.app-tabs{margin-bottom:28px}}
+@media(max-width:365px){html[data-app-home] #app-landing{padding-inline:12px}#experience-nav.app-tabs{width:calc(100% - 16px)}#experience-nav.app-tabs button:lang(ar){font-size:11px}#app-landing .app-trades button{font-size:13px;padding-inline:8px}#app-landing #room-photo{font-size:16px}}
+@media(max-height:540px){html[data-app-home] #app-landing{padding-block:10px}.app-emblem{display:none}#app-question{font-size:24px;margin-bottom:12px}#experience-nav.app-tabs{margin-bottom:5px}#experience-nav.app-tabs button{min-height:45px;flex-direction:row;gap:6px}}
+@media(max-height:430px){html[data-writing] .site-header{visibility:hidden}html[data-app-home][data-writing] #project-layer[open]{inset-block-start:var(--hub-viewport-top,0px);height:var(--hub-viewport-height,100dvh)}}
+@media(prefers-reduced-motion:no-preference){
+ .app-center.arrive{animation:app-enter .24s ease-out}
+ @keyframes app-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+}

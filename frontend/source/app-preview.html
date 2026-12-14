@@ -1,0 +1,54 @@
+<section id="app-landing" aria-labelledby="app-question">
+ <div class="app-center">
+  <svg class="app-emblem" aria-hidden="true" viewBox="0 0 54 54">
+   <g class="finder-mark">
+    <path d="M34.19 15.45 A13.5 13.5 0 1 1 22.06 9.53 M33 33l11 11"/>
+    <circle cx="34" cy="10" r="3" fill="var(--copper)" stroke="none"/>
+   </g>
+   <g class="room-mark">
+    <path d="M8 25 25.5 10 32 15.5M12 23v17a3 3 0 0 0 3 3h22a3 3 0 0 0 3-3V27M21 42V29h10v13"/>
+    <path d="M42 5c1.2 6.6 2.8 8.2 9 9.5-6.2 1.2-7.8 2.9-9 9.5-1.2-6.6-2.9-8.3-9-9.5C39.1 13.2 40.8 11.6 42 5Z" stroke="none" fill="var(--copper)"/>
+   </g>
+  </svg>
+  <h1 id="app-question"></h1>
+  <div class="room-controls">
+   <div class="app-pill">
+    <button type="button" id="room-photo"><svg class="icon" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg><span data-label="room"></span></button>
+    <button type="button" class="lens" id="room-camera" data-name="camera"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></button>
+   </div>
+   <button type="button" id="room-example"><span data-label="demo"></span><svg class="icon forward" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+  </div>
+  <div class="lookup-controls">
+   <form id="app-search" class="app-pill" role="search">
+    <svg class="icon lookup-symbol" aria-hidden="true"><use href="#i-search"/></svg>
+    <textarea id="app-text" rows="1" maxlength="600" autocomplete="off" dir="auto" enterkeyhint="search"></textarea>
+    <button type="button" id="app-clear" data-name="close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    <div class="app-tools">
+     <button type="button" id="app-album" data-name="photos"><svg class="icon" aria-hidden="true"><rect x="5.5" y="3" width="16" height="14.5" rx="3"/><path d="m6 14 4-4 3.5 3.5 2.5-2.5 5 5M2 7.5V18a3 3 0 0 0 3 3h12"/><circle cx="16.5" cy="7.5" r="1"/></svg></button>
+     <button type="button" id="app-camera" class="lens" data-name="camera"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></button>
+     <button type="submit" id="app-send" data-name="search"><svg class="icon" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>
+    </div>
+   </form>
+   <div class="app-trades"><button type="button" data-label="mechanic"></button><button type="button" data-label="tailor"></button><button type="button" data-label="electrician"></button></div>
+  </div>
+  <p id="app-alert" role="status" hidden></p>
+  <button type="button" id="app-retry" hidden data-t="retry"></button>
+ </div>
+</section>
+<nav id="experience-nav" class="app-tabs" aria-label="Findzia" hidden>
+ <button type="button" data-experience="space"><svg class="icon" aria-hidden="true"><use href="#i-home-design"/></svg><span data-label="design"></span></button>
+ <button type="button" data-experience="shop"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V6a4 4 0 0 1 8 0v2"/><rect x="3.5" y="7" width="17" height="15" rx="3.3" fill="currentColor" stroke="none"/></svg><span data-label="shop"></span></button>
+ <button type="button" data-experience="services"><svg class="worker-icon" aria-hidden="true" viewBox="0 0 30 26"><g fill="currentColor">
+    <path d="M2.2 10a.85.85 0 0 1 .85-.85h.9A7.05 7.05 0 0 1 9.1 2.6v4a.75.75 0 1 0 1.5 0V2.1a1.1 1.1 0 0 1 2.2 0v4.5a.75.75 0 0 0 1.5 0v-4a7.05 7.05 0 0 1 5.15 6.55h.85a.85.85 0 1 1 0 1.7H3.05A.85.85 0 0 1 2.2 10Z"/>
+    <path d="M6.7 12h10a5 5 0 0 1-10 0ZM1.4 24.1a7.35 7.35 0 0 1 6.1-6.85l4.2 3.25 4.2-3.25a7 7 0 0 1 2.1.72l-4.05 5a3.2 3.2 0 0 0-.68 2.05H2.3a.88.88 0 0 1-.9-.92Z"/>
+    <path d="M24.6 13.5a4.15 4.15 0 0 1 2.28.22l-2.45 2.48.43 1.72 1.71.44 2.46-2.48a4.2 4.2 0 0 1-5.37 5.34l-4.5 4.5a1.8 1.8 0 0 1-2.53-2.56l4.45-4.46a4.16 4.16 0 0 1 3.52-5.2Z"/>
+  </g></svg><span data-label="pros"></span></button>
+ <button type="button" id="app-post" aria-haspopup="dialog" aria-controls="post-options"><svg class="post-icon" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="currentColor"/><path d="M13 7.8v10.4M7.8 13h10.4" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg><span data-label="post"></span></button>
+</nav>
+<dialog id="post-options" class="hub-sheet" aria-labelledby="post-question">
+ <button type="button" data-dismiss="post-options" data-name="close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+ <h2 id="post-question" data-label="postTitle"></h2>
+ <a href="/sell?kind=product"><svg class="icon" aria-hidden="true"><use href="#i-home-shop"/></svg><span><strong data-label="sell"></strong><small data-label="condition"></small></span><svg class="icon forward" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+ <a href="/sell?kind=service"><svg class="icon" aria-hidden="true"><use href="#i-home-pro"/></svg><span><strong data-label="offer"></strong><small data-label="skills"></small></span><svg class="icon forward" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>
+ <a href="/sell?view=mine"><svg class="icon" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.3M3 12h.3M3 18h.3"/></svg><span data-label="mine"></span></a>
+</dialog>
