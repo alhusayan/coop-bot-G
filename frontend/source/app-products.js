@@ -30,6 +30,62 @@
     return element;
   }
   function setText(el,text) { if (el.textContent !== text) el.textContent = text; }
+  // Use the evidence already attached to a shopping result. Room searches
+  // supply their own translated disclosure as the merchant page is read.
+  function cardDetails(el,row,title,lang) {
+    if (document.documentElement.hasAttribute('data-findzia-spaces-results')) return;
+    let panel=el.querySelector('.fz-shop-specs');
+    const brief=row.card_brief||{},clean=value=>typeof value==='string'?value.trim().replace(/\s+/g,' '):'';
+    const desc=clean(brief.description || row.card_description);
+    const lines=[],seen=new Set([clean(title).toLowerCase()]);
+    function add(value) {
+      const line=clean(value),key=line.toLowerCase();
+      if (!line || seen.has(key)) return;
+      seen.add(key);
+      lines.push(line);
+    }
+    add(desc);
+    for (const specs of [brief.specs,row.key_specs]) {
+      if (!Array.isArray(specs)) continue;
+      for (const fact of specs.slice(0,12)) {
+        if (lines.length>=6) break;
+        if (fact?.evidence || ['structured','listing','candidate_title'].includes(fact?.source)) add(fact.value);
+      }
+    }
+    // Some merchants provide attributes instead of a brief.
+    if (!lines.length) {
+      const attributes=row.card_attributes||row.specifications||row.attributes;
+      const values=Array.isArray(attributes)?attributes:Object.entries(attributes&&typeof attributes==='object'?attributes:{}).map(([name,value])=>({name,value}));
+      for (const field of values.slice(0,12)) {
+        const value=clean(field?.value);
+        if (!value || /^(unknown|n\/a|not specified|غير محدد|غير معروف)$/i.test(value)) continue;
+        add([clean(field.name),value].filter(Boolean).join(' · '));
+        if (lines.length>=6) break;
+      }
+    }
+    if (!lines.length) {panel?.remove();return;}
+    const label=lang==='ar'?'التفاصيل':'Details';
+    const signature=JSON.stringify([label,title,lines]);
+    if (panel && panel.dataset.offer!==row.url) {panel.remove();panel=null;}
+    if (panel?.dataset.facts===signature) return;
+    if (!panel) {
+      panel=node('details','fz-card-specs fz-shop-specs');
+      panel.dataset.offer=row.url;
+      panel.dataset.noI18n='';
+      panel.setAttribute('translate','no');
+      panel.append(node('summary',''),node('div','fz-spec-lines'));
+      el.append(panel);
+    }
+    panel.dataset.facts=signature;
+    const toggle=panel.querySelector('summary');
+    setText(toggle,label);
+    toggle.setAttribute('aria-label',[label,title].filter(Boolean).join(' · '));
+    panel.querySelector('.fz-spec-lines').replaceChildren(...lines.map(line=>{
+      const item=node('p','',line);
+      item.dir='auto';
+      return item;
+    }));
+  }
   function card(el,row,name,group,lang,market) {
     const body = el.querySelector('.fz-tile-body');
     if (!body) return;
@@ -41,6 +97,7 @@
       body.prepend(title);
     }
     setText(title,String(row.card_brief?.title || row.card_evidence_title || row.raw_title || name || row.title || row.store || ''));
+    cardDetails(el,row,title.textContent,lang);
     const code = group==='global' && (region(row.country)||region(row.merchant_country)||
       region(row.store_country)||region(row.market_country)||(row.market==='china'?'CN':region(row.market)));
     let caption = body.querySelector('.fz-app-origin');
@@ -359,7 +416,7 @@
     body.parentElement?.removeAttribute('data-app-results');
     body.removeAttribute('data-app-layout');
     for (const el of body.querySelectorAll('[data-app-away]')) el.removeAttribute('data-app-away');
-    for (const el of body.querySelectorAll('.fz-app-title,.fz-app-origin')) el.remove();
+    for (const el of body.querySelectorAll('.fz-app-title,.fz-app-origin,.fz-shop-specs')) el.remove();
     views.delete(body);
   }
   web.shopping = {card,paint,clear,prepare};

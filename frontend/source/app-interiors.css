@@ -188,6 +188,49 @@
  [data-app-results] .fz-inline-flag{display:none!important}
  [data-app-results] .fz-tile-price{order:3!important;margin:0!important;text-align:start!important;min-height:0!important}
  [data-app-results] :is(.fz-shopping-price,.fz-tile-price,.fz-tile-price strong){font-size:15px!important;font-weight:700!important;line-height:1.35!important;color:var(--app-type)!important}
+ /* Native disclosures occupy a second row. The store link and the info
+    action stay separate touch targets, including when the row is expanded.
+    Keep display low priority so withheld matches always stay hidden. */
+ :is([data-app-results],[data-findzia-spaces-results]) .fz-grid .fz-card-shell:has(>.fz-card-specs){
+  display:grid;grid-template-columns:minmax(0,1fr) 44px;align-self:start!important;height:auto!important
+ }
+ .fz-grid .fz-card-shell:has(>.fz-card-specs)>a.fz-tile{grid-area:1/1/2/-1;height:auto!important}
+ .fz-grid .fz-card-shell>.fz-card-specs{
+  grid-area:2/1/3/-1;min-width:0;margin:0;padding:0;border:0;border-top:1px solid var(--fz-ui-line);
+  color:var(--app-type);background:var(--app-panel);font:inherit;text-align:start
+ }
+ .fz-grid .fz-card-shell>.fz-card-specs:not([open])>:not(summary){display:none!important}
+ .fz-grid .fz-card-shell>.fz-card-specs>summary{
+  display:flex!important;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;
+  list-style:none;cursor:pointer;user-select:none;padding:6px 5px;font:inherit;font-size:13px;font-weight:600;
+  line-height:1.4;color:var(--app-green);text-align:center;overflow-wrap:anywhere;touch-action:manipulation
+ }
+ .fz-card-specs>summary::-webkit-details-marker{display:none}
+ .fz-card-specs>summary::after{
+  content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.7px 1.7px 0;
+  transform:translateY(-2px) rotate(45deg);flex:none
+ }
+ .fz-card-specs[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+ @media(prefers-reduced-motion:no-preference){.fz-card-specs>summary::after{transition:transform .16s ease}}
+ .fz-card-specs>summary:focus-visible{outline:2px solid var(--app-green)!important;outline-offset:-4px!important}
+ .fz-card-specs>summary:active{background:var(--app-soft)}
+ .fz-grid .fz-card-shell>.fz-offer-details~.fz-card-specs>summary{margin-inline-end:44px}
+ .fz-home[data-theme] .fz-grid .fz-card-shell:has(>.fz-card-specs)>.fz-offer-details{
+  grid-area:2/2/3/3;align-self:start;position:relative!important;inset:auto!important;
+  margin:0!important;width:44px!important;height:44px!important;z-index:2!important
+ }
+ .fz-grid .fz-card-shell:has(>.fz-card-specs)>.fz-offer-details summary{
+  display:grid!important;place-items:center!important;width:44px!important;height:44px!important;
+  padding:0!important;color:var(--app-sub)!important;background:transparent!important
+ }
+ .fz-grid .fz-card-shell:has(>.fz-card-specs)>.fz-offer-details summary svg{
+  width:21px!important;height:21px!important;padding:0!important;color:inherit!important;
+  border:0!important;background:transparent!important;box-shadow:none!important
+ }
+ .fz-card-specs>.fz-spec-lines{padding:0 12px 12px;overflow-wrap:anywhere}
+ .fz-card-specs>.fz-spec-lines>p{margin:0;font:inherit;font-size:13px;line-height:1.5}
+ .fz-card-specs>.fz-spec-lines>p+p{margin-top:6px}
+ [data-app-results] [data-app-layout=grid] .fz-card-shell .fz-app-title{min-height:2.64em;-webkit-line-clamp:2!important}
  /* Keep the storefront controls mounted for keyboard, camera and menu
     handlers. Only the compact toolbar should occupy space in Products. */
  html[data-hub-project=shop] .fz-home:is([data-lang=en],[data-lang=ar]) :is(.fz-results-tools,.fz-live-progress,.fz-guide-open,.fz-results-head,.fz-search-wait,.fz-status[data-status]){display:none!important}
@@ -343,6 +386,8 @@
  }
  html[data-space-scene] .piece-outline>i{border-color:var(--app-on)!important}
  html[data-space-scene] .piece-selected-label{max-width:calc(100% - 76px)!important;overflow-wrap:anywhere}
+ html[data-space-scene] .original-results-layer:focus:not(:focus-visible){outline:none!important}
+ html[data-space-scene] .original-results-layer:focus-visible{outline:2px solid var(--app-green)!important;outline-offset:-3px!important}
  /* Store offers opened from a room use a separate results document. */
  html[data-findzia-spaces-results] .fz-home[data-theme]{
   --fz-ink:var(--app-type)!important;--fz-surface:var(--app-panel)!important;
