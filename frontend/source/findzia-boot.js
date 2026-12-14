@@ -42,7 +42,7 @@
   function apply(root, state = resolve()) {
     html.dataset.findziaTheme = state.theme;
     html.style.colorScheme = state.theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.theme === 'dark' ? '#111917' : '#f4f3f1');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.theme === 'dark' ? '#171a18' : '#f7f5ef');
     if (root) { root.dataset.theme = state.theme; root.dataset.themeSource = state.source; }
     return state;
   }

@@ -2,13 +2,12 @@
 #hub-menu{
  --soft:color-mix(in srgb,var(--ink) 6%,var(--bg));
  --quiet:color-mix(in srgb,var(--ink) 69%,var(--bg));
- --copper:#ad602f;--slide:-100%;
+ --copper:var(--fz-ui-copper);--slide:-100%;
  position:fixed;inset:0 auto 0 0;width:min(368px,89vw);height:100%;height:100dvh;
  max-width:none;max-height:none;margin:0;padding:0;border:none;border-radius:0 23px 23px 0;
  overflow:hidden;box-shadow:6px 0 50px #101f1a21;background:var(--bg);color:var(--ink);
 }
 #hub-menu[data-side=right]{left:auto;right:0;border-radius:23px 0 0 23px;--slide:100%}
-html[data-theme=dark] #hub-menu{--copper:#f1af7c}
 #hub-menu::backdrop{background:rgba(12,22,16,.35);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 #hub-menu .drawer-inner{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom);isolation:isolate}
 #hub-menu button,#hub-menu a{font-family:inherit;appearance:none;box-shadow:none;border:none;background:none;padding:0;text-align:start;color:inherit;border-radius:13px}
@@ -37,7 +36,7 @@ html[data-theme=dark] #hub-menu{--copper:#f1af7c}
 #hub-menu .drawer-tabs button{display:inline-flex;align-items:center;justify-content:center;min-height:39px;gap:6px;border-radius:20px;font-size:14px;font-weight:600;padding:6px 12px;color:var(--quiet)}
 #hub-menu .drawer-tabs .icon{width:16px;height:16px}
 #hub-menu .drawer-tabs [data-shelf][aria-pressed=true]{color:var(--ink);background:var(--soft)}
-#hub-menu #drawer-edit{font-size:13px;margin-inline-start:auto;padding-inline:8px;color:var(--copper)}
+#hub-menu #drawer-edit{font-size:13px;margin-inline-start:auto;padding-inline:8px;color:var(--fz-ui-action)}
 #drawer-field{margin:4px 4px 10px}
 #drawer-query{display:block;box-sizing:border-box;width:100%;border:1px solid var(--line);font:inherit;font-size:16px;background:var(--soft);border-radius:15px;color:inherit;padding:11px 14px}
 #hub-menu[data-filtering] :is(.project-nav,.drawer-tabs){display:none}
@@ -58,7 +57,7 @@ html[data-theme=dark] #hub-menu{--copper:#f1af7c}
 #hub-menu .drawer-none{color:var(--quiet);padding:26px 16px;text-align:center;line-height:1.65;font-size:14px;text-wrap:balance}
 #hub-menu .drawer-none .icon{width:26px;height:26px;margin:auto;color:var(--accent)}
 #hub-menu .drawer-none p{margin:9px auto}
-#drawer-status{font-size:13px;color:var(--copper);margin:4px 12px;line-height:1.6}
+#drawer-status{font-size:13px;color:var(--quiet);margin:4px 12px;line-height:1.6}
 #hub-menu .menu-bottom{border-top:1px solid var(--line);margin:0;padding:7px 1px 9px;flex-wrap:nowrap}
 #hub-menu .menu-bottom :is(button,a){min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding-inline:9px;font-size:14px}
 #hub-menu #drawer-account{margin-inline-end:auto;font-weight:600}

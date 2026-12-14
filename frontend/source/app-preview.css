@@ -1,6 +1,6 @@
 /* Only the trial page loads these rules. Keep the live masthead and results UI. */
-:root{--copper:#c77a45;--lens:#9e521f;--paper:#f7f5ef;--surface:#fffefa;--quiet:#69716c;--ink-soft:#1d2c2410;--edge:#1c342835;--active:#244f3f}
-:root[data-theme=dark]{--paper:#171a18;--surface:#262b28;--quiet:#b3bdb7;--ink-soft:#ffffff12;--edge:#edf5e336;--active:#cae5d7;--copper:#e59762}
+:root{--copper:var(--fz-ui-copper);--paper:var(--fz-ui-paper);--surface:var(--fz-ui-panel);--quiet:var(--fz-ui-secondary);--ink-soft:#1d2c2410;--edge:#1c342835;--active:var(--fz-ui-action)}
+:root[data-theme=dark]{--ink-soft:#ffffff12;--edge:#edf5e336}
 html[data-app-home],html[data-app-home] .site-header{background:var(--paper)}
 html[data-app-home] .header-row{background:transparent}
 #app-landing{display:none}
@@ -36,7 +36,7 @@ html:not([data-active-project=services]) .app-trades{display:none}
 }
 #app-landing button,#experience-nav button{font-family:inherit;color:inherit;padding:0;background:transparent;border:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;border-radius:24px}
 #app-landing .icon{width:22px;height:22px;stroke-width:1.8;flex:none}
-#app-landing .lens{background:var(--lens);color:white;width:44px;height:44px;flex:none}
+#app-landing .lens{background:var(--active);color:var(--fz-ui-on-action);width:44px;height:44px;flex:none}
 #app-landing .lens .icon{width:23px;height:23px}
 /* Room photos are two direct actions, independent of the text search bars. */
 [data-active-project=space] #app-question{margin-bottom:10px}
@@ -48,7 +48,7 @@ html:not([data-active-project=services]) .app-trades{display:none}
  box-shadow:0 2px 5px #162d2208;touch-action:manipulation
 }
 #app-landing .room-actions span{min-width:0;overflow-wrap:anywhere;text-wrap:balance}
-#app-landing #room-camera{color:var(--paper);background:var(--active);border-color:transparent}
+#app-landing #room-camera{color:var(--fz-ui-on-action);background:var(--active);border-color:transparent}
 #app-landing .room-actions button:focus-visible{outline:2px solid var(--active);outline-offset:4px}
 #app-landing #room-example{margin-top:10px;gap:7px;font-weight:500;font-size:15px;color:var(--active);padding-inline:14px}
 #app-landing #room-example .icon{height:16px;width:16px}
@@ -101,8 +101,7 @@ html:not([data-active-project=services]) .app-trades{display:none}
 #experience-nav.app-tabs button:lang(ar){font-size:12px;line-height:1.6;padding-block:4px}
 #experience-nav.app-tabs [aria-current=true]{background:var(--ink-soft);color:var(--active)}
 #experience-nav.app-tabs svg{display:block;height:24px;width:26px}
-#experience-nav.app-tabs .post-icon{color:var(--lens)}
-:root[data-theme=dark] #experience-nav.app-tabs .post-icon{color:var(--copper)}
+#experience-nav.app-tabs .post-icon{color:var(--copper)}
 #experience-nav.app-tabs button:enabled:hover{color:var(--active)}
 #experience-nav.app-tabs span{max-width:100%;overflow-wrap:anywhere}
 html[data-writing] #experience-nav,html[data-writing] :is(.app-emblem,#app-question,.app-trades){display:none}
@@ -112,7 +111,7 @@ html[data-writing] #app-search{display:grid;grid-template-columns:44px minmax(0,
 html[data-writing] #app-text{min-height:58px;padding:9px 6px 2px;max-height:min(128px,20dvh)}
 html[data-writing] #app-landing #app-clear{display:flex}
 html[data-writing] .app-tools{grid-column:1/-1}
-html[data-writing] #app-landing #app-send{margin-inline-start:auto;color:#fff;background:#264d3d}
+html[data-writing] #app-landing #app-send{margin-inline-start:auto;color:var(--fz-ui-on-action);background:var(--active)}
 html[data-writing] #app-landing #app-send:disabled{cursor:default;opacity:.68;color:var(--ink);background:var(--ink-soft)}
 html[data-writing] #app-landing #app-camera{color:var(--ink);background:none}
 #post-options{width:min(452px,calc(100% - 28px));background:var(--paper);text-align:center}
@@ -138,9 +137,8 @@ html[data-writing] #app-landing #app-camera{color:var(--ink);background:none}
 }
 
 #experience-nav.app-tabs #app-post:disabled{cursor:default;opacity:1;color:var(--quiet);-webkit-text-fill-color:currentColor}
-.listing-soon{display:inline-block;align-self:center;border-radius:20px;padding:2px 8px;font-size:11px;font-weight:700;line-height:16px;background:#f8e9dc;color:#884617;white-space:nowrap}
+.listing-soon{display:inline-block;align-self:center;border-radius:20px;padding:2px 8px;font-size:11px;font-weight:700;line-height:16px;background:var(--ink-soft);color:var(--quiet);white-space:nowrap}
 .listing-soon:lang(ar){font-size:12px}
-:root[data-theme=dark] .listing-soon{background:#493224;color:#ffbf90}
 .menu-add-listing[aria-disabled]{color:var(--quiet);text-decoration:none;cursor:default}
 .menu-add-listing .listing-soon{margin-inline-start:5px}
 @media(max-height:540px) and (min-width:512px){

@@ -1062,3 +1062,24 @@ test('only the hub can sync night colors into embedded sections, with no search 
   assert.equal(f.records.length,0);
  }
 });
+
+test('home and embedded results ship the same palette and legible light and dark actions',()=>{
+ const palette=read('../source/findzia-palette.css').trim();
+ const home=read('../public/index.html').match(/href="(\/assets\/findzia-hub\.[a-f0-9]+\.css)"/)[1];
+ const {hubBridge}=JSON.parse(read('../public/release.json'));
+ for(const url of [home,hubBridge.style])assert.ok(read('../public'+url).includes(palette),url);
+ const luminance=hex=>{
+  const [r,g,b]=hex.match(/../g).map(pair=>parseInt(pair,16)/255)
+   .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return .2126*r+.7152*g+.0722*b;
+ };
+ const modes=palette.match(/\{[^}]+\}/g);
+ assert.equal(modes.length,2);
+ for(const block of modes){
+  const colors=Object.fromEntries([...block.matchAll(/--fz-ui-([\w-]+):\s*#([a-f0-9]{6})/ig)].map(([,key,value])=>[key,luminance(value)]));
+  for(const [ink,bg] of [['on-action','action'],['text','paper'],['secondary','panel'],['action','panel']]){
+   const ratio=(Math.max(colors[ink],colors[bg])+.05)/(Math.min(colors[ink],colors[bg])+.05);
+   assert.ok(ratio>=4.5,ink+' on '+bg+' has insufficient contrast');
+  }
+ }
+});

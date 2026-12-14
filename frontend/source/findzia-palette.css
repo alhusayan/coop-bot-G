@@ -1,0 +1,11 @@
+/* Loaded by the web shell and each project frame. Keep paired button colours together. */
+:root{
+ --fz-ui-paper:#f7f5ef;--fz-ui-panel:#fffefa;--fz-ui-text:#1d2c24;
+ --fz-ui-secondary:#606d64;--fz-ui-soft:#eaece6;--fz-ui-line:#d6dad1;
+ --fz-ui-action:#244f3f;--fz-ui-on-action:#fffefa;--fz-ui-copper:#c77a45;
+}
+:root:is([data-theme=dark],[data-findzia-theme=dark]),.fz-home[data-theme=dark],.fz-account[data-theme=dark]{
+ --fz-ui-paper:#171a18;--fz-ui-panel:#262b28;--fz-ui-text:#f4f4e9;
+ --fz-ui-secondary:#b3bdb7;--fz-ui-soft:#363c38;--fz-ui-line:#49544d;
+ --fz-ui-action:#cae5d7;--fz-ui-on-action:#171a18;--fz-ui-copper:#e59762;
+}
