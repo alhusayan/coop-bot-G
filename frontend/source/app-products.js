@@ -126,21 +126,11 @@
   function newSearch(root,existing){
     const button=existing||node('button','fz-app-new');
     button.addEventListener('click',()=>{
-      if(button.dataset.cancel==='true'){
-        document.dispatchEvent(new CustomEvent('findzia:new-search'));
-        root.fzRefineBridge.resetSearchSession();
-        return;
-      }
-      const service=root.hasAttribute('data-services');
-      promptSearch({lang:root.dataset.lang||document.documentElement.lang,service,photoRoot:root,submit:query=>{
-        const bridge=window.FindziaHubBridge;
-        if(bridge?.action){bridge.action('search',{query});return}
-        if(service){
-          const input=root.querySelector('#svc-query');
-          input.value=query;input.dispatchEvent(new Event('input',{bubbles:true}));
-          root.querySelector('#svc-form').requestSubmit();
-        }else root.fzRefineBridge.accountSearch(query);
-      }});
+      // Keep the current section and let its own controller clear the photo,
+      // query and results. The shell clears only this section's draft.
+      if(root.hasAttribute('data-services'))root.fzRefineBridge.newSearch();
+      else root.fzRefineBridge.resetSearchSession();
+      document.dispatchEvent(new CustomEvent('findzia:new-search'));
     });
     return button;
   }
@@ -149,7 +139,6 @@
     if(button.title===label)return;
     button.dataset.cancel=String(pending);
     button.title=label;button.setAttribute('aria-label',label);
-    button.setAttribute('aria-haspopup',pending?'false':'dialog');
     button.innerHTML=pending?stopIcon:addIcon;
     button.append(node('span','',label));
   }

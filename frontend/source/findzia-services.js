@@ -308,7 +308,7 @@ const changeCountry=value=>{if(value!==country&&codes.includes(value)){$('.svc-p
 $('#svc-country').onchange=e=>changeCountry(e.target.value);$('[data-profile-market-select]').onchange=e=>changeCountry(e.target.value);$('[data-profile-language-select]').onchange=e=>setLanguage(e.target.value);$('[data-solar-mode]').value=read('findzia-appearance-v1','auto');$('[data-solar-mode]').onchange=e=>{write('findzia-appearance-v1',e.target.value);window.FindziaAppearance?.apply(root);};
 $('#svc-credit').onclick=()=>root.fzAccount?.open('plans');
 if(window.FindziaWeb?.searchUI)window.FindziaWeb.searchUI.newSearch(root,$('#svc-edit'));
-else $('#svc-edit').onclick=()=>window.FindziaHubBridge?.composer('query');
+else $('#svc-edit').onclick=()=>root.fzRefineBridge.newSearch();
 $('#svc-sort').onchange=()=>renderResults(false);$('#svc-query').oninput=()=>{if(pendingPhoto){clearPhoto();$('#svc-suggestions').hidden=false;}if(!$('#svc-directory').hidden)renderDirectory();syncSelection();};
 $('#svc-camera').onclick=()=>{if(!busy)$('#svc-camera-input').click();};$('#svc-gallery').onclick=()=>{if(!busy)$('#svc-gallery-input').click();};
 for(const id of ['svc-camera-input','svc-gallery-input'])$('#'+id).onchange=e=>preparePhoto(e.target.files?.[0]);

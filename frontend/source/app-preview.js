@@ -140,6 +140,7 @@
    if(home){
     input.maxLength=key==='services'?200:600;
     input.value=drafts.get(key)||'';
+    if(!input.value)page.scrollTop=0;
     const center=$('.app-center');
     center.classList.remove('arrive');void center.offsetWidth;center.classList.add('arrive');
    }

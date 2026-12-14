@@ -816,6 +816,7 @@ test('pending product search can be cancelled, RTL is localized and the first ca
  assert(shell.hasAttribute('data-app-no-matches'));assert(panel.isConnected);
  assert.equal(button.title,'New search');assert.equal(button.dataset.cancel,'false');
  assert(panel.nodes[1].hidden&&panel.nodes[2].hidden);
+ button.click();assert.equal(resets,2);assert.deepEqual(emitted,['findzia:new-search','findzia:new-search']);
 });
 
 test('checkout ownership survives the plans sheet closing, and nested billing falls back as a unit',()=>{
@@ -899,24 +900,58 @@ test('reopening a design loads only the selected existing room and rejects stale
  assert.equal(state.design,1);assert.equal(state.view,'shopping');
 });
 
-test('product and service results share search controls, the sort symbol and the camera and album entry points',async()=>{
+test('results share a New search button and the landing keeps camera and album entry points',async()=>{
  const svc=await(await get('/trial/services')).text(),shop=await(await get('/search')).text(),home=await(await get('/')).text();
  const symbol=html=>html.match(/<svg[^>]*>[^]*?<\/svg>/)[0];
  assert.equal(symbol(svc.split('class="fz-app-service-sort"')[1]),symbol(shop.split('<button class="fz-sort-trigger"')[1]));
  assert.match(svc,/id="svc-sort" aria-describedby="svc-total"/);
  assert.match(svc,/<button type="submit" class="svc-query-submit" data-copy-aria="search"/);
- assert.match(svc,/id="svc-edit" class="fz-app-new" type="button" aria-haspopup="dialog"/);
+ assert.match(svc,/id="svc-edit" class="fz-app-new" type="button">/);
  assert.doesNotMatch(home,/\[data-active-project=services\] #app-landing :is\(#app-camera,#app-album\)\{display:none/);
  const js=read('../source/findzia-services.js');
  assert.match(js,/searchUI\.newSearch\(root,\$\('#svc-edit'\)\)/);
- assert.doesNotMatch(js,/\$\('#svc-edit'\)\.onclick=[^\n]*resetHome/);
+ assert.doesNotMatch(js,/\$\('#svc-edit'\)\.onclick=[^\n]*composer/);
  const room=transformSpace('/app.js',"case 'search-item':{el.disabled=true;await openItem(id,{retry:true});break;}",{});
  assert.match(room,/await window\.FindziaWeb\.searchUI\.confirmPiece[^]*?if\(!ok\|\|!el\.isConnected\)break;[^]*?openItem\(id,\{retry:true\}\)/);
 });
-test('opening or cancelling new search keeps the current results, and only a valid submit starts a search',async()=>{
- const submitted=[],created=[];
+test('New search returns to a blank landing in the same section without opening a dialog or submitting',()=>{
+ for(const section of ['shop','services']){
+  const service=section==='services',child=projectFixture(section),{document,root,window}=child;
+  const f=hubFixture('https://findzia.com/?project='+section,{}, {},'space');
+  const field=child.node(service?'#svc-query':'textarea[id^="fz-query-"]');
+  field.value='old search';
+  if(service)document.documentElement.dataset.experienceStage='results';
+  else root.dataset.homeState='results';
+  const publish=()=>f.listeners.message({origin:f.location.origin,source:f.frames[0].contentWindow,
+   data:{findziaHub:true,type:'header-state',...child.action('state')}});
+  publish();assert.equal(f.html.attributes['data-section-results'],'');
+  const emitted=[],calls=[];
+  root.hasAttribute=key=>key==='data-services'&&service;
+  root.fzRefineBridge.newSearch=()=>{calls.push('services');field.value='';document.documentElement.dataset.experienceStage='start'};
+  root.fzRefineBridge.resetSearchSession=()=>{calls.push('shop');field.value='';root.dataset.homeState='empty'};
+  document.dispatchEvent=event=>emitted.push(event.type);
+  const make=()=>({dataset:{},setAttribute(k,v){this[k]=v},append(){},addEventListener(k,fn){this[k]=fn}});
+  document.createElement=tag=>{assert.notEqual(tag,'dialog');return make()};
+  vm.runInNewContext(read('../source/app-products.js'),{window,document,CustomEvent:class{constructor(type){this.type=type}}});
+  const ui=window.FindziaWeb.searchUI,button=ui.newSearch(root,service?make():undefined);
+  ui.labelNew(button,service?'ar':'en');
+  assert.equal(button.title,service?'بحث جديد':'New search');
+  assert.equal(button['aria-haspopup'],undefined);
+  button.click();publish();
+  assert.deepEqual(calls,[section]);assert.deepEqual(emitted,['findzia:new-search']);
+  assert.equal(f.html.dataset.activeProject,section);
+  assert.equal(f.node('#header-query').value,'');
+  assert.equal(f.html.attributes['data-section-workspace'],undefined);
+  assert.equal(f.html.attributes['data-search-landing'],'');
+  assert.equal(f.node('#experience-nav').hidden,false);
+  assert.equal(f.frames.length,1);
+  assert(!child.records.some(x=>x.startsWith('submit:')||x==='[data-search-btn]'));
+ }
+});
+test('account history keeps its draft prompt and refreshing a design piece still requires confirmation',async()=>{
+ const submitted=[];
  class Element{
-  constructor(tag){this.tag=tag;this.dataset={};this.children=[];this.listeners={};this.value='';created.push(this)}
+  constructor(tag){this.tag=tag;this.dataset={};this.children=[];this.listeners={};this.value=''}
   setAttribute(){}
   addEventListener(k,f){this.listeners[k]=f}
   append(...children){this.children.push(...children)}
@@ -927,36 +962,19 @@ test('opening or cancelling new search keeps the current results, and only a val
   close(){this.open=false;queueMicrotask(()=>this.listeners.close?.())}
  }
  const doc={body:new Element('body'),createElement:tag=>new Element(tag),querySelector:()=>null};
- const window={FindziaHubBridge:{action:(name,{query})=>submitted.push([name,query])}};
+ const window={};
  vm.runInNewContext(read('../source/app-products.js'),{window,document:doc});
  const ui=window.FindziaWeb.searchUI;
- for(const service of [true,false]){
-  const clicks=[];
-  const root={dataset:{lang:'ar'},hasAttribute:()=>service,fzRefineBridge:{resetSearchSession:()=>assert.fail('cleared results')},
-   querySelector:selector=>({click(){clicks.push(selector)}})};
-  const btn=ui.newSearch(root);
-  ui.labelNew(btn,'ar');
-  assert.equal(btn.title,'بحث جديد');
-  btn.listeners.click();
-  const first=doc.body.children.at(-1).children[0];
-  first.children[2].children.find(el=>el.className==='fz-prompt-close').onclick();
-  for(const kind of ['camera','album']){
-   btn.listeners.click();
-   const popup=doc.body.children.at(-1);
-   const media=popup.children[0].children[2].children[0];
-   const pick=media.children.find(el=>el.className==='fz-prompt-'+kind);
-   assert.equal(pick.type,'button');assert(pick.title);
-   pick.onclick();assert.equal(popup.open,false);
-  }
-  assert.deepEqual(clicks,service?['#svc-camera-input','#svc-gallery-input']:['[data-photo-btn]','input[type=file][id^="fz-photo-"]']);
-  assert.equal(submitted.length,0);
-  btn.listeners.click();
-  const form=doc.body.children.at(-1).children[0],field=form.children[1],go=form.children[2].children.find(el=>el.className==="fz-prompt-go");
-  field.value=' ';field.oninput();assert(go.disabled);
-  field.value='  طاولة ';field.oninput();assert(!go.disabled);
-  form.onsubmit({preventDefault(){}});form.onsubmit({preventDefault(){}});
-  assert.deepEqual(submitted.splice(0),[['search','طاولة']]);
- }
+ const historyPrompt=()=>ui.promptSearch({lang:'ar',initial:'كرسي',submit:value=>submitted.push(value)});
+ const first=historyPrompt().children[0];
+ assert.equal(first.children[1].value,'كرسي');
+ first.children[2].children.find(el=>el.className==='fz-prompt-close').onclick();
+ assert.equal(submitted.length,0);
+ const form=historyPrompt().children[0],field=form.children[1],go=form.children[2].children.find(el=>el.className==='fz-prompt-go');
+ field.value=' ';field.oninput();assert(go.disabled);
+ field.value='  طاولة ';field.oninput();assert(!go.disabled);
+ form.onsubmit({preventDefault(){}});form.onsubmit({preventDefault(){}});
+ assert.deepEqual(submitted,['طاولة']);
  const cancel=ui.confirmPiece('en');
  assert.deepEqual(doc.body.children.at(-1).children[0].children[2].children.map(x=>x.className),['fz-prompt-close','fz-prompt-go']);
  doc.body.children.at(-1).close();
