@@ -31,11 +31,12 @@
   </svg>
   <h1 id="app-question"></h1>
   <div class="room-controls">
-   <div class="app-pill">
-    <button type="button" id="room-photo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg><span data-label="room"></span></button>
-    <button type="button" class="lens" id="room-camera" data-name="camera"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg></button>
+   <p id="room-advice" data-label="roomTip"></p>
+   <div class="room-actions" role="group" aria-labelledby="app-question" aria-describedby="room-advice">
+    <button type="button" id="room-camera"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg><span data-label="takeRoom"></span></button>
+    <button type="button" id="room-photo"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="3" width="16" height="14.5" rx="3"/><path d="m6 14 4-4 3.5 3.5 2.5-2.5 5 5M2 7.5V18a3 3 0 0 0 3 3h12"/><circle cx="16.5" cy="7.5" r="1"/></svg><span data-label="chooseRoom"></span></button>
    </div>
-   <button type="button" id="room-example"><span data-label="demo"></span><svg class="icon forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+   <button type="button" id="room-example"><span data-label="roomDemo"></span><svg class="icon forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
   </div>
   <div class="lookup-controls">
    <form id="app-search" class="app-pill" role="search">

@@ -487,6 +487,33 @@ test('the former preview serves the identical home with indexing disabled',async
  assert.equal(preview,await (await get('/trial/app-6f2b91/')).text());
 });
 
+test('Design offers two named photo actions and keeps the example separate',async()=>{
+ const html=await(await get('/')).text();
+ const room=html.split('<div class="room-controls">')[1].split('<div class="lookup-controls">')[0];
+ assert.doesNotMatch(room,/app-pill|<input|<textarea/);
+ assert.match(room,/id="room-advice" data-label="roomTip"/);
+ assert.match(room,/id="room-camera"[^>]*><svg[^]*?href="#i-camera"[^]*?<span data-label="takeRoom"/);
+ assert.match(room,/id="room-photo"[^>]*><svg[^]*?<span data-label="chooseRoom"/);
+ assert.match(room,/id="room-example"><span data-label="roomDemo"/);
+ const ctx={window:{}};
+ vm.runInNewContext(read('../source/findzia-home-copy.js'),ctx);
+ const {languages,get:label}=ctx.window.FindziaHomeCopy;
+ for(const lang of languages){
+  for(const key of ['takeRoom','chooseRoom','roomTip','roomDemo'])assert(label(lang,key).trim(),lang+' '+key);
+  assert.notEqual(label(lang,'takeRoom'),label(lang,'chooseRoom'));
+ }
+ assert.equal(label('ar','takeRoom'),'التقاط صورة');
+ assert.equal(label('en','chooseRoom'),'Choose photo');
+ const design=projectFixture('space');
+ let ready=false,busy=false;
+ design.connect({state:()=>({ready,busy,hasImage:false})});
+ assert.equal(design.action('camera'),false);
+ ready=true;busy=true;assert.equal(design.action('photos'),false);
+ busy=false;design.action('camera');design.action('photos');
+ assert.deepEqual(design.records.filter(x=>x.startsWith('[data-action=')),['[data-action="camera"]','[data-action="upload"]']);
+ assert(!design.records.some(x=>x.startsWith('submit:')));
+});
+
 test('trial lens draws once, morphs in both directions, and respects reduced motion',()=>{
  const source=read('../source/app-preview.js'),template=read('../source/app-preview.html');
  const nodes={};

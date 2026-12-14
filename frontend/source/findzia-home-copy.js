@@ -37,4 +37,26 @@ const appLabels={
  nl:['iPhone-app','Download','Scan de code met je iPhone-camera om Findzia te downloaden.','Findzia voor iPhone'],
  tr:['iPhone uygulaması','İndir','Findzia’yı indirmek için kodu iPhone kameranızla tarayın.','iPhone için Findzia']
 };
+// Room actions stay visible without relying on a hover label or an icon alone.
+const roomCopy={
+ en:['Take photo','Choose photo','A corner view shows more of your room.','Try an example'],
+ ar:['التقاط صورة','اختيار صورة','صوّر من الزاوية لتظهر مساحة أكبر من الغرفة.','جرّب مثال'],
+ fr:['Prendre une photo','Choisir une photo','Depuis un coin, vous voyez plus de la pièce.','Essayer un exemple'],
+ de:['Foto aufnehmen','Foto auswählen','Aus einer Ecke sieht man mehr vom Raum.','Beispiel ansehen'],
+ es:['Hacer foto','Elegir foto','Desde una esquina se ve más de la habitación.','Probar un ejemplo'],
+ it:['Scatta una foto','Scegli foto','Da un angolo puoi inquadrare più spazio.','Prova un esempio'],
+ pt:['Tirar foto','Escolher foto','Fotografe de um canto para mostrar mais do ambiente.','Ver exemplo'],
+ tr:['Fotoğraf çek','Fotoğraf seç','Odanın daha fazlasını göstermek için köşeden çekin.','Bir örnek deneyin'],
+ ru:['Снять фото','Выбрать фото','Из угла в кадр попадёт больше комнаты.','Попробовать пример'],
+ zh:['拍照','选择照片','从角落拍摄，可以拍到更多房间细节。','试用示例'],
+ ja:['写真を撮る','写真を選ぶ','部屋の隅から撮ると、広い範囲が写ります。','例を試す'],
+ ko:['사진 촬영','사진 선택','방 모서리에서 찍으면 공간이 더 넓게 담겨요.','예시로 체험하기'],
+ hi:['फ़ोटो लें','फ़ोटो चुनें','कोने से फ़ोटो लेने पर कमरा ज़्यादा दिखता है।','उदाहरण आज़माएँ'],
+ ur:['تصویر لیں','تصویر منتخب کریں','کونے سے تصویر لیں تاکہ کمرے کا زیادہ حصہ نظر آئے۔','مثال آزمائیں'],
+ id:['Ambil foto','Pilih foto','Foto dari sudut ruangan agar lebih banyak area terlihat.','Coba contoh'],
+ ms:['Ambil foto','Pilih foto','Ambil gambar dari sudut bilik untuk paparan lebih luas.','Cuba contoh'],
+ nl:['Foto maken','Foto kiezen','Vanuit een hoek zie je meer van de kamer.','Voorbeeld proberen']
+};
+keys.push('takeRoom','chooseRoom','roomTip','roomDemo');
+for(const [language,row] of Object.entries(rows))row.push(...(roomCopy[language]||roomCopy.en));
 window.FindziaHomeCopy={languages:Object.keys(rows),get:(language,key)=>appKeys.includes(key)?(appLabels[language]||appLabels.en)[appKeys.indexOf(key)]:actionKeys.includes(key)?(actionLabels[language]||actionLabels.en)[actionKeys.indexOf(key)]:(rows[language]||rows.en)[keys.indexOf(key)]||''};})();
