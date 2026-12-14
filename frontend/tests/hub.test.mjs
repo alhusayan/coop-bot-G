@@ -39,6 +39,8 @@ function hubFixture(href='https://findzia.com/',saved={}){
  const nodes=new Map(),node=key=>{if(!nodes.has(key))nodes.set(key,new Element());return nodes.get(key)};
  const groups={};for(const key of ['language','theme-toggle','account'])groups['[data-'+key+']']=[new Element(),new Element()];groups['[data-t]']=['choose','shop','one','space','services','loading','retry'].map(t=>new Element({t}));groups['[data-language-name]']=[new Element(),new Element()];groups['.account-dot']=[new Element(),new Element()];groups['[data-camera-source]']=['camera','photos'].map(cameraSource=>new Element({cameraSource}));
  groups['[data-experience]']=[...read('../source/findzia-hub.html').matchAll(/data-experience="([^"]+)"/g)].map(([,experience])=>new Element({experience}));
+ const marketLinks=[new Element({go:'shop'}),new Element({go:'services'}),new Element({ui:'addListing'})];
+ groups['#hub-menu [data-go], #hub-menu [data-ui="addListing"]']=marketLinks;
  const html=new Element();html.lang='ar';html.dataset.theme='light';const location=new URL(href),messages=[],frames=[],listeners={},stored=new Map(Object.entries(saved)),sessions=new Map(),history=[];
  const document={documentElement:html,activeElement:node('#home-link'),querySelector:node,querySelectorAll:key=>groups[key]||[],createElement:tag=>{const el=new Element();el.tagName=tag;if(tag==='iframe'){el.contentWindow={postMessage:(data,origin)=>messages.push({data,origin})};frames.push(el)}return el}};
  const window={innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
@@ -50,7 +52,7 @@ function hubFixture(href='https://findzia.com/',saved={}){
   const active=frames.findLast(frame=>!frame.hidden&&!frame.removed);
   listeners.message({origin:location.origin,source:active.contentWindow,data:{findziaHub:true,type:'navigate',project}});
  }
- return{nodes,node,groups,html,window,location,messages,frames,listeners,stored,history,openSection};
+ return{nodes,node,groups,html,window,location,messages,frames,listeners,stored,history,openSection,marketLinks,document};
 }
 test('open, close, reopen and browser back preserve a single layer; forged messages ignored',()=>{
  const f=hubFixture();assert.equal(f.html.style['--hub-height'],'560px');f.window.visualViewport.height=488;f.listeners['viewport-resize']();assert.equal(f.html.style['--hub-height'],'560px');
@@ -215,15 +217,21 @@ test('account returns to Shop and the account icon works from Shop',()=>{
  f.groups['[data-account]'][0].fire('click');assert.equal(f.messages.at(-1).data.type,'account');
 });
 
-test('native Space keeps the section tabs while other sections show their composer',()=>{
+test('Space hides marketplace controls on entry and re-entry, and Shop restores them',()=>{
  const f=hubFixture(),open=f.openSection;
  open('space');const frame=f.frames.at(-1),calls=[];
  frame.contentWindow.FindziaHubBridge={action:name=>{calls.push(name);return name==='state'?{scene:true,cameraReady:true}:true}};
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
- assert.equal(f.node('#header-search').hidden,true);assert.equal(f.node('#experience-nav').hidden,false);
+ assert.equal(f.node('#header-search').hidden,true);assert.equal(f.node('#experience-nav').hidden,true);
+ assert.equal(f.document.title,'Findzia Space');
+ assert.ok(f.marketLinks.every(link=>link.hidden));
  assert.ok(!calls.includes('search'));
  open('shop');assert.equal(f.node('#header-search').hidden,false);assert.equal(f.node('#experience-nav').hidden,false);
+ assert.equal(f.document.title,'Findzia');
+ assert.ok(f.marketLinks.every(link=>!link.hidden));
  open('space');assert.equal(f.node('#header-search').hidden,true);assert.equal(f.frames.length,2);
+ assert.equal(f.node('#experience-nav').hidden,true);
+ assert.ok(f.marketLinks.every(link=>link.hidden));
 });
 
 test('service landing, service results and product landing keep the selected tab',()=>{
@@ -241,15 +249,15 @@ test('service landing, service results and product landing keep the selected tab
  assert.equal(selected(),'shop');
  assert.equal(f.html.attributes['data-search-landing'],'');
 });
-test('the section menu is limited to landing screens',()=>{
+test('the marketplace dock is limited to shopping and service landing screens, even on deep links',()=>{
  for(const key of ['space','shop','one','services']){
   const f=hubFixture('https://findzia.com/?project='+key),frame=f.frames[0];
   const stage=landing=>f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,
    data:{findziaHub:true,type:'header-state',landing}});
-  stage(true);assert.equal(f.node('#experience-nav').hidden,false);
+  stage(true);assert.equal(f.node('#experience-nav').hidden,key==='space');
   stage(false);assert.equal(f.node('#experience-nav').hidden,true);
   assert.equal(f.html.attributes['data-section-workspace'],'');
-  stage(true);assert.equal(f.node('#experience-nav').hidden,false);
+  stage(true);assert.equal(f.node('#experience-nav').hidden,key==='space');
   assert.equal(f.html.attributes['data-section-workspace'],undefined);
  }
 });

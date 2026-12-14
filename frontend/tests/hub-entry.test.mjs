@@ -43,11 +43,15 @@ test('Space announcement goes straight to the design surface and never becomes a
  assert.equal(f.frames.length,1);
  f.node('#space-intro').fire('click');
  assert.equal(f.html.dataset.activeProject,'space');
+ assert.equal(f.node('#experience-nav').hidden,true);
+ assert.ok(f.marketLinks.every(link=>link.hidden));
  assert.equal(f.location.searchParams.get('utm_source'),'instagram');
  assert.equal(f.location.searchParams.has('q'),false);
  assert.equal(new URL(f.frames.at(-1).src).pathname,'/space');
  assert.equal(f.node('#space-strip').hidden,true);
  f.node('#close-layer').fire('click');
+ assert.equal(f.node('#experience-nav').hidden,false);
+ assert.ok(f.marketLinks.every(link=>!link.hidden));
  assert.equal(f.node('#space-strip').hidden,false);
 });
 
