@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withAppPacks } from '../spaces-proxy.mjs';
 import { packLocales } from './locales.mjs';
 import { applyCreditCopy } from './credit-locales.mjs';
 
@@ -58,6 +59,7 @@ function emit(url, file, bytes, type, immutable=false) {
 const assets = new Map();
 for (const name of ['findzia-services-catalog.js','findzia-services-state.js','findzia-services.js','findzia-services.css','findzia-store-scene.js','findzia-store-scene.css','findzia-photo-history.js','findzia-camera.js','findzia-camera-trial.js','findzia-camera.css','findzia-wait.js','findzia-choice.js','findzia-choice.css','findzia-choice-trial.js','findzia-choice-trial.css','findzia-one-catalog.js','findzia-ads.js','findzia-analytics.js','findzia-support.js','findzia-focus.js','findzia-account.js','findzia-subscriptions.js','findzia-billing.js','findzia-filters.js','findzia-i18n.js','findzia-shell.js','findzia-product-details.css','findzia-hero-type.css','findzia-migration.js','findzia-standalone.css','findzia-motion.js','findzia-motion.css']) {
   let bytes=read(name);
+  if(name==='findzia-billing.js')bytes=Buffer.from(withAppPacks(bytes.toString()));
   if(name==='findzia-services.css')bytes=Buffer.from(bytes.toString().replaceAll('__FINDZIA_SECTION__',section));
   if(name==='findzia-store-scene.js'){const art=JSON.parse(read('findzia-store-art.json'));bytes=Buffer.from(bytes.toString().replace('/* STORE_ART */ null',()=>JSON.stringify(Object.fromEntries(Object.entries(art).map(([key,value])=>[key,value.src])))));}
   if(name==='findzia-support.js')bytes=Buffer.from(bytes.toString().replace('/* SUPPORT_KNOWLEDGE */ null',()=>JSON.stringify(JSON.parse(read('findzia-support.json').toString('utf8')))));
@@ -79,7 +81,9 @@ for (const [provider, sha256] of Object.entries(applePayHashes)) {
 const association=read('apple-pay/paddle');
 emit('/.well-known/apple-developer-merchantid-domain-association','.well-known/apple-developer-merchantid-domain-association',association,'txt');
 
+import { withAppResults } from './app-results.mjs';
 let home=read('findzia-home.liquid').toString('utf8');
+home=withAppResults(home);
 home=home.replace(/{% comment %}[\s\S]*?{% endcomment %}/g,'').replace(/{% schema %}[\s\S]*?{% endschema %}/g,'');
 const values = new Map([
   ['{{ section.id }}',section],

@@ -22,6 +22,11 @@ const assets={};
 const siteMarkets=JSON.parse(readFileSync(resolve(source,'findzia-markets.json'),'utf8'));
 for(const [key,path] of Object.entries(files)){
  let body=readFileSync(resolve(source,path));
+ // The app controls load before any of the frame scripts. First CSS layer
+ // takes precedence over the embedded storefronts' older !important rules.
+ const combine=names=>Buffer.concat(names.flatMap(name=>[readFileSync(resolve(source,name)),Buffer.from('\n')]));
+ if(key==='findzia-hub-bridge.js')body=combine(['app-packs.js','app-products.js','app-room.js',path]);
+ if(key==='findzia-hub-bridge.css')body=combine(['app-interiors.css',path]);
  if(key==='findzia-listings.js'||key==='findzia-hub.js')body=Buffer.from(body.toString().replace('/* FINDZIA_MARKETS */ {}',JSON.stringify(siteMarkets)));
  if(key==='findzia-hub-bridge.css')body=Buffer.concat([body,readFileSync(resolve(source,'findzia-experience.css'))]);if(key.endsWith('.css'))body=Buffer.from(body.toString().replace(/__ASSET_(.*?)__/g,(_,name)=>{if(!assets[name])throw Error('Missing CSS asset '+name);return assets[name]}));const ext=key.split('.').at(-1),file='assets/'+key.replace('.'+ext,'.'+hash(body).slice(0,16)+'.'+ext);
  assets[key]=emit('/'+file,file,body,ext,true);

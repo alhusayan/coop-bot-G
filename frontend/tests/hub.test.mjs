@@ -200,7 +200,7 @@ test('design-to-service handoff carries the requested work for review without su
 test('all home entrance and instruction labels are pretranslated, with no forbidden wording',()=>{
  const context={window:{}};vm.runInNewContext(read('../source/findzia-home-copy.js'),context);const copy=context.window.FindziaHomeCopy;
  for(const lang of copy.languages)for(const key of ['choose','space','shop','one','services','productHeading','serviceHeading','instruction','serviceAction','photoUnknown','designAction','shopAction','prosAction'])assert.ok(copy.get(lang,key),lang+' '+key);
- assert.equal(copy.get('ar','services'),'الفنيون والخدمات');assert.equal(copy.get('ar','one'),'اختَر لي');
+ assert.equal(copy.get('ar','services'),'خدمات');assert.equal(copy.get('ar','one'),'اختَر لي');
 });
 
 // Switching sections is navigation, not a new search or a reset of a design.
@@ -552,4 +552,67 @@ test('paused composer returns before draft recovery, account or SMS and still se
  let opened=false;
  await vm.runInNewContext('('+start+')()',{paused:true,location:{pathname:'/listing'},detail:()=>{opened=true}});
  assert.equal(opened,true);
+});
+
+test('the services tab, menu and initial markup use one Arabic label while posting is paused',()=>{
+ const context={window:{}};
+ vm.runInNewContext(read('../source/findzia-home-copy.js'),context);
+ assert.equal(context.window.FindziaHomeCopy.get('ar','prosAction'),'خدمات');
+ const html=read('../public/index.html');
+ assert.match(html,/pros:'خدمات'/);
+ assert.match(html,/data-go="services" data-t="services">خدمات</);
+ assert.match(html,/id="app-post" disabled><small [^>]*data-label="soon"/);
+});
+
+test('store location follows merchant origin and never infers local from shopper data',()=>{
+ const context={window:{},Intl};
+ vm.runInNewContext(read('../source/app-products.js'),context);
+ const {origin,groups}=context.window.FindziaWeb.shopping;
+ for(const [row,scope] of [
+  [{market_scope:'local'},'local'],[{market:'china'},'international'],
+  [{store_country:'kw'},'local'],[{market_scope:'global',merchant_country:'KW'},'unspecified'],
+  [{market:'local',store_country:'US'},'unspecified'],[{market_scope:'unverified',store_country:'KW'},'unspecified'],
+  [{currency:'KWD',search_country:'KW'},'unspecified'],[{market_scope:'international'},'international']
+ ])assert.equal(origin(row,'KW').scope,scope);
+ assert.equal(origin({market:'UK'},'GB').scope,'local');
+ const rows=groups([{market:'local'},{market:'global'},{market:'global'}],'KW','ar');
+ assert.equal(rows.length,2);
+ assert.equal(rows[0].label,'محلي');assert.equal(rows[1].label,'عالمي');assert.equal(rows[1].items.length,2);
+});
+
+test('the Space module and checkout UI upgrade together and preserve fallbacks',()=>{
+ const source="import {mountFindzia} from './findzia-shell.js?v=version';";
+ const app=transformSpace('/app.js',source,{});
+ assert.match(app,/findzia-shell\.js\?v=version&roomUI=2/);
+ assert.match(app,/FindziaWeb\?\.room/);
+ assert.match(app,/FindziaHubBridge\?\.connectSpace/);
+ assert.match(transformSpace('/findzia-shell.js',"await import('./findzia/'+name+'.js?v=version');",{}),/packUI=2/);
+ const billing=read('../source/findzia-billing.js');
+ const updated=transformSpace('/findzia/billing.js',billing,{});
+ assert.equal(updated.match(/return window\.FindziaWeb\.packs\(body/g)?.length,1);
+ assert.equal(updated.match(/submit: choosePlan/g)?.length,2);
+ assert.equal(transformSpace('/findzia/billing.js','unknown format',{}),'unknown format');
+});
+
+test('pack taps select only, with a separate sign-in or purchase action',()=>{
+ class Element{
+  constructor(tag){this.tag=tag;this.dataset={};this.children=[];}
+  setAttribute(k,v){this[k]=v;}
+  append(...children){this.children.push(...children);}
+  addEventListener(event,fn){this[event]=fn;}
+ }
+ const context={window:{},document:{createElement:tag=>new Element(tag)}};
+ vm.runInNewContext(read('../source/app-packs.js'),context);
+ const calls=[],body=new Element('div');
+ let member=false;
+ const plans=['A','B','blocked','sub'].map((id,i)=>({id,name:id,credits:30,amount_cents:(i+1)*100,interval:id==='sub'?'monthly':'once'}));
+ context.window.FindziaWeb.packs(body,{root:body,account:{member:()=>member,open:name=>calls.push(name)},tr:en=>en,
+  plans,working:()=>false,blocked:id=>id==='blocked',submit:id=>calls.push(id)});
+ const ui=body.children[0],rows=ui.children.find(el=>el.className==='app-pack-list').children;
+ const confirm=ui.children.find(el=>el.className==='app-pack-footer').children[0];
+ assert.equal(rows.length,3);assert.ok(rows[2].disabled);assert.ok(confirm.disabled);
+ rows[0].click();rows[1].click();assert.deepEqual(calls,[]);
+ confirm.click();assert.deepEqual(calls,['signin']);
+ member=true;rows[0].click();assert.match(confirm.textContent,/\$1\.00/);
+ assert.deepEqual(calls,['signin']);confirm.click();assert.deepEqual(calls,['signin','A']);
 });

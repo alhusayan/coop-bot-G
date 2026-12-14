@@ -6,10 +6,35 @@ const assets=new Set(['space-scene.css','space-scene-copy.js','space-cover.webp'
 for(const path of ['/ios/auth/callback','/ios/auth/callback.js'])assets.add(path);
 for(const name of ['original.css','fonts.css','motion.css','boot.js','i18n.js','motion.js','support.js','account.js','billing.js','fonts/OFL-Cairo.txt'])assets.add('/findzia/'+name);
 export function isSpacePath(path){return path==='/space'||path==='/space/'||path==='/account'||assets.has(path)||/^\/api\/(?:config|findzia-results|jobs(?:\/[a-f0-9]{24}(?:\/(?:measure|product-details(?:\/[a-f0-9]{64})?|catalog\/[0-2]\/\d{1,2}|(?:select|retry|search|focus|replace|results|picks)(?:\/\d+)?))?)?)$/.test(path)||/^\/(?:media|lens-media)\/[a-f0-9]{24}\/[a-zA-Z0-9_.-]+$/.test(path)}
+// Both the storefront and the separate Space application keep their own
+// payment and recovery code. Only the selection UI is shared.
+export function withAppPacks(source){
+ const start='function renderCreditPacks(body,{onChoose}={}){';
+ const intro="const intro=el('section','fzb-plans-intro');";
+ if(!source.includes(start)||!source.includes(intro))return source;
+ const options=`{
+   root, account, tr, plans: (config?.plans||status?.plans||[]),
+   blocked: id=> paymentProvider()==='paddle' && Array.isArray(paddleConfig?.checkout_plan_ids) && !paddleConfig.checkout_plan_ids.includes(id),
+   working: ()=>paymentBusy||startingPayment||!!checkoutView||!!mfView,
+   sandbox: mfConfig?.environment==='sandbox'||paddleConfig?.paddle_environment==='sandbox',
+   submit: choosePlan, retry: ()=>refresh(true)
+ }`;
+ return source.replace(start,start+'\n      if(window.FindziaWeb?.packs)return window.FindziaWeb.packs(body,'+options+', {onChoose});')
+  .replace(intro,'if(window.FindziaWeb?.packs){window.FindziaWeb.packs(body,'+options+');return;}\n      '+intro);
+}
 export function transformSpace(path,text,bridge){
- if(path==='/space'||path==='/space/'||path==='/account')return text.replace(/src=(["'])(\/app\.js(?:\?[^"']*)?)\1/g,(_,quote,url)=>`src=${quote}${url}${url.includes('?')?'&':'?'}hubHeader=20261017.3${quote}`).replace('<head>',`<head>${bridge.fonts||''}${bridge.copy?`<script src="${bridge.copy}"></script><script defer src="${bridge.focus}"></script>`:''}<link rel="stylesheet" href="${bridge.style}"><script src="${bridge.script}"></script>`);
+ if(path==='/findzia/billing.js')return withAppPacks(text);
+ if(path==='/space'||path==='/space/'||path==='/account')return text.replace(/src=(["'])(\/app\.js(?:\?[^"']*)?)\1/g,(_,quote,url)=>`src=${quote}${url}${url.includes('?')?'&':'?'}hubHeader=20261017.3&roomUI=2${quote}`).replace('<head>',`<head>${bridge.fonts||''}${bridge.copy?`<script src="${bridge.copy}"></script><script defer src="${bridge.focus}"></script>`:''}<link rel="stylesheet" href="${bridge.style}"><script src="${bridge.script}"></script>`);
  if(path==='/findzia/account.js')return text.replace('const dest=new URL(location.href);','const dest=new URL(window.FindziaHubBridge?.authReturnURL()||location.href);').replace('location.assign(url.href);','if(window.FindziaHubBridge)window.FindziaHubBridge.navigateAuth(url.href);else location.assign(url.href);');
- if(path==='/app.js')return text+`
+ // Change the cached import chain alongside the Space module, without
+ // changing any payment request or the version of the backend.
+ if(path==='/findzia-shell.js')return text.replace(/(name\s*\+\s*['"]\.js\?v=[^'"]+)(['"])/g,'$1&packUI=2$2');
+ if(path==='/app.js')return text.replace(/(findzia-shell\.js\?[^'"]+)(['"])/,'$1&roomUI=2$2')+`
+try {window.FindziaWeb?.room?.({
+ state, selected, label:item=>pieceName(item,shell?.getLanguage()),
+ focus:()=>pointFocus?.id, working:()=>submitting,
+ recovering:()=>pollErrors>1, reset:()=>{resetRoom();view('home')}, report:toast
+});} catch {console.warn('Room controls unavailable');}
 window.FindziaHubBridge?.connectSpace({state:()=>({ready:state.auth===true,busy:submitting,hasImage:!!state.image}),review:()=>view('setup'),serviceQuery:()=>{const item=selected()?.items?.find(x=>x.id===(pointFocus?.id??state.itemId));return item?translate(item.service_query_en||'Make and install: '+item.name_en,item.service_query_ar||'تنفيذ وتركيب: '+(item.name_ar||item.name_en)):translate('Home interior decoration','ديكور داخلي للمنزل')}});
 `;
  if(path==='/original-results.js')return text
@@ -22,7 +47,7 @@ window.FindziaHubBridge?.connectSpace({state:()=>({ready:state.auth===true,busy:
 export function proxySpace(req,res,bridge,request=https.request){
  const path=(req.url||'').split('?')[0];
  if(!isSpacePath(path))throw Error('Invalid Space route');
- const transformed=['/space','/space/','/account','/findzia/account.js','/markets.js','/app.js','/original-results.js'].includes(path);
+ const transformed=['/findzia-shell.js','/findzia/billing.js','/space','/space/','/account','/findzia/account.js','/markets.js','/app.js','/original-results.js'].includes(path);
  const pass={};for(const name of ['accept','accept-language','content-type','content-length','cookie','authorization','origin','idempotency-key','sec-fetch-site','sec-fetch-mode','range'])if(req.headers[name])pass[name]=req.headers[name];
  // Transform identity bytes, with no stale upstream conditional cache response.
  pass['accept-encoding']='identity';if(!transformed&&req.headers['if-none-match'])pass['if-none-match']=req.headers['if-none-match'];

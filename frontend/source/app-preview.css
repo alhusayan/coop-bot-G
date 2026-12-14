@@ -121,3 +121,9 @@ html[data-writing] #app-landing #app-camera{color:var(--ink);background:none}
  #experience-nav.app-tabs #app-post:disabled{grid-template-columns:auto auto;gap:4px}
  #app-post .listing-soon{padding-inline:5px}
 }
+
+/* Keep result refinements at the bottom and the familiar header in place. */
+html[data-section-workspace]:is([data-active-project=shop],[data-active-project=services]):not([data-query-focus]):not([data-project-overlay]) #header-search{
+ width:min(534px,calc(100% - 36px));max-width:534px;min-height:54px;border-radius:28px;
+ top:calc(var(--frame-bottom,var(--hub-height)) - 12px);box-shadow:0 3px 18px #192d2214;
+}
