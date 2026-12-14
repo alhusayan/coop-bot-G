@@ -31,19 +31,19 @@ test('only project documents allow same-origin embedding; home and payment files
  const payment=await get('/?fz_mf_intent=sample&paymentId=sample');assert.equal(payment.status,200);assert.match(await payment.text(),/findzia-billing\./);
 });
 // A DOM fixture exercises event handlers and navigation without a browser or real credentials.
-function hubFixture(href='https://findzia.com/',saved={},navigator={},homeProject='shop'){
+function hubFixture(href='https://findzia.com/',saved={},navigator={},homeProject='shop',clock={}){
  class Element{constructor(dataset={}){this.dataset=dataset;this.attributes={};this.listeners={};this.children=[];this.style={setProperty:(key,value)=>this.style[key]=value};this.hidden=false;this.value='';this.textContent='';this.open=false;this.options=[];}addEventListener(name,fn){(this.listeners[name]??=[]).push(fn)}fire(name,event={}){for(const fn of this.listeners[name]||[])fn({target:this,button:0,preventDefault(){},...event})}setAttribute(key,value){this.attributes[key]=value}append(el){this.children.push(el);if(el.tagName==='option')this.options.push(el)}prepend(el){this.children.unshift(el)}remove(){this.removed=true}focus(){this.focused=true}blur(){this.focused=false}show(){this.open=true;this.modal=false}showModal(){this.open=true;this.modal=true}getBoundingClientRect(){return{height:72}}toggleAttribute(key,value){if(value)this.attributes[key]='';else delete this.attributes[key]}replaceChildren(...items){this.children=items;this.options=[]}close(){this.open=false}querySelector(selector){return node(selector)}}
  const nodes=new Map(),node=key=>{if(!nodes.has(key))nodes.set(key,new Element());return nodes.get(key)};
  const groups={};for(const key of ['language','theme-toggle','account'])groups['[data-'+key+']']=[new Element(),new Element()];groups['[data-t]']=['choose','shop','one','space','services','loading','retry'].map(t=>new Element({t}));groups['[data-language-name]']=[new Element(),new Element()];groups['.account-dot']=[new Element(),new Element()];groups['[data-camera-source]']=['camera','photos'].map(cameraSource=>new Element({cameraSource}));
  groups['[data-experience]']=['space','shop','services'].map(experience=>new Element({experience}));
  const html=new Element();html.dataset.homeProject=homeProject;html.lang='ar';html.dataset.theme='light';const location=new URL(href),messages=[],frames=[],listeners={},stored=new Map(Object.entries(saved)),sessions=new Map(),history=[];
- const document={documentElement:html,activeElement:node('#home-link'),querySelector:node,querySelectorAll:key=>groups[key]||[],createElement:tag=>{const el=new Element();el.tagName=tag;if(tag==='iframe'){el.contentWindow={postMessage:(data,origin)=>messages.push({data,origin})};frames.push(el)}return el}};
+ const document={documentElement:html,addEventListener:(name,fn)=>listeners['document-'+name]=fn,activeElement:node('#home-link'),querySelector:node,querySelectorAll:key=>groups[key]||[],createElement:tag=>{const el=new Element();el.tagName=tag;if(tag==='iframe'){el.contentWindow={postMessage:(data,origin)=>messages.push({data,origin})};frames.push(el)}return el}};
  node('#iphone-strip').hidden=true;
  groups['.iphone-get,.menu-iphone-link,.iphone-store-link']=['.iphone-get','.menu-iphone-link','.iphone-store-link'].map(node);
  const window={navigator,innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
- const context={window,document,location,URL,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},sessionStorage:{getItem:key=>sessions.get(key)},history:{state:null,pushState:(state,_,url)=>{history.push(url);location.href=new URL(url,location).href},replaceState:(state,_,url)=>{location.href=new URL(url,location).href}},setTimeout:()=>1,clearTimeout(){}};
+ const context={window,document,location,URL,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},sessionStorage:{getItem:key=>sessions.get(key)},history:{state:null,pushState:(state,_,url)=>{history.push(url);location.href=new URL(url,location).href},replaceState:(state,_,url)=>{location.href=new URL(url,location).href}},setTimeout:()=>1,clearTimeout(){},...clock};
  vm.runInNewContext(read('../source/findzia-home-copy.js'),context);vm.runInNewContext(read('../source/findzia-hub.js'),context);
- return{nodes,node,groups,html,window,location,messages,frames,listeners,stored,history};
+ return{nodes,node,groups,html,window,document,location,messages,frames,listeners,stored,history};
 }
 test('the iPhone strip stays hidden on Android, desktop and standalone launches',()=>{
  for(const navigator of [{userAgent:'Android Mobile'},{userAgent:'Macintosh'},{userAgent:'iPhone',standalone:true}]){
@@ -854,6 +854,7 @@ test('product and service results share search controls, the sort symbol and the
  const symbol=html=>html.match(/<svg[^>]*>[^]*?<\/svg>/)[0];
  assert.equal(symbol(svc.split('class="fz-app-service-sort"')[1]),symbol(shop.split('<button class="fz-sort-trigger"')[1]));
  assert.match(svc,/id="svc-sort" aria-describedby="svc-total"/);
+ assert.match(svc,/<button type="submit" class="svc-query-submit" data-copy-aria="search"/);
  assert.match(svc,/id="svc-edit" class="fz-app-new" type="button" aria-haspopup="dialog"/);
  assert.doesNotMatch(home,/\[data-active-project=services\] #app-landing :is\(#app-camera,#app-album\)\{display:none/);
  const js=read('../source/findzia-services.js');
@@ -880,25 +881,95 @@ test('opening or cancelling new search keeps the current results, and only a val
  vm.runInNewContext(read('../source/app-products.js'),{window,document:doc});
  const ui=window.FindziaWeb.searchUI;
  for(const service of [true,false]){
-  const root={dataset:{lang:'ar'},hasAttribute:()=>service,fzRefineBridge:{resetSearchSession:()=>assert.fail('cleared results')}};
+  const clicks=[];
+  const root={dataset:{lang:'ar'},hasAttribute:()=>service,fzRefineBridge:{resetSearchSession:()=>assert.fail('cleared results')},
+   querySelector:selector=>({click(){clicks.push(selector)}})};
   const btn=ui.newSearch(root);
   ui.labelNew(btn,'ar');
   assert.equal(btn.title,'بحث جديد');
   btn.listeners.click();
   const first=doc.body.children.at(-1).children[0];
-  first.children[2].children[0].onclick();
+  first.children[2].children.find(el=>el.className==='fz-prompt-close').onclick();
+  for(const kind of ['camera','album']){
+   btn.listeners.click();
+   const popup=doc.body.children.at(-1);
+   const media=popup.children[0].children[2].children[0];
+   const pick=media.children.find(el=>el.className==='fz-prompt-'+kind);
+   assert.equal(pick.type,'button');assert(pick.title);
+   pick.onclick();assert.equal(popup.open,false);
+  }
+  assert.deepEqual(clicks,service?['#svc-camera-input','#svc-gallery-input']:['[data-photo-btn]','input[type=file][id^="fz-photo-"]']);
   assert.equal(submitted.length,0);
   btn.listeners.click();
-  const form=doc.body.children.at(-1).children[0],field=form.children[1],go=form.children[2].children[1];
+  const form=doc.body.children.at(-1).children[0],field=form.children[1],go=form.children[2].children.find(el=>el.className==="fz-prompt-go");
   field.value=' ';field.oninput();assert(go.disabled);
   field.value='  طاولة ';field.oninput();assert(!go.disabled);
   form.onsubmit({preventDefault(){}});form.onsubmit({preventDefault(){}});
   assert.deepEqual(submitted.splice(0),[['search','طاولة']]);
  }
  const cancel=ui.confirmPiece('en');
+ assert.deepEqual(doc.body.children.at(-1).children[0].children[2].children.map(x=>x.className),['fz-prompt-close','fz-prompt-go']);
  doc.body.children.at(-1).close();
  assert.equal(await cancel,false);
  const approve=ui.confirmPiece('ar');
  doc.body.children.at(-1).children[0].onsubmit({preventDefault(){}});
  assert.equal(await approve,true);
+});
+
+test('search lenses keep the field steady until a single native form submit',async()=>{
+ const html=await(await get('/')).text();
+ assert.match(html,/<button type="submit" id="app-lookup" data-name="search">[^]*?href="#i-search"/);
+ assert.match(html,/<button id="submit-search"[^>]*type="submit"/);
+ for(const section of ['shop','services']){
+  const f=hubFixture('https://findzia.com/?project='+section),frame=f.frames.at(-1),calls=[];
+  frame.contentWindow.FindziaHubBridge={action(name,data){
+   if(name==='state')return {landing:false,query:'old',busy:false};
+   if(name==='search'){assert.equal(f.node('#project-content').inert,false);calls.push(data.query)}
+   return true;
+  }};
+  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
+  const field=f.node('#header-query');
+  field.fire('focus');field.value='كيبورد';
+  let kept=false;
+  f.node('#submit-search').fire('pointerdown',{preventDefault(){kept=true}});
+  assert(kept);assert.equal(calls.length,0);
+  f.node('#header-search').fire('submit');
+  assert.deepEqual(calls,['كيبورد']);
+  assert.equal(f.node('#project-content').inert,false);
+  field.value=' ';f.node('#header-search').fire('submit');assert.equal(calls.length,1);
+ }
+});
+test('result expiry uses 30 idle minutes across frame and shell and waits for a visible, settled section',()=>{
+ for(const section of ['shop','services']){
+  const minute=60000,tasks=new Map(),childListeners={};let now=0,resets=0;
+  const clock={Date:{now:()=>now},setTimeout(fn,delay){tasks.set(fn,now+delay);return fn},clearTimeout(fn){tasks.delete(fn)}};
+  const advance=minutes=>{now+=minutes*minute;for(const [fn,end] of [...tasks])if(end<=now){tasks.delete(fn);fn()}};
+  const f=hubFixture('https://findzia.com/?project='+section,{}, {},'space',clock),frame=f.frames.at(-1);
+  frame.contentDocument={addEventListener:(name,fn)=>childListeners[name]=fn};
+  const state={landing:false,results:true,busy:true,overlay:false,query:'Coffee'};
+  frame.contentWindow.FindziaHubBridge={action(name){
+   if(name==='state')return {...state};
+   assert.equal(name,'expire-results');
+   resets++;Object.assign(state,{landing:true,results:false,query:''});return true;
+  }};
+  const post=type=>f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type,...state}});
+  post('ready');advance(32);assert.equal(resets,0);
+  state.busy=false;post('header-state');
+  advance(29);childListeners.scroll();advance(29);f.listeners['document-pointerdown']();
+  advance(29);assert.equal(resets,0);
+  state.overlay=true;post('header-state');advance(31);assert.equal(resets,0);
+  state.overlay=false;post('header-state');
+  advance(29);assert.equal(resets,0);
+  f.document.hidden=true;advance(2);assert.equal(resets,0);
+  f.document.hidden=false;f.listeners['document-visibilitychange']();
+  assert.equal(resets,1);assert.equal(f.node('#header-query').value,'');
+  assert.equal(f.html.dataset.activeProject,section);
+  assert.equal(f.html.attributes['data-section-workspace'],undefined);
+  advance(31);assert.equal(resets,1);
+  Object.assign(state,{landing:false,results:true});post('header-state');
+  advance(30);assert.equal(resets,2);
+  Object.assign(state,{landing:false,results:true});post('header-state');
+  f.groups['[data-experience]'][0].fire('click');advance(31);
+  assert.equal(resets,2);assert.equal(f.html.dataset.activeProject,'space');
+ }
 });

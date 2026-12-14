@@ -73,8 +73,8 @@ html[data-query-focus] .header-search{max-width:960px;border-color:var(--accent)
 .header-search input{transition:height .38s cubic-bezier(.2,.75,.25,1)}
 html[data-query-focus] .header-search input{height:42px}
 .header-search .camera-button,.header-search .search-divider{transition:opacity .25s,transform .3s,width .3s,margin .3s,padding .3s}
-html[data-query-focus] .header-search .camera-button{width:0;padding:0;border-width:0;opacity:0;transform:scale(.7);pointer-events:none;visibility:hidden}
-html[data-query-focus] .header-search .search-divider{width:0;margin:0;opacity:0}
+html[data-query-focus]:not([data-active-project=shop],[data-active-project=services]) .header-search .camera-button{width:0;padding:0;border-width:0;opacity:0;transform:scale(.7);pointer-events:none;visibility:hidden}
+html[data-query-focus]:not([data-active-project=shop],[data-active-project=services]) .header-search .search-divider{width:0;margin:0;opacity:0}
 .search-dismiss{position:absolute;inset:0;z-index:3;border:0;border-radius:0;padding:0;background:#09100d29;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s,visibility .3s;cursor:default}
 html[data-query-focus] .search-dismiss{opacity:1;visibility:visible;pointer-events:auto;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
 .home-action{transition:opacity .3s,transform .35s,background .3s}

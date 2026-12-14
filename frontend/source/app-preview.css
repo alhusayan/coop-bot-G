@@ -43,7 +43,7 @@ html:not([data-active-project=services]) .app-trades{display:none}
 #app-landing #room-example{margin-top:12px;gap:7px;font-weight:500;font-size:15px;color:var(--active);padding-inline:14px}
 #app-landing #room-example .icon{height:16px;width:16px}
 [dir=rtl] .forward{transform:scaleX(-1)}
-#app-search .lookup-symbol{margin-inline:10px 9px;width:21px;height:21px}
+#app-search #app-lookup{flex:none;touch-action:manipulation}
 #app-text{flex:1;min-width:0;width:100%;padding:0 2px;outline:none;resize:none;background:none;color:inherit;border:0;font:inherit;font-size:17px;line-height:25px;height:25px;max-height:128px;overflow-y:auto;appearance:none;caret-color:var(--active)}
 #app-text:placeholder-shown{direction:inherit}
 #app-text::placeholder{color:var(--quiet);opacity:1}
@@ -54,7 +54,7 @@ html:not([data-active-project=services]) .app-trades{display:none}
 .app-trades button:before{content:'';position:absolute;inset:6px 0;z-index:-1;background:var(--ink-soft);border-radius:99px}
 #app-alert{font-size:14px;color:var(--quiet);margin:15px auto 0;max-width:360px;overflow-wrap:anywhere}
 #app-landing #app-retry{color:var(--active);font-weight:600;text-decoration:underline}
-#app-landing :is(#app-album,#room-example,#room-photo,#app-clear):hover,.app-trades button:hover:before{background:var(--ink-soft)}
+#app-landing :is(#app-lookup,#app-album,#room-example,#room-photo,#app-clear):hover,.app-trades button:hover:before{background:var(--ink-soft)}
 #app-landing button:active,.app-tabs button:enabled:active{transform:scale(.96)}
 #experience-nav.app-tabs{
  display:grid;width:min(480px,calc(100% - 32px));margin:0 auto max(16px,env(safe-area-inset-bottom));
@@ -76,10 +76,10 @@ html:not([data-active-project=services]) .app-trades{display:none}
 :root[data-theme=dark] #experience-nav.app-tabs .post-icon{color:var(--copper)}
 #experience-nav.app-tabs button:enabled:hover{color:var(--active)}
 #experience-nav.app-tabs span{max-width:100%;overflow-wrap:anywhere}
-html[data-writing] #experience-nav,html[data-writing] :is(.app-emblem,#app-question,.app-trades,.lookup-symbol){display:none}
+html[data-writing] #experience-nav,html[data-writing] :is(.app-emblem,#app-question,.app-trades){display:none}
 html[data-writing] #app-landing{padding:10px max(16px,env(safe-area-inset-left)) 16px}
 html[data-writing] #project-layer[open]{height:calc(var(--hub-viewport-height,100dvh) - var(--header-height) + var(--hub-viewport-top,0px))}
-html[data-writing] #app-search{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:start;padding:10px 12px 12px;gap:12px 6px;border-radius:24px;box-shadow:0 7px 25px #142d2010}
+html[data-writing] #app-search{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:start;padding:10px 12px 12px;gap:12px 6px;border-radius:24px;box-shadow:0 7px 25px #142d2010}
 html[data-writing] #app-text{min-height:58px;padding:9px 6px 2px;max-height:min(128px,20dvh)}
 html[data-writing] #app-landing #app-clear{display:flex}
 html[data-writing] .app-tools{grid-column:1/-1}

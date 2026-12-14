@@ -51,9 +51,13 @@
   }
   const addIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="10.25" cy="10.25" r="7.25"/><path d="m15.5 15.5 5.5 5.5M7.25 10.25h6m-3-3v6"/></svg>';
   const stopIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const photoIcons={
+    camera:'<path d="M8 5.5 9.5 3.5h5L16 5.5h3A2.5 2.5 0 0 1 21.5 8v10a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 18V8A2.5 2.5 0 0 1 5 5.5Z"/><circle cx="12" cy="12.5" r="4"/>',
+    album:'<rect x="5.5" y="3" width="16" height="14.5" rx="3"/><path d="m6 14 4-4 3.5 3.5 2.5-2.5 5 5M2 7.5V18a3 3 0 0 0 3 3h12"/><circle cx="16.5" cy="7.5" r="1"/>'
+  };
   // A draft stays in this dialog until the user explicitly submits it.
   // Opening and cancelling never change the underlying query or generation.
-  function promptSearch({lang,service=false,initial='',confirmPiece=false,submit}){
+  function promptSearch({lang,service=false,initial='',confirmPiece=false,photoRoot,submit}){
     if(document.querySelector('.fz-search-prompt[open]'))return;
     const ar=lang==='ar', local=(en,arabic)=>ar?arabic:en;
     const popup=node('dialog','fz-search-prompt');
@@ -78,6 +82,27 @@
       field.value=initial;field.autofocus=true;
       field.oninput=()=>{go.disabled=field.value.trim().length<(service?2:1)};
       field.oninput();form.append(field);
+      if(photoRoot){
+        const media=node('div','fz-prompt-media');
+        for(const [kind,label] of [['album',local('Choose from photos','اختر من الألبوم')],['camera',local('Take a photo','التقط صورة')]]){
+          const button=node('button','fz-prompt-'+kind);
+          button.title=label;button.setAttribute('aria-label',label);
+          button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">'+photoIcons[kind]+'</svg>';
+          button.onclick=()=>{
+            const camera=kind==='camera';
+            const target=photoRoot.querySelector(service?(camera?'#svc-camera-input':'#svc-gallery-input'):
+              (camera?'[data-photo-btn]':'input[type=file][id^="fz-photo-"]'));
+            if(!popup.open||!target||target.disabled)return;
+            // Release modal inertness and reuse the original picker on this
+            // same tap. Only an actual selection hands a file to search.
+            popup.close();
+            if(target.type==='file')target.value='';
+            target.click();
+          };
+          media.append(button);
+        }
+        actions.append(media);
+      }
     }
     close.onclick=()=>popup.close();
     actions.append(close,go);form.append(actions);popup.append(form);
@@ -107,7 +132,7 @@
         return;
       }
       const service=root.hasAttribute('data-services');
-      promptSearch({lang:root.dataset.lang||document.documentElement.lang,service,submit:query=>{
+      promptSearch({lang:root.dataset.lang||document.documentElement.lang,service,photoRoot:root,submit:query=>{
         const bridge=window.FindziaHubBridge;
         if(bridge?.action){bridge.action('search',{query});return}
         if(service){

@@ -70,7 +70,9 @@ function state(){
  if(project==='space')landing=!!$('#home:not(.hidden):not([hidden])');
  else if(project==='services')landing=document.documentElement.dataset.experienceStage==='start';
  else if(['shop','one'].includes(project))landing=root?.dataset.homeState==='empty'&&root?.dataset.searchLaunching!=='true';
- return {overlay:!!root?.hasAttribute?.('data-wallet-active')||document.querySelector('dialog[open]')?.open===true,landing,scene:project==='space'&&Object.hasOwn(document.documentElement.dataset,'spaceScene'),query:input?.value||'',country:select?.value||context.country||'',countries:select?[...select.options].map(o=>o.value).filter(c=>/^[A-Z]{2}$/.test(c)):[],busy:project==='space'?!!space?.state().busy:project==='services'?!!$('#svc-submit')?.disabled:!!context.busy,cameraReady:project==='space'?!!space?.state().ready:!!root?.fzRefineBridge};
+ const results=project==='shop'?root?.dataset.homeState==='results'&&root?.dataset.searchLaunching!=='true':
+  project==='services'&&document.documentElement.dataset.experienceStage==='results';
+ return {results,overlay:!!root?.hasAttribute?.('data-wallet-active')||document.querySelector('dialog[open]')?.open===true,landing,scene:project==='space'&&Object.hasOwn(document.documentElement.dataset,'spaceScene'),query:input?.value||'',country:select?.value||context.country||'',countries:select?[...select.options].map(o=>o.value).filter(c=>/^[A-Z]{2}$/.test(c)):[],busy:project==='space'?!!space?.state().busy:project==='services'?!!$('#svc-submit')?.disabled:!!context.busy,cameraReady:project==='space'?!!space?.state().ready:!!root?.fzRefineBridge};
 }
 function publishState(){if(!embedded||!root)return;const data=state(),serialized=JSON.stringify(data);if(serialized===lastState)return;lastState=serialized;post({type:'header-state',...data})}
 function applyCountry(country){const select=root?.querySelector('[data-profile-market-select]');if(countryApplying||!select||!/^[A-Z]{2}$/.test(country||'')||select.value===country||![...select.options].some(o=>o.value===country))return;countryApplying=true;try{select.value=country;select.dispatchEvent(new Event('change',{bubbles:true}));applyLanguage(read('findzia-lang'))}finally{countryApplying=false}publishState()}
@@ -79,6 +81,17 @@ function setQuery(value){const input=$(querySelector());if(!input)return false;v
 function action(name,data={}){
  if(!embedded||!root)return false;
  if(name==='state')return state();
+ if(name==='expire-results'){
+  const current=state();
+  if(!current.results||current.busy||current.overlay)return false;
+  const bridge=root.fzRefineBridge;
+  if(project==='shop')bridge.resetSearchSession();
+  else if(project==='services')bridge.newSearch();
+  else return false;
+  document.dispatchEvent(new CustomEvent('findzia:new-search'));
+  publishState();
+  return true;
+ }
  if(name==='country'){applyCountry(data.country);return true}
  if(name==='prepare'){if(project==='services')root.fzRefineBridge?.newSearch?.();return action('query',data);}
  if(name==='query'){const changed=setQuery(data.query);publishState();return changed;}

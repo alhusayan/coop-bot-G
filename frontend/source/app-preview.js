@@ -167,6 +167,10 @@
   if(e.key==='Escape')edit(false);
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit()}
  };
+ // Keep the keyboard and hit target in place through the native submit click.
+ for(const button of form.querySelectorAll('button[type=submit]')){
+  button.addEventListener('pointerdown',e=>{if(e.button===0)e.preventDefault()});
+ }
  $('#app-clear').onclick=()=>{input.value='';edit(false)};
  page.addEventListener('pointerdown',e=>{if(!form.contains(e.target))edit(false)});
  for(const item of document.querySelectorAll('.app-trades button')){
@@ -177,7 +181,8 @@
   const query=input.value.trim();
   if(!query){input.focus();return}
   if(project==='services'&&query.length<2){message(copy('more'));input.focus();return}
-  if(!action('state')){message(copy('wait'));return}
+  const state=action('state');
+  if(!state||state.busy){message(copy('wait'));return}
   const result=action('search',{query});
   if(result===true){edit(false);message()}
   else message(copy(result==='needs-query'?'more':'error'));
@@ -208,7 +213,7 @@
   if(child.tagName!=='IFRAME'||!child.contentDocument)return;
   const doc=child.contentDocument;
   doc.addEventListener('findzia:new-search',()=>{
-   if(child!==frame()||project!=='shop')return;
+   if(child!==frame()||!['shop','services'].includes(project))return;
    drafts.delete(project);
    const url=new URL(location.href);
    if(url.searchParams.has('q')){

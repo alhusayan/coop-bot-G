@@ -132,8 +132,58 @@ function measureHeader(){
 }
 function syncAppMarket(){html.toggleAttribute('data-iphone-unavailable',currentCountry==='CN')}
 function renderMarkets(){const select=$('#hub-country');select.replaceChildren();let names;try{names=new Intl.DisplayNames([lang],{type:'region'})}catch{}for(const code of marketOptions){const option=document.createElement('option');option.value=code;option.textContent=flag(code)+' '+(names?.of(code)||code);select.append(option)}select.value=currentCountry}
+// Only settled search results expire. Activity inside an iframe does not
+// bubble to the outer window. Record it without restarting a timer per scroll.
+const idleLimit=30*60*1000;
+let resultSession=null;
+const watchedDocuments=new WeakSet();
+function stopResultClock(){
+ if(resultSession)clearTimeout(resultSession.timer);
+ resultSession=null;
+}
+function noteActivity(){
+ if(resultSession)resultSession.last=Date.now();
+}
+function watchActivity(doc){
+ if(!doc||watchedDocuments.has(doc))return;
+ watchedDocuments.add(doc);
+ const record=()=>{if(doc===document||doc===frame?.contentDocument)noteActivity()};
+ for(const type of ['pointerdown','keydown','input','scroll','wheel','touchmove','click']){
+  doc.addEventListener?.(type,record,{capture:true,passive:true});
+ }
+}
+function checkResults(){
+ const session=resultSession;
+ if(!session||document.hidden)return;
+ clearTimeout(session.timer);
+ if(session.frame!==frame||!isReady||sectionLanding)return stopResultClock();
+ const left=session.last+idleLimit-Date.now();
+ if(left>0){session.timer=setTimeout(checkResults,left);return}
+ // Keep drafts, camera dialogs, history and payment flows open.
+ if(queryFocused||childTyping||overlayOpen||$('dialog[open]:not(#project-layer)')?.open){
+  noteActivity();session.timer=setTimeout(checkResults,idleLimit);return;
+ }
+ stopResultClock();
+ if(action('expire-results')){
+  query.value='';
+  $('#header-notice').hidden=true;
+  headerState(action('state'));
+ }
+}
+function trackResults(data){
+ if(typeof data.results!=='boolean')return;
+ if(!isReady||!['shop','services'].includes(active)||!data.results||data.busy||data.overlay)return stopResultClock();
+ if(resultSession?.frame===frame)return;
+ stopResultClock();
+ watchActivity(frame.contentDocument);
+ resultSession={frame,last:Date.now(),timer:setTimeout(checkResults,idleLimit)};
+}
+watchActivity(document);
+document.addEventListener?.('visibilitychange',checkResults);
+window.addEventListener('pageshow',checkResults);
 function headerState(data){
  if(!data)return;
+ trackResults(data);
  let changed=false;
  if(typeof data.overlay==='boolean'&&overlayOpen!==data.overlay){
   overlayOpen=data.overlay;changed=true;
@@ -202,6 +252,7 @@ function ensureProjectFrame(){
 function ready(){if(!ensureProjectFrame())return;revealFrame();clearTimeout(loadTimer);isReady=true;if(sessions.has(active))sessions.get(active).ready=true;status.hidden=true;retry.hidden=true;send({type:'preferences',language:lang,theme:read('findzia-appearance-v1')||'auto',country:read('findzia-market-country-v1')});headerState(action('state')||{});if(pendingQuery!==null){query.value=pendingQuery;action('prepare',{query:pendingQuery});pendingQuery=null}syncAccount()}
 function showError(){status.hidden=false;status.querySelector('[data-t]').textContent=t('error');retry.hidden=false}
 function mountFrame(hash=''){
+ stopResultClock();
  const old=sessions.get(active);if(old){old.frame.remove();sessions.delete(active)}isReady=false;query.value='';query.disabled=true;$('#submit-search').disabled=true;$('#header-camera').disabled=true;status.hidden=false;retry.hidden=true;status.querySelector('[data-t]').textContent=t('loading');
  const url=new URL(projects[active].path,location.origin);if(active!=='account'){const outer=new URL(location.href);for(const key of ['q','country'])if(outer.searchParams.has(key))url.searchParams.set(key,outer.searchParams.get(key))}url.searchParams.set('hub','1');url.searchParams.set('hubProject',active);if(active==='account')url.searchParams.set('account','1');if(hash)url.hash=hash;
  frame=document.createElement('iframe');frame.dataset.surface='pending';frame.name='findzia-project-'+active;frame.title=active==='account'?t('account'):projects[active].title;frame.allow='camera; microphone; geolocation; payment; clipboard-write';frame.referrerPolicy='same-origin';frame.src=url.href;const mountedFrame=frame;frame.addEventListener('error',()=>{if(frame===mountedFrame)showError()});frame.addEventListener('load',()=>{if(frame===mountedFrame&&ensureProjectFrame())revealFrame()});content.append(frame);sessions.set(active,{frame,ready:false});
@@ -210,6 +261,7 @@ function mountFrame(hash=''){
 function openProject(key,{push=true,hash='',prefill=null,carryQuery=false,reset=false}={}){
  if(!Object.hasOwn(projects,key))return;
  if(active===key&&layer.open&&!reset){ensureProjectFrame();return}
+ stopResultClock();
  const saved=sessions.get(key);
  const freshRoom=key==='space'&&push&&!hash&&(!saved||saved.needsNewRoom);
  if(freshRoom){
@@ -313,11 +365,30 @@ query.addEventListener('pointerdown',event=>{
  event.preventDefault();openProductSearch();
 });
 query.addEventListener('focus',()=>searchFocus(true));
+// WebKit can blur the field before click, moving the whole form out from
+// under the finger. Keep the click as the single activation for each button.
+for(const button of [$('#submit-search'),$('#header-camera')]){
+ button.addEventListener('pointerdown',event=>{
+  if(queryFocused&&event.button===0)event.preventDefault();
+ });
+}
 search.addEventListener('focusout',event=>{if(!search.contains?.(event.relatedTarget))searchFocus(false)});
 $('#search-dismiss').addEventListener('pointerdown',event=>{event.preventDefault();endSearchFocus()});
 query.addEventListener('keydown',event=>{if(event.key==='Escape')endSearchFocus()});
 query.addEventListener('input',()=>action('query',{query:query.value}));
-search.addEventListener('submit',event=>{event.preventDefault();if(!isReady)return notice('loading');const value=action('search',{query:query.value});if(value==='needs-query'){notice('typeQuery');query.focus();return}if(value==='needs-photo'){endSearchFocus();action('photos');return}if(!value)notice('unavailable');else endSearchFocus()});
+search.addEventListener('submit',event=>{
+ event.preventDefault();
+ if(!isReady)return notice('loading');
+ if($('#submit-search').disabled)return;
+ const text=query.value;
+ if(['shop','services'].includes(active)&&!text.trim()){query.focus();return}
+ // The embedded form and any credit checks must be interactive on submit.
+ endSearchFocus();
+ const value=action('search',{query:text});
+ if(value==='needs-query'){notice('typeQuery');query.focus();return}
+ if(value==='needs-photo'){action('photos');return}
+ if(!value)notice('unavailable');
+});
 $('#header-camera').addEventListener('click',()=>{if(!isReady)return notice('loading');endSearchFocus();if(active==='space'){if(!action('photos'))notice('unavailable')}else if(active==='services')$('#camera-source').showModal();else if(!action('camera'))notice('unavailable')});
 all('[data-camera-source]').forEach(button=>button.addEventListener('click',()=>{$('#camera-source').close();if(!action(button.dataset.cameraSource))notice('unavailable')}));
 if(window.ResizeObserver){

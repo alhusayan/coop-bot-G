@@ -46,6 +46,8 @@
 .svc-page input{width:100%;min-width:0;min-height:48px;padding:8px 0;border:0;background:transparent;color:var(--svc-ink);font-size:16px}
 .svc-page input::placeholder,.svc-market input::placeholder{color:var(--svc-muted);opacity:1}
 .svc-query-field{border-bottom:1px solid var(--svc-line)}
+.svc-query-submit{display:grid;place-items:center;flex:0 0 44px;height:44px;margin-inline:-8px;padding:0;border:0;border-radius:50%;color:inherit;background:transparent;cursor:pointer}
+.svc-query-submit:active{background:var(--svc-soft)}
 .svc-location{min-width:0}
 .svc-location-actions{display:flex;align-items:center;gap:8px}
 .svc-locate{display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:50px;text-align:start;padding:9px 12px;border:1px solid var(--svc-line);border-radius:12px;background:var(--svc-soft);color:var(--svc-ink);font-size:14px!important;font-weight:500!important}

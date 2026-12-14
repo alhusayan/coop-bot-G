@@ -327,6 +327,7 @@ function startDesignSearch(){
 }
 if(document.documentElement.dataset.serviceAutostart)notice(t('locating'),true);
 $('#svc-form').setAttribute('data-dark-form','');
+$('.svc-query-submit').addEventListener('pointerdown',event=>{if(event.button===0)event.preventDefault()});
 $('#svc-form').addEventListener('submit',async event=>{
  event.preventDefault();if(busy)return;if(!ready){notice(t('unavailable'));return;}
  if(!pendingPhoto&&!$('#svc-query').reportValidity())return;

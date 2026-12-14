@@ -2239,14 +2239,16 @@ return result;};}})();</script>
  let awayAt=0,expiryPending=false,touched=false;
  function savedAbsence(){try{return Number(sessionStorage.getItem(absenceKey))||0;}catch(_){return 0;}}
  function clearAbsence(){awayAt=0;try{sessionStorage.removeItem(absenceKey);}catch(_){}}
- function leave(){if(!awayAt)awayAt=Date.now();try{sessionStorage.setItem(absenceKey,String(awayAt));}catch(_){}}
+ // Embedded results share the hub's activity clock with the outer search bar.
+ const managedByHub=window.FindziaHubBridge&&document.documentElement.dataset.hubProject==='shop';
+ function leave(){if(managedByHub)return;if(!awayAt)awayAt=Date.now();try{sessionStorage.setItem(absenceKey,String(awayAt));}catch(_){}}
  function clearFields(){
   for(const binding of bindings){binding.input.value='';delete binding.input.dataset.autoPhotoDescription;}
   const home=bindings.find(binding=>binding.input.matches('[data-dark-input]'));
   home?.input.dispatchEvent(new Event('input',{bubbles:true}));sync();
  }
  function resume(){
-  if(document.hidden)return;
+  if(managedByHub||document.hidden)return;
   const since=awayAt||savedAbsence();
   if(since&&Date.now()-since>=absenceLimit)expiryPending=true;
   clearAbsence();
