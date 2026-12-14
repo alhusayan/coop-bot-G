@@ -20,6 +20,35 @@ let lang=validLang(read('findzia-lang')||html.lang),active=null,frame=null,loadT
 const header=$('#main-header'),search=$('#header-search'),query=$('#header-query');
 const layer=$('#project-layer'),content=$('#project-content'),status=$('#layer-status'),retry=$('#retry-project');
 window.FindziaHub=true;
+// The payment SDK lives in the top document on Apple devices. Keep the
+// initiating section in charge of prices, identity and server confirmation.
+if (window.parent===window && (window.ApplePaySession || /iPhone|iPad|iPod|Macintosh/.test(window.navigator?.userAgent||''))) {
+ let owner=null;
+ window.FindziaHubWallet={
+  available(child){
+   return child===frame?.contentDocument && !frame.hidden && !owner;
+  },
+  mount(child,dialog,styles){
+   if(!this.available(child))throw Error('checkout_pending');
+   if(!document.getElementById('findzia-wallet-style')){
+    const sheet=document.createElement('style');
+    sheet.id='findzia-wallet-style';
+    sheet.textContent=Array.from(styles.sheet.cssRules)
+     .filter(rule=>/fzb-(wallet|checkout-total|card-)|paddle-loader|paddle-wallet/.test(rule.cssText))
+     .map(rule=>rule.cssText).join('\n');
+    document.head.append(sheet);
+   }
+   document.body.append(dialog);
+   owner={child,dialog};
+  },
+  emit(event){
+   const target=owner?.child;
+   if(target?.defaultView?.frameElement?.isConnected)
+    target.dispatchEvent(new CustomEvent('findzia:paddle',{detail:event}));
+  },
+  release(dialog){if(owner?.dialog===dialog)owner=null;}
+ };
+}
 const t=key=>window.FindziaHomeCopy?.get(lang,key)||(labels[lang][keys.indexOf(key)]||labels.en[keys.indexOf(key)]||key);
 function send(data){frame?.contentWindow?.postMessage({findziaHub:true,...data},location.origin)}
 const ui={ar:{myListings:'إعلاناتي',addListing:'أضف إعلانك',typeQuery:'اكتب اسم الخدمة أولاً',menu:'القائمة',home:'الرئيسية',preferences:'الدولة واللغة والمظهر',country:'الدولة',auto:'تلقائي',light:'فاتح',dark:'داكن',photo:'أضف صورة',takePhoto:'التقط صورة',photos:'اختر من الصور',sectionOptions:'خيارات القسم',search:'بحث',addRoom:'أضف صورة مساحتك من العدسة',loading:'لحظة، جاري تجهيز القسم…',unavailable:'تعذّر تنفيذ الطلب. حاول مرة ثانية.',shop:'ابحث عن منتج…',one:'شنو المنتج اللي تبيه؟',space:'صف مساحتك أو الستايل اللي تبيه…',services:'شنو الخدمة اللي تحتاجها؟'},en:{myListings:'My listings',addListing:'Add a listing',typeQuery:'Enter a service first',menu:'Menu',home:'Home',preferences:'Country, language & appearance',country:'Country',auto:'Automatic',light:'Light',dark:'Dark',photo:'Add a photo',takePhoto:'Take a photo',photos:'Choose from photos',sectionOptions:'Section options',search:'Search',addRoom:'Add your room with the camera above',loading:'Getting this section ready…',unavailable:'Could not complete this action. Please try again.',shop:'Search for a product…',one:'Which product are you looking for?',space:'Describe your space or style…',services:'What service do you need?'}};

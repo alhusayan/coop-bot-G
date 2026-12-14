@@ -18,6 +18,7 @@ if(embedded){
  document.documentElement.dataset.hubProject=project;
  if(project==='account')document.documentElement.dataset.hubAccountOnly='true';
  window.FindziaHubBridge={
+  walletHost:parent===window.top&&parent.FindziaHubWallet?parent:undefined,
   composer(mode='query'){
    // Same-origin direct focus retains iOS keyboard activation from the tap.
    const selector=mode==='photo'?'#header-camera':'#header-query';
@@ -68,7 +69,7 @@ function state(){
  if(project==='space')landing=!!$('#home:not(.hidden):not([hidden])');
  else if(project==='services')landing=document.documentElement.dataset.experienceStage==='start';
  else if(['shop','one'].includes(project))landing=root?.dataset.homeState==='empty'&&root?.dataset.searchLaunching!=='true';
- return {overlay:document.querySelector('dialog[open]')?.open===true,landing,scene:project==='space'&&Object.hasOwn(document.documentElement.dataset,'spaceScene'),query:input?.value||'',country:select?.value||context.country||'',countries:select?[...select.options].map(o=>o.value).filter(c=>/^[A-Z]{2}$/.test(c)):[],busy:project==='space'?!!space?.state().busy:project==='services'?!!$('#svc-submit')?.disabled:!!context.busy,cameraReady:project==='space'?!!space?.state().ready:!!root?.fzRefineBridge};
+ return {overlay:!!root?.hasAttribute?.('data-wallet-active')||document.querySelector('dialog[open]')?.open===true,landing,scene:project==='space'&&Object.hasOwn(document.documentElement.dataset,'spaceScene'),query:input?.value||'',country:select?.value||context.country||'',countries:select?[...select.options].map(o=>o.value).filter(c=>/^[A-Z]{2}$/.test(c)):[],busy:project==='space'?!!space?.state().busy:project==='services'?!!$('#svc-submit')?.disabled:!!context.busy,cameraReady:project==='space'?!!space?.state().ready:!!root?.fzRefineBridge};
 }
 function publishState(){if(!embedded||!root)return;const data=state(),serialized=JSON.stringify(data);if(serialized===lastState)return;lastState=serialized;post({type:'header-state',...data})}
 function applyCountry(country){const select=root?.querySelector('[data-profile-market-select]');if(countryApplying||!select||!/^[A-Z]{2}$/.test(country||'')||select.value===country||![...select.options].some(o=>o.value===country))return;countryApplying=true;try{select.value=country;select.dispatchEvent(new Event('change',{bubbles:true}));applyLanguage(read('findzia-lang'))}finally{countryApplying=false}publishState()}
@@ -121,6 +122,8 @@ function mount(){
  root.addEventListener('fz:account-ready',mounted);
  if(embedded){
   root.addEventListener('fz:account-closed',()=>{
+   // Opening checkout closes the plans sheet. It must not reset its frame.
+   if(root.hasAttribute?.('data-wallet-active')||document.querySelector('dialog[data-paddle-wallet][open]'))return;
    if(project==='account'||accountFromHub)post({type:'close'});
    accountFromHub=false;
   });
@@ -151,7 +154,7 @@ function mount(){
   });
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]'))post({type:'close'})});
   if(window.MutationObserver){
-   const observer=new MutationObserver(publishState);observer.observe(root,{attributes:true,attributeFilter:['data-home-state','data-search-launching','data-lang']});
+   const observer=new MutationObserver(publishState);observer.observe(root,{attributes:true,attributeFilter:['data-home-state','data-search-launching','data-lang','data-wallet-active']});
    const roomEntry=project==='space'&&$('#home');
    if(roomEntry)observer.observe(roomEntry,{attributes:true,attributeFilter:['class','hidden']});
    // Dialogs live inside the frame; the parent composer must yield to them.

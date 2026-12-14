@@ -8,7 +8,42 @@ for(const name of ['original.css','fonts.css','motion.css','boot.js','i18n.js','
 export function isSpacePath(path){return path==='/space'||path==='/space/'||path==='/account'||assets.has(path)||/^\/api\/(?:config|findzia-results|jobs(?:\/[a-f0-9]{24}(?:\/(?:measure|product-details(?:\/[a-f0-9]{64})?|catalog\/[0-2]\/\d{1,2}|(?:select|retry|search|focus|replace|results|picks)(?:\/\d+)?))?)?)$/.test(path)||/^\/(?:media|lens-media)\/[a-f0-9]{24}\/[a-zA-Z0-9_.-]+$/.test(path)}
 // Both the storefront and the separate Space application keep their own
 // payment and recovery code. Only the selection UI is shared.
+// Both versions of billing are deployed independently. Apply the SDK and
+// dialog changes together or keep the original, self-contained checkout.
+export function withHubWallet(source){
+ const changes=[
+  ['async function loadPaddle(){',`const walletHost=window.FindziaHubBridge?.walletHost || window;
+    const hubWallet=walletHost===window ? null : walletHost.FindziaHubWallet;
+    async function loadPaddle(){
+      const window=walletHost,document=walletHost.document;`],
+  ['eventCallback:event=>{', 'eventCallback:hubWallet?.emit || (event=>{'],
+  ['}});window.FindziaPaddleInitialized=true;', '})});window.FindziaPaddleInitialized=true;'],
+  ['function openWallet(paddle,transactionId){',`function openWallet(paddle,transactionId){
+      if(hubWallet&&!hubWallet.available(document))throw Error('checkout_pending');`],
+  ['dialog.append(header,summary,totals,status,fallback,frame);document.body.append(dialog);',
+   `dialog.append(header,summary,totals,status,fallback,frame);
+      if(hubWallet)hubWallet.mount(document,dialog,style);
+      else document.body.append(dialog);
+      root.setAttribute('data-wallet-active','');`],
+  ['view.loaderObserver.observe(document.body,','view.loaderObserver.observe(walletHost.document.body,'],
+  ["document.querySelectorAll('body > .paddle-loader')","walletHost.document.querySelectorAll('body > .paddle-loader')"],
+  ['window.Paddle?.Checkout?.close();','walletHost.Paddle?.Checkout?.close();'],
+  ['if(dialog){window.FindziaModalScroll?.unlock(dialog);if(dialog.open)dialog.close();dialog.remove();}',
+   `if(dialog){
+        hubWallet?.release(dialog);
+        root.removeAttribute('data-wallet-active');
+        walletHost.FindziaModalScroll?.unlock(dialog);if(dialog.open)dialog.close();dialog.remove();
+      }`],
+  ['view.dialog.showModal();window.FindziaModalScroll?.lock(view.dialog);account.close();',
+   'view.dialog.showModal();walletHost.FindziaModalScroll?.lock(view.dialog);account.close();'],
+  ['(window.ApplePaySession?2500:180)', '(walletHost.ApplePaySession||hubWallet?2500:180)']
+ ];
+ if(!changes.every(([before])=>source.split(before).length===2))return source;
+ for(const [before,after] of changes)source=source.replace(before,()=>after);
+ return source;
+}
 export function withAppPacks(source){
+ source=withHubWallet(source);
  const start='function renderCreditPacks(body,{onChoose}={}){';
  const intro="const intro=el('section','fzb-plans-intro');";
  if(!source.includes(start)||!source.includes(intro))return source;
@@ -24,12 +59,12 @@ export function withAppPacks(source){
 }
 export function transformSpace(path,text,bridge){
  if(path==='/findzia/billing.js')return withAppPacks(text);
- if(path==='/space'||path==='/space/'||path==='/account')return text.replace(/src=(["'])(\/app\.js(?:\?[^"']*)?)\1/g,(_,quote,url)=>`src=${quote}${url}${url.includes('?')?'&':'?'}hubHeader=20261017.3&roomUI=2${quote}`).replace('<head>',`<head>${bridge.fonts||''}${bridge.copy?`<script src="${bridge.copy}"></script><script defer src="${bridge.focus}"></script>`:''}<link rel="stylesheet" href="${bridge.style}"><script src="${bridge.script}"></script>`);
+ if(path==='/space'||path==='/space/'||path==='/account')return text.replace(/src=(["'])(\/app\.js(?:\?[^"']*)?)\1/g,(_,quote,url)=>`src=${quote}${url}${url.includes('?')?'&':'?'}hubHeader=20261017.3&roomUI=2&walletUI=3${quote}`).replace('<head>',`<head>${bridge.fonts||''}${bridge.copy?`<script src="${bridge.copy}"></script><script defer src="${bridge.focus}"></script>`:''}<link rel="stylesheet" href="${bridge.style}"><script src="${bridge.script}"></script>`);
  if(path==='/findzia/account.js')return text.replace('const dest=new URL(location.href);','const dest=new URL(window.FindziaHubBridge?.authReturnURL()||location.href);').replace('location.assign(url.href);','if(window.FindziaHubBridge)window.FindziaHubBridge.navigateAuth(url.href);else location.assign(url.href);');
  // Change the cached import chain alongside the Space module, without
  // changing any payment request or the version of the backend.
- if(path==='/findzia-shell.js')return text.replace(/(name\s*\+\s*['"]\.js\?v=[^'"]+)(['"])/g,'$1&packUI=2$2');
- if(path==='/app.js')return text.replace(/(findzia-shell\.js\?[^'"]+)(['"])/,'$1&roomUI=2$2')+`
+ if(path==='/findzia-shell.js')return text.replace(/(name\s*\+\s*['"]\.js\?v=[^'"]+)(['"])/g,'$1&packUI=2&walletUI=3$2');
+ if(path==='/app.js')return text.replace(/(findzia-shell\.js\?[^'"]+)(['"])/,'$1&roomUI=2&walletUI=3$2')+`
 try {window.FindziaWeb?.room?.({
  state, selected, label:item=>pieceName(item,shell?.getLanguage()),
  focus:()=>pointFocus?.id, working:()=>submitting,
