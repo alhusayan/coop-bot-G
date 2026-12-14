@@ -2,6 +2,7 @@
 :root{--copper:#c77a45;--lens:#9e521f;--paper:#f7f5ef;--surface:#fffefa;--quiet:#69716c;--ink-soft:#1d2c2410;--edge:#1c342835;--active:#244f3f}
 :root[data-theme=dark]{--paper:#171a18;--surface:#262b28;--quiet:#b3bdb7;--ink-soft:#ffffff12;--edge:#edf5e336;--active:#cae5d7;--copper:#e59762}
 html[data-app-home],html[data-app-home] .site-header{background:var(--paper)}
+html[data-app-home] .header-row{background:transparent}
 #app-landing{display:none}
 html[data-app-home] :is(#header-search,#close-layer){display:none!important}
 html[data-app-home] #project-layer[open]{
@@ -14,7 +15,7 @@ html[data-app-home] #app-landing{
  display:flex;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;
  padding:16px max(22px,env(safe-area-inset-right)) clamp(24px,8vh,76px) max(22px,env(safe-area-inset-left))
 }
-.app-center{width:min(100%,534px);margin:auto;text-align:center}
+.app-center{min-width:0;width:min(100%,534px);margin:auto;text-align:center}
 .app-emblem{display:block;margin:0 auto 12px;width:54px;height:54px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
 .room-mark{stroke-width:3.1}
 [data-active-project=space] :is(.finder-mark,.lookup-controls),
@@ -59,7 +60,7 @@ html:not([data-active-project=services]) .app-trades{display:none}
  box-shadow:0 5px 26px #172a2110,0 1px 4px #182b2108;flex:none
 }
 #experience-nav.app-tabs button{flex-direction:column;gap:4px;min-width:0;min-height:56px;font-size:11px;font-weight:600;line-height:1.2;color:var(--quiet);border-radius:32px;transition:background .18s,color .18s}
-#experience-nav.app-tabs button:lang(ar){font-size:12px;line-height:1.45}
+#experience-nav.app-tabs button:lang(ar){font-size:12px;line-height:1.6}
 #experience-nav.app-tabs [aria-current=true]{background:var(--ink-soft);color:var(--active)}
 #experience-nav.app-tabs svg{height:24px;width:25px}
 #experience-nav.app-tabs .worker-icon{width:28px}
