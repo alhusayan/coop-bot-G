@@ -11,6 +11,7 @@ const keys=['choose','shop','one','space','services','account','close','loading'
 const projects={shop:{path:'/search',title:'Findzia'},one:{path:'/trial/one-55321448a0352f1ff18b',title:'Findzia One'},space:{path:'/space',title:'Findzia Space'},services:{path:'/trial/services',title:'Findzia Services'},account:{path:'/search',title:'Findzia'}};
 const read=key=>{try{return localStorage.getItem(key)}catch{return null}},save=(key,value)=>{try{localStorage.setItem(key,value)}catch{}};
 const validLang=value=>Object.hasOwn(languages,value)?value:'en';
+const homeProject=html.dataset.homeProject==='space'?'space':'shop';
 const sessions=new Map();
 let isReady=false,spaceScene=false,sectionLanding=false,noticeTimer=null,pendingQuery=null;
 let queryFocused=false,childTyping=false,overlayOpen=false;
@@ -198,8 +199,8 @@ function goHome(){
  history.replaceState(null,'',url.pathname+url.search);
  const room=sessions.get('space');if(room)room.needsNewRoom=true;
  endSearchFocus();$('#header-notice').hidden=true;
- const reset=active!=='shop'||!sectionLanding||overlayOpen||!!query.value;
- openProject('shop',{push:false,reset});
+ const reset=active!==homeProject||!sectionLanding||overlayOpen||!!query.value;
+ openProject(homeProject,{push:false,reset});
  $('#layer-title').focus({preventScroll:true});
 }
 all('[data-language]').forEach(select=>{for(const [value,label]of Object.entries(languages)){const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option)}select.addEventListener('change',()=>setLanguage(select.value))});
@@ -289,8 +290,9 @@ if(window.ResizeObserver){
 }
 window.addEventListener('storage',event=>{if(event.key==='findzia-lang')setLanguage(read('findzia-lang')||lang,false);if(event.key==='findzia-appearance-v1')syncTheme();if(event.key==='findzia-account-v1-session')syncAccount()});
 function restoreProject(){
- const key=new URL(location.href).searchParams.get('project');
- openProject(Object.hasOwn(projects,key)?key:'shop',{push:false});
+ const params=new URL(location.href).searchParams,key=params.get('project');
+ const fallback=params.has('q')?'shop':homeProject;
+ openProject(Object.hasOwn(projects,key)?key:fallback,{push:false});
 }
 window.addEventListener('popstate',restoreProject);
 window.addEventListener('resize',viewport,{passive:true});window.visualViewport?.addEventListener('resize',viewport,{passive:true});window.visualViewport?.addEventListener('scroll',viewport,{passive:true});window.addEventListener('pageshow',()=>{restoreProject();viewport();syncAccount();setLanguage(read('findzia-lang')||lang,false);syncTheme()});

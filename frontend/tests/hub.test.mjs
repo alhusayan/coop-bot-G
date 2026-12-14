@@ -12,10 +12,12 @@ let server,origin;
 before(async()=>{server=createServer({FINDZIA_PAYMENT_PROVIDER:'paddle'});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port});
 after(()=>new Promise(resolve=>server.close(resolve)));
 const get=path=>fetch(origin+path,{redirect:'manual'});
-test('the homepage ships the Shop backdrop and the three section tabs',async()=>{
+test('the homepage ships Design first, with search, professionals and Add listing',async()=>{
  const response=await get('/'),html=await response.text();assert.equal(response.status,200);
  assert.doesNotMatch(html,/id="home-title"|class="home-actions"|__ASSET_/);
- assert.match(html,/<link rel="preload" as="image" href="\/assets\/retail-display\.[a-f0-9]+\.webp" fetchpriority="high">/);
+ assert.doesNotMatch(html,/class="home-hero"|rel="preload" as="image"|noindex/);
+ for(const token of ['data-home-project="space"','id="app-landing"','class="lens-cart"','class="lens-helmet"','id="app-post"',"post:'Add listing'"])assert.ok(html.includes(token),token);
+ for(const path of ['/index.html','/home','/home/','/?project=shop','/?project=services'])assert.equal(await (await get(path)).text(),html);
  for(const key of ['space','shop','services'])assert.ok(html.includes('data-experience="'+key+'"'));
  assert.match(html,/<dialog id="project-layer"/);assert.equal([...html.matchAll(/<header\b/g)].length,1);
  for(const asset of new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^" ]+)"/g)].map(m=>m[1]))){const r=await get(asset);assert.equal(r.status,200,asset);assert.match(r.headers.get('cache-control'),/immutable/)}
@@ -29,12 +31,12 @@ test('only project documents allow same-origin embedding; home and payment files
  const payment=await get('/?fz_mf_intent=sample&paymentId=sample');assert.equal(payment.status,200);assert.match(await payment.text(),/findzia-billing\./);
 });
 // A DOM fixture exercises event handlers and navigation without a browser or real credentials.
-function hubFixture(href='https://findzia.com/',saved={},navigator={}){
+function hubFixture(href='https://findzia.com/',saved={},navigator={},homeProject='shop'){
  class Element{constructor(dataset={}){this.dataset=dataset;this.attributes={};this.listeners={};this.children=[];this.style={setProperty:(key,value)=>this.style[key]=value};this.hidden=false;this.value='';this.textContent='';this.open=false;this.options=[];}addEventListener(name,fn){(this.listeners[name]??=[]).push(fn)}fire(name,event={}){for(const fn of this.listeners[name]||[])fn({target:this,button:0,preventDefault(){},...event})}setAttribute(key,value){this.attributes[key]=value}append(el){this.children.push(el);if(el.tagName==='option')this.options.push(el)}prepend(el){this.children.unshift(el)}remove(){this.removed=true}focus(){this.focused=true}blur(){this.focused=false}show(){this.open=true;this.modal=false}showModal(){this.open=true;this.modal=true}getBoundingClientRect(){return{height:72}}toggleAttribute(key,value){if(value)this.attributes[key]='';else delete this.attributes[key]}replaceChildren(...items){this.children=items;this.options=[]}close(){this.open=false}querySelector(selector){return node(selector)}}
  const nodes=new Map(),node=key=>{if(!nodes.has(key))nodes.set(key,new Element());return nodes.get(key)};
  const groups={};for(const key of ['language','theme-toggle','account'])groups['[data-'+key+']']=[new Element(),new Element()];groups['[data-t]']=['choose','shop','one','space','services','loading','retry'].map(t=>new Element({t}));groups['[data-language-name]']=[new Element(),new Element()];groups['.account-dot']=[new Element(),new Element()];groups['[data-camera-source]']=['camera','photos'].map(cameraSource=>new Element({cameraSource}));
  groups['[data-experience]']=['space','shop','services'].map(experience=>new Element({experience}));
- const html=new Element();html.lang='ar';html.dataset.theme='light';const location=new URL(href),messages=[],frames=[],listeners={},stored=new Map(Object.entries(saved)),sessions=new Map(),history=[];
+ const html=new Element();html.dataset.homeProject=homeProject;html.lang='ar';html.dataset.theme='light';const location=new URL(href),messages=[],frames=[],listeners={},stored=new Map(Object.entries(saved)),sessions=new Map(),history=[];
  const document={documentElement:html,activeElement:node('#home-link'),querySelector:node,querySelectorAll:key=>groups[key]||[],createElement:tag=>{const el=new Element();el.tagName=tag;if(tag==='iframe'){el.contentWindow={postMessage:(data,origin)=>messages.push({data,origin})};frames.push(el)}return el}};
  node('#iphone-strip').hidden=true;
  groups['.iphone-get,.menu-iphone-link,.iphone-store-link']=['.iphone-get','.menu-iphone-link','.iphone-store-link'].map(node);
@@ -457,7 +459,19 @@ test('page restoration reconciles the selected section with the URL',()=>{
  assert.equal(query.html.dataset.activeProject,'shop');assert.equal(query.frames.length,1);
 });
 
-test('app preview uses the live masthead on an isolated, unindexed route',async()=>{
+test('app Home, Back and page restore keep the new landing and preserve product queries',()=>{
+ const f=hubFixture('https://findzia.com/',{}, {},'space');
+ assert.equal(f.html.dataset.activeProject,'space');
+ f.groups['[data-experience]'][1].fire('click');
+ assert.equal(f.html.dataset.activeProject,'shop');
+ f.location.search='';f.listeners.popstate();assert.equal(f.html.dataset.activeProject,'space');
+ f.location.search='?project=services';f.listeners.pageshow();assert.equal(f.html.dataset.activeProject,'services');
+ f.node('#menu-home').fire('click');assert.equal(f.html.dataset.activeProject,'space');
+ f.listeners.pageshow();assert.equal(f.html.dataset.activeProject,'space');
+ f.location.search='?q=chair';f.listeners.popstate();assert.equal(f.html.dataset.activeProject,'shop');
+ f.node('#home-link').fire('click');assert.equal(f.html.dataset.activeProject,'space');
+});
+test('the former preview serves the identical home with indexing disabled',async()=>{
  const response=await get('/trial/app-6f2b91');
  assert.equal(response.status,200);
  assert.match(response.headers.get('x-robots-tag'),/noindex/);
@@ -465,7 +479,7 @@ test('app preview uses the live masthead on an isolated, unindexed route',async(
  const preview=await response.text(),home=await (await get('/')).text();
  const header=page=>page.match(/<header class="site-header"[^]*?<\/header>/)[0];
  assert.equal(header(preview),header(home));
- assert.doesNotMatch(home,/app-landing|app-preview|app-tabs/);
+ assert.equal(preview.replace('<meta name="robots" content="noindex,nofollow,noarchive">',''),home);
  assert.doesNotMatch(preview,/class="home-hero"|__WORKER__|__ASSET_/);
  assert.equal(new Set([...preview.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1])).size,[...preview.matchAll(/\sid="/g)].length);
  for(const id of ['room-photo','room-camera','room-example','app-search','app-album','app-camera','app-post'])assert.ok(preview.includes('id="'+id+'"'));

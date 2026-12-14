@@ -1,11 +1,5 @@
 (()=>{
  'use strict';
- const url=new URL(location.href);
- // For this preview only, use the studio for the first visit. Keep deep links intact.
- if(!url.searchParams.has('project')&&!url.hash&&!url.searchParams.has('q')){
-  url.searchParams.set('project','space');
-  history.replaceState(history.state,'',url.pathname+url.search);
- }
  const root=document.documentElement,$=s=>document.querySelector(s);
  const page=$('#app-landing'),form=$('#app-search'),input=$('#app-text'),alert=$('#app-alert');
  const labels={
@@ -208,7 +202,7 @@
   if(!demo||demo.disabled){message(copy('wait'));return}
   message(copy('loading'));demo.click();
  };
- // Keep native frame notices accessible when the preview covers the original landing.
+ // Keep native frame notices accessible when the app home covers the original landing.
  $('#project-content').addEventListener('load',event=>{
   const child=event.target;
   if(child.tagName!=='IFRAME'||!child.contentDocument)return;
@@ -229,16 +223,4 @@
   const rect=e.currentTarget.getBoundingClientRect();
   if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)e.currentTarget.close();
  });
- // The original Home handler restores Products. In the preview the first tab is Design.
- for(const button of [$('#home-link'),$('#menu-home'),$('#close-layer')]){
-  button.addEventListener('click',e=>{
-   if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
-   e.preventDefault();e.stopImmediatePropagation();
-   if($('#hub-menu').open)$('#hub-menu').close();
-   if(project==='space'&&previousHome)return;
-   const home=new URL(location.pathname,location.origin);
-   home.searchParams.set('project','space');
-   location.assign(home.href);
-  },true);
- }
 })();
