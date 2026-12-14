@@ -27,13 +27,23 @@ test('Arabic primary labels, repeated colours and component materials remain dis
 test('cards stay concise while native details keep every sourced fact and remain idempotent across updates',()=>{
  const {document}=parseHTML('<section class="fz-home"><div data-results-body><article class="fz-card-shell"><a class="fz-tile" href="https://shop.test/chair"><div class="fz-tile-body"><div class="fz-tile-price">£75</div><div class="fz-store-row">Store</div></div></a></article></div><dialog class="fz-insights" open><header class="fz-insights-head"><h2>Product details & insights</h2><button class="fz-insights-close">×</button></header><div class="fz-insights-body"><div class="fz-insights-hero">Chair</div><dl class="fz-insights-specs">Old duplicate facts</dl><p class="fz-insights-summary">Existing buying insights</p><footer><a href="https://shop.test/chair">View product</a></footer></div></dialog></section>');
  const root=document.querySelector('section'),row={url:'https://shop.test/chair',title:'Chair'},page={status:'ready',facts:chair},loader={peek:()=>page};
- syncProductFacts(root,[row],x=>x,loader);syncProductDetails(root,row,x=>x,loader);
- assert.equal(root.querySelectorAll('.spaces-product-facts>div').length,3);assert.doesNotMatch(root.querySelector('.fz-tile-body').textContent,/Assembly|Foam|Weight|From the product/);
+ syncProductFacts(root,[row]);const close=root.querySelector('.fz-insights-close');
+ syncProductDetails(root,row,x=>x,loader);
+ assert.equal(close.getAttribute('aria-label'),'Close');
+ assert.equal(close.querySelector('path').getAttribute('d'),'M6 6l12 12M18 6 6 18');
+ assert.equal(root.querySelector('.fz-card-shell dl,.fz-card-shell summary'),null);assert.doesNotMatch(root.querySelector('.fz-tile-body').textContent,/Assembly|Foam|Weight|From the product/);
  assert.equal(root.querySelectorAll('.spaces-full-specs dd').length,chair.length);
  assert.equal(root.querySelector('.fz-insights-specs'),null);assert.equal(root.querySelector('.fz-insights-summary').textContent,'Existing buying insights');assert.equal(root.querySelector('.fz-tile-price').textContent,'£75');
  const full=root.querySelector('.spaces-full-specs');syncProductDetails(root,row,x=>x,loader);assert.equal(root.querySelector('.spaces-full-specs'),full);
  page.facts=[...chair,fact('care','Care','<script>do not run</script>')];syncProductDetails(root,row,x=>x,loader);
  assert.match(root.querySelector('.spaces-full-specs').textContent,/<script>do not run<\/script>/);assert.equal(root.querySelectorAll('script').length,0);
+ const ar=(en,arabic)=>arabic||en;
+ syncProductDetails(root,row,ar,loader);
+ assert.equal(root.querySelector('.fz-insights-close'),close);
+ assert.equal(close.getAttribute('aria-label'),'إغلاق');
+ assert.equal(close.querySelectorAll('svg').length,1);
+ assert.equal(root.querySelector('.fz-insights-head h2').textContent,'تفاصيل المنتج');
+ assert.equal(root.querySelector('footer a').getAttribute('href'),row.url);
  // The original AI renderer may replace its own body after a response.
  root.querySelector('.spaces-full-specs').remove();syncProductDetails(root,row,x=>x,loader);assert.equal(root.querySelectorAll('.spaces-full-specs').length,1);
 });

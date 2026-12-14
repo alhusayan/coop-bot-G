@@ -1,7 +1,7 @@
 // Listing evidence is a fallback while the exact merchant page is read.
 // Enrichment never changes native search results, prices, ranking or credits.
 import {productKey} from './design-picks.js';
-import {summarizeFacts,groupProductFacts} from './product-summary.js';
+import {groupProductFacts} from './product-summary.js';
 const clean=value=>typeof value==='string'||typeof value==='number'?String(value).replace(/\s+/g,' ').trim().slice(0,180):'';
 const kinds={color:'Colour',colour:'Colour',material:'Material',materials:'Material',dimensions:'Dimensions',size:'Size',width:'Width',height:'Height',depth:'Depth',length:'Length',diameter:'Diameter',finish:'Finish',brand:'Brand',shape:'Shape',pattern:'Pattern',configuration:'Configuration'};
 const pageKinds={...kinds,care:'Care',assembly:'Assembly',origin:'Country of origin',weight:'Weight',capacity:'Capacity'};
@@ -102,50 +102,22 @@ export function displayedFacts(row,page){
  for(const fallback of productFacts(row))if(fallback.value&&!present.has(fallback.label)&&!(['Width','Height','Depth','Length','Diameter'].includes(fallback.label)&&present.has('Dimensions')))facts.push(fallback);
  return facts;
 }
-export function syncProductFacts(root,rows=[],translate=value=>value,details){
- const byUrl=new Map(rows.map(row=>[productKey(row.url),row])),doc=root.ownerDocument;
+// The storefront owns the info button and product sheet. Only fill in the
+// product name for older card layouts that have no title of their own.
+export function syncProductFacts(root,rows=[]){
+ const byUrl=new Map(rows.map(row=>[productKey(row.url),row]));
  for(const card of root.querySelectorAll('[data-results-body] .fz-card-shell')){
-  const key=productKey(card.querySelector('a.fz-tile')?.href),body=card.querySelector('.fz-tile-body'),row=key&&byUrl.get(key);
-  let panel=card.querySelector('.spaces-card-specs'),name=body?.querySelector('.spaces-product-name');
-  if(!body||!row){panel?.remove();name?.remove();continue;}
-  // Use the storefront's title when present. Older layouts need a fallback.
-  const title=clean(row.title||row.raw_title),nativeTitle=body.querySelector('.fz-app-title')?.textContent.trim();
-  if(nativeTitle||!title)name?.remove();
-  else if(!name||name.textContent!==title){
-   if(!name){name=doc.createElement('h3');name.className='spaces-product-name';name.dir='auto';name.setAttribute('translate','no');body.prepend(name);}
-   name.textContent=title;name.title=title;
+  const body=card.querySelector('.fz-tile-body');
+  if(!body)continue;
+  let name=body.querySelector('.spaces-product-name');
+  const key=productKey(card.querySelector('a.fz-tile')?.href),row=key&&byUrl.get(key);
+  const title=clean(row?.title||row?.raw_title);
+  if(!title||body.querySelector('.fz-app-title')?.textContent.trim()){name?.remove();continue;}
+  if(!name){
+   name=root.ownerDocument.createElement('h3');name.className='spaces-product-name';
+   name.dir='auto';name.setAttribute('translate','no');body.prepend(name);
   }
-  const page=details?.peek(row.url),facts=summarizeFacts(displayedFacts(row,page),translate);
-  const pending=details&&(!page||page.status==='pending');
-  if(!facts.length&&!pending){panel?.remove();continue;}
-  const label=translate('Details','التفاصيل'),note=pending?translate('Reading store details…','نقرأ تفاصيل المتجر…'):'';
-  const signature=JSON.stringify([facts,label,note,nativeTitle||title]);
-  // Keep this disclosure outside the merchant link. Late merchant data must
-  // preserve the open state and keyboard focus only for the same offer.
-  if(panel&&panel.dataset.offer!==key){panel.remove();panel=null;}
-  if(panel?.dataset.facts===signature)continue;
-  if(!panel){
-   panel=doc.createElement('details');panel.className='fz-card-specs spaces-card-specs';
-   panel.setAttribute('translate','no');panel.dataset.noI18n='';panel.dataset.offer=key;
-   panel.append(doc.createElement('summary'));card.append(panel);
-  }
-  panel.dataset.facts=signature;
-  const toggle=panel.querySelector('summary');
-  if(toggle.textContent!==label)toggle.textContent=label;
-  toggle.setAttribute('aria-label',[label,nativeTitle||title].filter(Boolean).join(' · '));
-  panel.querySelector('dl')?.remove();panel.querySelector('.spaces-product-source')?.remove();
-  if(facts.length){
-   const list=doc.createElement('dl');list.className='spaces-product-facts';list.setAttribute('aria-label',translate('Listed details','التفاصيل المذكورة'));
-   for(const fact of facts){
-    const group=doc.createElement('div'),term=doc.createElement('dt'),value=doc.createElement('dd');
-    term.textContent=fact.label;value.textContent=fact.value;value.dir='auto';group.append(term,value);list.append(group);
-   }
-   panel.append(list);
-  }
-  if(note){
-   const source=doc.createElement('p');source.className='spaces-product-source';source.dataset.state='pending';
-   source.textContent=note;source.setAttribute('role','status');panel.append(source);
-  }
+  if(name.textContent!==title){name.textContent=title;name.title=title;}
  }
 }
 
@@ -160,9 +132,13 @@ export function syncProductDetails(root,row,translate=value=>value,details){
  const signature=JSON.stringify([row.url,groups,state,translate(note)]);
  // Native listing facts are already merged into the sourced sections below.
  body.querySelector('.fz-insights-specs')?.remove();
- const heading=dialog.querySelector('.fz-insights-head h2');if(heading&&heading.textContent!==translate('Product details'))heading.textContent=translate('Product details');
+ const heading=dialog.querySelector('.fz-insights-head h2'),title=translate('Product details','تفاصيل المنتج');if(heading&&heading.textContent!==title)heading.textContent=title;
  const exit=dialog.querySelector('.fz-insights-close');
- if(exit){exit.setAttribute('aria-label',translate('Done'));if(!exit.querySelector('svg'))exit.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';}
+ if(exit){
+  exit.setAttribute('aria-label',translate('Close','إغلاق'));
+  // Keep the existing button, focus and close handler on every refresh.
+  if(!exit.querySelector('[data-spaces-close]'))exit.innerHTML='<svg data-spaces-close="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+ }
  const old=body.querySelector('.spaces-full-specs');if(old?.dataset.facts===signature)return;
  const doc=root.ownerDocument,section=doc.createElement('section');section.className='spaces-full-specs';section.dataset.facts=signature;section.setAttribute('translate','no');
  for(const group of groups){
