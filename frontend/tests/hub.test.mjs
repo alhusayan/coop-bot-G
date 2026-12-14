@@ -29,18 +29,37 @@ test('only project documents allow same-origin embedding; home and payment files
  const payment=await get('/?fz_mf_intent=sample&paymentId=sample');assert.equal(payment.status,200);assert.match(await payment.text(),/findzia-billing\./);
 });
 // A DOM fixture exercises event handlers and navigation without a browser or real credentials.
-function hubFixture(href='https://findzia.com/',saved={}){
+function hubFixture(href='https://findzia.com/',saved={},navigator={}){
  class Element{constructor(dataset={}){this.dataset=dataset;this.attributes={};this.listeners={};this.children=[];this.style={setProperty:(key,value)=>this.style[key]=value};this.hidden=false;this.value='';this.textContent='';this.open=false;this.options=[];}addEventListener(name,fn){(this.listeners[name]??=[]).push(fn)}fire(name,event={}){for(const fn of this.listeners[name]||[])fn({target:this,button:0,preventDefault(){},...event})}setAttribute(key,value){this.attributes[key]=value}append(el){this.children.push(el);if(el.tagName==='option')this.options.push(el)}prepend(el){this.children.unshift(el)}remove(){this.removed=true}focus(){this.focused=true}blur(){this.focused=false}show(){this.open=true;this.modal=false}showModal(){this.open=true;this.modal=true}getBoundingClientRect(){return{height:72}}toggleAttribute(key,value){if(value)this.attributes[key]='';else delete this.attributes[key]}replaceChildren(...items){this.children=items;this.options=[]}close(){this.open=false}querySelector(selector){return node(selector)}}
  const nodes=new Map(),node=key=>{if(!nodes.has(key))nodes.set(key,new Element());return nodes.get(key)};
  const groups={};for(const key of ['language','theme-toggle','account'])groups['[data-'+key+']']=[new Element(),new Element()];groups['[data-t]']=['choose','shop','one','space','services','loading','retry'].map(t=>new Element({t}));groups['[data-language-name]']=[new Element(),new Element()];groups['.account-dot']=[new Element(),new Element()];groups['[data-camera-source]']=['camera','photos'].map(cameraSource=>new Element({cameraSource}));
  groups['[data-experience]']=['space','shop','services'].map(experience=>new Element({experience}));
  const html=new Element();html.lang='ar';html.dataset.theme='light';const location=new URL(href),messages=[],frames=[],listeners={},stored=new Map(Object.entries(saved)),sessions=new Map(),history=[];
  const document={documentElement:html,activeElement:node('#home-link'),querySelector:node,querySelectorAll:key=>groups[key]||[],createElement:tag=>{const el=new Element();el.tagName=tag;if(tag==='iframe'){el.contentWindow={postMessage:(data,origin)=>messages.push({data,origin})};frames.push(el)}return el}};
- const window={innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
+ node('#iphone-strip').hidden=true;
+ groups['.iphone-get,.menu-iphone-link,.iphone-store-link']=['.iphone-get','.menu-iphone-link','.iphone-store-link'].map(node);
+ const window={navigator,innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
  const context={window,document,location,URL,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},sessionStorage:{getItem:key=>sessions.get(key)},history:{state:null,pushState:(state,_,url)=>{history.push(url);location.href=new URL(url,location).href},replaceState:(state,_,url)=>{location.href=new URL(url,location).href}},setTimeout:()=>1,clearTimeout(){}};
  vm.runInNewContext(read('../source/findzia-home-copy.js'),context);vm.runInNewContext(read('../source/findzia-hub.js'),context);
  return{nodes,node,groups,html,window,location,messages,frames,listeners,stored,history};
 }
+test('the iPhone strip stays hidden on Android, desktop and standalone launches',()=>{
+ for(const navigator of [{userAgent:'Android Mobile'},{userAgent:'Macintosh'},{userAgent:'iPhone',standalone:true}]){
+  assert.equal(hubFixture(undefined,{},navigator).node('#iphone-strip').hidden,true);
+ }
+});
+test('the iPhone strip remembers Get and close, including old dismissals',()=>{
+ const ios={userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'};
+ const visit=saved=>hubFixture(undefined,saved,ios);
+ for(const selector of ['.iphone-get','#dismiss-iphone-strip','.menu-iphone-link','.iphone-store-link']){
+  const page=visit();
+  assert.equal(page.node('#iphone-strip').hidden,false);
+  page.node(selector).fire('click',{preventDefault(){assert.fail('store link must still open')}});
+  assert.equal(page.node('#iphone-strip').hidden,true);
+  assert.equal(visit(Object.fromEntries(page.stored)).node('#iphone-strip').hidden,true);
+ }
+ assert.equal(visit({'findzia-iphone-promo-dismissed':'1680000000000'}).node('#iphone-strip').hidden,true);
+});
 test('open, close, reopen and browser back preserve a single layer; forged messages ignored',()=>{
  const f=hubFixture();assert.equal(f.html.style['--hub-height'],'560px');f.window.visualViewport.height=488;f.listeners['viewport-resize']();assert.equal(f.html.style['--hub-height'],'560px');
  assert.equal(f.html.dataset.activeProject,'shop');assert.equal(f.frames.length,1);assert.equal(f.history.length,0);

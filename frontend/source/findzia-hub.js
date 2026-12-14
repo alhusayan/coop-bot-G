@@ -238,17 +238,25 @@ appLink?.addEventListener('click',event=>{
  event.preventDefault();
  dialog.showModal();
 });
-const iphoneBrowser=window.navigator?.userAgent||'';
 const appStrip=$('#iphone-strip');
-const iphoneWeb=/iPhone/.test(iphoneBrowser)&&!window.navigator?.standalone&&!window.matchMedia?.('(display-mode: standalone)').matches;
+const iphoneWeb=/\biPhone\b/i.test(window.navigator?.userAgent||'')&&!window.navigator?.standalone&&!window.matchMedia?.('(display-mode: standalone)').matches;
 if(appStrip&&iphoneWeb){
+ // Safari doesn't expose App Store installs. Remember the user's choice, including old dismissals.
  const dismissedKey='findzia-iphone-promo-dismissed';
- appStrip.hidden=Date.now()-Number(read(dismissedKey))<30*24*60*60*1000;
- $('#dismiss-iphone-strip').addEventListener('click',()=>{
-  save(dismissedKey,String(Date.now()));
+ const hidePromo=()=>{
+  if(appStrip.hidden)return;
   appStrip.hidden=true;
   measureHeader();
- });
+ };
+ const dismissPromo=()=>{
+  save(dismissedKey,'1');
+  hidePromo();
+ };
+ appStrip.hidden=!!read(dismissedKey);
+ $('#dismiss-iphone-strip').addEventListener('click',dismissPromo);
+ all('.iphone-get,.menu-iphone-link,.iphone-store-link').forEach(link=>link.addEventListener('click',dismissPromo));
+ window.addEventListener('storage',event=>{if(event.key===dismissedKey&&event.newValue)hidePromo()});
+ window.addEventListener('pageshow',()=>{if(read(dismissedKey))hidePromo()});
 }
 $('#open-menu').addEventListener('click',()=>$('#hub-menu').showModal());
 all('[data-dismiss]').forEach(button=>button.addEventListener('click',()=>$('#'+button.dataset.dismiss).close()));
