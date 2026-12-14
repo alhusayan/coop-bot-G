@@ -65,12 +65,18 @@ html:not([data-active-project=services]) .app-trades{display:none}
  padding:5px;border:1px solid color-mix(in srgb,var(--edge) 38%,transparent);
  box-shadow:0 5px 26px #172a2110,0 1px 4px #182b2108;flex:none
 }
-#experience-nav.app-tabs button{flex-direction:column;gap:4px;min-width:0;min-height:56px;font-size:11px;font-weight:600;line-height:1.2;color:var(--quiet);border-radius:32px;transition:background .18s,color .18s}
-#experience-nav.app-tabs button:lang(ar){font-size:12px;line-height:1.6}
+/* Keep a common icon row and text baseline even when a translation wraps. */
+#experience-nav.app-tabs button{
+ appearance:none;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:24px auto;
+ place-items:start center;align-content:start;gap:4px;min-width:0;min-height:56px;padding-block:7px;
+ font-size:11px;font-weight:600;line-height:1.2;text-align:center;color:var(--quiet);
+ border-radius:32px;transition:background .18s,color .18s
+}
+#experience-nav.app-tabs button:lang(ar){font-size:12px;line-height:1.6;padding-block:4px}
 #experience-nav.app-tabs [aria-current=true]{background:var(--ink-soft);color:var(--active)}
-#experience-nav.app-tabs svg{height:24px;width:25px}
-#experience-nav.app-tabs .worker-icon{width:28px}
-#experience-nav.app-tabs .post-icon{color:var(--copper)}
+#experience-nav.app-tabs svg{display:block;height:24px;width:26px}
+#experience-nav.app-tabs .post-icon{color:var(--lens)}
+:root[data-theme=dark] #experience-nav.app-tabs .post-icon{color:var(--copper)}
 #experience-nav.app-tabs button:hover{color:var(--active)}
 #experience-nav.app-tabs span{max-width:100%;overflow-wrap:anywhere}
 html[data-writing] #experience-nav,html[data-writing] :is(.app-emblem,#app-question,.app-trades,.lookup-symbol){display:none}
@@ -94,7 +100,10 @@ html[data-writing] #app-landing #app-camera{color:var(--ink);background:none}
 #post-options a:last-child .icon{width:19px}
 @media(min-width:800px){#app-question{font-size:38px}.app-center{padding-bottom:16px}#experience-nav.app-tabs{margin-bottom:28px}}
 @media(max-width:365px){html[data-app-home] #app-landing{padding-inline:12px}#experience-nav.app-tabs{width:calc(100% - 16px)}#experience-nav.app-tabs button:lang(ar){font-size:11px}#app-landing .app-trades button{font-size:13px;padding-inline:8px}#app-landing #room-photo{font-size:16px}}
-@media(max-height:540px){html[data-app-home] #app-landing{padding-block:10px}.app-emblem{display:none}#app-question{font-size:24px;margin-bottom:12px}#experience-nav.app-tabs{margin-bottom:5px}#experience-nav.app-tabs button{min-height:45px;flex-direction:row;gap:6px}}
+@media(max-height:540px){html[data-app-home] #app-landing{padding-block:10px}.app-emblem{display:none}#app-question{font-size:24px;margin-bottom:12px}#experience-nav.app-tabs{margin-bottom:5px}}
+@media(max-height:540px) and (min-width:512px){
+ #experience-nav.app-tabs button{min-height:45px;grid-template-columns:26px minmax(0,max-content);grid-template-rows:auto;place-items:center;place-content:center;gap:6px;padding-block:4px}
+}
 @media(max-height:430px){html[data-writing] .site-header{visibility:hidden}html[data-app-home][data-writing] #project-layer[open]{inset-block-start:var(--hub-viewport-top,0px);height:var(--hub-viewport-height,100dvh)}}
 @media(prefers-reduced-motion:no-preference){
  .app-center.arrive>:not(.app-emblem){animation:app-enter .24s ease-out}
