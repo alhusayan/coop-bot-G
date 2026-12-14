@@ -29,3 +29,41 @@ test('late readiness from a hidden Design cannot reveal the new section',()=>{
  assert.equal(services.dataset.surface,'pending');assert.equal(f.node('#layer-status').hidden,false);
  services.fire('load');assert.equal(services.dataset.surface,'ready');
 });
+
+test('Space announcement goes straight to the design surface and never becomes a menu tab',()=>{
+ const html=read('../source/findzia-hub.html');
+ assert.ok(html.indexOf('id="space-strip"')>0&&html.indexOf('id="space-strip"')<html.indexOf('id="home-link"'));
+ assert.match(html,/<a id="space-intro" href="\/\?project=space">/);
+ assert.doesNotMatch(html,/data-(?:go|experience)="space"/);
+ const f=hubFixture('https://findzia.com/?q=chair&utm_source=instagram',{'findzia-lang':'en'});
+ assert.equal(f.node('#space-strip').hidden,false);
+ assert.equal(f.node('#space-intro-lead').textContent,'Introducing');
+ assert.equal(f.node('#space-try-label').textContent,'Try it');
+ f.node('#space-intro').fire('click',{ctrlKey:true});
+ assert.equal(f.frames.length,1);
+ f.node('#space-intro').fire('click');
+ assert.equal(f.html.dataset.activeProject,'space');
+ assert.equal(f.location.searchParams.get('utm_source'),'instagram');
+ assert.equal(f.location.searchParams.has('q'),false);
+ assert.equal(new URL(f.frames.at(-1).src).pathname,'/space');
+ assert.equal(f.node('#space-strip').hidden,true);
+ f.node('#close-layer').fire('click');
+ assert.equal(f.node('#space-strip').hidden,false);
+});
+
+test('Space announcement follows the language, landing and dismissal state',()=>{
+ const f=hubFixture('https://findzia.com/?project=services',{'findzia-lang':'ar'});
+ const strip=f.node('#space-strip');
+ const update=data=>f.listeners.message({origin:f.location.origin,source:f.frames[0].contentWindow,data:{findziaHub:true,type:'header-state',...data}});
+ assert.equal(strip.hidden,false);
+ assert.equal(f.node('#space-intro-lead').textContent,'اكتشف');
+ assert.equal(f.node('#space-try-label').textContent,'جرّبه');
+ update({landing:false});assert.equal(strip.hidden,true);
+ update({landing:true,overlay:true});assert.equal(strip.hidden,true);
+ update({overlay:false});assert.equal(strip.hidden,false);
+ f.node('#dismiss-space-strip').fire('click');
+ assert.equal(strip.hidden,true);assert.equal(f.frames.length,1);
+ f.openSection('shop');assert.equal(strip.hidden,true);
+ assert.equal(hubFixture('https://findzia.com/?project=space').node('#space-strip').hidden,true);
+ assert.equal(hubFixture('https://findzia.com/?project=account').node('#space-strip').hidden,true);
+});

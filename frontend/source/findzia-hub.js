@@ -100,6 +100,40 @@ function measureHeader(){
   html.style.setProperty('--frame-bottom',area.bottom+'px');
  }
 }
+// Header-only announcement. Keep the existing Space route and the two section tabs independent.
+const spacePromo={
+ ar:['اكتشف','جرّبه'],en:['Introducing','Try it'],fr:['Découvrez','Essayer'],
+ de:['Neu','Testen'],es:['Descubre','Probar'],it:['Scopri','Prova'],
+ pt:['Conheça','Testar'],tr:['Yeni','Dene'],ru:['Новинка','Попробовать'],
+ zh:['新推出','立即体验'],ja:['新登場','試してみる'],ko:['새로운','체험하기'],
+ hi:['नया','आज़माएँ'],ur:['نیا','آزمائیں'],id:['Baru','Coba'],ms:['Baharu','Cuba'],nl:['Nieuw','Probeer']
+};
+const spaceStrip=$('#space-strip'),spaceLink=$('#space-intro'),spaceDismiss=$('#dismiss-space-strip');
+const spaceDismissKey='findzia-space-strip-closed';
+let spaceClosed=false;
+try{spaceClosed=sessionStorage.getItem(spaceDismissKey)==='1'}catch{}
+function renderSpaceStrip(){
+ spaceStrip.hidden=spaceClosed||!sectionLanding||overlayOpen||!['shop','services'].includes(active);
+ if(spaceStrip.hidden)return;
+ const [lead,tryLabel]=spacePromo[lang]||spacePromo.en;
+ $('#space-intro-lead').textContent=lead;
+ $('#space-try-label').textContent=tryLabel;
+ spaceLink.setAttribute('title',t('space'));
+ spaceDismiss.setAttribute('aria-label',t('close')+' — Findzia Space');
+}
+spaceLink.addEventListener('click',event=>{
+ if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();
+ openProject('space');
+ $('#layer-title').focus({preventScroll:true});
+});
+spaceDismiss.addEventListener('click',()=>{
+ spaceClosed=true;
+ try{sessionStorage.setItem(spaceDismissKey,'1')}catch{}
+ renderSpaceStrip();
+ measureHeader();
+ $('#home-link').focus({preventScroll:true});
+});
 function syncAppMarket(){html.toggleAttribute('data-iphone-unavailable',currentCountry==='CN')}
 function renderMarkets(){const select=$('#hub-country');select.replaceChildren();let names;try{names=new Intl.DisplayNames([lang],{type:'region'})}catch{}for(const code of marketOptions){const option=document.createElement('option');option.value=code;option.textContent=flag(code)+' '+(names?.of(code)||code);select.append(option)}select.value=currentCountry}
 function headerState(data){
@@ -120,6 +154,7 @@ function headerState(data){
 }
 function preferences(){renderMarkets();$('#hub-theme').value=read('findzia-appearance-v1')||'auto';$('#hub-preferences').showModal()}
 function render(){syncAppMarket();html.lang=lang;html.dir=['ar','ur'].includes(lang)?'rtl':'ltr';all('[data-t]').forEach(el=>el.textContent=t(el.dataset.t));all('[data-language]').forEach(el=>{el.value=lang;el.setAttribute('aria-label',t('language'))});all('[data-language-name]').forEach(el=>el.textContent=languages[lang]);all('[data-account]').forEach(el=>el.setAttribute('aria-label',t('account')));$('#close-layer').setAttribute('aria-label',t('close'));all('[data-theme-toggle]').forEach(el=>{el.setAttribute('aria-label',t('appearance'));el.setAttribute('aria-pressed',String(html.dataset.theme==='dark'))});if(active)$('#layer-title').textContent=active==='account'?t('account'):projects[active].title;
+ renderSpaceStrip();
  const workspace=!!active&&active!=='account'&&!sectionLanding;
  $('#experience-nav').hidden=!active||active==='account'||overlayOpen||workspace;
  html.toggleAttribute('data-section-workspace',workspace);

@@ -239,3 +239,51 @@ html:is([data-section-workspace],[data-project-overlay],[data-active-project=acc
 .iphone-store-link .icon{width:15px;height:15px}
 
 html[data-iphone-unavailable] :is(.iphone-strip,.iphone-desktop-link,.menu-iphone-link){display:none}
+
+/* A single announcement above the masthead, outside both menus. */
+.space-strip{
+ display:flex;align-items:center;justify-content:center;position:relative;
+ margin-left:calc(0px - max(14px,env(safe-area-inset-left)));
+ margin-right:calc(0px - max(14px,env(safe-area-inset-right)));
+ padding:0 max(44px,env(safe-area-inset-right)) 0 max(44px,env(safe-area-inset-left));
+ color:#fffdf6;background:#1c4033;font-size:14px;line-height:1.45;
+}
+[dir=rtl] .space-strip{direction:rtl}
+#space-intro{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding-block:5px}
+.space-name bdi{font-family:'DM Sans',sans-serif;font-weight:700;white-space:nowrap}
+.space-spark{width:18px;height:18px;flex:none;color:#f1c28a}
+.space-beta{
+ font:600 10px/1.45 'DM Sans',sans-serif;letter-spacing:.07em;text-transform:uppercase;
+ padding:1px 6px;border:1px solid #f6d5ac70;border-radius:6px;color:#ffe0ba;
+}
+.space-try{display:inline-flex;align-items:center;gap:2px;margin-inline-start:8px;font-weight:600;white-space:nowrap}
+.space-try span{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#fff9}
+.space-try .icon{height:16px;width:16px;stroke-width:2}
+[dir=rtl] .space-try .icon{transform:scaleX(-1)}
+#space-intro:hover .space-try{color:#ffe0ba}
+#dismiss-space-strip{position:absolute;inset-inline-end:max(8px,calc((100% - 1540px)/2));width:44px;height:44px;border-radius:0}
+#dismiss-space-strip:hover{background:#ffffff12;border-color:transparent}
+#dismiss-space-strip .icon{width:17px;height:17px}
+.space-strip :focus-visible{outline:2px solid #f1c28a;outline-offset:-3px}
+html[data-text-entry] .space-strip{display:none}
+@media(max-width:540px){
+ .space-strip{font-size:13px;padding-inline:44px}
+ #space-intro{gap:7px}
+ .space-spark{width:15px;height:15px}
+ .space-try{margin-inline-start:2px}
+ .space-beta{font-size:9px;padding:1px 5px;border-radius:5px}
+ #dismiss-space-strip{inset-inline-end:0}
+}
+@media(max-width:389px){
+ .space-strip{font-size:12px;padding-inline-start:15px}
+ #space-intro{gap:6px}
+}
+@media(max-width:350px){
+ .space-spark{display:none}
+}
+@media(max-width:415px){
+ .space-strip:lang(ru) #space-intro-lead{display:none}
+}
+@media(max-width:335px){
+ #space-intro-lead{display:none}
+}
