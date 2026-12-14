@@ -72,6 +72,9 @@ html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .fz-save-pro
 html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] [data-photo-retry]{display:none!important}
 @media(max-width:760px){html[data-findzia-spaces-results] #MainContent{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))!important}}
 
+/* A room left open across a release can still supply the old card markup
+   to a newly opened result frame. Keep only the native info action. */
+html[data-findzia-spaces-results] #MainContent .fz-card-shell :is(.spaces-card-specs,.spaces-product-facts,.spaces-product-source){display:none!important}
 /* Reserve room beside the price for the existing info action. */
 html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .fz-grid .fz-card-shell:has(>.fz-offer-details) .fz-tile-price{padding-inline-end:36px!important;box-sizing:border-box!important}
 html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .fz-offer-details summary{color:var(--fz-ui-action,var(--fz-ink))!important}
@@ -144,6 +147,8 @@ html[data-findzia-spaces-results] .fz-home[data-theme] .fz-insights-cta{display:
  }
  .fz-insights :is(.fz-insights-section,.fz-insights-comparison){padding:14px!important;border:1px solid var(--sheet-line)!important}
  .fz-insights .fz-insights-section h4,.fz-insights .fz-insights-comparison h4{color:var(--sheet-action)!important}
+ .fz-insights .fz-insights-section :is(ul,li,p),.fz-insights .fz-insights-comparison a{color:var(--sheet-ink)!important}
+ .fz-insights .fz-insights-section li::marker{color:var(--sheet-action)!important}
  .fz-insights .fz-insights-grid:empty{display:none}
  .fz-insights .fz-insights-grid>:only-child{grid-column:1/-1}
  .fz-insights :is(.fz-insights-details,.fz-insights-specs dd,.fz-insights-retry){
@@ -159,13 +164,17 @@ html[data-findzia-spaces-results] .fz-home[data-theme] .fz-insights-cta{display:
  .fz-insights .fz-insights-head .fz-insights-close{
   display:grid!important;place-items:center!important;flex:0 0 44px!important;width:44px!important;height:44px!important;
   padding:0!important;opacity:1!important;border:0!important;border-radius:50%!important;
-  background:var(--sheet-soft)!important;color:var(--sheet-ink)!important;
+  background:transparent!important;color:var(--sheet-ink)!important;box-shadow:none!important;
   cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent
  }
  .fz-insights .fz-insights-close svg{width:22px!important;height:22px!important;stroke-width:1.9!important;pointer-events:none}
- .fz-insights .fz-insights-close:active{background:var(--sheet-line)!important}
+ /* An older parent may inject its confirmation glyph into the frame. */
+ .fz-insights .fz-insights-close:has(>svg:not([data-spaces-close]))>svg{display:none!important}
+ .fz-insights .fz-insights-close:has(>svg:not([data-spaces-close]))::before{content:'×';font:400 26px/1 Arial,sans-serif}
+ .fz-insights .fz-insights-head .fz-insights-close:active{background:var(--sheet-soft)!important}
  .fz-insights :focus-visible{outline:2px solid var(--sheet-action)!important;outline-offset:2px!important}
- .fz-insights .fz-insights-close:focus:not(:focus-visible){outline:none!important}
+ .fz-insights .fz-insights-head .fz-insights-close:focus:not(:focus-visible){outline:none!important}
+ .fz-insights .fz-insights-head .fz-insights-close:focus-visible{outline:2px solid var(--sheet-action)!important;outline-offset:-4px!important}
 }
 @keyframes spaces-facts-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-product-source[data-state=pending]::before{animation:none!important}}
