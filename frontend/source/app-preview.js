@@ -43,19 +43,19 @@
   if(!writing)input.blur();
   sizeText();
  }
- // The same paths turn from bag to worker. Interpolate SVG coordinates directly
+ // The same paths turn from cart to worker. Interpolate SVG coordinates directly
  // so WebKit doesn't need CSS path() animation or a third-party player.
  function createFinder(emblem){
   const select=name=>emblem.querySelector('.lens-'+name);
   const rim=select('rim'),ring=select('ring'),dot=select('dot'),subject=select('subject'),helmet=select('helmet');
-  const stem=select('stem'),glint=select('glint');
+  const stem=select('stem'),glint=select('glint'),chassis=select('cart');
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
   const shapes=[...emblem.querySelectorAll('path[data-pro]')].map(path=>{
-   const number=/-?\d+(?:\.\d+)?/g,bag=path.getAttribute('d'),pro=path.dataset.pro;
-   const start=bag.match(number).map(Number),end=pro.match(number).map(Number);
+   const number=/-?\d+(?:\.\d+)?/g,cart=path.getAttribute('d'),pro=path.dataset.pro;
+   const start=cart.match(number).map(Number),end=pro.match(number).map(Number);
    return amount=>{
     let i=0;
-    path.setAttribute('d',!amount?bag:amount===1?pro:bag.replace(number,()=>{
+    path.setAttribute('d',!amount?cart:amount===1?pro:cart.replace(number,()=>{
      const j=i++;
      return (start[j]+(end[j]-start[j])*amount).toFixed(2);
     }));
@@ -67,7 +67,10 @@
   function draw(value){
    current=value;
    for(const shape of shapes)shape(value);
-   const h=ease((value-.45)/.55);
+   const wheels=1-ease(value/.48);
+   chassis.setAttribute('opacity',wheels);
+   chassis.setAttribute('transform','translate(23 22) scale('+(.65+.35*wheels)+') translate(-23 -22)');
+   const h=ease((value-.25)/.65);
    helmet.setAttribute('opacity',h);
    helmet.setAttribute('transform','translate(23 19) scale('+(.65+.35*h)+' '+(.2+.8*h)+') translate(-23 -19)');
   }

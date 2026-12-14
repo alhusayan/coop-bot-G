@@ -482,8 +482,11 @@ test('trial lens draws once, morphs in both directions, and respects reduced mot
    setAttribute(k,value){assert.doesNotMatch(String(value),/NaN|undefined|Infinity/);attr[k]=String(value)}};
  }
  const paths=Object.values(nodes).filter(node=>node.dataset.pro);
- assert.equal(paths.length,3);
- const bag=paths.map(path=>path.attr.d),worker=paths.map(path=>path.dataset.pro);
+ assert.equal(paths.length,2);
+ const tab=template.match(/data-experience="shop">([^]*?)<\/svg>/)[1];
+ assert.ok(tab.includes(nodes.body.attr.d));
+ assert.equal((tab.match(/<circle /g)||[]).length,2);
+ const cart=paths.map(path=>path.attr.d),worker=paths.map(path=>path.dataset.pro);
  const state=()=>paths.map(path=>path.attr.d);
  let clock=0,frame=null;
  const media={matches:false,addEventListener(event,callback){this.onchange=callback}};
@@ -494,15 +497,15 @@ test('trial lens draws once, morphs in both directions, and respects reduced mot
  const select=createFinder({style:{},querySelector:key=>nodes[key.slice(6)],querySelectorAll:()=>paths,getBoundingClientRect:()=>({top:100})});
  function step(ms){clock+=ms;const next=frame;frame=null;next(clock)}
  select('shop');step(100);assert.ok(nodes.ring.attr['stroke-dasharray']);step(900);
- assert.deepEqual(state(),bag);assert.equal(frame,null);assert.equal(nodes.ring.attr['stroke-dasharray'],undefined);
+ assert.deepEqual(state(),cart);assert.equal(frame,null);assert.equal(nodes.ring.attr['stroke-dasharray'],undefined);
  select('services');step(335);
- assert.notDeepEqual(state(),bag);assert.notDeepEqual(state(),worker);
- step(520);assert.deepEqual(state(),worker);assert.equal(nodes.helmet.attr.opacity,'1');
+ assert.notDeepEqual(state(),cart);assert.notDeepEqual(state(),worker);
+ step(520);assert.deepEqual(state(),worker);assert.equal(nodes.helmet.attr.opacity,'1');assert.equal(nodes.cart.attr.opacity,'0');
  select('shop');step(300);const mid=state();select('services');assert.deepEqual(state(),mid);
  step(800);assert.deepEqual(state(),worker);
- select('shop');step(865);assert.deepEqual(state(),bag);assert.equal(nodes.helmet.attr.opacity,'0');
+ select('shop');step(865);assert.deepEqual(state(),cart);assert.equal(nodes.helmet.attr.opacity,'0');assert.equal(nodes.cart.attr.opacity,'1');
  select('shop',true);step(90);select('space');assert.equal(frame,null);
  select('services');step(120);media.matches=true;media.onchange();
  assert.deepEqual(state(),worker);assert.equal(frame,null);
- select('shop');assert.deepEqual(state(),bag);assert.equal(frame,null);
+ select('shop');assert.deepEqual(state(),cart);assert.equal(nodes.cart.attr.opacity,'1');assert.equal(frame,null);
 });
