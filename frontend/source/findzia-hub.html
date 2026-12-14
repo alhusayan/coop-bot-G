@@ -34,20 +34,12 @@ __ANALYTICS__
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M8 5.5 9.5 3.5h5L16 5.5h3A2.5 2.5 0 0 1 21.5 8v10a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 18V8A2.5 2.5 0 0 1 5 5.5Z"/><circle cx="12" cy="12.5" r="4"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
 <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+<symbol id="i-home-design" viewBox="0 0 24 24"><path d="m3.5 10 8.5-7 8.5 7M5.5 8.5V20h5v-6h3v6h5v-6.5"/><path d="m19 2 .6 2.4L22 5l-2.4.6L19 8l-.6-2.4L16 5l2.4-.6Z"/></symbol>
 <symbol id="i-home-shop" viewBox="0 0 24 24"><path d="M5 7.5h14l1 13H4l1-13Z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></symbol>
 <symbol id="i-home-pro" viewBox="0 0 24 24"><path d="M14.4 5.1a5.3 5.3 0 0 0-6.7 6.7l-4.5 4.5a2.5 2.5 0 0 0 3.5 3.5l4.5-4.5a5.3 5.3 0 0 0 6.7-6.7l-3.2 3.2-3-3 2.7-3.7Z"/></symbol>
 </svg>
 <!-- Keep the header above project layers, outside the fixed room's stacking context. -->
 <header class="site-header" id="main-header">
-<aside id="space-strip" class="space-strip" hidden aria-labelledby="space-intro">
- <a id="space-intro" href="/?project=space">
-  <svg class="space-spark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.5 3.5C10.8 10.9 11.6 11.8 19 13c-7.4 1.3-8.2 2.1-9.5 9.5C8.2 15.1 7.4 14.3 0 13c7.4-1.2 8.2-2.1 9.5-9.5ZM19 0c.7 3.7 1.3 4.3 5 5-3.7.7-4.3 1.3-5 5-.7-3.7-1.3-4.3-5-5 3.7-.7 4.3-1.3 5-5Z"/></svg>
-  <span class="space-name"><span id="space-intro-lead">اكتشف</span> <bdi dir="ltr" lang="en">Findzia Space</bdi></span>
-  <span class="space-beta" lang="en" dir="ltr">Beta</span>
-  <span class="space-try"><span id="space-try-label">جرّبه</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></span>
- </a>
- <button type="button" id="dismiss-space-strip" class="icon-button" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-</aside>
 <div class="header-inner">
 <aside id="iphone-strip" class="iphone-strip" hidden aria-labelledby="iphone-strip-title">
   <img src="__ASSET_findzia-ios-icon.webp__" width="34" height="34" alt="" loading="lazy">
@@ -82,6 +74,7 @@ __ANALYTICS__
 <div id="project-content" class="project-content"><div id="layer-status" role="status"><span data-t="loading">جاري الفتح…</span><button id="retry-project" type="button" hidden data-t="retry">حاول مرة ثانية</button></div></div>
 <button type="button" id="search-dismiss" class="search-dismiss" aria-label="Close search" hidden tabindex="-1"></button>
 <nav hidden id="experience-nav" class="experience-nav" aria-label="Findzia">
+ <button type="button" data-experience="space"><svg class="icon" aria-hidden="true"><use href="#i-home-design"/></svg><span class="design-caption"><span data-t="designAction">صمّم</span><small class="design-beta" lang="en">Beta</small></span></button>
  <button type="button" data-experience="shop"><svg class="icon" aria-hidden="true"><use href="#i-home-shop"/></svg><span data-t="shopAction">تسوّق</span></button>
  <button type="button" data-experience="services"><svg class="icon" aria-hidden="true"><use href="#i-home-pro"/></svg><span data-t="prosAction">مختصين</span></button>
  <a class="home-add-listing" href="/sell"><span aria-hidden="true">＋</span><span data-ui="addListing">أضف إعلانك</span></a>
@@ -89,7 +82,7 @@ __ANALYTICS__
 </dialog>
 <dialog id="hub-menu" class="hub-sheet" aria-labelledby="menu-title">
 <div class="sheet-head"><h2 id="menu-title" data-ui="menu">القائمة</h2><button class="icon-button" type="button" data-dismiss="hub-menu" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
-<nav class="project-nav"><button type="button" id="menu-home" data-ui="home">الرئيسية</button><button type="button" data-go="shop" data-t="shop">المنتجات</button><button type="button" data-go="services" data-t="services">الفنيون والخدمات</button></nav>
+<nav class="project-nav"><button type="button" id="menu-home" data-ui="home">الرئيسية</button><button type="button" data-go="space"><span data-t="space">صمّم بيتك</span> <small class="design-beta" lang="en">Beta</small></button><button type="button" data-go="shop" data-t="shop">المنتجات</button><button type="button" data-go="services" data-t="services">الفنيون والخدمات</button></nav>
 <div class="menu-bottom"><a class="menu-iphone-link" href="https://apps.apple.com/app/id6843628069"><svg class="icon" aria-hidden="true"><use href="#i-iphone"/></svg><span data-t="iphoneApp">تطبيق الآيفون</span></a><a class="menu-add-listing" href="/sell" data-ui="addListing">أضف إعلانك</a><button id="section-options" type="button" data-ui="sectionOptions" hidden>خيارات القسم</button><button id="menu-preferences" type="button" data-ui="preferences">اللغة والمظهر</button></div>
 </dialog>
 <dialog id="iphone-download" class="hub-sheet iphone-download" aria-labelledby="iphone-title" aria-describedby="iphone-instructions">
