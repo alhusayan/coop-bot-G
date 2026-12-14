@@ -66,13 +66,6 @@ export function withAppResults(home) {
   change('function tt(){var fzRows=', 'function tt(){if(W?.archive)return appStoredRows();var fzRows=');
   // The storefront's Gr / Fr keep their original grouping and ranking.
   // The tabs switch the visibility of those sections, never individual offers.
-  // A same-offer price or image update morphs the storefront markup only.
-  // Leave its appended disclosure intact, including open state and focus.
-  change('while(node.childNodes.length>fresh.childNodes.length)node.lastChild.remove();',
-    `while(node.childNodes.length>fresh.childNodes.length){
-      if(node.childNodes.length===fresh.childNodes.length+1&&node.lastChild.classList?.contains('fz-card-specs'))break;
-      node.lastChild.remove();
-    }`);
   change('  desired.push(card);',`  if(appPresenter()){
     appPresenter().card(card,row,hr(row),group.id,tr(),W?.archive?.market||n);
   }
