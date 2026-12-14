@@ -125,7 +125,22 @@ function applyLanguage(language){
   document.documentElement.lang=language;document.documentElement.dir=['ar','ur'].includes(language)?'rtl':'ltr';
  }finally{applying=false}
 }
-function appearance(){window.FindziaAppearance?.apply(root);const select=root?.querySelector('[data-solar-mode]'),mode=read('findzia-appearance-v1')||'auto';if(select&&select.value!==mode){select.value=mode;select.dispatchEvent(new Event('change',{bubbles:true}))}}
+function appearance(data={}){
+ const mode=read('findzia-appearance-v1')||'auto',select=root?.querySelector('[data-solar-mode]');
+ if(select&&select.value!==mode){select.value=mode;select.dispatchEvent(new Event('change',{bubbles:true}))}
+ // Apply the shell's resolved color without saving it as a manual preference.
+ const system=window.FindziaAppearance;
+ const resolved=system?.resolve?.(mode);
+ const color=data.theme===mode&&['light','dark'].includes(data.resolvedTheme)?data.resolvedTheme:resolved?.theme;
+ if(!color){system?.apply(root);return}
+ if(root?.dataset.theme===color&&document.documentElement.dataset.findziaTheme===color)return;
+ if(system?.apply)system.apply(root,{theme:color,source:resolved?.source||'system'});
+ else{
+  document.documentElement.dataset.findziaTheme=color;
+  document.documentElement.style.colorScheme=color;
+  if(root)root.dataset.theme=color;
+ }
+}
 function openAccount(){if(pendingAccount&&root?.fzAccount){pendingAccount=false;root.fzAccount.open();if(params.has('account')){const url=new URL(location.href);url.searchParams.delete('account');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}}}
 function mounted(){if(!root)return;
  if(embedded&&root.fzRefineBridge){if(project!=='space')root.fzRefineBridge.openDesigns=()=>post({type:'navigate',project:'space'});if(['space','services'].includes(project))root.fzRefineBridge.accountSearch=(q,country)=>post({type:'navigate',project:'shop',q,country});}
@@ -184,7 +199,8 @@ function mount(){
 }
 window.addEventListener('message',event=>{
  if(!embedded||event.origin!==location.origin||event.source!==parent||event.data?.findziaHub!==true)return;
- if(event.data.type==='preferences'){applyLanguage(read('findzia-lang')||event.data.language);applyCountry(event.data.country||read('findzia-market-country-v1'));appearance();publishState()}
+ if(event.data.type==='preferences'){applyLanguage(read('findzia-lang')||event.data.language);applyCountry(event.data.country||read('findzia-market-country-v1'));appearance(event.data);publishState()}
+ if(event.data.type==='appearance')appearance(event.data);
  if(event.data.type==='account'){accountFromHub=true;pendingAccount=true;openAccount()}
 });
 window.addEventListener('storage',event=>{if(event.key==='findzia-lang')applyLanguage(read('findzia-lang'));if(event.key==='findzia-appearance-v1')appearance();if(event.key==='findzia-market-country-v1')applyCountry(read('findzia-market-country-v1'));if(event.key==='findzia-account-v1-session')post({type:'account-state'})});

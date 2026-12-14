@@ -19,6 +19,10 @@ html[data-theme=dark] #hub-menu{--copper:#f1af7c}
 #hub-menu .drawer-top{padding:12px 1px 8px 4px}
 #hub-menu #menu-title{position:static;transform:none;display:block;margin:0;margin-inline-end:auto;padding-inline:9px;line-height:1.15;font-size:33px;font-weight:500;letter-spacing:-1.8px}
 #hub-menu .drawer-top button,#hub-menu .drawer-mark{display:grid;place-items:center;width:44px;height:44px;flex:none;opacity:1;color:var(--quiet)}
+#hub-menu #drawer-theme{border-radius:50%;color:var(--ink)}
+#hub-menu #drawer-theme[aria-pressed=true]{color:var(--copper)}
+#hub-menu #drawer-theme[aria-pressed=false] .to-light,#hub-menu #drawer-theme[aria-pressed=true] .to-dark{display:none}
+@media(max-width:350px){#hub-menu #menu-title{font-size:28px;padding-inline:4px}}
 #hub-menu .drawer-top [data-dismiss]{background:var(--soft);border-radius:50%;width:38px;height:38px;margin-inline-end:6px}
 #hub-menu .drawer-top [data-dismiss] .icon{width:18px;height:18px}
 #drawer-scroll{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;min-height:0;flex:1;padding:0 1px 20px;scrollbar-width:thin}

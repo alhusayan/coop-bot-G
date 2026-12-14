@@ -40,7 +40,7 @@ function hubFixture(href='https://findzia.com/',saved={},navigator={},homeProjec
  const document={documentElement:html,addEventListener:(name,fn)=>listeners['document-'+name]=fn,activeElement:node('#home-link'),querySelector:node,querySelectorAll:key=>groups[key]||[],createElement:tag=>{const el=new Element();el.tagName=tag;if(tag==='iframe'){el.contentWindow={postMessage:(data,origin)=>messages.push({data,origin})};frames.push(el)}return el}};
  node('#iphone-strip').hidden=true;
  groups['.iphone-get,.menu-iphone-link,.iphone-store-link']=['.iphone-get','.menu-iphone-link','.iphone-store-link'].map(node);
- const window={navigator,innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
+ const window={navigator,setInterval:(fn,ms)=>{listeners['tick-'+ms]=fn},innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
  const context={window,document,location,URL,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},sessionStorage:{getItem:key=>sessions.get(key)},history:{state:null,pushState:(state,_,url)=>{history.push(url);location.href=new URL(url,location).href},replaceState:(state,_,url)=>{location.href=new URL(url,location).href}},setTimeout:()=>1,clearTimeout(){},...clock};
  vm.runInNewContext(read('../source/findzia-home-copy.js'),context);vm.runInNewContext(read('../source/findzia-hub.js'),context);
  return{nodes,node,groups,html,window,document,location,messages,frames,listeners,stored,history};
@@ -143,9 +143,9 @@ function projectFixture(project){
  const root={dataset:{lang:'en'},fzAccount:{open:view=>records.push('account:'+view)},fzRefineBridge:{context:()=>({busy:false,country:'KW'})},querySelector:selector=>['[data-profile-language-select]','[data-solar-mode]'].includes(selector)?null:selector==='[data-profile-market-select]'?node(selector):null,addEventListener:(name,fn)=>rootEvents[name]=fn};
  node('[data-profile-market-select]').options=[{value:'KW'},{value:'SA'}];node('[data-profile-market-select]').value='KW';
  const document={documentElement:{dataset:{}},readyState:'complete',querySelector:s=>s==='.fz-home'?root:node(s),addEventListener:(name,fn)=>{(events[name]??=[]).push(fn)}};
- const parent={FindziaHub:true,location:{origin:'https://findzia.com',href:'https://findzia.com/?project='+project},postMessage:data=>posts.push(data)},window={addEventListener(){}};
+ const parent={FindziaHub:true,location:{origin:'https://findzia.com',href:'https://findzia.com/?project='+project},postMessage:data=>posts.push(data)},window={addEventListener(name,fn){if(name==='message')events.message=fn}};
  vm.runInNewContext(read('../source/findzia-hub-bridge.js'),{window,parent,document,location:new URL('https://findzia.com/search?hub=1&hubProject='+project),URL,URLSearchParams,Event,queueMicrotask,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)}});
- return{action:window.FindziaHubBridge.action,connect:window.FindziaHubBridge.connectSpace,node,records,posts,root,events,rootEvents,stored};
+ return{window,document,parent,action:window.FindziaHubBridge.action,connect:window.FindziaHubBridge.connectSpace,node,records,posts,root,events,rootEvents,stored};
 }
 test('one header camera dispatches synchronously to each existing photo flow; search uses native forms',()=>{
  for(const project of ['shop','one','services','space']){
@@ -998,5 +998,67 @@ test('result expiry uses 30 idle minutes across frame and shell and waits for a 
   Object.assign(state,{landing:false,results:true});post('header-state');
   f.groups['[data-experience]'][0].fire('click');advance(31);
   assert.equal(resets,2);assert.equal(f.html.dataset.activeProject,'space');
+ }
+});
+
+test('sunset and wake update the shell and retained sections without changing the automatic preference',async()=>{
+ const home=await (await get('/')).text();
+ assert.match(home,/id="drawer-theme" data-theme-toggle/);
+ assert.match(home,/href="#i-moon"/);
+ const f=hubFixture('https://findzia.com/?project=space',{'findzia-appearance-v1':'auto'});
+ f.groups['[data-experience]'][1].fire('click');
+ f.groups['[data-experience]'][2].fire('click');
+ assert.equal(f.frames.length,3);
+ let sky='light';
+ f.window.FindziaAppearance.resolve=mode=>({theme:mode==='auto'?sky:mode});
+ const button=f.groups['[data-theme-toggle]'][0],tick=f.listeners['tick-30000'];
+ const before=f.messages.length;
+ tick();assert.equal(f.messages.length,before);
+ sky='dark';tick();
+ assert.equal(f.html.dataset.theme,'dark');
+ assert.equal(button.attributes['aria-pressed'],'true');
+ assert.equal(f.node('#hub-theme').value,'auto');
+ assert.equal(f.stored.get('findzia-appearance-v1'),'auto');
+ const updates=f.messages.slice(before);
+ assert.equal(updates.length,3);
+ assert(updates.every(m=>m.data.type==='appearance'&&m.data.theme==='auto'&&m.data.resolvedTheme==='dark'));
+ tick();assert.equal(f.messages.length,before+3,'do not redraw unchanged frames');
+ sky='light';f.document.hidden=true;tick();assert.equal(f.html.dataset.theme,'dark');
+ f.document.hidden=false;f.listeners['document-visibilitychange']();
+ assert.equal(f.html.dataset.theme,'light');
+ assert.equal(f.html.dataset.activeProject,'services');
+ assert.equal(f.frames.length,3);
+});
+test('drawer and appearance settings agree on manual overrides, reload and returning to automatic',()=>{
+ const f=hubFixture(),toggle=f.groups['[data-theme-toggle]'][0],pref=f.node('#hub-theme');
+ toggle.fire('click');assert.equal(pref.value,'dark');assert.equal(f.html.dataset.theme,'dark');
+ assert.equal(toggle.attributes['aria-pressed'],'true');
+ assert.equal(f.stored.get('findzia-appearance-v1'),'dark');
+ assert.equal(hubFixture(undefined,Object.fromEntries(f.stored)).html.dataset.theme,'dark');
+ f.listeners['tick-30000']();assert.equal(f.html.dataset.theme,'dark');
+ toggle.fire('click');assert.equal(f.html.dataset.theme,'light');assert.equal(pref.value,'light');
+ f.window.FindziaAppearance.resolve=mode=>({theme:mode==='auto'?'dark':mode});
+ pref.value='auto';pref.fire('change');
+ assert.equal(f.html.dataset.theme,'dark');assert.equal(f.stored.get('findzia-appearance-v1'),'auto');
+ f.stored.set('findzia-appearance-v1','light');f.listeners.storage({key:'findzia-appearance-v1'});
+ assert.equal(pref.value,'light');assert.equal(toggle.attributes['aria-pressed'],'false');
+});
+test('only the hub can sync night colors into embedded sections, with no search or mode change',()=>{
+ for(const section of ['shop','services','space','account']){
+  const f=projectFixture(section),data={type:'appearance',findziaHub:true,theme:'auto',resolvedTheme:'dark'};
+  let calls=0;
+  f.window.FindziaAppearance={
+   resolve:()=>({theme:'light',source:'zone'}),
+   apply:(root,state)=>{calls++;root.dataset.theme=f.document.documentElement.dataset.findziaTheme=state.theme}
+  };
+  const receive=source=>f.events.message({origin:'https://findzia.com',source,data});
+  const select=f.node('[data-solar-mode]'),query=f.root.querySelector;
+  select.value='auto';f.root.querySelector=s=>s==='[data-solar-mode]'?select:query(s);
+  receive({});assert.equal(calls,0);
+  receive(f.parent);receive(f.parent);
+  assert.equal(calls,1);assert.equal(f.root.dataset.theme,'dark');
+  assert.equal(f.document.documentElement.dataset.findziaTheme,'dark');
+  assert.equal(f.stored.get('findzia-appearance-v1'),undefined);
+  assert.equal(f.records.length,0);
  }
 });
