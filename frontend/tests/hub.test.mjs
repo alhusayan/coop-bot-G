@@ -12,14 +12,19 @@ let server,origin;
 before(async()=>{server=createServer({FINDZIA_PAYMENT_PROVIDER:'paddle'});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port});
 after(()=>new Promise(resolve=>server.close(resolve)));
 const get=path=>fetch(origin+path,{redirect:'manual'});
-test('the homepage ships the Shop backdrop and the three section tabs',async()=>{
+test('both menus offer Shop and Services only, with the original backdrop and listing link',async()=>{
  const response=await get('/'),html=await response.text();assert.equal(response.status,200);
  assert.doesNotMatch(html,/id="home-title"|class="home-actions"|__ASSET_/);
  assert.match(html,/<link rel="preload" as="image" href="\/assets\/retail-display\.[a-f0-9]+\.webp" fetchpriority="high">/);
- for(const key of ['space','shop','services'])assert.ok(html.includes('data-experience="'+key+'"'));
+ for(const attr of ['data-experience','data-go']){
+  const sections=[...html.matchAll(new RegExp(attr+'="([^"]+)"','g'))].map(m=>m[1]);
+  assert.deepEqual(sections,['shop','services']);
+ }
+ assert.match(html,/<a class="home-add-listing" href="\/sell">/);
+ assert.doesNotMatch(html,/design-beta|design-caption|i-home-design/);
  assert.match(html,/<dialog id="project-layer"/);assert.equal([...html.matchAll(/<header\b/g)].length,1);
  for(const asset of new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^" ]+)"/g)].map(m=>m[1]))){const r=await get(asset);assert.equal(r.status,200,asset);assert.match(r.headers.get('cache-control'),/immutable/)}
- const css=read('../source/findzia-hub.css');assert.match(css,/height:var\(--hub-height\)/);assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);assert.match(css,/env\(safe-area-inset-bottom\)/);assert.match(css,/prefers-reduced-motion/);
+ const css=read('../source/findzia-hub.css');assert.match(css,/height:var\(--hub-height\)/);assert.deepEqual([...css.matchAll(/\.experience-nav\s*\{[^}]*grid-template-columns:repeat\((\d+),/g)].map(m=>m[1]),['2','3']);assert.match(css,/env\(safe-area-inset-bottom\)/);assert.match(css,/prefers-reduced-motion/);
 });
 test('only project documents allow same-origin embedding; home and payment files retain protections',async()=>{
  const home=await get('/');assert.match(home.headers.get('content-security-policy'),/frame-src 'self'/);assert.equal(home.headers.get('x-frame-options'),'DENY');
@@ -33,13 +38,19 @@ function hubFixture(href='https://findzia.com/',saved={}){
  class Element{constructor(dataset={}){this.dataset=dataset;this.attributes={};this.listeners={};this.children=[];this.style={setProperty:(key,value)=>this.style[key]=value};this.hidden=false;this.value='';this.textContent='';this.open=false;this.options=[];}addEventListener(name,fn){(this.listeners[name]??=[]).push(fn)}fire(name,event={}){for(const fn of this.listeners[name]||[])fn({target:this,button:0,preventDefault(){},...event})}setAttribute(key,value){this.attributes[key]=value}append(el){this.children.push(el);if(el.tagName==='option')this.options.push(el)}prepend(el){this.children.unshift(el)}remove(){this.removed=true}focus(){this.focused=true}blur(){this.focused=false}show(){this.open=true;this.modal=false}showModal(){this.open=true;this.modal=true}getBoundingClientRect(){return{height:72}}toggleAttribute(key,value){if(value)this.attributes[key]='';else delete this.attributes[key]}replaceChildren(...items){this.children=items;this.options=[]}close(){this.open=false}querySelector(selector){return node(selector)}}
  const nodes=new Map(),node=key=>{if(!nodes.has(key))nodes.set(key,new Element());return nodes.get(key)};
  const groups={};for(const key of ['language','theme-toggle','account'])groups['[data-'+key+']']=[new Element(),new Element()];groups['[data-t]']=['choose','shop','one','space','services','loading','retry'].map(t=>new Element({t}));groups['[data-language-name]']=[new Element(),new Element()];groups['.account-dot']=[new Element(),new Element()];groups['[data-camera-source]']=['camera','photos'].map(cameraSource=>new Element({cameraSource}));
- groups['[data-experience]']=['space','shop','services'].map(experience=>new Element({experience}));
+ groups['[data-experience]']=[...read('../source/findzia-hub.html').matchAll(/data-experience="([^"]+)"/g)].map(([,experience])=>new Element({experience}));
  const html=new Element();html.lang='ar';html.dataset.theme='light';const location=new URL(href),messages=[],frames=[],listeners={},stored=new Map(Object.entries(saved)),sessions=new Map(),history=[];
  const document={documentElement:html,activeElement:node('#home-link'),querySelector:node,querySelectorAll:key=>groups[key]||[],createElement:tag=>{const el=new Element();el.tagName=tag;if(tag==='iframe'){el.contentWindow={postMessage:(data,origin)=>messages.push({data,origin})};frames.push(el)}return el}};
  const window={innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
  const context={window,document,location,URL,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},sessionStorage:{getItem:key=>sessions.get(key)},history:{state:null,pushState:(state,_,url)=>{history.push(url);location.href=new URL(url,location).href},replaceState:(state,_,url)=>{location.href=new URL(url,location).href}},setTimeout:()=>1,clearTimeout(){}};
  vm.runInNewContext(read('../source/findzia-home-copy.js'),context);vm.runInNewContext(read('../source/findzia-hub.js'),context);
- return{nodes,node,groups,html,window,location,messages,frames,listeners,stored,history};
+ // Space remains addressable by project links and internal handoffs, but has no tab.
+ function openSection(project){
+  if(project!=='space')return groups['[data-experience]'].find(tab=>tab.dataset.experience===project).fire('click');
+  const active=frames.findLast(frame=>!frame.hidden&&!frame.removed);
+  listeners.message({origin:location.origin,source:active.contentWindow,data:{findziaHub:true,type:'navigate',project}});
+ }
+ return{nodes,node,groups,html,window,location,messages,frames,listeners,stored,history,openSection};
 }
 test('open, close, reopen and browser back preserve a single layer; forged messages ignored',()=>{
  const f=hubFixture();assert.equal(f.html.style['--hub-height'],'560px');f.window.visualViewport.height=488;f.listeners['viewport-resize']();assert.equal(f.html.style['--hub-height'],'560px');
@@ -64,7 +75,7 @@ test('canonical language changes both ways; viewport updates and OAuth return st
  const select=f.groups['[data-language]'][0];select.value='en';select.fire('change');assert.equal(f.stored.get('findzia-lang'),'en');assert.equal(f.html.dir,'ltr');assert.equal(f.messages.at(-1).data.language,'en');
  f.listeners.message({origin:'https://findzia.com',source:f.frames[0].contentWindow,data:{findziaHub:true,type:'language',language:'ar'}});assert.equal(f.html.dir,'rtl');assert.ok(f.groups['[data-language]'].every(x=>x.value==='ar'));
  f.stored.set('findzia-lang','ja');f.listeners.storage({key:'findzia-lang'});assert.equal(f.html.lang,'ja');
- f.node('#close-layer').fire('click');f.groups['[data-experience]'][1].fire('click');assert.equal(new URL(f.frames.at(-1).src).hash,'');
+ f.node('#close-layer').fire('click');f.openSection('shop');assert.equal(new URL(f.frames.at(-1).src).hash,'');
 });
 test('embedded OAuth uses existing PKCE and top-level provider navigation with same-project return',async()=>{
  const bridgeCode=read('../source/findzia-hub-bridge.js'),navigations=[],parent={FindziaHub:true,location:{origin:'https://findzia.com',href:'https://findzia.com/?project=space',assign:value=>navigations.push(value)},postMessage(){}};
@@ -107,14 +118,14 @@ test('child bridge applies parent language to the real preference control and op
 
 test('persistent header remains operable outside the project layer; one composer follows current section',()=>{
  const f=hubFixture();assert.equal(f.node('#header-search').hidden,false);assert.equal(f.node('#projects').inert,true);
- f.groups['[data-experience]'][1].fire('click');const calls=[],frame=f.frames.at(-1);frame.contentWindow.FindziaHubBridge={action:(name,data)=>{calls.push({name,data});return name==='state'?{query:'chair',country:'KW',countries:['KW','SA'],busy:false,cameraReady:true}:true}};
+ f.openSection('shop');const calls=[],frame=f.frames.at(-1);frame.contentWindow.FindziaHubBridge={action:(name,data)=>{calls.push({name,data});return name==='state'?{query:'chair',country:'KW',countries:['KW','SA'],busy:false,cameraReady:true}:true}};
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
  assert.equal(f.node('#project-layer').modal,false);assert.equal(f.node('#projects').inert,true);assert.equal(f.node('#header-search').hidden,false);assert.equal(f.node('#header-camera').disabled,false);assert.equal(f.node('#header-query').value,'chair');
  f.node('#header-camera').fire('click');assert.equal(calls.at(-1).name,'camera');
  f.node('#header-query').value='طاولة';f.node('#header-query').fire('input');assert.equal(calls.at(-1).data.query,'طاولة');f.node('#header-search').fire('submit');assert.equal(calls.at(-1).name,'search');
  f.node('#open-menu').fire('click');assert.equal(f.node('#hub-menu').open,true);f.node('#hub-menu').close();
  f.node('#close-layer').fire('click');assert.equal(f.node('#header-search').hidden,false);assert.equal(f.node('#projects').inert,true);
- f.groups['[data-experience]'][0].fire('click');const space=f.frames.at(-1);space.contentWindow.FindziaHubBridge={action:(name)=>name==='state'?{cameraReady:true}:calls.push({name})};f.listeners.message({origin:'https://findzia.com',source:space.contentWindow,data:{findziaHub:true,type:'ready'}});f.node('#header-camera').fire('click');assert.equal(f.node('#camera-source').open,false);assert.equal(calls.at(-1).name,'photos');assert.equal(f.node('#camera-source').open,false);
+ f.openSection('space');const space=f.frames.at(-1);space.contentWindow.FindziaHubBridge={action:(name)=>name==='state'?{cameraReady:true}:calls.push({name})};f.listeners.message({origin:'https://findzia.com',source:space.contentWindow,data:{findziaHub:true,type:'ready'}});f.node('#header-camera').fire('click');assert.equal(f.node('#camera-source').open,false);assert.equal(calls.at(-1).name,'photos');assert.equal(f.node('#camera-source').open,false);
 });
 function projectFixture(project){
  const records=[],posts=[],events={},rootEvents={},stored=new Map(),nodes=new Map();
@@ -153,13 +164,13 @@ test('product mode tabs are removed from the unified shell',()=>{
  assert.doesNotMatch(read('../source/findzia-hub.js'),/\$\('#product-mode'\)/);
 });
 test('embedded dialogs hide the composer, clear focus, and restore the same query on close',()=>{
- const f=hubFixture();f.groups['[data-experience]'][1].fire('click');const frame=f.frames.at(-1);
+ const f=hubFixture();f.openSection('shop');const frame=f.frames.at(-1);
  const publish=data=>f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'header-state',...data}});
  f.node('#header-query').value='كرسي';f.node('#header-query').fire('focus');
  publish({overlay:true});assert.equal(f.node('#header-search').hidden,true);assert.equal(f.node('#project-content').inert,false);assert.equal(f.html.attributes['data-query-focus'],undefined);
  publish({landing:false});assert.equal(f.node('#header-search').hidden,true);
  publish({overlay:false});assert.equal(f.node('#header-search').hidden,false);assert.equal(f.node('#header-query').value,'كرسي');
- publish({overlay:true});f.groups['[data-experience]'][2].fire('click');assert.equal(f.node('#header-search').hidden,false);
+ publish({overlay:true});f.openSection('services');assert.equal(f.node('#header-search').hidden,false);
  publish({overlay:true});assert.equal(f.node('#header-search').hidden,false,'hidden frames cannot hide the current composer');
 });
 test('bridge reports account and payment dialog visibility with native search state',()=>{
@@ -184,7 +195,7 @@ test('all home entrance and instruction labels are pretranslated, with no forbid
 
 // Switching sections is navigation, not a new search or a reset of a design.
 test('section switching resumes the same frame and ignores hidden-frame navigation',()=>{
- const f=hubFixture('https://findzia.com/?project=space'),open=key=>f.groups['[data-experience]'].find(x=>x.dataset.experience===key).fire('click');
+ const f=hubFixture('https://findzia.com/?project=space'),open=f.openSection;
  open('space');const space=f.frames.at(-1),calls=[];space.contentWindow.FindziaHubBridge={action:(name,data)=>{calls.push({name,data});return name==='state'?{query:'warm oak',cameraReady:true}:true}};
  f.listeners.message({origin:'https://findzia.com',source:space.contentWindow,data:{findziaHub:true,type:'ready'}});
  open('services');const services=f.frames.at(-1);assert.equal(space.hidden,true);
@@ -205,7 +216,7 @@ test('account returns to Shop and the account icon works from Shop',()=>{
 });
 
 test('native Space keeps the section tabs while other sections show their composer',()=>{
- const f=hubFixture(),open=key=>f.groups['[data-experience]'].find(x=>x.dataset.experience===key).fire('click');
+ const f=hubFixture(),open=f.openSection;
  open('space');const frame=f.frames.at(-1),calls=[];
  frame.contentWindow.FindziaHubBridge={action:name=>{calls.push(name);return name==='state'?{scene:true,cameraReady:true}:true}};
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
@@ -230,7 +241,7 @@ test('service landing, service results and product landing keep the selected tab
  assert.equal(selected(),'shop');
  assert.equal(f.html.attributes['data-search-landing'],'');
 });
-test('the three section menus are limited to their landing screens',()=>{
+test('the section menu is limited to landing screens',()=>{
  for(const key of ['space','shop','one','services']){
   const f=hubFixture('https://findzia.com/?project='+key),frame=f.frames[0];
   const stage=landing=>f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,
@@ -244,20 +255,20 @@ test('the three section menus are limited to their landing screens',()=>{
 });
 // Focusing must never initiate a search or expose active background controls.
 test('text focus isolates the composer and clears on dismiss, submit, and section navigation',()=>{
- const f=hubFixture(),q=f.node('#header-query');f.groups['[data-experience]'][1].fire('click');
+ const f=hubFixture(),q=f.node('#header-query');f.openSection('shop');
  const frame=f.frames.at(-1),calls=[];frame.contentWindow.FindziaHubBridge={action:(name,data)=>{calls.push(name);return name==='state'?{cameraReady:true}:true}};
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
  q.fire('focus');assert.equal(f.html.attributes['data-query-focus'],'');assert.equal(f.html.attributes['data-text-entry'],'');assert.equal(f.node('#project-content').inert,true);assert.ok(!f.node('#experience-nav').inert);assert.ok(!calls.includes('search'));
  f.node('#search-dismiss').fire('pointerdown');assert.equal(f.html.attributes['data-query-focus'],undefined);assert.equal(f.node('#project-content').inert,false);
  q.fire('focus');q.value='chair';f.node('#header-search').fire('submit');assert.equal(calls.filter(x=>x==='search').length,1);assert.equal(f.html.attributes['data-text-entry'],undefined);
- q.fire('focus');f.groups['[data-experience]'][2].fire('click');assert.equal(f.html.attributes['data-query-focus'],undefined);assert.equal(f.node('#project-content').inert,false);
+ q.fire('focus');f.openSection('services');assert.equal(f.html.attributes['data-query-focus'],undefined);assert.equal(f.node('#project-content').inert,false);
  const active=f.frames.at(-1);f.listeners.message({origin:'https://findzia.com',source:active.contentWindow,data:{findziaHub:true,type:'text-entry',active:true}});assert.equal(f.html.attributes['data-text-entry'],'');
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'text-entry',active:false}});assert.equal(f.html.attributes['data-text-entry'],'','a hidden frame cannot dismiss current text focus');
  f.listeners.message({origin:'https://findzia.com',source:active.contentWindow,data:{findziaHub:true,type:'text-entry',active:false}});assert.equal(f.html.attributes['data-text-entry'],undefined);
 });
 
 test('flag opens the shared country control; GPS changes and cached sections share the chosen market',()=>{
- const f=hubFixture();f.groups['[data-experience]'][2].fire('click');const frame=f.frames.at(-1),calls=[];
+ const f=hubFixture();f.openSection('services');const frame=f.frames.at(-1),calls=[];
  frame.contentWindow.FindziaHubBridge={action:(name,data)=>{calls.push({name,data});return name==='state'?{country:'KW',countries:['KW','SA'],cameraReady:true}:true}};
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
  f.node('#open-preferences').fire('click');assert.equal(f.node('#hub-preferences').open,true);assert.ok(!calls.some(x=>x.name==='market'));
@@ -273,19 +284,19 @@ test('service GPS market changes publish to the parent instead of remaining only
 });
 
 
-test('home Design stays in Space after shopping, cached reopening and keyboard activation',()=>{
- const f=hubFixture(),card=key=>f.groups['[data-experience]'].find(x=>x.dataset.experience===key);
- card('shop').fire('click');const shop=f.frames.at(-1);f.node('#close-layer').fire('click');
- card('space').fire('click',{detail:0});const space=f.frames.at(-1);
+test('a Design handoff after shopping opens Space with no Design tab',()=>{
+ const f=hubFixture();
+ f.openSection('shop');const shop=f.frames.at(-1);f.node('#close-layer').fire('click');
+ f.openSection('space');const space=f.frames.at(-1);
  assert.equal(new URL(space.src).pathname,'/space');assert.equal(new URL(space.src).searchParams.get('hubProject'),'space');
  assert.equal(f.location.search,'?project=space');assert.equal(f.html.dataset.activeProject,'space');assert.equal(shop.hidden,true);
  f.listeners.message({origin:'https://findzia.com',source:shop.contentWindow,data:{findziaHub:true,type:'navigate',project:'shop'}});
- assert.equal(f.location.search,'?project=space');f.node('#close-layer').fire('click');card('space').fire('click');
+ assert.equal(f.location.search,'?project=space');f.node('#close-layer').fire('click');f.openSection('space');
  assert.equal(f.frames.length,4);assert.equal(space.removed,true);assert.equal(shop.hidden,true);
 });
 
 test('one product composer docks in the photograph, expands with blur and follows result state',()=>{
- const f=hubFixture();f.groups['[data-experience]'][1].fire('click');const frame=f.frames.at(-1),calls=[];
+ const f=hubFixture();f.openSection('shop');const frame=f.frames.at(-1),calls=[];
  frame.contentWindow.FindziaHubBridge={action:(name,data)=>{calls.push({name,data});return name==='state'?{landing:true,cameraReady:true}:true}};
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
  assert.equal(f.html.attributes['data-product-landing'],'');assert.equal(f.html.attributes['data-product-search'],'');
@@ -300,7 +311,7 @@ test('one product composer docks in the photograph, expands with blur and follow
 });
 
 test('search finishes moving before enabling the keyboard, while its scene stays still',()=>{
- const f=hubFixture();f.groups['[data-experience]'][1].fire('click');const frame=f.frames.at(-1),calls=[];
+ const f=hubFixture();f.openSection('shop');const frame=f.frames.at(-1),calls=[];
  frame.contentWindow.FindziaHubBridge={action:(name,data)=>{calls.push({name,data});return name==='state'?{landing:true,cameraReady:true}:true}};
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
  const query=f.node('#header-query'),search=f.node('#header-search');let prevented=false,animation,focusCount=0;
@@ -352,7 +363,7 @@ test('dismissing or navigating during the opening motion cannot reopen the keybo
   q.fire('pointerdown');const opening=animation,lateFinish=opening.onfinish;
   if(dismiss==='outside')f.node('#search-dismiss').fire('pointerdown');
   else if(dismiss==='account')f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'header-state',overlay:true}});
-  else f.groups['[data-experience]'][2].fire('click');
+  else f.openSection('services');
   assert.equal(opening.cancelled,true);assert.equal(q.inputMode,'search');assert.equal(q.focused,false);
   lateFinish();assert.equal(q.focused,false);assert.equal(f.html.attributes['data-query-focus'],undefined);
  }
@@ -374,7 +385,7 @@ test('credit recovery leaves the parent search field clear and other failures re
 test('every section keeps the same backdrop during dialogs, child typing and toolbar changes',()=>{
  const f=hubFixture();f.window.innerWidth=390;f.listeners.resize();
  for(const project of ['shop','space','services']){
-  f.groups['[data-experience]'].find(x=>x.dataset.experience===project).fire('click');
+  f.openSection(project);
   const frame=f.frames.at(-1),message=data=>f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,...data}});
   message({type:'text-entry',active:true});f.window.visualViewport.height=280;f.listeners['viewport-resize']();
   message({type:'header-state',overlay:true,landing:false});f.window.innerHeight=400;f.listeners.resize();
@@ -388,7 +399,7 @@ test('every section keeps the same backdrop during dialogs, child typing and too
 });
 
 test('project frames have stable names and retain their insertion order',()=>{
- const f=hubFixture(),open=key=>f.groups['[data-experience]'].find(x=>x.dataset.experience===key).fire('click');
+ const f=hubFixture(),open=f.openSection;
  for(const key of ['services','space','shop'])open(key);
  assert.deepEqual(f.frames.map(frame=>frame.name),['findzia-project-shop','findzia-project-services','findzia-project-space']);
  assert.deepEqual(f.node('#project-content').children,f.frames);
@@ -402,7 +413,7 @@ test('Design replaces a cached frame restored with the Services document',()=>{
  f.listeners.message({origin:'https://findzia.com',source:space.contentWindow,data:{findziaHub:true,type:'ready'}});
  f.node('#close-layer').fire('click');
  space.contentWindow.location=new URL('https://findzia.com/trial/services?hub=1&hubProject=services');
- f.groups['[data-experience]'].find(x=>x.dataset.experience==='space').fire('click');
+ f.openSection('space');
  const replacement=f.frames.at(-1);
  assert.equal(space.removed,true);assert.notEqual(replacement,space);
  assert.equal(new URL(replacement.src).pathname,'/space');

@@ -16,7 +16,7 @@ test('Design reveals interactive controls once, without waiting for the account'
  assert.equal(f.node('#layer-status').hidden,true);assert.equal(motions[0].options.duration,240);
  assert.equal(f.html.style['--hub-height'],'560px');
  message('ready');frame.fire('load');assert.equal(motions.length,1,'account and load do not restart the entrance');
- f.node('#close-layer').fire('click');f.groups['[data-experience]'].find(x=>x.dataset.experience==='space').fire('click');
+ f.node('#close-layer').fire('click');f.openSection('space');
  assert.equal(f.frames.length,3);assert.equal(frame.removed,true);assert.equal(motions.length,1);
  assert.equal(f.frames.at(-1).dataset.surface,'pending');
 });
