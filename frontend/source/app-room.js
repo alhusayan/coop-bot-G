@@ -133,11 +133,12 @@
       event.preventDefault();event.stopPropagation();
       if (window.confirm(text('Start a new design?','تبي تبدأ تصميم جديد؟'))) reset();
     });
-    function sync() {
-      const language = document.documentElement.lang;
-      const creating = state.view === 'setup' && working() && !!state.image;
-      if (rotated !== state.image || state.view !== 'setup') {original = rotated = null;turns = 0;}
-      rotate.disabled = !state.image || working();
+    // The shared translator reapplies html.lang whenever text or aria-label
+    // changes. Only write localized controls on an actual language change.
+    let controlsLanguage;
+    function localize(language) {
+      if (controlsLanguage === language) return;
+      controlsLanguage = language;
       rotate.setAttribute('aria-label',text('Rotate photo left','تدوير الصورة لليسار'));
       info.setAttribute('aria-label',text('Design cost','تكلفة التصميم'));
       source.setAttribute('aria-label',text('Change photo','تغيير الصورة'));
@@ -145,8 +146,15 @@
       file.textContent = text('Photo library','مكتبة الصور');
       cancel.textContent = text('Cancel','إلغاء');
       save.setAttribute('aria-label',text('Save image','حفظ الصورة'));
-      save.hidden = !!state.compare;
       tray.setAttribute('aria-label',text('Pieces','القطع'));
+    }
+    function sync() {
+      const language = document.documentElement.lang;
+      localize(language);
+      const creating = state.view === 'setup' && working() && !!state.image;
+      if (rotated !== state.image || state.view !== 'setup') {original = rotated = null;turns = 0;}
+      rotate.disabled = !state.image || working();
+      save.hidden = !!state.compare;
       preparing(creating,state.image,0,text('Preparing your photo','جارٍ تجهيز صورتك'));
       const unfinished = (state.job?.designs || []).filter(d=>!d.image && d.status !== 'error');
       const stage = unfinished.some(d=>d.generation_phase === 'checking') ? 3 :
@@ -190,7 +198,10 @@
       if(el)observer.observe(el,{childList:true,subtree:true});
     }
     if ($('#hotspots')) observer.observe($('#hotspots'),{attributes:true,attributeFilter:['class'],childList:true,subtree:true});
-    observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+    const languageObserver = new MutationObserver(() => {
+      if (document.documentElement.lang !== controlsLanguage) sync();
+    });
+    languageObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
     sync();
   };
 })();
