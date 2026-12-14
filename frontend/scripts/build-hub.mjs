@@ -47,6 +47,8 @@ let html=readFileSync(resolve(source,'findzia-hub.html'),'utf8').replace('__ANAL
 html=html.replace(/__ASSET_(.*?)__/g,(_,name)=>{if(!assets[name])throw Error('Missing hub asset: '+name);return assets[name];});
 if(/__ASSET_|__ANALYTICS__/.test(html))throw Error('Unresolved hub asset');
 // Build one app-style home. The former preview remains a non-indexable alias.
+// Re-enable all web entry points together once phone verification is ready.
+const listingCreationEnabled=false;
 const trialPath='/trial/app-6f2b91';
 const trialModule=name=>readFileSync(resolve(source,'app-preview.'+name),'utf8');
 html=html.replace('<html ','<html data-home-project="space" ')
@@ -56,6 +58,14 @@ html=html.replace('<html ','<html data-home-project="space" ')
  .replace(/<nav hidden id="experience-nav"[^]*?<\/nav>/,()=>trialModule('html'))
  .replace('</head>',()=>'<style>'+trialModule('css')+'</style></head>')
  .replace('</body>',()=>'<script>'+trialModule('js')+'</script></body>');
+if(!listingCreationEnabled){
+ const badge='<small class="listing-soon" data-label="soon">Soon</small>';
+ html=html.replace('id="app-post" aria-haspopup="dialog" aria-controls="post-options"','id="app-post" disabled')
+  .replace(/<svg class="post-icon"[^]*?<\/svg>/,badge)
+  .replace(/<dialog id="post-options"[^]*?<\/dialog>/,'')
+  .replace(/<a class="menu-add-listing" href="\/sell"[^]*?<\/a>/,
+   '<span class="menu-add-listing" aria-disabled="true"><span data-label="post"></span> '+badge+'</span>');
+}
 emit('/','index.html',html,'html');manifest.routes['/index.html']=manifest.routes['/'];manifest.routes['/home']=manifest.routes['/'];manifest.routes['/home/']=manifest.routes['/'];
 const preview=html.replace('<title>Findzia</title>','<title>Findzia</title><meta name="robots" content="noindex,nofollow,noarchive">');
 emit(trialPath,'trial/app-preview/index.html',preview,'html');
@@ -63,8 +73,14 @@ manifest.routes[trialPath].preview=true;
 manifest.routes[trialPath+'/']=manifest.routes[trialPath];
 const accountScript = Object.keys(manifest.routes).find(path => /^\/assets\/findzia-account\.[a-f0-9]+\.js$/.test(path));
 if (!accountScript) throw Error('Missing account module for listings');
-const listingPage = readFileSync(resolve(source,'findzia-listings.html'),'utf8')
+let listingPage = readFileSync(resolve(source,'findzia-listings.html'),'utf8')
   .replace('__ACCOUNT__',accountScript).replace(/__ASSET_(.*?)__/g,(_,name)=>assets[name]);
+if(!listingCreationEnabled){
+ listingPage=listingPage.replace('id="listing-app"','id="listing-app" data-creation-paused')
+  .replace('<section id="choose" class="panel">','<section id="choose" class="panel" hidden inert>')
+  .replace('<section id="compose"','<section inert id="compose"')
+  .replace('<a class="text-btn" href="/sell" data-t="again">إضافة إعلان</a>','<p data-t="soon"></p>');
+}
 emit('/sell','listings/index.html',listingPage,'html');
 for(const path of ['/sell/','/listing','/listing/']) manifest.routes[path]=manifest.routes['/sell'];
 const sitemapEntry=manifest.routes['/sitemap.xml'];

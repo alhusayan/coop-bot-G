@@ -1,12 +1,14 @@
 const api = 'https://api.findzia.com';
 const root = document.getElementById('listing-app');
 const $ = id => document.getElementById(id);
+const paused=root.hasAttribute('data-creation-paused');
 const form = $('ad-form'), fields = form.elements;
 const params = new URLSearchParams(location.search);
 const get = (storage, key) => { try { return storage.getItem(key); } catch { return ''; } };
 const language = (get(localStorage,'findzia-lang') || navigator.language || 'ar').split('-')[0] === 'ar' ? 'ar' : 'en';
 const messages = {
  ar: {
+  soon:'إضافة الإعلانات قريبًا',
   sellerLabel:'المعلن', sellerInfo:'معلومات البائع', showName:'عرض اسمي', showEmail:'عرض بريدي الإلكتروني',
  callShort:'اتصال', smsShort:'رسالة', emailShort:'إيميل',
   contactOptions:'طرق التواصل', saveContacts:'حفظ', emailLabel:'بريد المعلن', contact_changed:'تغيّرت بيانات حسابك. حدّث الصفحة واختر ما تريد عرضه.',
@@ -59,6 +61,7 @@ const messages = {
   productShort:'منتج', serviceShort:'خدمة', tryPhoto:'تعذّر قراءة الصورة. اختر صورة JPG أو PNG واضحة.'
  },
  en: {
+  soon:'Add listing coming soon',
   sellerLabel:'Advertiser', sellerInfo:'Seller details', showName:'Show my name', showEmail:'Show my email',
  callShort:'Call', smsShort:'Text', emailShort:'Email',
   contactOptions:'Contact options', saveContacts:'Save', emailLabel:'Email advertiser', contact_changed:'Your account details changed. Refresh and select what to show.',
@@ -326,6 +329,7 @@ async function requestSms(target, revision) {
  return post('/phone/request', {...data, captcha});
 }
 async function phoneAction(confirming=false){
+ if(paused)return;
  if(phoneBusy)return;
  if(!fields.country.value){$('listing-options').open=true;fields.country.reportValidity();return;}
  if(!fields.phone.reportValidity())return;
@@ -472,6 +476,7 @@ async function signForDraft(intent='submit') {
  message('signDraft');root.fzAccount.open('signin');
 }
 async function submit() {
+ if(paused)return;
  if(sending||preparing||!form.reportValidity())return;
  if(kind==='product'&&!photo){message('photo');$('photo-file').focus();return;}
  if(!token()){await signForDraft();return;}
@@ -511,7 +516,7 @@ function showReceipt(ad, initial=true) {
  $('receipt-detail').textContent=ad.reason?reviewReason(ad):t(({queued:'queuedNote',approved:'approvedNote'})[ad.state]);
  const actions=$('receipt-actions');actions.replaceChildren();
  if(ad.state==='approved')actions.append(link('publicLink','/listing?id='+id,'primary'));
- if(['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>revise(id),'primary'));
+ if(!paused&&['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>revise(id),'primary'));
  actions.append(link('mine','/sell?view=mine'));
  if(ad.state==='queued')timer=setTimeout(()=>poll(id),4000);
 }
@@ -569,7 +574,7 @@ async function manage() {
    const actions=el('div','','actions');
    if(ad.state==='approved')actions.append(link('publicLink','/listing?id='+ad.id));
    if(['approved','queued'].includes(ad.state))actions.append(button('contactOptions',()=>editContacts(ad)));
-   if(['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>revise(ad.id)));
+   if(!paused&&['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>revise(ad.id)));
    actions.append(button('withdraw',()=>withdraw(ad,actions)));
    row.append(h,el('p',t(ad.state)+(ad.reason?' · '+reviewReason(ad):'')),actions);box.append(row);
   }
@@ -607,8 +612,15 @@ async function detail() {
 }
 async function start() {
  if(location.pathname.replace(/\/$/,'')==='/listing'){await detail();return;}
+ const validReceipt=/^[a-f0-9]{32}$/.test(params.get('id')||'');
+ if(paused&&params.get('view')!=='mine'&&!validReceipt){
+  const notice=el('section','','panel');
+  notice.append(el('h1',t('soon')),link('mine','/sell?view=mine','text-btn'));
+  root.prepend(notice);
+  return;
+ }
  countries(preferredCountry);
- void locateCountry();
+ if(!paused)void locateCountry();
  const callback=new URLSearchParams(location.hash.slice(1)).has('findzia-login');
  const saved=get(sessionStorage,draftKey);
  let draft,intent;
@@ -616,19 +628,19 @@ async function start() {
  root.fzRefineBridge={api,context:()=>({country:fields.country.value}),accountSaved:()=>[],newSearch:()=>location.assign('/?project=shop')};
  const account=import(root.dataset.accountSrc).then(async()=>{await root.fzAccount?.ready;}).catch(()=>{});
  if(params.get('view')==='mine')show('manage');
- else if(draft&&!params.get('id')&&(!params.has('kind')||draft.kind===params.get('kind')))fill(draft);
- else if(['product','service'].includes(params.get('kind')))configure(params.get('kind'),false);
+ else if(!paused&&draft&&!params.get('id')&&(!params.has('kind')||draft.kind===params.get('kind')))fill(draft);
+ else if(!paused&&['product','service'].includes(params.get('kind')))configure(params.get('kind'),false);
  await account;
  profileChoices($('seller-choices'),draft?.kind===kind?draft:{});
  if(callback&&token())root.fzAccount.close();
  if(params.get('view')==='mine'){await manage();return;}
  const id=params.get('id');
- if(/^[a-f0-9]{32}$/.test(id||'')){
+ if(validReceipt){
   if(!token()){await manage();return;}
   try{const found=await request('/'+id+'/status',{},true);showReceipt(found);return;}
   catch{}await manage();return;
  }
- if(draft&&callback&&token()){
+ if(!paused&&draft&&callback&&token()){
   if(intent!=='describe'&&kind==='product'&&photo&&!fields.title.value.trim())void writeDraft();
   if(intent==='verify-sms')await phoneAction();
   else if(intent==='describe')await writeDraft();

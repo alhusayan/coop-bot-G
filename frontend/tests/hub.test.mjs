@@ -483,7 +483,7 @@ test('the former preview serves the identical home with indexing disabled',async
  assert.doesNotMatch(preview,/class="home-hero"|__WORKER__|__ASSET_/);
  assert.equal(new Set([...preview.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1])).size,[...preview.matchAll(/\sid="/g)].length);
  for(const id of ['room-photo','room-camera','room-example','app-search','app-album','app-camera','app-post'])assert.ok(preview.includes('id="'+id+'"'));
- for(const target of ['kind=service','kind=product','view=mine'])assert.ok(preview.includes('href="/sell?'+target+'"'));
+ assert.ok(preview.includes('href="/sell?view=mine"'));
  assert.equal(preview,await (await get('/trial/app-6f2b91/')).text());
 });
 
@@ -522,4 +522,34 @@ test('trial lens draws once, morphs in both directions, and respects reduced mot
  select('services');step(120);media.matches=true;media.onchange();
  assert.deepEqual(state(),worker);assert.equal(frame,null);
  select('shop');assert.deepEqual(state(),cart);assert.equal(nodes.cart.attr.opacity,'1');assert.equal(frame,null);
+});
+
+test('paused listings show Soon on both menus and keep direct creation links out of the SMS form',async()=>{
+ const home=await (await get('/')).text();
+ assert.match(home,/<button type="button" id="app-post" disabled><small class="listing-soon" data-label="soon">Soon/);
+ assert.match(home,/class="menu-add-listing" aria-disabled="true"/);
+ assert.match(home,/soon:'قريبًا'/);
+ assert.doesNotMatch(home,/href="\/sell(?:")|href="\/sell\?kind=|<dialog id="post-options"/);
+ for(const path of ['/sell','/sell/','/sell?kind=service','/sell?kind=product']){
+  const page=await (await get(path)).text();
+  assert.match(page,/id="listing-app" data-creation-paused/);
+  assert.match(page,/id="choose" class="panel" hidden inert/);
+  assert.match(page,/<section inert id="compose" class="panel" hidden/);
+  assert.ok(page.includes('href="/sell?view=mine"'));
+ }
+});
+
+test('paused composer returns before draft recovery, account or SMS and still serves public details',async()=>{
+ const code=read('../source/findzia-listings.js');
+ const start=code.slice(code.indexOf('async function start()'),code.indexOf('void start();'));
+ for(const query of ['','?kind=product','?kind=service','?id=invalid']){
+  let notice;
+  const context={params:new URLSearchParams(query),location:{pathname:'/sell',hash:'#findzia-login=resume'},paused:true,
+   root:{prepend(node){notice=node}},t:key=>key,el:()=>({append(title,action){this.action=action}}),link:(key,href)=>href};
+  await vm.runInNewContext('('+start+')()',context);
+  assert.equal(notice.action,'/sell?view=mine');
+ }
+ let opened=false;
+ await vm.runInNewContext('('+start+')()',{paused:true,location:{pathname:'/listing'},detail:()=>{opened=true}});
+ assert.equal(opened,true);
 });

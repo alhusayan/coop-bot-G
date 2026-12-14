@@ -58,7 +58,7 @@ html:not([data-active-project=services]) .app-trades{display:none}
 #app-alert{font-size:14px;color:var(--quiet);margin:15px auto 0;max-width:360px;overflow-wrap:anywhere}
 #app-landing #app-retry{color:var(--active);font-weight:600;text-decoration:underline}
 #app-landing :is(#app-album,#room-example,#room-photo,#app-clear):hover,.app-trades button:hover:before{background:var(--ink-soft)}
-#app-landing button:active,.app-tabs button:active{transform:scale(.96)}
+#app-landing button:active,.app-tabs button:enabled:active{transform:scale(.96)}
 #experience-nav.app-tabs{
  display:grid;width:min(480px,calc(100% - 32px));margin:0 auto max(16px,env(safe-area-inset-bottom));
  grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border-radius:42px;
@@ -77,7 +77,7 @@ html:not([data-active-project=services]) .app-trades{display:none}
 #experience-nav.app-tabs svg{display:block;height:24px;width:26px}
 #experience-nav.app-tabs .post-icon{color:var(--lens)}
 :root[data-theme=dark] #experience-nav.app-tabs .post-icon{color:var(--copper)}
-#experience-nav.app-tabs button:hover{color:var(--active)}
+#experience-nav.app-tabs button:enabled:hover{color:var(--active)}
 #experience-nav.app-tabs span{max-width:100%;overflow-wrap:anywhere}
 html[data-writing] #experience-nav,html[data-writing] :is(.app-emblem,#app-question,.app-trades,.lookup-symbol){display:none}
 html[data-writing] #app-landing{padding:10px max(16px,env(safe-area-inset-left)) 16px}
@@ -109,4 +109,15 @@ html[data-writing] #app-landing #app-camera{color:var(--ink);background:none}
  .app-center.arrive>:not(.app-emblem){animation:app-enter .24s ease-out}
  [data-active-project=space] .app-center.arrive .app-emblem{animation:app-enter .24s ease-out}
  @keyframes app-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+}
+
+#experience-nav.app-tabs #app-post:disabled{cursor:default;opacity:1;color:var(--quiet);-webkit-text-fill-color:currentColor}
+.listing-soon{display:inline-block;align-self:center;border-radius:20px;padding:2px 8px;font-size:11px;font-weight:700;line-height:16px;background:#f8e9dc;color:#884617;white-space:nowrap}
+.listing-soon:lang(ar){font-size:12px}
+:root[data-theme=dark] .listing-soon{background:#493224;color:#ffbf90}
+.menu-add-listing[aria-disabled]{color:var(--quiet);text-decoration:none;cursor:default}
+.menu-add-listing .listing-soon{margin-inline-start:5px}
+@media(max-height:540px) and (min-width:512px){
+ #experience-nav.app-tabs #app-post:disabled{grid-template-columns:auto auto;gap:4px}
+ #app-post .listing-soon{padding-inline:5px}
 }
