@@ -236,22 +236,45 @@ test('native Space keeps the section tabs while other sections show their compos
  open('space');assert.equal(f.node('#header-search').hidden,true);assert.equal(f.frames.length,2);
 });
 
-test('service landing, service results and product landing keep the selected tab',()=>{
- const f=hubFixture(),tabs=f.groups['[data-experience]'];
- const choose=key=>tabs.find(tab=>tab.dataset.experience===key).fire('click');
- const selected=()=>tabs.filter(tab=>tab.attributes['aria-current']==='true').map(tab=>tab.dataset.experience).join();
- choose('services');
- assert.equal(selected(),'services');
- assert.equal(f.html.attributes['data-search-landing'],'');
- const frame=f.frames.at(-1);
- f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'header-state',landing:false}});
- assert.equal(f.html.attributes['data-search-landing'],undefined);
- assert.equal(f.node('#experience-nav').hidden,true);
- choose('shop');
- assert.equal(selected(),'shop');
- assert.equal(f.html.attributes['data-search-landing'],'');
+test('product and service results keep the tabs instead of a second search field',()=>{
+ for(const section of ['shop','services']){
+  const f=hubFixture('https://findzia.com/?project='+section,{}, {},'space');
+  const tabs=f.groups['[data-experience]'],frame=f.frames[0],child=projectFixture(section);
+  const publish=()=>f.listeners.message({origin:f.location.origin,source:frame.contentWindow,
+   data:{findziaHub:true,type:'header-state',...child.action('state')}});
+  const nav=f.node('#experience-nav'),search=f.node('#header-search');
+  frame.contentWindow.FindziaHubBridge=child.window.FindziaHubBridge;
+  if(section==='shop')child.root.dataset.homeState='results';
+  else child.document.documentElement.dataset.experienceStage='results';
+  f.listeners.message({origin:f.location.origin,source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
+  const checkResults=()=>{
+   assert.equal(nav.hidden,false);assert.equal(search.hidden,true);
+   assert.equal(f.html.attributes['data-section-workspace'],'');
+   assert.equal(f.html.attributes['data-section-results'],'');
+   assert.equal(f.html.attributes['data-search-landing'],undefined);
+   assert.equal(tabs.find(tab=>tab.attributes['aria-current']==='true').dataset.experience,section);
+  };
+  checkResults();
+  child.node('dialog[open]').open=true;publish();
+  assert.equal(nav.hidden,true);assert.equal(search.hidden,true);
+  child.node('dialog[open]').open=false;publish();checkResults();
+  // Cached sections keep their list and highlight on return, even after a language change.
+  tabs[0].fire('click');assert.equal(f.html.attributes['data-section-results'],undefined);
+  assert.equal(f.html.dataset.activeProject,'space');
+  publish();assert.equal(f.html.attributes['data-section-results'],undefined);
+  f.groups['[data-language]'][0].value='en';f.groups['[data-language]'][0].fire('change');
+  tabs.find(tab=>tab.dataset.experience===section).fire('click');
+  assert.equal(frame.hidden,false);assert.equal(f.frames.length,2);checkResults();
+  if(section==='services'){
+   child.document.documentElement.dataset.experienceStage='request';publish();
+   assert.equal(nav.hidden,true);assert.equal(search.hidden,false);
+   child.document.documentElement.dataset.experienceStage='start';
+  }else child.root.dataset.homeState='empty';
+  publish();assert.equal(nav.hidden,false);assert.equal(f.html.attributes['data-search-landing'],'');
+  assert.equal(f.html.attributes['data-section-results'],undefined);
+ }
 });
-test('the three section menus are limited to their landing screens',()=>{
+test('the tabs stay hidden on non-result work screens in each section',()=>{
  for(const key of ['space','shop','one','services']){
   const f=hubFixture('https://findzia.com/?project='+key),frame=f.frames[0];
   const stage=landing=>f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,
@@ -1082,4 +1105,20 @@ test('home and embedded results ship the same palette and legible light and dark
    assert.ok(ratio>=4.5,ink+' on '+bg+' has insufficient contrast');
   }
  }
+});
+
+test('Space surfaces and photo controls use the shared day and night palette in the first layer',()=>{
+ const {hubBridge}=JSON.parse(read('../public/release.json'));
+ const css=read('../public'+hubBridge.style);
+ const scene=css.match(/html\[data-space-scene\]\s*\{([^}]+)\}/)?.[1];
+ assert.ok(scene);
+ for(const [key,token] of Object.entries({paper:'app-paper',surface:'app-panel',text:'app-type',
+  muted:'app-sub',wash:'app-soft',line:'fz-ui-line',sage:'app-green'})){
+  assert.ok(scene.includes('--scene-'+key+':var(--'+token+')!important'),key);
+ }
+ const rules=css.slice(0,css.indexOf('@layer findzia-arabic'));
+ assert.match(rules,/\.piece-selected-label[^{}]*\{[^}]*background:var\(--app-green\)!important;\s*color:var\(--app-on\)!important/);
+ assert.match(rules,/\.piece-outline\s*\{[^}]*var\(--app-on\)[^}]*var\(--app-green\)/);
+ assert.match(rules,/\.app-room-tool,\.compare-button[^{}]*\{[^}]*background:var\(--app-panel\)[^}]*color:var\(--app-type\)/);
+ assert.match(rules,/\.original-results-bar[^{}]*\{[^}]*background:var\(--app-panel\)/);
 });

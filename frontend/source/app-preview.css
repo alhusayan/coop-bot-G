@@ -1,4 +1,4 @@
-/* Only the trial page loads these rules. Keep the live masthead and results UI. */
+/* Shared by the live app home and its preview. */
 :root{--copper:var(--fz-ui-copper);--paper:var(--fz-ui-paper);--surface:var(--fz-ui-panel);--quiet:var(--fz-ui-secondary);--ink-soft:#1d2c2410;--edge:#1c342835;--active:var(--fz-ui-action)}
 :root[data-theme=dark]{--ink-soft:#ffffff12;--edge:#edf5e336}
 html[data-app-home],html[data-app-home] .site-header{background:var(--paper)}
@@ -146,8 +146,10 @@ html[data-writing] #app-landing #app-camera{color:var(--ink);background:none}
  #app-post .listing-soon{padding-inline:5px}
 }
 
-/* Keep result refinements at the bottom and the familiar header in place. */
-html[data-section-workspace]:is([data-active-project=shop],[data-active-project=services]):not([data-query-focus]):not([data-project-overlay]) #header-search{
+/* The tabs occupy their own flex row and already include the safe area. */
+html[data-section-results] .project-content{padding-bottom:0}
+/* Other steps, such as choosing a service area, still use the composer. */
+html[data-section-workspace]:not([data-section-results]):is([data-active-project=shop],[data-active-project=services]):not([data-query-focus]):not([data-project-overlay]) #header-search{
  width:min(534px,calc(100% - 36px));max-width:534px;min-height:54px;border-radius:28px;
  top:calc(var(--frame-bottom,var(--hub-height)) - 12px);box-shadow:0 3px 18px #192d2214;
 }

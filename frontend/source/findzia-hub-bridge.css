@@ -17,9 +17,12 @@
  html[data-findzia-embedded] :is(#home .scene-cover,#home .scene-shade){display:none!important}
  html[data-findzia-embedded] #home{animation:none!important}
  html[data-findzia-embedded] .fz-home[data-home-state=results]{background:var(--paper,#f3f2ed)!important;min-height:100svh!important;padding-bottom:100px!important}
+ /* The hub lays tabs below the frame, so the list needs no floating field clearance. */
+ html[data-findzia-embedded][data-hub-project=shop] .fz-home[data-home-state=results]{padding-bottom:0!important}
  html[data-findzia-embedded] .experience-copy .fzb-search-notice{position:relative!important;background:var(--paper,#f3f2ed)!important;color:var(--ink,#1d2c24)!important;border-radius:16px!important;padding:16px!important;text-shadow:none!important}
  html[data-findzia-embedded] .svc-page:has(.experience-entry:not([hidden])){background:transparent!important}
  html[data-findzia-embedded] .svc-page:has(.experience-entry[hidden]){padding-bottom:100px!important}
+ html[data-findzia-embedded][data-experience-stage=results] .svc-page:has(.experience-entry[hidden]){padding-bottom:18px!important}
 }
 /* The surrounding portal owns the top-level close control and safe area. */
 @layer findzia-hub-static {
@@ -48,21 +51,21 @@
  }
  html[data-hub-project=space] #home .scene-primary {
   min-height:56px!important;padding:8px 24px!important;border-radius:999px!important;
-  background:#fffdf8!important;border:1px solid #c0c9bb!important;color:#244f3f!important;
+  background:var(--fz-ui-action)!important;border:1px solid var(--fz-ui-action)!important;color:var(--fz-ui-on-action)!important;
   box-shadow:0 3px 14px #203a2e26!important;
  }
  html[data-hub-project=space] #home .scene-primary .icon {
   padding:4px;box-sizing:border-box;width:28px!important;height:28px!important;
-  background:#244f3f;border-radius:50%;color:#fffdf8;
+  background:var(--fz-ui-on-action);border-radius:50%;color:var(--fz-ui-action);
  }
  html[data-hub-project=space] #home .scene-link {
-  color:#20392d!important;text-decoration:underline;text-underline-offset:3px;
+  color:var(--fz-ui-action)!important;text-decoration:underline;text-underline-offset:3px;
  }
  html[data-hub-project=space] #home [data-action=demo]{display:none!important}
 
  html[data-hub-project=space] #home #retry-access:not(.hidden),
  html[data-hub-project=space] #home .notice:not(.hidden) {
-  background:#fffdf8e8!important;color:#20392d!important;border-radius:12px;padding:3px 10px!important;
+  background:var(--fz-ui-panel)!important;color:var(--fz-ui-text)!important;border-radius:12px;padding:3px 10px!important;
  }
 }
 html[data-findzia-embedded] {scroll-padding-top:8px}
@@ -115,7 +118,7 @@ html[data-hub-account-only] .fz-account::backdrop{background:transparent}
  .svc-form-meta{flex-wrap:wrap!important}
  @media(max-width:600px){.svc-fields:not(:has(.svc-location:not([hidden]))){grid-template-columns:minmax(0,1fr)!important}}
  html[data-space-scene][data-findzia-embedded]:has(#home.hidden),
- html[data-space-scene][data-findzia-embedded]:has(#home.hidden) body{background:var(--scene-paper,#f4f1e9)!important}
+ html[data-space-scene][data-findzia-embedded]:has(#home.hidden) body{background:var(--fz-ui-paper)!important}
  html[data-design-context],html[data-design-context] body{background:var(--fz-ui-paper)!important;color:var(--fz-ui-text)!important;margin:0!important}
  html[data-design-context] :is(.fz-dark-header,.fza-nav-footer,.svc-intro,.svc-suggestions,body>footer){display:none!important}
  html[data-design-context] :is(.fz-home,.fz-dark-home,.svc-page,.svc-main){min-height:0!important;height:auto!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;background:transparent!important}
