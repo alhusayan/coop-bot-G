@@ -625,9 +625,14 @@ test('compact shop bar reuses the original sort menu and drops the old results s
  assert.match(js,/anchor\.replaceWith\(sort\)/);
  assert.match(css,/\.fz-app-result-line\{\s*display:grid!important;grid-template-columns:minmax\(0,1fr\) max-content/);
  assert.match(css,/\.fz-results-tools>:is\(\.fz-sort-row,\.fz-live-progress,[^}]+display:none!important/);
- assert.match(page,/appPriceConfirmed\(row\)&&appPictureConfirmed\(row\)/);
- assert.match(page,/\/api\/prices\/stream/);
- assert.match(page,/if\(I==="price"\|\|I==="price-desc"\)fzResetResultSlots\(\)/);
+ assert.doesNotMatch(page,/appPriceConfirmed|appPictureConfirmed|appReview|\/api\/prices\/stream/);
+ assert.doesNotMatch(js,/findzia\.productDepth|offerChecks|appDepth|\bthorough\b|\bquick\b/i);
+ assert.doesNotMatch(css,/data-app-depth|data-app-complete/);
+ // For live results the original admission and ranking code is unchanged.
+ const nativeRows=read('../source/findzia-home.liquid').split('function tt(){')[1].split('\n')[0];
+ assert(nativeRows.startsWith('var fzRows='));
+ assert(page.includes('function tt(){if(W?.archive)return appStoredRows();'+nativeRows));
+ assert.match(js,/if\(found&&!searching\)view\.options\.remember\?\.\(view\.scope\)/);
 });
 
 function offerCheckFixture(){
@@ -725,16 +730,17 @@ test('pending product search can be cancelled, RTL is localized and the first ca
  vm.runInNewContext(read('../source/app-products.js'),context);
  context.window.FindziaWeb.shopping.prepare(root,body);
  const panel=body.panel,button=panel.nodes[0].nodes[1];
- assert.equal(panel.dir,'rtl');assert.equal(button.title,'بحث جديد');
+ assert.equal(panel.dir,'rtl');assert.equal(button.title,'إلغاء البحث');
  assert.equal(panel.nodes[0].nodes[0].nodes[0].textContent,'كرة قدم');
  button.click();assert.equal(resets,1);assert.deepEqual(emitted,['findzia:new-search']);
  shell.flags.add('data-app-results');observed.at(-1)();assert(!panel.isConnected);
  shell.flags.delete('data-app-results');root.dataset.lang='en';events['fz:search-state']();
- assert.equal(button.title,'New search');assert(panel.isConnected);
+ assert.equal(button.title,'Cancel search');assert(panel.isConnected);
  pending=false;delete root.dataset.searchLaunching;events['fz:search-state']();
  assert(!shell.hasAttribute('data-app-waiting'));assert(!panel.isConnected);
  body.querySelector=()=>({});observed.at(-1)();
  assert(shell.hasAttribute('data-app-no-matches'));assert(panel.isConnected);
+ assert.equal(button.title,'New search');assert.equal(button.dataset.cancel,'false');
  assert(panel.nodes[1].hidden&&panel.nodes[2].hidden);
 });
 
@@ -759,10 +765,10 @@ test('the drawer ships in the main shell and restores a result without submittin
  assert.match(menu,/aria-disabled="true"[^]*class="listing-soon"/);
  assert.doesNotMatch(menu,/href="\/sell"/);
  const shop=await(await get('/search')).text();
- const restore=shop.slice(shop.indexOf('function appReopen('),shop.indexOf('function appPriceConfirmed('));
+ const restore=shop.slice(shop.indexOf('function appReopen('),shop.indexOf('function fzPinnedGroups(',shop.indexOf('function appReopen(')));
  assert.match(restore,/fzRefineBridge\.restore\(/);
  assert.doesNotMatch(restore,/fzPaidFetch|beforeSearch|accountSearch|requestSubmit|\.submit\(/);
- assert.match(shop,/review:archive\?null:appReview/);
+ assert.match(shop,/remember:archive\?null:scope=>appRemember/);
  const service=read('../source/findzia-services.js').split('window.FindziaWeb.reopen=')[1].split('function startDesignSearch')[0];
  assert.match(service,/renderResults\(false\)/);
  assert.doesNotMatch(service,/fzBilling|requestSubmit|\.submit\(/);
@@ -817,4 +823,58 @@ test('reopening a design loads only the selected existing room and rejects stale
  assert.equal(await web.reopen(row,()=>true),true);
  assert.deepEqual(calls,[['/api/jobs'],['/api/jobs/'+id]]);
  assert.equal(state.design,1);assert.equal(state.view,'shopping');
+});
+
+test('product and service results share search controls, the sort symbol and the camera and album entry points',async()=>{
+ const svc=await(await get('/trial/services')).text(),shop=await(await get('/search')).text(),home=await(await get('/')).text();
+ const symbol=html=>html.match(/<svg[^>]*>[^]*?<\/svg>/)[0];
+ assert.equal(symbol(svc.split('class="fz-app-service-sort"')[1]),symbol(shop.split('<button class="fz-sort-trigger"')[1]));
+ assert.match(svc,/id="svc-sort" aria-describedby="svc-total"/);
+ assert.match(svc,/id="svc-edit" class="fz-app-new" type="button" aria-haspopup="dialog"/);
+ assert.doesNotMatch(home,/\[data-active-project=services\] #app-landing :is\(#app-camera,#app-album\)\{display:none/);
+ const js=read('../source/findzia-services.js');
+ assert.match(js,/searchUI\.newSearch\(root,\$\('#svc-edit'\)\)/);
+ assert.doesNotMatch(js,/\$\('#svc-edit'\)\.onclick=[^\n]*resetHome/);
+ const room=transformSpace('/app.js',"case 'search-item':{el.disabled=true;await openItem(id,{retry:true});break;}",{});
+ assert.match(room,/await window\.FindziaWeb\.searchUI\.confirmPiece[^]*?if\(!ok\|\|!el\.isConnected\)break;[^]*?openItem\(id,\{retry:true\}\)/);
+});
+test('opening or cancelling new search keeps the current results, and only a valid submit starts a search',async()=>{
+ const submitted=[],created=[];
+ class Element{
+  constructor(tag){this.tag=tag;this.dataset={};this.children=[];this.listeners={};this.value='';created.push(this)}
+  setAttribute(){}
+  addEventListener(k,f){this.listeners[k]=f}
+  append(...children){this.children.push(...children)}
+  focus(){}
+  select(){}
+  remove(){}
+  showModal(){this.open=true}
+  close(){this.open=false;queueMicrotask(()=>this.listeners.close?.())}
+ }
+ const doc={body:new Element('body'),createElement:tag=>new Element(tag),querySelector:()=>null};
+ const window={FindziaHubBridge:{action:(name,{query})=>submitted.push([name,query])}};
+ vm.runInNewContext(read('../source/app-products.js'),{window,document:doc});
+ const ui=window.FindziaWeb.searchUI;
+ for(const service of [true,false]){
+  const root={dataset:{lang:'ar'},hasAttribute:()=>service,fzRefineBridge:{resetSearchSession:()=>assert.fail('cleared results')}};
+  const btn=ui.newSearch(root);
+  ui.labelNew(btn,'ar');
+  assert.equal(btn.title,'بحث جديد');
+  btn.listeners.click();
+  const first=doc.body.children.at(-1).children[0];
+  first.children[2].children[0].onclick();
+  assert.equal(submitted.length,0);
+  btn.listeners.click();
+  const form=doc.body.children.at(-1).children[0],field=form.children[1],go=form.children[2].children[1];
+  field.value=' ';field.oninput();assert(go.disabled);
+  field.value='  طاولة ';field.oninput();assert(!go.disabled);
+  form.onsubmit({preventDefault(){}});form.onsubmit({preventDefault(){}});
+  assert.deepEqual(submitted.splice(0),[['search','طاولة']]);
+ }
+ const cancel=ui.confirmPiece('en');
+ doc.body.children.at(-1).close();
+ assert.equal(await cancel,false);
+ const approve=ui.confirmPiece('ar');
+ doc.body.children.at(-1).children[0].onsubmit({preventDefault(){}});
+ assert.equal(await approve,true);
 });

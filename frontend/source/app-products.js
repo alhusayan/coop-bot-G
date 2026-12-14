@@ -27,8 +27,8 @@
     return {country,scope};
   }
   const words = (lang) => lang === 'ar' ?
-    {local:'محلي',international:'عالمي',unspecified:'غير محدد',scope:'بلد المتجر',depth:'نوع البحث',quick:'سريع',thorough:'دقيق',photo:'نتائج الصورة',guide:'مساعد التسوق',more:'عرض ',busy:'نبحث في المتاجر…',empty:['ما لقينا منتجات محلية في ','ما لقينا منتجات من متاجر عالمية.','ما فيه متاجر بلدها غير محدد.']} :
-    {local:'Local',international:'International',unspecified:'Unspecified',scope:'Store location',depth:'Search depth',quick:'Quick',thorough:'Thorough',photo:'Photo results',guide:'Shopping assistant',more:'View ',busy:'Searching stores…',empty:['No local matches in ','No international matches.','No stores with an unspecified location.']};
+    {local:'محلي',international:'عالمي',unspecified:'غير محدد',scope:'بلد المتجر',photo:'نتائج الصورة',guide:'مساعد التسوق',more:'عرض ',busy:'نبحث في المتاجر…',empty:['ما لقينا منتجات محلية في ','ما لقينا منتجات من متاجر عالمية.','ما فيه متاجر بلدها غير محدد.']} :
+    {local:'Local',international:'International',unspecified:'Unspecified',scope:'Store location',photo:'Photo results',guide:'Shopping assistant',more:'View ',busy:'Searching stores…',empty:['No local matches in ','No international matches.','No stores with an unspecified location.']};
   const ids = ['local','international','unspecified'];
   function groups(rows,market,lang) {
     const copy = words(lang);
@@ -44,10 +44,9 @@
     return element;
   }
   function setText(el,text) { if (el.textContent !== text) el.textContent = text; }
-  function card(el,row,name,scope,lang,verified) {
+  function card(el,row,name,scope,lang) {
     const body = el.querySelector('.fz-tile-body');
     if (!body) return;
-    el.dataset.appComplete = String(verified);
     let title = body.querySelector('.fz-app-title');
     if (!title) {
       title = node('div','fz-app-title');
@@ -63,25 +62,94 @@
       setText(caption,String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)))+' '+countryLabel(code,lang));
     } else caption?.remove();
   }
-  function preferred() {
-    try { return localStorage.getItem('findzia.productDepth') === 'thorough' ? 'thorough' : 'quick'; }
-    catch { return 'quick'; }
+  const addIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="10.25" cy="10.25" r="7.25"/><path d="m15.5 15.5 5.5 5.5M7.25 10.25h6m-3-3v6"/></svg>';
+  const stopIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  // A draft stays in this dialog until the user explicitly submits it.
+  // Opening and cancelling never change the underlying query or generation.
+  function promptSearch({lang,service=false,initial='',confirmPiece=false,submit}){
+    if(document.querySelector('.fz-search-prompt[open]'))return;
+    const ar=lang==='ar', local=(en,arabic)=>ar?arabic:en;
+    const popup=node('dialog','fz-search-prompt');
+    popup.dir=ar?'rtl':'ltr';
+    popup.dataset.noI18n='';
+    popup.setAttribute('aria-labelledby','fz-search-prompt-title');
+    const form=node('form',''),title=node('h2','',confirmPiece?local('Find new offers?','تبي تبحث عن عروض جديدة؟'):local('New search','بحث جديد'));
+    title.id='fz-search-prompt-title';
+    const field=node('input',''),actions=node('div','fz-prompt-actions');
+    const close=node('button','fz-prompt-close',local('Cancel','إلغاء'));
+    const go=node('button','fz-prompt-go',confirmPiece?local('Search · 2 credits','بحث · رصيدان'):local('Search','بحث'));
+    go.type='submit';
+    form.append(title);
+    if(confirmPiece){
+      form.append(node('p','',local('This replaces the current offers for this piece and uses 2 credits.','البحث يستبدل عروض هالقطعة ويخصم رصيدين.')));
+      close.autofocus=true;
+    }else{
+      field.type='search';field.autocomplete='off';field.dir='auto';field.enterKeyHint='search';
+      field.placeholder=service?local('Trade or service','شنو الخدمة اللي تحتاجها؟'):local('Product name','اسم المنتج');
+      field.setAttribute('aria-label',field.placeholder);
+      field.required=true;field.maxLength=service?200:600;
+      field.value=initial;field.autofocus=true;
+      field.oninput=()=>{go.disabled=field.value.trim().length<(service?2:1)};
+      field.oninput();form.append(field);
+    }
+    close.onclick=()=>popup.close();
+    actions.append(close,go);form.append(actions);popup.append(form);
+    popup.onclick=event=>{
+      if(event.target!==popup)return;
+      const r=popup.getBoundingClientRect();
+      if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)popup.close();
+    };
+    popup.addEventListener('close',()=>popup.remove(),{once:true});
+    form.onsubmit=event=>{
+      event.preventDefault();
+      if(!popup.open||go.disabled)return;
+      go.disabled=true;
+      popup.close();
+      submit(field.value.trim());
+    };
+    document.body.append(popup);popup.showModal();
+    if(!confirmPiece){field.focus({preventScroll:true});field.select()}
+    return popup;
   }
-  function newSearch(root) {
-    const button = node('button','fz-app-new');
-    button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="10.25" cy="10.25" r="7.25"/><path d="m15.5 15.5 5.5 5.5M7.25 10.25h6m-3-3v6"/></svg>';
+  function newSearch(root,existing){
+    const button=existing||node('button','fz-app-new');
     button.addEventListener('click',()=>{
-      document.dispatchEvent(new CustomEvent('findzia:new-search'));
-      root.fzRefineBridge.resetSearchSession();
+      if(button.dataset.cancel==='true'){
+        document.dispatchEvent(new CustomEvent('findzia:new-search'));
+        root.fzRefineBridge.resetSearchSession();
+        return;
+      }
+      const service=root.hasAttribute('data-services');
+      promptSearch({lang:root.dataset.lang||document.documentElement.lang,service,submit:query=>{
+        const bridge=window.FindziaHubBridge;
+        if(bridge?.action){bridge.action('search',{query});return}
+        if(service){
+          const input=root.querySelector('#svc-query');
+          input.value=query;input.dispatchEvent(new Event('input',{bubbles:true}));
+          root.querySelector('#svc-form').requestSubmit();
+        }else root.fzRefineBridge.accountSearch(query);
+      }});
     });
     return button;
   }
-  function labelNew(button,lang) {
-    const label = lang === 'ar' ? 'بحث جديد' : 'New search';
-    if (button.title === label) return;
-    button.title = label;
-    button.setAttribute('aria-label',label);
+  function labelNew(button,lang,pending=false) {
+    const label = pending ? (lang==='ar'?'إلغاء البحث':'Cancel search') : (lang==='ar'?'بحث جديد':'New search');
+    if(button.title===label)return;
+    button.dataset.cancel=String(pending);
+    button.title=label;button.setAttribute('aria-label',label);
+    button.setAttribute('aria-haspopup',pending?'false':'dialog');
+    button.innerHTML=pending?stopIcon:addIcon;
+    button.append(node('span','',label));
   }
+  function confirmPiece(lang){
+    return new Promise(resolve=>{
+      const popup=promptSearch({lang,confirmPiece:true,submit:()=>resolve(true)});
+      if(!popup)return resolve(false);
+      popup.addEventListener('close',()=>resolve(false),{once:true});
+    });
+  }
+  web.searchUI={newSearch,labelNew,promptSearch,confirmPiece};
+
   // Prepare the same results surface before credit preflight, even when
   // there are no cards yet. Never replace a recovery message with a loader.
   function prepare(root,body) {
@@ -115,7 +183,7 @@
       if (!panel.isConnected) body.before(panel);
       panel.dir = lang === 'ar' ? 'rtl' : 'ltr';
       panel.dataset.layout = view || 'grid';
-      labelNew(reset,lang);
+      labelNew(reset,lang,pending);
       const copy = words(lang);
       setText(term,context.query || copy.photo);
       setText(status,copy.busy);
@@ -130,7 +198,7 @@
     update();
   }
   function mount(body,root) {
-    const view = {scope:'local', depth:preferred()};
+    const view = {scope:'local'};
     const panel = view.panel = node('section','fz-app-toolbar');
     panel.dataset.noI18n = '';
     const heading = node('div','fz-app-result-line');
@@ -161,14 +229,8 @@
       heading.append(layout);
     }
     const reset = newSearch(root);
-    heading.append(reset);
-    const checks = web.offerChecks.session(()=>view.sync());
-    const refresh = () => {
-      if (view.options && view.options.review?.current() && !view.options.review.busy()) view.sync();
-    };
-    const cancel = () => checks.reset();
+    const refresh=()=>{if(view.options)view.sync()};
     root.addEventListener('fz:search-state',refresh);
-    root.addEventListener('fz:search-reset',cancel);
     const tools = node('div','fz-app-tools');
     const guide = node('button','fz-app-guide');
     guide.addEventListener('click',()=>root.querySelector('[data-guide-open]')?.click());
@@ -180,23 +242,17 @@
         btn.dataset.option = key;
         btn.addEventListener('click',()=>{
           view[kind] = key;
-          if (kind === 'depth') {
-            try { localStorage.setItem('findzia.productDepth',key); } catch {}
-          }
           view.sync();
         });
         group.append(btn);
       }
       return group;
     }
-    const depth = picker('depth',['quick','thorough']),scope = picker('scope',ids);
+    const scope = picker('scope',ids);
     const empty = node('div','fz-app-empty'),message = node('span',''),more = node('button','');
     more.addEventListener('click',()=>{view.scope = more.dataset.to;view.sync();scope.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});});
     empty.append(message,more);
-    tools.append(depth,guide);
-    const quick = node('button','fz-app-quick');
-    quick.addEventListener('click',()=>depth.querySelector('[data-option=quick]').click());
-    empty.append(quick);
+    tools.append(reset,guide);
     panel.append(heading,tools,scope,empty);
     view.sync = () => {
       if (!panel.isConnected || !view.options) return;
@@ -205,12 +261,10 @@
       const home = countryLabel(code,lang) || String(market || '');
       const flag = code ? String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0))) : '';
       const counts = {};
-      const ar = lang === 'ar', thorough = view.depth === 'thorough';
-      checks.update(view.options,view.depth);
-      const checking = thorough && (checks.checking || (view.options.review?.busy() ?? busy));
+      const ar = lang === 'ar';
+      const searching=view.options.isBusy?.()??busy;
       const amount = n => n.toLocaleString(ar?'ar-KW-u-nu-arab':'en');
-      const checked = ar ? 'تم التحقق' : 'verified';
-      const waiting = ar ? 'نتحقق من الصور والأسعار…' : 'Checking photos and prices…';
+      reset.disabled=!!searching;
       labelNew(reset,lang);
       body.dataset.appLayout = view.options.layout || 'grid';
       const text = query || copy.photo;
@@ -222,58 +276,32 @@
       }else delete title.dataset.snapshot;
       if (title.title !== text) title.title = text;
       if (heading.dir !== (ar?'rtl':'ltr')) heading.dir = ar?'rtl':'ltr';
-      heading.toggleAttribute('data-checking',checking);
-      const scopeTotals = {};
       setText(guide,copy.guide);
       guide.hidden = !root.querySelector('[data-guide-open]');
-      body.dataset.appDepth = view.depth;
       for (const section of body.querySelectorAll('[data-stable-group]')) {
         const id = section.dataset.stableGroup;
-        let count = 0, available = 0;
-        for (const card of section.querySelectorAll('.fz-card-shell')) {
-          if (card.dataset.spacesVisual === 'held') continue;
-          available++;
-          if (!thorough || card.dataset.appComplete === 'true') count++;
-        }
-        counts[id] = count;
-        scopeTotals[id] = available;
+        const count=section.querySelectorAll('.fz-card-shell:not([data-spaces-visual=held])').length;
+        counts[id]=count;
         section.toggleAttribute('data-app-away',id !== view.scope || !count);
         setText(section.querySelector('.fz-market-head h3'),id === 'local' ? flag+' '+home : copy[id]);
-        const note = thorough
-          ? (checking ? waiting : ar ? checked+' من '+amount(count) : amount(count)+' '+checked)
-          : amount(count);
-        setText(section.querySelector('.fz-market-count'),note);
+        setText(section.querySelector('.fz-market-count'),amount(count));
       }
-      const sum = values => Object.values(values).reduce((n,v)=>n+v,0);
-      const found = sum(counts), all = sum(scopeTotals);
-      if(all)view.options.remember?.(view.scope,view.depth);
+      const found=Object.values(counts).reduce((n,v)=>n+v,0);
+      if(found&&!searching)view.options.remember?.(view.scope);
       const suffix = ar ? (found>=3 && found<=10?'نتائج':'نتيجة') : (found===1?'result':'results');
-      const stats = thorough ? amount(found)+(ar?' من ':' of ')+amount(all) : amount(found)+' '+suffix;
-      setText(total,stats);
-      const hint = checking ? waiting : thorough
-        ? (ar?'نتائج بسعر مؤكد من المتجر وصورة مفحوصة':'Offers with a confirmed store price and checked photo')
-        : (ar?'كل النتائج المتاحة':'All available results');
-      if (total.title !== hint) total.title = hint;
-      for (const [kind,group] of [['depth',depth],['scope',scope]]) {
-        group.setAttribute('aria-label',copy[kind]);
-        for (const button of group.children) {
-          const key = button.dataset.option;
-          setText(button,copy[key]);
-          button.hidden = key === 'unspecified' && !counts[key] && view.scope !== key;
-          button.setAttribute('aria-pressed',String(view[kind] === key));
-        }
+      setText(total,amount(found)+' '+suffix);
+      scope.setAttribute('aria-label',copy.scope);
+      for (const button of scope.children) {
+        const key = button.dataset.option;
+        setText(button,copy[key]);
+        button.hidden = key === 'unspecified' && !counts[key] && view.scope !== key;
+        button.setAttribute('aria-pressed',String(view.scope === key));
       }
       empty.hidden = !!counts[view.scope];
       if (!empty.hidden) {
         const next = ids.find(id=>counts[id]);
-        const partial = body.querySelector('[data-stable-group="'+view.scope+'"] .fz-card-shell:not([data-spaces-visual=held])');
         const standard = copy.empty[ids.indexOf(view.scope)] + (view.scope === 'local' ? home+'.' : '');
-        const unavailable = ar ? 'تعذّر تحديث الأسعار. تقدر تشوف النتائج السريعة.' : 'Price checks are unavailable. Try Quick results.';
-        const missing = ar ? 'ما تأكدنا من السعر والصورة لأي عرض في هالقسم.' : 'No offers here have both a confirmed store price and a checked photo.';
-        setText(message,checking ? waiting : (view.options.review?.busy() ?? busy) ? copy.busy :
-          partial && thorough ? (checks.failed ? unavailable : missing) : standard);
-        quick.hidden = !thorough || !partial || checking;
-        setText(quick,(ar?'عرض النتائج السريعة':'View Quick results')+' ('+amount(scopeTotals[view.scope]||0)+')');
+        setText(message,searching ? copy.busy : standard);
         more.hidden = !next;
         if (next) {more.dataset.to = next;setText(more,copy.more+copy[next]+' ('+counts[next]+')');}
       }
@@ -286,9 +314,8 @@
     const resets = new MutationObserver(()=>{if (!body.querySelector('[data-stable-group]')) clear(body);});
     resets.observe(body,{childList:true});
     view.stop = ()=>{
-      observer.disconnect();resets.disconnect();checks.reset();
+      observer.disconnect();resets.disconnect();
       root.removeEventListener('fz:search-state',refresh);
-      root.removeEventListener('fz:search-reset',cancel);
       if (layout) {
         layout.querySelector('[data-view-trigger][aria-expanded=true]')?.click();
         layoutAnchor.replaceWith(layout);
@@ -310,7 +337,6 @@
     if (view.options?.generation !== generation || view.options?.market !== market) {
       const archive=opts.archive;
       view.scope = !archive ? 'local' : opts.groups.some(g=>g.id===archive.scope) ? archive.scope : opts.groups[0]?.id||'local';
-      view.depth = archive ? (archive.depth==='thorough'?'thorough':'quick') : preferred();
     }
     view.options = opts;
     body.parentElement.dataset.appResults = '';
@@ -323,7 +349,6 @@
     view.stop();
     view.panel.remove();
     body.parentElement?.removeAttribute('data-app-results');
-    body.removeAttribute('data-app-depth');
     body.removeAttribute('data-app-layout');
     for (const el of body.querySelectorAll('[data-app-away]')) el.removeAttribute('data-app-away');
     for (const el of body.querySelectorAll('.fz-app-title,.fz-app-origin')) el.remove();

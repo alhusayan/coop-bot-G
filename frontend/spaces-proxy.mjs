@@ -59,12 +59,23 @@ export function withAppPacks(source){
 }
 export function transformSpace(path,text,bridge){
  if(path==='/findzia/billing.js')return withAppPacks(text);
- if(path==='/space'||path==='/space/'||path==='/account')return text.replace(/src=(["'])(\/app\.js(?:\?[^"']*)?)\1/g,(_,quote,url)=>`src=${quote}${url}${url.includes('?')?'&':'?'}hubHeader=20261017.3&roomUI=2&walletUI=3&drawer=1${quote}`).replace('<head>',`<head>${bridge.fonts||''}${bridge.copy?`<script src="${bridge.copy}"></script><script defer src="${bridge.focus}"></script>`:''}<link rel="stylesheet" href="${bridge.style}"><script src="${bridge.script}"></script>`);
+ if(path==='/space'||path==='/space/'||path==='/account')return text.replace(/src=(["'])(\/app\.js(?:\?[^"']*)?)\1/g,(_,quote,url)=>`src=${quote}${url}${url.includes('?')?'&':'?'}hubHeader=20261017.3&roomUI=2&walletUI=3&drawer=1&searchUI=1${quote}`).replace('<head>',`<head>${bridge.fonts||''}${bridge.copy?`<script src="${bridge.copy}"></script><script defer src="${bridge.focus}"></script>`:''}<link rel="stylesheet" href="${bridge.style}"><script src="${bridge.script}"></script>`);
  if(path==='/findzia/account.js')return text.replace('const dest=new URL(location.href);','const dest=new URL(window.FindziaHubBridge?.authReturnURL()||location.href);').replace('location.assign(url.href);','if(window.FindziaHubBridge)window.FindziaHubBridge.navigateAuth(url.href);else location.assign(url.href);');
  // Change the cached import chain alongside the Space module, without
  // changing any payment request or the version of the backend.
  if(path==='/findzia-shell.js')return text.replace(/(name\s*\+\s*['"]\.js\?v=[^'"]+)(['"])/g,'$1&packUI=2&walletUI=3$2');
- if(path==='/app.js')return text.replace(/(findzia-shell\.js\?[^'"]+)(['"])/,'$1&roomUI=2&walletUI=3$2')+`
+ if(path==='/app.js')return text
+  .replaceAll("translate('Search again · 2 credits','بحث جديد · رصيدان')","translate('Find new offers · 2 credits','ابحث عن عروض جديدة · رصيدان')")
+  .replace("case 'search-item':{el.disabled=true;await openItem(id,{retry:true});break;}",`case 'search-item':{
+   if(el.matches('.secondary.wide')){
+    const ok=window.FindziaWeb?.searchUI
+     ?await window.FindziaWeb.searchUI.confirmPiece(shell?.getLanguage()||document.documentElement.lang)
+     :window.confirm(translate('Replace these offers for 2 credits?','استبدال هالعروض مقابل رصيدين؟'));
+    if(!ok||!el.isConnected)break;
+   }
+   el.disabled=true;await openItem(id,{retry:true});break;
+  }`)
+  .replace(/(findzia-shell\.js\?[^'"]+)(['"])/,'$1&roomUI=2&walletUI=3$2')+`
 try {window.FindziaWeb?.room?.({
  state, selected, label:item=>pieceName(item,shell?.getLanguage()),
  focus:()=>pointFocus?.id, working:()=>submitting,

@@ -318,7 +318,7 @@ $('#search-dismiss').addEventListener('pointerdown',event=>{event.preventDefault
 query.addEventListener('keydown',event=>{if(event.key==='Escape')endSearchFocus()});
 query.addEventListener('input',()=>action('query',{query:query.value}));
 search.addEventListener('submit',event=>{event.preventDefault();if(!isReady)return notice('loading');const value=action('search',{query:query.value});if(value==='needs-query'){notice('typeQuery');query.focus();return}if(value==='needs-photo'){endSearchFocus();action('photos');return}if(!value)notice('unavailable');else endSearchFocus()});
-$('#header-camera').addEventListener('click',()=>{if(!isReady)return notice('loading');endSearchFocus();if(['space','services'].includes(active)){if(!action('photos'))notice('unavailable')}else if(!action('camera'))notice('unavailable')});
+$('#header-camera').addEventListener('click',()=>{if(!isReady)return notice('loading');endSearchFocus();if(active==='space'){if(!action('photos'))notice('unavailable')}else if(active==='services')$('#camera-source').showModal();else if(!action('camera'))notice('unavailable')});
 all('[data-camera-source]').forEach(button=>button.addEventListener('click',()=>{$('#camera-source').close();if(!action(button.dataset.cameraSource))notice('unavailable')}));
 if(window.ResizeObserver){
  const observer=new ResizeObserver(measureHeader);

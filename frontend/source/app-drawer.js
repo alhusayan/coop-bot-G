@@ -85,7 +85,7 @@
   if(!address)return null;
   const copy=fields(row,'store country merchant_country store_country market_country market market_scope search_country result_group currency original_price original_currency price price_amount price_value price_currency price_numeric price_text price_display_ready price_contract price_display_currency price_display_major price_display_minor price_display_high_major price_display_high_minor price_kind price_unit price_status price_unavailable price_formatted price_verified price_source price_integrity_status price_estimated provider_price_text provider_old_price provider_passthrough provider_order result_id _fzArrival rank score');
   const title=text(row.card_brief?.title||row.card_evidence_title||row.raw_title||row.title||row.name||row.store,270);
-  return {...copy,title,raw_title:title,url:address,image:url(row.image),archivedChecked:!!row.archivedChecked};
+  return {...copy,title,raw_title:title,url:address,image:url(row.image)};
  }
  function service(row){
   const copy=fields(row,'title category rating reviews address phone tel source');
@@ -99,7 +99,7 @@
    const rows=item.items?.slice(0,100).filter(r=>r&&typeof r==='object').map(item.section==='shop'?product:service).filter(Boolean);
    if(!rows?.length)return;
    const prior=recent.get(item.id);
-   set(item.id,{...fields(item,'id section market area title photo sort layout scope depth'),items:rows,
+   set(item.id,{...fields(item,'id section market area title photo sort layout scope'),items:rows,
     at:prior?.at||now(),saved:!!prior?.saved});
    schedule();
   },
@@ -124,7 +124,7 @@
     seen.add(p.url);
     const market=row.search_country||row.market_country||row.country||'';
     items.push({id:'favorite:'+p.url,section:'shop',favorite:true,saved:true,at:stamp(row.saved_at),
-     title:p.title||p.store,market,items:[p],depth:'quick'});
+     title:p.title||p.store,market,items:[p]});
    }
   }
   return items;

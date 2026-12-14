@@ -48,10 +48,7 @@ html:not([data-active-project=services]) .app-trades{display:none}
 #app-text:placeholder-shown{direction:inherit}
 #app-text::placeholder{color:var(--quiet);opacity:1}
 .app-tools{display:flex;align-items:center;gap:2px}
-#app-landing #app-clear,html:not([data-writing]):not([data-active-project=services]) #app-landing #app-send,
-[data-active-project=services] #app-landing :is(#app-camera,#app-album){display:none}
-[data-active-project=services]:not([data-writing]) #app-send svg{transform:rotate(90deg)}
-[dir=rtl][data-active-project=services]:not([data-writing]) #app-send svg{transform:rotate(-90deg)}
+#app-landing #app-clear,html:not([data-writing]) #app-landing #app-send{display:none}
 .app-trades{margin-top:12px;display:flex;flex-wrap:wrap;gap:0 8px;justify-content:center}
 #app-landing .app-trades button{position:relative;isolation:isolate;font-size:14px;font-weight:500;padding:0 12px}
 .app-trades button:before{content:'';position:absolute;inset:6px 0;z-index:-1;background:var(--ink-soft);border-radius:99px}

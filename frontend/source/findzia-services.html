@@ -26,8 +26,14 @@
   </form>
   <div class="svc-message" id="svc-message" role="status" aria-live="polite" hidden></div>
   <section id="svc-results" class="svc-results" hidden aria-labelledby="svc-results-title">
-   <div class="svc-results-head"><h2 id="svc-results-title" tabindex="-1" dir="auto"></h2><button id="svc-edit" type="button" aria-controls="svc-form" data-copy="newSearch">New search</button></div>
-   <div class="svc-result-meta"><p id="svc-results-location"></p><button type="button" id="svc-results-change-area" class="svc-location-edit" data-copy="changeLocation" data-copy-aria="where">Change</button><label class="svc-sort"><span class="svc-sr-only" data-copy="sort">Sort by</span><select id="svc-sort"><option value="relevance" data-copy="relevance">Best match</option><option value="rating" data-copy="rating">Highest rated</option></select></label></div>
+   <div class="svc-results-head fz-app-result-line">
+    <h2 id="svc-results-title" class="fz-app-query" tabindex="-1" dir="auto"></h2>
+    <label class="fz-app-service-sort"><span class="fz-app-total" id="svc-total" aria-hidden="true"></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V4m-3 3 3-3 3 3M14 4v12m-3-3 3 3 3-3"/></svg><span class="svc-sr-only" data-copy="sort">Sort by</span><select id="svc-sort" aria-describedby="svc-total"><option value="relevance" data-copy="relevance">Best match</option><option value="rating" data-copy="rating">Highest rated</option></select></label>
+   </div>
+   <div class="svc-result-meta">
+    <button id="svc-edit" class="fz-app-new" type="button" aria-haspopup="dialog">New search</button>
+    <p id="svc-results-location"></p><button type="button" id="svc-results-change-area" class="svc-location-edit" data-copy="changeLocation" data-copy-aria="where">Change</button>
+   </div>
    <div class="svc-cards" id="svc-cards"></div>
    <p class="svc-results-note" data-copy="resultsNote">Google Maps listings · Confirm details with the provider.</p>
   </section>
