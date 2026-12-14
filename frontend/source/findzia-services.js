@@ -18,8 +18,8 @@ Object.assign(copy.en,{changeLocation:'Change area',newSearch:'New search',camer
 Object.assign(copy.ar,{changeLocation:'تغيير المنطقة',newSearch:'بحث جديد',camera:'صوّر اللي تحتاجه',cameraHint:'صوّر المشكلة، ونلقى لك الخدمة.',gallery:'الصور',photoPrivacy:'نحلل صورتك بالذكاء الاصطناعي لاقتراح الخدمة.',photoReady:'نلقى الخدمة من صورتك',photoPreparing:'نجهز صورتك…',photoAnalysing:'نتعرف على الخدمة ونبحث لك عن مختص قريب…',photoChoose:'شنو الخدمة اللي تحتاجها؟ اختار ونطلع لك المختصين.',photoUnknown:'ما قدرنا نحدد الخدمة. جرّب صورة أوضح أو اختار الخدمة تحت. ما انخصم رصيد.',photoInvalid:'ما قدرنا نقرأ الصورة. جرّب صورة JPG أو PNG أو صوّر مرة ثانية.',photoUnavailable:'تحليل الصور مو متاح حالياً. جرّب مجدداً أو اختار الخدمة. ما انخصم رصيد.',removePhoto:'إزالة الصورة',photoLocation:'حدد منطقتك عشان نلقى المختص المناسب.',photoRetry:'حلل الصورة مرة ثانية'});
 Object.assign(copy.en,{photoChoose:'What do you need here? Choose a service or describe it above.',photoUnknown:'What do you need in this photo? Type the service above. No credits used.'});
 Object.assign(copy.ar,{photoChoose:'شنو تحتاج بالصورة؟ اختر خدمة أو اكتبها في الأعلى.',photoUnknown:'شنو تحتاج بالصورة؟ اكتب الخدمة في الأعلى. ما انخصم رصيد.'});
-Object.assign(copy.ar,{resultsNote:'تواصل مع المختص لتأكيد تفاصيل الخدمة.',listing:'إعلان على Findzia'});
-Object.assign(copy.en,{resultsNote:'Contact the provider to confirm service details.',listing:'Findzia listing'});
+Object.assign(copy.ar,{scope:'شمل البحث أيضًا',oneCredit:'رصيد واحد للبحث · بلا نتائج؟ بلا خصم.',resultsNote:'تواصل مع المختص لتأكيد تفاصيل الخدمة.',listing:'إعلان على Findzia'});
+Object.assign(copy.en,{scope:'Also searched in',oneCredit:'1 credit per search · No results, no charge.',resultsNote:'Contact the provider to confirm service details.',listing:'Findzia listing'});
 const homeText=key=>window.FindziaHomeCopy?.get(language,key);
 const t=k=>{const key={title:'services',services:'services',need:'servicesQuery',queryExample:'servicesQuery',intro:'instruction',photoChoose:'servicesQuery',photoUnknown:'photoUnknown',search:'serviceAction'}[k];return key&&homeText(key)||(copy[language]?.[k])||window.FindziaI18n?.t(copy.en[k],copy.ar[k],root)||copy.en[k]||k};
 const icons={instagram:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" fill="currentColor" stroke="none"/>',camera:'<path d="M3 7h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/>',image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',locate:'<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',whatsapp:'<path d="M20.4 11.6a8.4 8.4 0 0 1-12.6 7.3L3 20.3l1.4-4.7a8.4 8.4 0 1 1 16-4Z"/><path d="m8 7 2 3-1 1c1 2 2 3 4 4l1-1 3 2c-2 4-11-3-10-7Z"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>',pin:'<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>',ac:'<path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3M3 10l4-1-1-4m15 9-4 1 1 4M6 19l1-4-4-1m15-9-1 4 4 1"/>',plumbing:'<path d="M6 3h6v6h6v6h-6V9H6zM4 3h10M18 13v7M15 20h6M4 9h4"/>',electrical:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',cleaning:'<path d="m17 2-7 12M8 11l6 4-4 7-8-5 6-6ZM16 7h5m-2-2v4M4 3v4M2 5h4"/>',moving:'<path d="M2 5h13v12H2zM15 9h4l3 4v4h-7M6 5v5h5V5"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/>',garden:'<path d="M12 22V10M12 15C4 15 2 9 3 5c6 0 9 4 9 10ZM12 11c0-7 5-9 9-9 0 6-3 10-9 9Z"/>',business:'<path d="M3 10V5h18v5M3 10c0 3 5 3 5 0 0 3 8 3 8 0 0 3 5 3 5 0M4 13v8h16v-8M9 21v-6h6v6"/>',call:'<path d="m4 3 4-1 3 5-3 3a15 15 0 0 0 6 6l3-3 5 3-1 4c-1 5-20-9-17-17Z"/>',web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 6-5 12 0 18 5-6 5-12 0-18Z"/>'};
@@ -30,7 +30,15 @@ function countryName(code){try{return new Intl.DisplayNames([language],{type:'re
 function flag(code){return [...code].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('');}
 function countries(){for(const select of [$('#svc-country'),$('[data-profile-market-select]')]){select.replaceChildren(...codes.map(code=>new Option(flag(code)+' '+countryName(code),code)));select.value=country;}const trigger=$('[data-dark-market-open]');$('[data-dark-market-flag]').textContent=flag(country);trigger.setAttribute('aria-label',t('preferences')+' · '+countryName(country));}
 function text(el,value){if(el&&el.textContent!==String(value))el.textContent=value;}
-function creditLabel(){const s=root.fzBilling?.status(),c=s||creditConfig;const label=$('#svc-credit span:last-child');text(label,s&&Number.isFinite(s.remaining)?`${s.remaining} ${t('remaining')}`:t('credits'));if(c)text($('#svc-cost'),c.enabled===false?t('free'):language==='ar'&&c.search_cost===2?'رصيدان للبحث · بلا نتائج؟ بلا خصم.':`${c.search_cost||1} ${t('cost')}`);}
+function creditLabel(){
+ const s=root.fzBilling?.status(),c=s||creditConfig;
+ const label=$('#svc-credit span:last-child');
+ text(label,s&&Number.isFinite(s.remaining)?`${s.remaining} ${t('remaining')}`:t('credits'));
+ if(!c)return;
+ const cost=c.search_cost||1;
+ const amount=cost===1?t('oneCredit'):language==='ar'&&cost===2?'رصيدان للبحث · بلا نتائج؟ بلا خصم.':cost+' '+t('cost');
+ text($('#svc-cost'),c.enabled===false?t('free'):amount);
+}
 function syncSelection(){
  document.dispatchEvent(new Event('findzia:header-state'));
  const query=$('#svc-query').value.trim();
@@ -151,7 +159,7 @@ const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'instant
 function setLanguage(value){language=window.FindziaHomeCopy?.languages.includes(value)?value:'en';write('findzia-lang',language);window.FindziaLocale?.choose(language);window.FindziaI18n?.set(root,language);localize();}
 function setCountry(value){if(!codes.includes(value))return;country=value;write('findzia-services-country-v1',country);write('findzia-market-country-v1',country);countries();document.dispatchEvent(new CustomEvent('findzia:market-change',{detail:{country}}));}
 function notice(message,loading=false){const box=$('#svc-message');box.replaceChildren();box.hidden=!message;if(!message)return;if(loading)box.append(node('span','svc-loading'));box.append(node('p','',message));}
-function safeLink(raw,protocols=['https:','http:']){try{const url=new URL(raw);return protocols.includes(url.protocol)?url.href:'';}catch{return '';}}
+function safeLink(raw,protocols=['https:','http:']){try{const url=new URL(raw);return protocols.includes(url.protocol)&&!url.username&&!url.password?url.href:'';}catch{return '';}}
 function link(label,url,symbol,cls=''){const a=node('a',cls,label);a.href=url;if(!url.startsWith('tel:')){a.target='_blank';a.rel='noopener noreferrer';}if(symbol)a.prepend(icon(symbol));return a;}
 let liveResultsID;
 function renderResults(focus=true){
@@ -160,54 +168,84 @@ function renderResults(focus=true){
  $('#svc-results').hidden=!view.total;
  $('#svc-suggestions').hidden=!!view.total;
  $('#svc-form').hidden=!!view.total;$('#svc-photo-panel').hidden=!!view.total||!pendingPhoto;
- text($('#svc-results-title'),results.query||$('#svc-query').value||t('resultsHeading'));
+ const query=results.query||$('#svc-query').value,headingText=$('#svc-results-title');
+ // Keep full requests in the search field and a short label beside the sort control.
+ text(headingText,query&&query.length<=48?query:t('resultsHeading'));
+ headingText.title=query||t('resultsHeading');
+ headingText.setAttribute('aria-label',headingText.title);
  const amount=view.total.toLocaleString(language==='ar'?'ar-KW-u-nu-arab':'en');
  text($('#svc-total'),amount+' '+(language==='ar'?(view.total>=3&&view.total<=10?'نتائج':'نتيجة'):view.total===1?'result':'results'));
  window.FindziaWeb?.searchUI?.labelNew($('#svc-edit'),language);
- text($('#svc-results-location'),results.search_area||results.area||'');
+ // A widened provider search must not replace the area the visitor chose.
+ const area=String(results.area||$('#svc-area').value||results.search_area||'');
+ text($('#svc-results-location'),area||t('changeLocation'));
+ $('#svc-results-change-area').title=t('changeLocation');
+ const scope=typeof results.search_area==='string'?results.search_area.trim():'';
+ text($('#svc-scope'),scope&&scope.toLowerCase()!==area.toLowerCase()?t('scope')+' \u2068'+scope+'\u2069. ':'');
  const box=$('#svc-cards');box.replaceChildren();
  view.items.forEach((row,index)=>{
   const card=node('article','svc-card'),title=node('h3','',row.title);
   title.dir='auto';title.id=`svc-title-${index}`;
-  card.setAttribute('aria-labelledby',title.id);const heading=node('div','svc-card-heading');heading.append(icon('business'),title);card.append(heading);
+  card.setAttribute('aria-labelledby',title.id);
+  const heading=node('div','svc-card-heading'),identity=node('div','svc-identity');
+  identity.append(title);
+  const summary=row.category&&row.category!==row.title?row.category:row.address;
+  if(summary&&summary!==row.title){
+   const caption=node('p','svc-summary',summary);caption.dir='auto';identity.append(caption);
+  }
+  heading.append(icon('business'),identity);card.append(heading);
+  const ratingLabel=row.rating?String(row.rating)+' / 5'+(row.reviews!=null?' · '+row.reviews+' '+t('reviews'):''):'';
   if(row.rating){
-   const rating=node('div','svc-rating');
-   rating.setAttribute('aria-label',`${row.rating} / 5 · ${row.reviews??'—'} ${t('reviews')}`);
+   const rating=node('div','svc-rating');rating.dir='ltr';
+   rating.setAttribute('aria-label',ratingLabel);
    const star=node('span','svc-star','★');star.setAttribute('aria-hidden','true');
    rating.append(star,node('strong','',String(row.rating)));
    heading.append(rating);
   }
   const actions=node('div','svc-card-actions');
-  const hasPhone=/^tel:\+?\d{7,15}$/.test(row.tel);
+  const hasPhone=/^tel:\+?\d{7,15}$/.test(row.tel),phone=row.phone||(hasPhone?row.tel.slice(4):'');
   if(hasPhone){
    const call=link('',row.tel,'call','svc-call');call.title=t('call');
-   call.setAttribute('aria-label',t('call')+' '+row.title+' '+row.phone);
+   call.setAttribute('aria-label',t('call')+' '+row.title+' '+phone);
    actions.append(call);
   }
   const whatsapp=serviceWhatsApp(row);if(whatsapp){const contact=link('',whatsapp,'whatsapp','svc-whatsapp');contact.title=t('whatsapp');contact.setAttribute('aria-label',t('whatsapp')+' · '+row.title);actions.append(contact);}
   const detail=node('div','svc-card-detail');detail.id=`svc-detail-${index}`;detail.hidden=true;
   const fullTitle=node('p','svc-full-title',row.title);fullTitle.dir='auto';detail.append(fullTitle);
-  if(row.rating)detail.append(node('p','',`${row.rating} / 5 · ${row.reviews??'—'} ${t('reviews')}`));
-  if(row.category){const category=node('p','',row.category);category.dir='auto';detail.append(category);}
-  const address=node('p','',row.address);address.dir='auto';detail.append(address);
-  if(hasPhone){const number=link(row.phone,row.tel,null,'svc-phone');number.dir='ltr';detail.append(number);}
-  else detail.append(node('p','',t('noPhone')));
+  if(ratingLabel)detail.append(node('p','',ratingLabel));
+  if(row.category&&row.category!==row.title){const category=node('p','',row.category);category.dir='auto';detail.append(category);}
+  if(row.address){const address=node('p','',row.address);address.dir='auto';detail.append(address);}
+  if(hasPhone){const number=link(phone,row.tel,null,'svc-phone');number.dir='ltr';detail.append(number);}
   const links=node('div','svc-extra-links'),instagram=serviceInstagram(row);
-  // A listing may use Instagram as its website; show that once with the right icon.
-  if(row.source!=='findzia_listing'&&safeLink(row.website)&&!(instagram&&new URL(row.website).hostname.replace(/^www\./,'')==='instagram.com'))links.append(link(t('website'),safeLink(row.website),'web'));
-  if(instagram){const social=link(t('instagram'),instagram,'instagram');social.setAttribute('aria-label',t('instagram')+' · '+row.title);links.append(social);}
-  if(safeLink(row.link))links.append(link(t(row.source==='findzia_listing'?'listing':'maps'),safeLink(row.link),row.source==='findzia_listing'?'web':'pin'));detail.append(links);
+  const listing=row.source==='findzia_listing',website=!listing&&safeLink(row.website),destination=safeLink(row.link);
+  const routes=[];
+  if(instagram)routes.push(['instagram',instagram,'instagram']);
+  if(website&&!(instagram&&new URL(website).hostname.replace(/^www\./,'')==='instagram.com'))routes.push(['website',website,'web']);
+  if(destination&&destination!==website)routes.push([listing?'listing':'maps',destination,listing?'web':'pin']);
+  // Only show a contact route supplied by this provider. Keep other links in Details.
+  routes.forEach(([label,url,symbol],i)=>{
+   const primary=i===0&&!hasPhone&&!whatsapp;
+   const action=link(t(label),url,symbol,primary?'svc-shortcut':'');
+   action.setAttribute('aria-label',t(label)+' · '+row.title);
+   (primary?actions:links).append(action);
+  });
+  if(!hasPhone&&(whatsapp||routes.length))detail.append(node('p','',t('noPhone')));
+  if(links.children.length)detail.append(links);
+  if(!hasPhone&&!whatsapp&&!routes.length)actions.append(node('span','svc-no-phone',t('noPhone')));
   const more=node('button','svc-detail-toggle',t('details'));more.type='button';
   const info=node('span','svc-info-mark');
   info.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.15"/></svg>';
-  more.prepend(info);
+  more.prepend(info);more.setAttribute('aria-label',t('details')+' · '+row.title);
   more.setAttribute('aria-expanded','false');more.setAttribute('aria-controls',detail.id);
-  more.onclick=()=>{detail.hidden=!detail.hidden;more.setAttribute('aria-expanded',String(!detail.hidden));};
+  more.onclick=()=>{
+   detail.hidden=!detail.hidden;more.setAttribute('aria-expanded',String(!detail.hidden));
+   if(!detail.hidden)detail.scrollIntoView({block:'nearest',behavior:motion()});
+  };
   actions.append(more);card.append(actions,detail);box.append(card);
  });
  if(view.total&&liveResultsID?.generation===generation){
   try{window.FindziaHubBridge?.records?.save({id:liveResultsID.id,section:'services',market:country,
-   title:results.query||$('#svc-query').value,area:results.search_area||results.area||$('#svc-area').value,
+   title:results.query||$('#svc-query').value,area,scope,
    sort:$('#svc-sort').value,items:results.items})}catch{}
  }
  if(focus&&view.total){if(history.state?.findziaServices!=='results')history.pushState({findziaServices:'results'},'',location.href);$('#svc-results-title').focus({preventScroll:true});$('#svc-results').scrollIntoView({behavior:motion(),block:'start'});}
@@ -229,7 +267,7 @@ function clearPhoto(){photoSequence++;pendingPhoto=null;$('#svc-photo-panel').hi
 function resetHome(scroll=true){
  generation++;searchAbort?.abort();searchAbort=null;locationSequence++;locating=false;busy=false;retrieving=false;results=null;
  $('.svc-page').dataset.searching='false';$('.svc-location').hidden=true;
- clearPhoto();$('#svc-query').value='';$('#svc-sort').value='relevance';$('#svc-cards').replaceChildren();$('#svc-results-title').textContent='';$('#svc-results-location').textContent='';
+ clearPhoto();$('#svc-query').value='';$('#svc-sort').value='relevance';$('#svc-cards').replaceChildren();$('#svc-results-title').textContent='';$('#svc-results-title').title='';$('#svc-results-title').removeAttribute('aria-label');$('#svc-results-location').textContent='';
  $('.svc-page').dataset.hasResults='false';$('#svc-results').hidden=true;$('#svc-suggestions').hidden=false;$('#svc-form').hidden=false;
  $('#svc-edit').disabled=false;$('#svc-submit').disabled=false;$('#svc-locate').disabled=false;$('#svc-form').removeAttribute('aria-busy');$('#svc-location-status').hidden=true;
  $('#svc-manual-fields').hidden=true;$('#svc-manual').setAttribute('aria-expanded','false');setDirectory(false);renderDirectory();syncSelection();updateLocation();notice('');remember();
@@ -305,7 +343,7 @@ if(window.FindziaWeb&&document.documentElement.dataset.hubProject==='services'){
   $('#svc-query').value=row.title||'';$('#svc-area').value=row.area||'';
   $('#svc-sort').value=row.sort==='rating'?'rating':'relevance';
   syncSelection();updateLocation();
-  results={items:row.items,query:row.title,area:row.area,search_area:row.area};
+  results={items:row.items,query:row.title,area:row.area,search_area:row.scope||row.area};
   renderResults(false);
   document.documentElement.dataset.experienceStage='results';
   document.dispatchEvent(new Event('findzia:header-state'));

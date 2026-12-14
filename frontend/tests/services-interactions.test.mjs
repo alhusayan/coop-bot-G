@@ -63,6 +63,7 @@ test('results use a short heading and labelled icon-only contacts',()=>{
  const f=fixture();f.context.results={query:'A very long request that belongs in the search input',area:'Salmiya',items:[{title:'Fixture carpenter',tel:'tel:+96555551234',phone:'+96555551234',website:'https://example.com',whatsapp_source:'https://example.com',whatsapp:'https://wa.me/96555551234'}]};
  f.run(section('function node(','const cats='));f.run(section('function text(','function creditLabel'));f.run(section('function safeLink(','const areaStorageKey='));f.run('renderResults(false)');
  assert.equal(f.$('#svc-results-title').textContent,'resultsHeading');
+ assert.equal(f.$('#svc-results-title').attrs['aria-label'],f.context.results.query);
  const card=f.$('#svc-cards').children[0],actions=card.children[1];
  for(const contact of actions.children.slice(0,2)){assert.equal(contact.textContent,'');assert.ok(contact.attrs['aria-label'].includes('Fixture carpenter'));assert.ok(contact.children.length)}
  assert.equal(actions.children[0].href,'tel:+96555551234');assert.equal(actions.children[1].href,'https://wa.me/96555551234');
@@ -121,7 +122,8 @@ test('a cancelled location lookup cannot start a stale search',async()=>{
 });
 
 
-test('details show only source-backed Instagram profiles, without duplicate website links',()=>{
+test('cards and details show only source-backed Instagram profiles, without duplicate links',()=>{
+ for(const tel of ['','tel:+96555551234'])
  for(const [website,instagram,source,expected] of [
   ['https://example.com','https://www.instagram.com/fixture_company/','https://example.com',2],
   ['https://instagram.com/fixture_company/?hl=en','https://www.instagram.com/fixture_company/','https://instagram.com/fixture_company/?hl=en',1],
@@ -132,13 +134,43 @@ test('details show only source-backed Instagram profiles, without duplicate webs
   ['https://api.whatsapp.com/message/ABC','https://www.instagram.com/fixture_company/','https://api.whatsapp.com/message/ABC',1],
   ['https://example.com','','',1]
  ]){
-  const f=fixture();f.context.results={area:'Kuwait',items:[{title:'Fixture carpenter',website,instagram,instagram_source:source}]};
+  const f=fixture();f.context.results={area:'Kuwait',items:[{title:'Fixture carpenter',tel,website,instagram,instagram_source:source}]};
   f.run(section('function node(','const cats='));f.run(section('function text(','function creditLabel'));f.run(section('function safeLink(','const areaStorageKey='));f.run('renderResults(false)');
-  const card=f.$('#svc-cards').children[0],detail=card.children[2],links=detail.children.at(-1).children;
+  const card=f.$('#svc-cards').children[0],detail=card.children[2];
+  const shortcuts=card.children[1].children.filter(a=>a.className==='svc-shortcut');
+  assert.equal(shortcuts.length,tel?0:1);
+  const links=[...shortcuts,...detail.children.at(-1).children];
   assert.equal(links.length,expected);
   const social=links.find(a=>a.textContent==='instagram');
   assert.equal(!!social,!!serviceInstagram(f.context.results.items[0]));
   if(social){assert.equal(social.href,instagram);assert.equal(social.target,'_blank');assert.equal(social.rel,'noopener noreferrer');assert.equal(social.children[0].dataset.icon,'instagram');assert.match(social.attrs['aria-label'],/Fixture carpenter/);}
   assert.equal(detail.hidden,true);card.children[1].children.at(-1).onclick();assert.equal(detail.hidden,false);
  }
+});
+
+test('mixed-language service results retain the selected area and present available contacts',()=>{
+ const f=fixture();
+ f.context.results={query:'تكييف',area:'Salmiya',search_area:'Kuwait',items:[
+  {title:'مركز الصيانة',rating:4.3,category:'تكييف',link:'https://www.google.com/maps?cid=123'},
+  {title:'Sample service',rating:4.9,website:'https://example.com',link:'https://www.google.com/maps?cid=124'},
+  {title:'No public contact',website:'https://user:pass@example.com',link:'javascript:void(0)'}
+ ]};
+ f.run(section('function node(','const cats='));f.run(section('function text(','function creditLabel'));f.run(section('function safeLink(','const areaStorageKey='));f.run('renderResults(false)');
+ assert.equal(f.$('#svc-results-title').textContent,'تكييف');
+ assert.equal(f.$('#svc-results-location').textContent,'Salmiya');
+ assert.match(f.$('#svc-scope').textContent,/Kuwait/);
+ const [first,second,last]=f.$('#svc-cards').children;
+ assert.equal(first.children[0].children[1].children[0].dir,'auto');
+ assert.equal(first.children[0].children[1].children[1].textContent,'تكييف');
+ assert.equal(first.children[1].children[0].href,'https://www.google.com/maps?cid=123');
+ assert.equal(second.children[1].children[0].href,'https://example.com/');
+ assert.equal(second.children[2].children.at(-1).children[0].href,'https://www.google.com/maps?cid=124');
+ assert.equal(last.children[1].children[0].textContent,'noPhone');
+ assert.ok(last.children[1].children.every(a=>!a.href));
+ const toggle=first.children[1].children.at(-1);
+ toggle.onclick();assert.equal(toggle.attrs['aria-expanded'],'true');assert.equal(first.children[2].hidden,false);
+ toggle.onclick();assert.equal(first.children[2].hidden,true);
+ f.$('#svc-sort').value='rating';f.run('renderResults(false)');
+ assert.equal(f.$('#svc-cards').children[0].children[1].children[0].href,'https://example.com/');
+ assert.equal(f.$('#svc-results-location').textContent,'Salmiya');
 });

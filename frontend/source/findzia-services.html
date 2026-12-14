@@ -16,7 +16,7 @@
    <div class="svc-fields">
     <div class="svc-field svc-query-field"><label for="svc-query" class="svc-sr-only" data-copy="need">What do you need?</label><span class="svc-input-wrap"><button type="submit" class="svc-query-submit" data-copy-aria="search" aria-label="Search"><span data-icon="search"></span></button><input id="svc-query" name="query" type="text" required minlength="2" maxlength="200" dir="auto" autocomplete="off" enterkeyhint="search" data-placeholder="queryExample" placeholder="Or type any service…"></span></div>
     <div class="svc-location" hidden>
-     <div class="svc-location-actions"><button type="button" id="svc-locate" class="svc-locate" data-copy-aria="useLocation" aria-label="Use my location"><span data-icon="locate"></span></button><button type="button" id="svc-manual" class="svc-manual" aria-controls="svc-manual-fields" aria-expanded="false" data-copy="enterArea">Enter area</button></div>
+     <div class="svc-location-actions"><button type="button" id="svc-locate" class="svc-locate" data-copy-aria="useLocation" aria-label="Use my location"><span data-icon="locate"></span><span id="svc-locate-label" data-copy="useLocation">Use my location</span></button><button type="button" id="svc-manual" class="svc-manual" aria-controls="svc-manual-fields" aria-expanded="false" data-copy="enterArea">Enter area</button></div>
      <div id="svc-manual-fields" class="svc-manual-fields" hidden><label class="svc-field"><span class="svc-field-label" data-copy="where">City or area</span><input id="svc-area" name="area" type="text" required minlength="2" maxlength="120" dir="auto" autocomplete="address-level2" enterkeyhint="search" data-placeholder="areaExample" placeholder="e.g. Salmiya"></label><label class="svc-field svc-country-label"><span class="svc-field-label" data-copy="country">Country</span><select id="svc-country" aria-label="Country"></select></label></div>
      <p class="svc-location-status" id="svc-location-status" role="status" aria-live="polite" hidden></p>
     </div>
@@ -27,15 +27,19 @@
   <div class="svc-message" id="svc-message" role="status" aria-live="polite" hidden></div>
   <section id="svc-results" class="svc-results" hidden aria-labelledby="svc-results-title">
    <div class="svc-results-head fz-app-result-line">
-    <h2 id="svc-results-title" class="fz-app-query" tabindex="-1" dir="auto"></h2>
+    <h2 id="svc-results-title" class="fz-app-query" tabindex="-1" dir="auto" aria-describedby="svc-total"></h2>
     <label class="fz-app-service-sort"><span class="fz-app-total" id="svc-total" aria-hidden="true"></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V4m-3 3 3-3 3 3M14 4v12m-3-3 3 3 3-3"/></svg><span class="svc-sr-only" data-copy="sort">Sort by</span><select id="svc-sort" aria-describedby="svc-total"><option value="relevance" data-copy="relevance">Best match</option><option value="rating" data-copy="rating">Highest rated</option></select></label>
    </div>
    <div class="svc-result-meta">
     <button id="svc-edit" class="fz-app-new" type="button" aria-haspopup="dialog">New search</button>
-    <p id="svc-results-location"></p><button type="button" id="svc-results-change-area" class="svc-location-edit" data-copy="changeLocation" data-copy-aria="where">Change</button>
+    <button type="button" id="svc-results-change-area" class="svc-location-edit" data-copy-aria="changeLocation" aria-describedby="svc-results-location">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+     <bdi id="svc-results-location"></bdi>
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+    </button>
    </div>
    <div class="svc-cards" id="svc-cards"></div>
-   <p class="svc-results-note" data-copy="resultsNote">Google Maps listings · Confirm details with the provider.</p>
+   <p class="svc-results-note"><span id="svc-scope"></span><span data-copy="resultsNote">Contact the provider to confirm service details.</span></p>
   </section>
 <section id="svc-directory" class="svc-directory" hidden inert aria-hidden="true" data-no-i18n aria-labelledby="svc-directory-title"><div class="svc-dialog-head"><div><h2 id="svc-directory-title" data-copy="allServices">All services</h2><p data-copy="directoryIntro">Browse services or search for a specialist.</p></div><button type="button" id="svc-directory-close" data-copy-aria="close" aria-label="Close">×</button></div><div id="svc-directory-groups"></div></section>
  </main>

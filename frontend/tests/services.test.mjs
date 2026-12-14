@@ -14,7 +14,7 @@ test('services trial is separate, unindexed, and connects the original account a
   const urls=[...html.matchAll(/(?:src|href)="(\/assets\/[^" ]+)"/g)].map(m=>m[1]);
   for(const path of [...urls,...Object.entries(accountAssets).filter(([key])=>key!=='images').map(([,value])=>value),...Object.values(accountAssets.images)])assert.equal((await fetch(origin+path)).status,200,path);
   assert.doesNotMatch(html,/<script[^>]*findzia-(?:shell|choice|ads|analytics)\./);
-  const home=await(await fetch(origin+'/')).text();assert.match(home,/class="home-hero"/);assert.doesNotMatch(home,/data-services/);
+  const home=await(await fetch(origin+'/')).text();assert.match(home,/id="app-landing"/);assert.match(home,/id="experience-nav"/);assert.doesNotMatch(home,/data-services/);
  }finally{await new Promise(r=>server.close(r));}
 });
 
