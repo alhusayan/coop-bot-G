@@ -83,7 +83,7 @@
  function product(row){
   const address=url(row.url);
   if(!address)return null;
-  const copy=fields(row,'store country merchant_country store_country market_country market market_scope search_country result_group currency original_price original_currency price price_amount price_value price_currency price_numeric price_text price_display_ready price_contract price_display_currency price_display_major price_display_minor price_display_high_major price_display_high_minor price_kind price_unit price_status price_unavailable price_formatted price_verified price_source price_integrity_status price_estimated provider_price_text provider_old_price provider_passthrough provider_order result_id _fzArrival rank score');
+  const copy=fields(row,'store country merchant_country store_country market_country market market_scope search_country result_group search_origin social_id source_username published_at expires_at currency original_price original_currency price price_amount price_value price_currency price_numeric price_text price_display_ready price_contract price_display_currency price_display_major price_display_minor price_display_high_major price_display_high_minor price_kind price_unit price_status price_unavailable price_formatted price_verified price_source price_integrity_status price_estimated provider_price_text provider_old_price provider_passthrough provider_order result_id _fzArrival rank score');
   const title=text(row.card_brief?.title||row.card_evidence_title||row.raw_title||row.title||row.name||row.store,270);
   return {...copy,title,raw_title:title,url:address,image:url(row.image)};
  }

@@ -14,12 +14,16 @@ export function withAppResults(home) {
       const records=window.FindziaHubBridge?.records;
       if(!records?.enabled()||generation!==B||W?.archive||ee||Kt)return;
       if(appRecord?.generation!==B)appRecord={generation:B,id:'shop-'+Date.now()+'-'+B};
-      const items=groups.flatMap(group=>group.slots||group.items).filter(row=>row && !fzAlternativePending(row) &&
+      const items=groups.flatMap(group=>(group.slots||group.items).filter(row=>row && !fzAlternativePending(row) &&
         !fzEarlyPhotoPreview(row) && !['pending','rejected'].includes(row.photo_match_status) &&
         row.alternative_visual_status!=='rejected' && !!et(row)).map(row=>{
           const image=q.get(br(row));
-          return {...row,_fzArrival:j[br(row)],image:image?.winner?.startsWith('https:')?image.winner:row.image};
-        });
+          // Keep the original decision even after switching countries. A
+          // snapshot excludes the raw retrieval sources used for similar finds.
+          const grouping=group.id==='alternative'?{search_origin:'image',result_group:'alternative'}:
+            group.id==='social'?{result_group:'social'}:{market_scope:group.id};
+          return {...row,...grouping,_fzArrival:j[br(row)],image:image?.winner?.startsWith('https:')?image.winner:row.image};
+        }));
       records.save({id:appRecord.id,section:'shop',market:n,title:K||items[0]?.title||(tr()==='ar'?'بحث بالصورة':'Photo search'),
        photo:!!W?.image_base64||W?.kind==='photo',sort:I,layout:E,scope,items});
     }catch{} // Storage errors must never affect the live result stream.
@@ -60,10 +64,10 @@ export function withAppResults(home) {
   }
   function fzPinnedGroups(rows){`);
   change('function tt(){var fzRows=', 'function tt(){if(W?.archive)return appStoredRows();var fzRows=');
-  change('const groups=Gr(rows),active=', 'const groups=appPresenter()?.groups(rows,W?.archive?.market||n,tr())??Gr(rows),active=');
-  change("head.querySelector('h3').textContent=Ir()[group.id]", "head.querySelector('h3').textContent=group.label||Ir()[group.id]");
+  // The storefront's Gr / Fr keep their original grouping and ranking.
+  // The tabs switch the visibility of those sections, never individual offers.
   change('  desired.push(card);',`  if(appPresenter()){
-    appPresenter().card(card,row,hr(row),group.id,tr());
+    appPresenter().card(card,row,hr(row),group.id,tr(),W?.archive?.market||n);
   }
   desired.push(card);`);
   const end='for(const node of Array.from(b.children))if(!sections.has(node)&&node!==note)node.remove();';

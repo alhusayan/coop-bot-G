@@ -1,4 +1,4 @@
-// Match ProductOrigin and ProductSections, after the site's own offer checks.
+// Present the native storefront groups without reassigning their products.
 ;(() => {
   const web = window.FindziaWeb ??= {};
   const displays = new Map();
@@ -15,27 +15,13 @@
     if (value === 'UK') return 'GB';
     return /^[A-Z]{2}$/.test(value) && value !== 'ZZ' && countryLabel(value,'en') ? value : '';
   }
-  function origin(row, market) {
-    const declared = String(row.market_scope || row.market || '').toLowerCase();
-    const country = region(row.merchant_country) || region(row.store_country) || region(row.market_country) ||
-      (String(row.market).toLowerCase() === 'china' ? 'CN' : region(row.market));
-    const local = !!country && country === region(market);
-    let scope = 'unspecified';
-    if (declared === 'local') scope = !country || local ? 'local' : 'unspecified';
-    else if (declared === 'international' || declared === 'global') scope = local ? 'unspecified' : 'international';
-    else if (!['unknown','unverified','unspecified'].includes(declared) && country) scope = local ? 'local' : 'international';
-    return {country,scope};
-  }
+  // Keep the existing tab name for saved searches. Country codes below
+  // are only for captions and never decide where an offer belongs.
+  const tabFor=id=>id==='global'?'international':id;
+  const ids=['local','international','alternative','social'];
   const words = (lang) => lang === 'ar' ?
-    {local:'محلي',international:'عالمي',unspecified:'غير محدد',scope:'بلد المتجر',photo:'نتائج الصورة',guide:'مساعد التسوق',more:'عرض ',busy:'نبحث في المتاجر…',empty:['ما لقينا منتجات محلية في ','ما لقينا منتجات من متاجر عالمية.','ما فيه متاجر بلدها غير محدد.']} :
-    {local:'Local',international:'International',unspecified:'Unspecified',scope:'Store location',photo:'Photo results',guide:'Shopping assistant',more:'View ',busy:'Searching stores…',empty:['No local matches in ','No international matches.','No stores with an unspecified location.']};
-  const ids = ['local','international','unspecified'];
-  function groups(rows,market,lang) {
-    const copy = words(lang);
-    const buckets = ids.map(id => ({id,label:copy[id],items:[]}));
-    for (const row of rows) buckets[ids.indexOf(origin(row,market).scope)].items.push(row);
-    return buckets.filter(group=>group.items.length);
-  }
+    {local:'محلي',international:'عالمي',alternative:'مشابه',social:'السوشيال',scope:'نوع النتائج',photo:'نتائج الصورة',guide:'مساعد التسوق',more:'عرض ',busy:'نبحث في المتاجر…',empty:['ما لقينا منتجات محلية في ','ما لقينا منتجات من متاجر عالمية.','ما لقينا منتجات مشابهة.','ما لقينا عروض بالسوشيال.']} :
+    {local:'Local',international:'International',alternative:'Similar',social:'Social',scope:'Results',photo:'Photo results',guide:'Shopping assistant',more:'View ',busy:'Searching stores…',empty:['No local matches in ','No international matches.','No similar products.','No social offers.']};
   function node(tag,css,text) {
     const element = document.createElement(tag);
     element.className = css;
@@ -44,7 +30,7 @@
     return element;
   }
   function setText(el,text) { if (el.textContent !== text) el.textContent = text; }
-  function card(el,row,name,scope,lang) {
+  function card(el,row,name,group,lang,market) {
     const body = el.querySelector('.fz-tile-body');
     if (!body) return;
     let title = body.querySelector('.fz-app-title');
@@ -55,9 +41,10 @@
       body.prepend(title);
     }
     setText(title,String(row.card_brief?.title || row.card_evidence_title || row.raw_title || name || row.title || row.store || ''));
-    const code = scope === 'international' && origin(row).country;
+    const code = group==='global' && (region(row.country)||region(row.merchant_country)||
+      region(row.store_country)||region(row.market_country)||(row.market==='china'?'CN':region(row.market)));
     let caption = body.querySelector('.fz-app-origin');
-    if (code) {
+    if (code && code!==region(market)) {
       if (!caption) {caption = node('span','fz-app-origin');body.append(caption);}
       setText(caption,String.fromCodePoint(...[...code].map(c=>127397+c.charCodeAt(0)))+' '+countryLabel(code,lang));
     } else caption?.remove();
@@ -241,6 +228,7 @@
         const btn = node('button','');
         btn.dataset.option = key;
         btn.addEventListener('click',()=>{
+          view.chosen = true;
           view[kind] = key;
           view.sync();
         });
@@ -250,7 +238,7 @@
     }
     const scope = picker('scope',ids);
     const empty = node('div','fz-app-empty'),message = node('span',''),more = node('button','');
-    more.addEventListener('click',()=>{view.scope = more.dataset.to;view.sync();scope.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});});
+    more.addEventListener('click',()=>{view.chosen=true;view.scope = more.dataset.to;view.sync();scope.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});});
     empty.append(message,more);
     tools.append(reset,guide);
     panel.append(heading,tools,scope,empty);
@@ -278,10 +266,15 @@
       if (heading.dir !== (ar?'rtl':'ltr')) heading.dir = ar?'rtl':'ltr';
       setText(guide,copy.guide);
       guide.hidden = !root.querySelector('[data-guide-open]');
-      for (const section of body.querySelectorAll('[data-stable-group]')) {
-        const id = section.dataset.stableGroup;
-        const count=section.querySelectorAll('.fz-card-shell:not([data-spaces-visual=held])').length;
-        counts[id]=count;
+      const sections=body.querySelectorAll('[data-stable-group]');
+      for(const section of sections){
+        counts[tabFor(section.dataset.stableGroup)]=section.querySelectorAll('.fz-card-shell:not([data-spaces-visual=held])').length;
+      }
+      if(!counts[view.scope]&&(!view.chosen||!ids.slice(0,2).includes(view.scope))){
+        view.scope=ids.find(id=>counts[id])||'local';
+      }
+      for(const section of sections){
+        const id=tabFor(section.dataset.stableGroup),count=counts[id];
         section.toggleAttribute('data-app-away',id !== view.scope || !count);
         setText(section.querySelector('.fz-market-head h3'),id === 'local' ? flag+' '+home : copy[id]);
         setText(section.querySelector('.fz-market-count'),amount(count));
@@ -294,7 +287,7 @@
       for (const button of scope.children) {
         const key = button.dataset.option;
         setText(button,copy[key]);
-        button.hidden = key === 'unspecified' && !counts[key] && view.scope !== key;
+        button.hidden = (key==='alternative'||key==='social')&&!counts[key];
         button.setAttribute('aria-pressed',String(view.scope === key));
       }
       empty.hidden = !!counts[view.scope];
@@ -336,7 +329,8 @@
     const view = views.get(body) || mount(body,root);
     if (view.options?.generation !== generation || view.options?.market !== market) {
       const archive=opts.archive;
-      view.scope = !archive ? 'local' : opts.groups.some(g=>g.id===archive.scope) ? archive.scope : opts.groups[0]?.id||'local';
+      view.chosen=!!archive&&opts.groups.some(g=>tabFor(g.id)===archive.scope);
+      view.scope=view.chosen?archive.scope:'local';
     }
     view.options = opts;
     body.parentElement.dataset.appResults = '';
@@ -354,5 +348,5 @@
     for (const el of body.querySelectorAll('.fz-app-title,.fz-app-origin')) el.remove();
     views.delete(body);
   }
-  web.shopping = {origin,groups,card,paint,clear,prepare};
+  web.shopping = {card,paint,clear,prepare};
 })();

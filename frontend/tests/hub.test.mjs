@@ -564,21 +564,45 @@ test('the services tab, menu and initial markup use one Arabic label while posti
  assert.match(html,/id="app-post" disabled><small [^>]*data-label="soon"/);
 });
 
-test('store location follows merchant origin and never infers local from shopper data',()=>{
- const context={window:{},Intl};
- vm.runInNewContext(read('../source/app-products.js'),context);
- const {origin,groups}=context.window.FindziaWeb.shopping;
- for(const [row,scope] of [
-  [{market_scope:'local'},'local'],[{market:'china'},'international'],
-  [{store_country:'kw'},'local'],[{market_scope:'global',merchant_country:'KW'},'unspecified'],
-  [{market:'local',store_country:'US'},'unspecified'],[{market_scope:'unverified',store_country:'KW'},'unspecified'],
-  [{currency:'KWD',search_country:'KW'},'unspecified'],[{market_scope:'international'},'international']
- ])assert.equal(origin(row,'KW').scope,scope);
- assert.equal(origin({market:'UK'},'GB').scope,'local');
- const rows=groups([{market:'local'},{market:'global'},{market:'global'}],'KW','ar');
- assert.equal(rows.length,2);
- assert.equal(rows[0].label,'محلي');assert.equal(rows[1].label,'عالمي');assert.equal(rows[1].items.length,2);
+test('the app tabs present the storefront market groups without reclassifying any results',async()=>{
+ const home=read('../source/findzia-home.liquid'),page=await(await get('/search')).text();
+ const js=read('../public'+JSON.parse(read('../public/release.json')).hubBridge.script);
+ const definition=(name,end='\n')=>{
+  const start=home.indexOf('function '+name+'(');
+  assert(start>=0,name);
+  const fn=home.slice(start,home.indexOf(end,start));
+  assert(page.includes(fn),name+' changed while building the app shell');
+  return fn;
+ };
+ const code=['Lt','kr','br','fzIsSocial','Fr','Gr'].map(name=>definition(name));
+ code.push(definition('fzPhotoAlternative','function fzAlternativePending'));
+ code.push(definition('fzPinnedGroups','function fzStableGroups'));
+ assert.doesNotMatch(js,/merchant_country[\s\S]{0,120}scope\s*=|unspecified|function groups\(/);
+ assert.match(js,/tabFor=id=>id==='global'\?'international':id/);
+ assert.match(js,/const id=tabFor\(section\.dataset\.stableGroup\)/);
+ const market={n:'KW',B:1,I:'relevance',O:'all',E:'grid',fzResultSlots:null};
+ vm.runInNewContext(code.join('\n'),market);
+ const rows=[
+  {market_scope:'local',country:'KW'},
+  {country:'us'},
+  {market_scope:'global',merchant_country:'KW'},
+  {country:'kw'},
+  {market:'shopping',provider_passthrough:true,search_country:'us'},
+  {market:'shopping',provider_passthrough:true,search_country:'kw'},
+  {market_scope:'local',store_country:'US'},
+  {market_scope:'unknown',country:'GB'},
+  {market:'china'},
+  {social_id:'soc',result_group:'social'},
+  {search_origin:'image',retrieval_sources:['bing_images'],market_scope:'global'}
+ ].map((row,i)=>({...row,id:i,url:'https://store.example/product/'+i}));
+ const groupIds=()=>Object.fromEntries(Array.from(market.fzPinnedGroups(rows),g=>[g.id,Array.from(g.slots,x=>x.id)]));
+ assert.deepEqual(groupIds(),{local:[0,3,5,6],global:[1,2,4,7,8],social:[9],alternative:[10]});
+ rows.push({country:'CA',url:'https://store.example/product/11',id:11});
+ assert.deepEqual(groupIds().global,[1,2,4,7,8,11]);
+ market.n='US';market.B++;
+ assert.deepEqual(groupIds(),{local:[0,1,4,6],global:[2,3,5,7,8,11],social:[9],alternative:[10]});
 });
+
 
 test('the Space module and checkout UI upgrade together and preserve fallbacks',()=>{
  const source="import {mountFindzia} from './findzia-shell.js?v=version';";
