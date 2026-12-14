@@ -67,6 +67,68 @@
     try { return localStorage.getItem('findzia.productDepth') === 'thorough' ? 'thorough' : 'quick'; }
     catch { return 'quick'; }
   }
+  function newSearch(root) {
+    const button = node('button','fz-app-new');
+    button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round"><circle cx="10.25" cy="10.25" r="7.25"/><path d="m15.5 15.5 5.5 5.5M7.25 10.25h6m-3-3v6"/></svg>';
+    button.addEventListener('click',()=>{
+      document.dispatchEvent(new CustomEvent('findzia:new-search'));
+      root.fzRefineBridge.resetSearchSession();
+    });
+    return button;
+  }
+  function labelNew(button,lang) {
+    const label = lang === 'ar' ? 'بحث جديد' : 'New search';
+    if (button.title === label) return;
+    button.title = label;
+    button.setAttribute('aria-label',label);
+  }
+  // Prepare the same results surface before credit preflight, even when
+  // there are no cards yet. Never replace a recovery message with a loader.
+  function prepare(root,body) {
+    if (document.documentElement.dataset.hubProject !== 'shop') return;
+    const shell = body.parentElement;
+    const panel = node('section','fz-app-progress');
+    panel.dataset.noI18n = '';
+    const line = node('div','fz-app-result-line'), title = node('h2','fz-app-query');
+    const term = node('bdi',''), reset = newSearch(root);
+    title.append(term);
+    line.append(title,reset);
+    const status = node('div','fz-app-search-status');
+    status.setAttribute('role','status');
+    const placeholders = node('div','fz-app-placeholders');
+    placeholders.setAttribute('aria-hidden','true');
+    for (let i=0;i<4;i++) placeholders.append(node('div',''));
+    panel.append(line,status,placeholders);
+    function update() {
+      const {homeState,pageTarget,searchLaunching,lang,view} = root.dataset;
+      const inShop = lang === 'ar' || lang === 'en';
+      root.toggleAttribute('data-app-shop',inShop);
+      const show = inShop && (pageTarget || homeState) === 'results' &&
+        !shell.hasAttribute('data-app-results') && !shell.classList.contains('is-comparing');
+      const context = show && root.fzRefineBridge.context();
+      const pending = show && !!(searchLaunching === 'true' || context.busy || context.media_pending);
+      const empty = show && !pending && !!body.querySelector(':scope > .fz-empty');
+      shell.toggleAttribute('data-app-waiting',pending);
+      shell.toggleAttribute('data-app-no-matches',empty);
+      if (!pending && !empty) {panel.remove();return;}
+      status.hidden = placeholders.hidden = !pending;
+      if (!panel.isConnected) body.before(panel);
+      panel.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      panel.dataset.layout = view || 'grid';
+      labelNew(reset,lang);
+      const copy = words(lang);
+      setText(term,context.query || copy.photo);
+      setText(status,copy.busy);
+    }
+    const observer = new MutationObserver(update);
+    observer.observe(root,{attributes:true,attributeFilter:['data-home-state','data-page-target','data-search-launching','data-lang','data-view']});
+    observer.observe(shell,{attributes:true,attributeFilter:['data-app-results','class']});
+    // Empty and retry messages are direct children. Never observe product text
+    // or the loading panel itself, which this callback can change.
+    observer.observe(body,{childList:true});
+    for (const event of ['fz:search-state','fz:result-count','fz:search-blocked','fz:media-state']) root.addEventListener(event,update);
+    update();
+  }
   function mount(body,root) {
     const view = {scope:'local', depth:preferred()};
     const panel = view.panel = node('section','fz-app-toolbar');
@@ -92,6 +154,14 @@
       trigger.prepend(total);
       trigger.setAttribute('aria-describedby',[description,countID].filter(Boolean).join(' '));
     } else heading.append(total);
+    const layout = root.querySelector('[data-view-control]');
+    const layoutAnchor = document.createComment('storefront layout');
+    if (layout) {
+      layout.before(layoutAnchor);
+      heading.append(layout);
+    }
+    const reset = newSearch(root);
+    heading.append(reset);
     const checks = web.offerChecks.session(()=>view.sync());
     const refresh = () => {
       if (view.options && view.options.review?.current() && !view.options.review.busy()) view.sync();
@@ -141,6 +211,8 @@
       const amount = n => n.toLocaleString(ar?'ar-KW-u-nu-arab':'en');
       const checked = ar ? 'تم التحقق' : 'verified';
       const waiting = ar ? 'نتحقق من الصور والأسعار…' : 'Checking photos and prices…';
+      labelNew(reset,lang);
+      body.dataset.appLayout = view.options.layout || 'grid';
       const text = query || copy.photo;
       setText(term,text);
       if (title.title !== text) title.title = text;
@@ -211,6 +283,10 @@
       observer.disconnect();resets.disconnect();checks.reset();
       root.removeEventListener('fz:search-state',refresh);
       root.removeEventListener('fz:search-reset',cancel);
+      if (layout) {
+        layout.querySelector('[data-view-trigger][aria-expanded=true]')?.click();
+        layoutAnchor.replaceWith(layout);
+      }
       if (trigger) {
         if (trigger.getAttribute('aria-expanded') === 'true') trigger.click();
         total.remove();
@@ -240,9 +316,10 @@
     view.panel.remove();
     body.parentElement?.removeAttribute('data-app-results');
     body.removeAttribute('data-app-depth');
+    body.removeAttribute('data-app-layout');
     for (const el of body.querySelectorAll('[data-app-away]')) el.removeAttribute('data-app-away');
     for (const el of body.querySelectorAll('.fz-app-title,.fz-app-origin')) el.remove();
     views.delete(body);
   }
-  web.shopping = {origin,groups,card,paint,clear};
+  web.shopping = {origin,groups,card,paint,clear,prepare};
 })();

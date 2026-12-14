@@ -688,3 +688,66 @@ test('price checks limit batch size and stay within one active request',async()=
  session.update(options,'thorough');await new Promise(r=>setImmediate(r));
  assert.deepEqual(sizes,[50,2]);assert.equal(session.checking,false);
 });
+
+test('the compact shop toolbar keeps the storefront layout preference and the same keyed cards',async()=>{
+ const manifest=JSON.parse(read('../public/release.json'));
+ const page=await (await get('/search')).text(),js=read('../public'+manifest.hubBridge.script),css=read('../public'+manifest.hubBridge.style);
+ assert.equal(page.match(/<button [^>]* data-view-trigger /g)?.length,1);
+ assert.doesNotMatch(page,/if\(appPresenter\(\)\)\{E="grid"/);
+ assert.match(page,/query:K,layout:E,generation:B/);
+ assert.match(page,/if\(!appPresenter\(\)&&"cinema"===E\)/);
+ assert.match(js,/heading\.append\(layout\)/);
+ assert.match(js,/layoutAnchor\.replaceWith\(layout\)/);
+ for(const mode of ['list','cinema'])assert(css.includes('[data-app-layout='+mode+'] .fz-grid'));
+ assert.match(css,/html\[data-hub-project=shop\][^{}]*\.fz-results-tools[^{}]*\.fz-search-wait[^{}]*\{display:none!important/);
+ assert.match(await (await get('/')).text(),/findzia:new-search'[^]*?drafts\.delete\(project\)/);
+});
+
+test('pending product search can be cancelled, RTL is localized and the first cards replace loading',()=>{
+ const events={},observed=[],emitted=[];
+ let pending=true,resets=0;
+ class Item {
+  constructor(){this.dataset={};this.nodes=[];this.flags=new Set()}
+  setAttribute(k,v){this[k]=v}
+  toggleAttribute(k,b){if(b)this.flags.add(k);else this.flags.delete(k)}
+  hasAttribute(k){return this.flags.has(k)}
+  append(...kids){this.nodes.push(...kids)}
+  addEventListener(k,fn){this[k]=fn}
+  remove(){this.isConnected=false}
+ }
+ const root=new Item(),shell=new Item(),body={parentElement:shell,querySelector:()=>null,before(item){item.isConnected=true;this.panel=item}};
+ root.dataset={homeState:'empty',pageTarget:'results',searchLaunching:'true',lang:'ar'};
+ shell.classList={contains:()=>false};
+ root.fzRefineBridge={context:()=>({query:'كرة قدم',busy:pending}),resetSearchSession(){resets++}};
+ root.addEventListener=(key,fn)=>events[key]=fn;
+ const document={documentElement:{dataset:{hubProject:'shop'}},createElement:()=>new Item(),dispatchEvent:e=>emitted.push(e.type)};
+ const context={window:{},document,CustomEvent:class{constructor(type){this.type=type}},MutationObserver:class{constructor(fn){this.fn=fn}observe(){observed.push(this.fn)}}};
+ vm.runInNewContext(read('../source/app-products.js'),context);
+ context.window.FindziaWeb.shopping.prepare(root,body);
+ const panel=body.panel,button=panel.nodes[0].nodes[1];
+ assert.equal(panel.dir,'rtl');assert.equal(button.title,'بحث جديد');
+ assert.equal(panel.nodes[0].nodes[0].nodes[0].textContent,'كرة قدم');
+ button.click();assert.equal(resets,1);assert.deepEqual(emitted,['findzia:new-search']);
+ shell.flags.add('data-app-results');observed.at(-1)();assert(!panel.isConnected);
+ shell.flags.delete('data-app-results');root.dataset.lang='en';events['fz:search-state']();
+ assert.equal(button.title,'New search');assert(panel.isConnected);
+ pending=false;delete root.dataset.searchLaunching;events['fz:search-state']();
+ assert(!shell.hasAttribute('data-app-waiting'));assert(!panel.isConnected);
+ body.querySelector=()=>({});observed.at(-1)();
+ assert(shell.hasAttribute('data-app-no-matches'));assert(panel.isConnected);
+ assert(panel.nodes[1].hidden&&panel.nodes[2].hidden);
+});
+
+test('checkout ownership survives the plans sheet closing, and nested billing falls back as a unit',()=>{
+ const src=read('../source/findzia-billing.js');
+ const converted=transformSpace('/findzia/billing.js',src,{});
+ assert.match(converted,/const window=walletHost,document=walletHost.document/);
+ assert.match(converted,/hubWallet\.mount\(document,dialog,style\)/);
+ assert.match(converted,/eventCallback:hubWallet\?\.emit/);
+ assert.match(converted,/root\.setAttribute\('data-wallet-active'/);
+ assert.match(converted,/if\(data.transaction_id&&data.transaction_id!==paymentTxn\)return/);
+ assert.match(converted,/hubWallet\?\.release\(dialog\)/);
+ assert.doesNotMatch(transformSpace('/findzia/billing.js',src.replace('function openWallet(paddle,transactionId)','function walletOnly()'),{}),/walletHost/);
+ const bridge=read('../source/findzia-hub-bridge.js');
+ assert.match(bridge,/if\(root\.hasAttribute\?\.\('data-wallet-active'\)[^;]+return;[^]+?post\(\{type:'close'\}\)/);
+});

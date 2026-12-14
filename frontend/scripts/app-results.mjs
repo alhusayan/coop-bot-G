@@ -63,9 +63,19 @@ export function withAppResults(home) {
   const end='for(const node of Array.from(b.children))if(!sections.has(node)&&node!==note)node.remove();';
   change(end, end+`
   const presenter=appPresenter();
-  if(presenter)presenter.paint({root:e,body:b,groups,market:n,lang:tr(),query:K,generation:B,busy:ee||Kt,review:appReview(B,n,tr())});
+  if(presenter)presenter.paint({root:e,body:b,groups,market:n,lang:tr(),query:K,layout:E,generation:B,busy:ee||Kt,review:appReview(B,n,tr())});
   else window.FindziaWeb?.shopping?.clear(b);`);
   change('function fzPaintResults(){if(Ft(),!X){var e=tt();',
-    'function fzPaintResults(){if(Ft(),!X){if(appPresenter()){E="grid";O="all";}var e=tt();if(!e.length)window.FindziaWeb?.shopping?.clear(b);');
+    'function fzPaintResults(){if(Ft(),!X){if(appPresenter())O="all";var e=tt();if(!e.length)window.FindziaWeb?.shopping?.clear(b);');
+  // Preserve the storefront layout preference and menu. The three modes
+  // share keyed product cards, so switching never restarts the search.
+  change('if("cinema"===E)return function(e){delete b.dataset.stableLayout',
+    'if(!appPresenter()&&"cinema"===E)return function(e){delete b.dataset.stableLayout');
+  change("const layout=E==='list'?'list':'grid',groups=fzPinnedGroups(rows);",
+    "const layout=!appPresenter()&&E==='list'?'list':'grid',groups=fzPinnedGroups(rows);");
+  change("function fzFitCinema(){if(E!=='cinema')return;",
+    "function fzFitCinema(){if(appPresenter()||E!=='cinema')return;");
+  const bridgeReady='e.fzRefineBridge.revealSearchResults=fzCommitSearchView;';
+  change(bridgeReady,bridgeReady+'window.FindziaWeb?.shopping?.prepare(e,b);');
   return home;
 }

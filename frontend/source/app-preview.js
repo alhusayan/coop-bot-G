@@ -207,6 +207,16 @@
   const child=event.target;
   if(child.tagName!=='IFRAME'||!child.contentDocument)return;
   const doc=child.contentDocument;
+  doc.addEventListener('findzia:new-search',()=>{
+   if(child!==frame()||project!=='shop')return;
+   drafts.delete(project);
+   const url=new URL(location.href);
+   if(url.searchParams.has('q')){
+    url.searchParams.delete('q');
+    history.replaceState(history.state,'',url.href);
+   }
+   input.value='';edit(false);message();
+  });
   const report=()=>{
    if(child!==frame()||!previousHome)return;
    const notice=doc.querySelector('#auth-notice:not(.hidden),#toast,[data-hub-search-notice]');
