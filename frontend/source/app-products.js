@@ -215,6 +215,11 @@
       body.dataset.appLayout = view.options.layout || 'grid';
       const text = query || copy.photo;
       setText(term,text);
+      const at=view.options.archive?.at;
+      if(at){
+        const date=new Date(at).toLocaleDateString(ar?'ar-KW':'en',{day:'numeric',month:'short'});
+        title.dataset.snapshot=(ar?'محفوظ · ':'Saved · ')+date;
+      }else delete title.dataset.snapshot;
       if (title.title !== text) title.title = text;
       if (heading.dir !== (ar?'rtl':'ltr')) heading.dir = ar?'rtl':'ltr';
       heading.toggleAttribute('data-checking',checking);
@@ -241,6 +246,7 @@
       }
       const sum = values => Object.values(values).reduce((n,v)=>n+v,0);
       const found = sum(counts), all = sum(scopeTotals);
+      if(all)view.options.remember?.(view.scope,view.depth);
       const suffix = ar ? (found>=3 && found<=10?'نتائج':'نتيجة') : (found===1?'result':'results');
       const stats = thorough ? amount(found)+(ar?' من ':' of ')+amount(all) : amount(found)+' '+suffix;
       setText(total,stats);
@@ -302,7 +308,9 @@
     const {body,root,generation,market} = opts;
     const view = views.get(body) || mount(body,root);
     if (view.options?.generation !== generation || view.options?.market !== market) {
-      view.scope = 'local';
+      const archive=opts.archive;
+      view.scope = !archive ? 'local' : opts.groups.some(g=>g.id===archive.scope) ? archive.scope : opts.groups[0]?.id||'local';
+      view.depth = archive ? (archive.depth==='thorough'?'thorough':'quick') : preferred();
     }
     view.options = opts;
     body.parentElement.dataset.appResults = '';

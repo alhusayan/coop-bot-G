@@ -25,6 +25,8 @@ for(const [key,path] of Object.entries(files)){
  // The app controls load before any of the frame scripts. First CSS layer
  // takes precedence over the embedded storefronts' older !important rules.
  const combine=names=>Buffer.concat(names.flatMap(name=>[readFileSync(resolve(source,name)),Buffer.from('\n')]));
+ if(key==='findzia-hub.css')body=combine([path,'app-drawer.css']);
+ if(key==='findzia-hub.js')body=combine(['app-drawer.js',path]);
  if(key==='findzia-hub-bridge.js')body=combine(['app-packs.js','app-offer-checks.js','app-products.js','app-room.js',path]);
  if(key==='findzia-hub-bridge.css')body=combine(['app-interiors.css',path]);
  if(key==='findzia-listings.js'||key==='findzia-hub.js')body=Buffer.from(body.toString().replace('/* FINDZIA_MARKETS */ {}',JSON.stringify(siteMarkets)));

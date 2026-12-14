@@ -81,9 +81,27 @@ __ANALYTICS__
 </nav>
 </dialog>
 <dialog id="hub-menu" class="hub-sheet" aria-labelledby="menu-title">
-<div class="sheet-head"><h2 id="menu-title" data-ui="menu">القائمة</h2><button class="icon-button" type="button" data-dismiss="hub-menu" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
-<nav class="project-nav"><button type="button" id="menu-home" data-ui="home">الرئيسية</button><button type="button" data-go="space"><span data-t="space">صمّم بيتك</span> <small class="design-beta" lang="en">Beta</small></button><button type="button" data-go="shop" data-t="shop">المنتجات</button><button type="button" data-go="services" data-t="services">خدمات</button></nav>
-<div class="menu-bottom"><a class="menu-iphone-link" href="https://apps.apple.com/app/id6843628069"><svg class="icon" aria-hidden="true"><use href="#i-iphone"/></svg><span data-t="iphoneApp">تطبيق الآيفون</span></a><a class="menu-add-listing" href="/sell" data-ui="addListing">أضف إعلانك</a><button id="section-options" type="button" data-ui="sectionOptions" hidden>خيارات القسم</button><button id="menu-preferences" type="button" data-ui="preferences">اللغة والمظهر</button></div>
+ <div class="drawer-inner">
+  <div class="drawer-top">
+   <h2 id="menu-title" class="wordmark" dir="ltr">Findz<span class="brand-i">ı</span>a</h2>
+   <button type="button" id="drawer-search" aria-label="Search history" aria-expanded="false" aria-controls="drawer-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
+   <button class="icon-button" autofocus type="button" data-dismiss="hub-menu" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <div id="drawer-field" hidden><input type="search" autocomplete="off" dir="auto" id="drawer-query" maxlength="160"></div>
+  <div id="drawer-scroll">
+   <nav class="project-nav"><button type="button" id="menu-home" data-ui="home">الرئيسية</button><button type="button" data-go="space"><span data-t="space">صمّم بيتك</span> <small class="design-beta" lang="en">Beta</small></button><button type="button" data-go="shop" data-t="shop">المنتجات</button><button type="button" data-go="services" data-t="services">خدمات</button><a class="menu-add-listing" href="/sell" data-ui="addListing">أضف إعلانك</a></nav>
+   <section class="drawer-history">
+    <div class="drawer-tabs">
+     <button type="button" data-shelf="recent" aria-pressed="true" aria-controls="drawer-items">History</button>
+     <button type="button" data-shelf="saved" aria-pressed="false" aria-controls="drawer-items">Saved</button>
+     <button type="button" id="drawer-edit" aria-pressed="false">Edit</button>
+    </div>
+    <div id="drawer-status" role="status" hidden></div>
+    <div id="drawer-items" aria-busy="false"></div>
+   </section>
+  </div>
+  <div class="menu-bottom"><button type="button" id="drawer-account"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span data-t="account">حسابي</span></button><a class="menu-iphone-link" href="https://apps.apple.com/app/id6843628069"><svg class="icon" aria-hidden="true"><use href="#i-iphone"/></svg><span data-t="iphoneApp">تطبيق الآيفون</span></a><button id="section-options" type="button" data-ui="sectionOptions" hidden>خيارات القسم</button><button id="menu-preferences" type="button" data-ui="preferences">اللغة والمظهر</button></div>
+ </div>
 </dialog>
 <dialog id="iphone-download" class="hub-sheet iphone-download" aria-labelledby="iphone-title" aria-describedby="iphone-instructions">
   <div class="sheet-head"><img src="__ASSET_findzia-ios-icon.webp__" width="48" height="48" alt="" loading="lazy"><button type="button" class="icon-button" data-dismiss="iphone-download" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>

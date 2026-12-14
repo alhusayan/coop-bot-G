@@ -288,7 +288,14 @@ if(appStrip&&iphoneWeb){
  window.addEventListener('storage',event=>{if(event.key===dismissedKey&&event.newValue)hidePromo()});
  window.addEventListener('pageshow',()=>{if(read(dismissedKey))hidePromo()});
 }
-$('#open-menu').addEventListener('click',()=>$('#hub-menu').showModal());
+const drawer=window.FindziaDrawer?.mount({
+ current:()=>active,
+ section:key=>sessions.get(key)?.frame,
+ enter:key=>{pendingQuery=null;openProject(key);return frame;},
+ sync:()=>headerState(action('state')||{}),
+ account:()=>{if(isReady)send({type:'account'});else openProject('account')}
+});
+$('#open-menu').addEventListener('click',()=>{if(drawer)drawer.open();else $('#hub-menu').showModal()});
 all('[data-dismiss]').forEach(button=>button.addEventListener('click',()=>$('#'+button.dataset.dismiss).close()));
 all('[data-go]').forEach(button=>button.addEventListener('click',()=>{$('#hub-menu').close();openProject(button.dataset.go)}));
 $('#menu-home').addEventListener('click',()=>{$('#hub-menu').close();goHome()});

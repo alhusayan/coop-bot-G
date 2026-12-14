@@ -1,0 +1,78 @@
+/* The drawer is a native modal so focus and the background stay separate. */
+#hub-menu{
+ --soft:color-mix(in srgb,var(--ink) 6%,var(--bg));
+ --quiet:color-mix(in srgb,var(--ink) 69%,var(--bg));
+ --copper:#ad602f;--slide:-100%;
+ position:fixed;inset:0 auto 0 0;width:min(368px,89vw);height:100%;height:100dvh;
+ max-width:none;max-height:none;margin:0;padding:0;border:none;border-radius:0 23px 23px 0;
+ overflow:hidden;box-shadow:6px 0 50px #101f1a21;background:var(--bg);color:var(--ink);
+}
+#hub-menu[data-side=right]{left:auto;right:0;border-radius:23px 0 0 23px;--slide:100%}
+html[data-theme=dark] #hub-menu{--copper:#f1af7c}
+#hub-menu::backdrop{background:rgba(12,22,16,.35);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#hub-menu .drawer-inner{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom);isolation:isolate}
+#hub-menu button,#hub-menu a{font-family:inherit;appearance:none;box-shadow:none;border:none;background:none;padding:0;text-align:start;color:inherit;border-radius:13px}
+#hub-menu button:focus-visible,#hub-menu input:focus-visible,#hub-menu a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#hub-menu :is(button,a):active{background:var(--soft)}
+#hub-menu .icon{display:block;flex:0 0 auto;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#hub-menu .drawer-top,#hub-menu .drawer-tabs,#hub-menu .menu-bottom{display:flex;align-items:center;flex:none;gap:2px}
+#hub-menu .drawer-top{padding:12px 1px 8px 4px}
+#hub-menu #menu-title{position:static;transform:none;display:block;margin:0;margin-inline-end:auto;padding-inline:9px;line-height:1.15;font-size:33px;font-weight:500;letter-spacing:-1.8px}
+#hub-menu .drawer-top button,#hub-menu .drawer-mark{display:grid;place-items:center;width:44px;height:44px;flex:none;opacity:1;color:var(--quiet)}
+#hub-menu .drawer-top [data-dismiss]{background:var(--soft);border-radius:50%;width:38px;height:38px;margin-inline-end:6px}
+#hub-menu .drawer-top [data-dismiss] .icon{width:18px;height:18px}
+#drawer-scroll{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;min-height:0;flex:1;padding:0 1px 20px;scrollbar-width:thin}
+#hub-menu .project-nav{display:flex;flex-direction:column;margin:0 0 5px;padding:0 0 11px;border-bottom:1px solid var(--line);gap:1px}
+#hub-menu .project-nav :is(button,.menu-add-listing){display:flex;align-items:center;justify-content:flex-start;gap:13px;padding:6px 13px;min-height:43px;font-size:15px;font-weight:500;line-height:1.4}
+#hub-menu .project-nav .menu-add-listing{color:var(--quiet)}
+#hub-menu .project-nav :is(.design-beta,.listing-soon){font-size:11px;line-height:1.4;padding:2px 7px;border-radius:9px;margin-inline-start:auto}
+#hub-menu .project-nav [data-current]{background:var(--soft);font-weight:650}
+#hub-menu .project-nav [data-current]::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--copper);margin-inline-start:auto}
+#hub-menu .project-nav [data-current]:has(small)::after{margin-inline-start:0}
+#hub-menu .drawer-tabs{gap:3px;background:var(--bg);padding:7px 0;position:sticky;top:0;z-index:2}
+#hub-menu .drawer-tabs button{display:inline-flex;align-items:center;justify-content:center;min-height:39px;gap:6px;border-radius:20px;font-size:14px;font-weight:600;padding:6px 12px;color:var(--quiet)}
+#hub-menu .drawer-tabs .icon{width:16px;height:16px}
+#hub-menu .drawer-tabs [data-shelf][aria-pressed=true]{color:var(--ink);background:var(--soft)}
+#hub-menu #drawer-edit{font-size:13px;margin-inline-start:auto;padding-inline:8px;color:var(--copper)}
+#drawer-field{margin:4px 4px 10px}
+#drawer-query{display:block;box-sizing:border-box;width:100%;border:1px solid var(--line);font:inherit;font-size:16px;background:var(--soft);border-radius:15px;color:inherit;padding:11px 14px}
+#hub-menu[data-filtering] :is(.project-nav,.drawer-tabs){display:none}
+#hub-menu .drawer-date{margin:12px 12px 5px;font-size:12px;color:var(--quiet);font-weight:550;line-height:1.5}
+#hub-menu .drawer-row{display:flex;align-items:center;gap:0;border-radius:14px}
+#hub-menu .drawer-result{min-width:0;flex:1;display:flex;align-items:center;gap:12px;padding:8px 4px 8px 10px;padding-inline:10px 3px;min-height:60px}
+#hub-menu .drawer-art{position:relative;display:grid;place-items:center;flex-shrink:0;width:40px;height:40px;border-radius:12px;overflow:hidden;background:var(--soft);color:var(--quiet)}
+#hub-menu .drawer-art[data-kind=services]{background:color-mix(in srgb,var(--copper) 11%,var(--bg));color:var(--copper)}
+#hub-menu .drawer-art img{position:absolute;inset:0;object-fit:contain;background:white;width:100%;height:100%;pointer-events:none}
+#hub-menu .drawer-art[data-kind=space] img{object-fit:cover}
+#hub-menu .drawer-caption{min-width:0;display:grid;gap:3px;flex:1}
+#hub-menu .drawer-caption>*{display:block;line-height:1.4;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:inherit}
+#hub-menu .drawer-caption bdi{font-size:15px;font-weight:550;unicode-bidi:isolate}
+#hub-menu .drawer-caption small{font-size:12px;font-weight:400;color:var(--quiet)}
+#hub-menu .drawer-mark .icon{width:18px;height:18px;stroke-width:1.55}
+#hub-menu .drawer-mark[aria-pressed=true] .icon{fill:currentColor;color:var(--copper)}
+#hub-menu .drawer-mark.erase{color:#b04736}
+#hub-menu .drawer-none{color:var(--quiet);padding:26px 16px;text-align:center;line-height:1.65;font-size:14px;text-wrap:balance}
+#hub-menu .drawer-none .icon{width:26px;height:26px;margin:auto;color:var(--accent)}
+#hub-menu .drawer-none p{margin:9px auto}
+#drawer-status{font-size:13px;color:var(--copper);margin:4px 12px;line-height:1.6}
+#hub-menu .menu-bottom{border-top:1px solid var(--line);margin:0;padding:7px 1px 9px;flex-wrap:nowrap}
+#hub-menu .menu-bottom :is(button,a){min-height:44px;display:flex;align-items:center;justify-content:center;gap:7px;padding-inline:9px;font-size:14px}
+#hub-menu #drawer-account{margin-inline-end:auto;font-weight:600}
+#hub-menu #drawer-account .icon{box-sizing:content-box;padding:7px;background:var(--soft);border-radius:50%}
+#hub-menu .menu-bottom :is(.menu-iphone-link,#menu-preferences,#section-options){width:44px;flex:none;overflow:hidden;white-space:nowrap;font-size:0;gap:0}
+#hub-menu .menu-iphone-link span,#hub-menu #section-options span,#hub-menu #menu-preferences span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#hub-menu [hidden]{display:none!important}
+html[data-iphone-unavailable] #hub-menu .menu-iphone-link{display:none}
+#hub-menu .drawer-result[aria-busy=true] .drawer-art>*{opacity:0}
+#hub-menu .drawer-result[aria-busy=true] .drawer-art:after{position:absolute;content:"";width:15px;height:15px;border:2px solid var(--line);border-top-color:var(--copper);border-radius:50%}
+@media(hover:hover){#hub-menu :is(button,a,.drawer-row):hover{background:var(--soft)}#hub-menu .drawer-result:hover{background:none}}
+@media(prefers-reduced-motion:no-preference){
+ #hub-menu[open]{animation:fz-drawer-in .24s cubic-bezier(.16,.75,.22,1)}
+ #hub-menu[open]::backdrop{animation:fz-drawer-dim .21s ease-out}
+ #hub-menu .drawer-result[aria-busy=true] .drawer-art:after{animation:fz-drawer-fetch .7s linear infinite}
+ @keyframes fz-drawer-in{from{transform:translateX(var(--slide))}to{transform:none}}
+ @keyframes fz-drawer-dim{from{opacity:0}to{opacity:1}}
+ @keyframes fz-drawer-fetch{to{transform:rotate(360deg)}}
+}
+@media(max-width:380px){#hub-menu .drawer-tabs button{padding-inline:9px;font-size:13px}#hub-menu .drawer-tabs .icon{width:15px;height:15px}}
+@media(max-height:670px){#hub-menu .drawer-top{padding-top:5px}#hub-menu .project-nav :is(button,.menu-add-listing){min-height:40px}#hub-menu .drawer-inner{height:100%}}

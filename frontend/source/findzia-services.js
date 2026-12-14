@@ -153,6 +153,7 @@ function setCountry(value){if(!codes.includes(value))return;country=value;write(
 function notice(message,loading=false){const box=$('#svc-message');box.replaceChildren();box.hidden=!message;if(!message)return;if(loading)box.append(node('span','svc-loading'));box.append(node('p','',message));}
 function safeLink(raw,protocols=['https:','http:']){try{const url=new URL(raw);return protocols.includes(url.protocol)?url.href:'';}catch{return '';}}
 function link(label,url,symbol,cls=''){const a=node('a',cls,label);a.href=url;if(!url.startsWith('tel:')){a.target='_blank';a.rel='noopener noreferrer';}if(symbol)a.prepend(icon(symbol));return a;}
+let liveResultsID;
 function renderResults(focus=true){
  const view=serviceResults(results.items,$('#svc-sort').value);
  $('.svc-page').dataset.hasResults=String(view.total>0);
@@ -198,6 +199,11 @@ function renderResults(focus=true){
   more.onclick=()=>{detail.hidden=!detail.hidden;more.setAttribute('aria-expanded',String(!detail.hidden));};
   actions.append(more);card.append(actions,detail);box.append(card);
  });
+ if(view.total&&liveResultsID?.generation===generation){
+  try{window.FindziaHubBridge?.records?.save({id:liveResultsID.id,section:'services',market:country,
+   title:$('#svc-query').value,area:results.search_area||results.area||$('#svc-area').value,
+   sort:$('#svc-sort').value,items:results.items})}catch{}
+ }
  if(focus&&view.total){if(history.state?.findziaServices!=='results')history.pushState({findziaServices:'results'},'',location.href);$('#svc-results-title').focus({preventScroll:true});$('#svc-results').scrollIntoView({behavior:motion(),block:'start'});}
 }
 const areaStorageKey='findzia-services-area-v3',areasStorageKey='findzia-services-areas-v1';
@@ -282,6 +288,23 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#svc-di
 root.querySelectorAll('.svc-page [data-icon],.svc-directory [data-icon]').forEach(el=>el.replaceWith(icon(el.dataset.icon)));
 const languageSelect=$('[data-profile-language-select]');for(const code of window.FindziaHomeCopy?.languages||[]){if(![...languageSelect.options].some(o=>o.value===code)){let name=code;try{name=new Intl.DisplayNames([code],{type:'language'}).of(code)}catch{}languageSelect.add(new Option(name,code));}}
 localize();restore();resetHome(false);void locateFromNetwork();const entryQuery=new URL(location.href).searchParams.get('q');if(entryQuery)chooseService(entryQuery.slice(0,200));history.replaceState({findziaServices:'home'},'',location.href);updateLocation();syncSelection();window.FindziaAppearance?.apply(root);
+if(window.FindziaWeb&&document.documentElement.dataset.hubProject==='services'){
+ window.FindziaWeb.reopen=(row,active)=>{
+  if(busy||retrieving)return 'busy';
+  if(!active()||row.section!=='services'||!Array.isArray(row.items)||!row.items.length)return false;
+  resetHome(false);
+  if(codes.includes(row.market))changeCountry(row.market);
+  $('#svc-query').value=row.title||'';$('#svc-area').value=row.area||'';
+  $('#svc-sort').value=row.sort==='rating'?'rating':'relevance';
+  syncSelection();updateLocation();
+  results={items:row.items,area:row.area,search_area:row.area};
+  renderResults(false);
+  document.documentElement.dataset.experienceStage='results';
+  document.dispatchEvent(new Event('findzia:header-state'));
+  window.scrollTo({top:0,behavior:'instant'});
+  return true;
+ };
+}
 function startDesignSearch(){
  const url=new URL(location.href),intent=url.searchParams.get('searchIntent');
  try{
@@ -329,6 +352,7 @@ $('#svc-form').addEventListener('submit',async event=>{
   if(!response.ok){if(root.fzBilling.handleSearchError(data)){notice('');return;}throw Error(data.error||'search');}
   if(data.photo&&data.photo.status!=='clear'){notice('');photoChoices(data.photo);return;}
   if(data.photo)$('#svc-query').value=data.query;
+  liveResultsID={id:'services-'+Date.now()+'-'+generation,generation};
   results=data;clearPhoto();notice(data.items.length?'':t('empty'));renderResults();
  }catch(error){if(ticket===generation){notice(t(error.message==='invalid_service_photo'?'photoInvalid':error.message==='service_photo_unavailable'?'photoUnavailable':'failed'));$('#svc-suggestions').hidden=false;}}
  finally{clearTimeout(slowTimer);if(ticket===generation){busy=false;retrieving=false;searchAbort=null;$('.svc-page').dataset.searching='false';$('#svc-submit').disabled=false;$('#svc-form').removeAttribute('aria-busy');await root.fzBilling.refresh(true);creditLabel();}}

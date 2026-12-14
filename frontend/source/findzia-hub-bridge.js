@@ -18,6 +18,7 @@ if(embedded){
  document.documentElement.dataset.hubProject=project;
  if(project==='account')document.documentElement.dataset.hubAccountOnly='true';
  window.FindziaHubBridge={
+  records:parent.FindziaDrawer?.records,
   walletHost:parent===window.top&&parent.FindziaHubWallet?parent:undefined,
   composer(mode='query'){
    // Same-origin direct focus retains iOS keyboard activation from the tap.
@@ -120,6 +121,7 @@ function mount(){
  root=document.querySelector('.fz-home');if(!root)return;
  if(!embedded){const brand=root.querySelector('header div.fz-brand');if(brand){const link=document.createElement('a');link.className=brand.className;link.href='/';link.setAttribute('aria-label','Findzia');while(brand.firstChild)link.append(brand.firstChild);brand.replaceWith(link)}}
  root.addEventListener('fz:account-ready',mounted);
+ if(embedded)document.addEventListener('fz:history-cleared',()=>parent.FindziaDrawer?.records?.clear());
  if(embedded){
   root.addEventListener('fz:account-closed',()=>{
    // Opening checkout closes the plans sheet. It must not reset its frame.

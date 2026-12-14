@@ -59,7 +59,7 @@ export function withAppPacks(source){
 }
 export function transformSpace(path,text,bridge){
  if(path==='/findzia/billing.js')return withAppPacks(text);
- if(path==='/space'||path==='/space/'||path==='/account')return text.replace(/src=(["'])(\/app\.js(?:\?[^"']*)?)\1/g,(_,quote,url)=>`src=${quote}${url}${url.includes('?')?'&':'?'}hubHeader=20261017.3&roomUI=2&walletUI=3${quote}`).replace('<head>',`<head>${bridge.fonts||''}${bridge.copy?`<script src="${bridge.copy}"></script><script defer src="${bridge.focus}"></script>`:''}<link rel="stylesheet" href="${bridge.style}"><script src="${bridge.script}"></script>`);
+ if(path==='/space'||path==='/space/'||path==='/account')return text.replace(/src=(["'])(\/app\.js(?:\?[^"']*)?)\1/g,(_,quote,url)=>`src=${quote}${url}${url.includes('?')?'&':'?'}hubHeader=20261017.3&roomUI=2&walletUI=3&drawer=1${quote}`).replace('<head>',`<head>${bridge.fonts||''}${bridge.copy?`<script src="${bridge.copy}"></script><script defer src="${bridge.focus}"></script>`:''}<link rel="stylesheet" href="${bridge.style}"><script src="${bridge.script}"></script>`);
  if(path==='/findzia/account.js')return text.replace('const dest=new URL(location.href);','const dest=new URL(window.FindziaHubBridge?.authReturnURL()||location.href);').replace('location.assign(url.href);','if(window.FindziaHubBridge)window.FindziaHubBridge.navigateAuth(url.href);else location.assign(url.href);');
  // Change the cached import chain alongside the Space module, without
  // changing any payment request or the version of the backend.
@@ -70,6 +70,25 @@ try {window.FindziaWeb?.room?.({
  focus:()=>pointFocus?.id, working:()=>submitting,
  recovering:()=>pollErrors>1, reset:()=>{resetRoom();view('home')}, report:toast
 });} catch {console.warn('Room controls unavailable');}
+if(window.FindziaWeb&&document.documentElement.dataset.hubProject==='space'){
+ window.FindziaWeb.listRooms=async()=>{
+  const data=await api('/api/jobs');
+  return {jobs:data.jobs.map(j=>j.id===state.job?.id?{...j,selected:state.design}:j)};
+ };
+ window.FindziaWeb.reopen=async(row,still)=>{
+  if(submitting)return 'busy';
+  if(!still()||row.section!=='space'||!/^[a-f0-9]{24}$/i.test(row.job))return false;
+  if(state.auth!==true&&!await init())return false;
+  const job=await api('/api/jobs/'+row.job);
+  if(!still()||job.id!==row.job||!job.designs?.some(d=>d.image))return false;
+  resetRoom();
+  if(!applyJob(job,roomContext.capture()))return false;
+  renderKey='';shopKey='';state.compare=false;
+  state.design=job.designs[row.index]?.image?row.index:job.designs.findIndex(d=>d.image);
+  view('shopping');if(active())poll();
+  return true;
+ };
+}
 window.FindziaHubBridge?.connectSpace({state:()=>({ready:state.auth===true,busy:submitting,hasImage:!!state.image}),review:()=>view('setup'),serviceQuery:()=>{const item=selected()?.items?.find(x=>x.id===(pointFocus?.id??state.itemId));return item?translate(item.service_query_en||'Make and install: '+item.name_en,item.service_query_ar||'تنفيذ وتركيب: '+(item.name_ar||item.name_en)):translate('Home interior decoration','ديكور داخلي للمنزل')}});
 `;
  if(path==='/original-results.js')return text

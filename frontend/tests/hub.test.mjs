@@ -751,3 +751,70 @@ test('checkout ownership survives the plans sheet closing, and nested billing fa
  const bridge=read('../source/findzia-hub-bridge.js');
  assert.match(bridge,/if\(root\.hasAttribute\?\.\('data-wallet-active'\)[^;]+return;[^]+?post\(\{type:'close'\}\)/);
 });
+
+test('the drawer ships in the main shell and restores a result without submitting another search',async()=>{
+ const html=await(await get('/')).text();
+ const menu=html.match(/<dialog id="hub-menu"[^]*?<\/dialog>/)?.[0];
+ assert.match(menu,/class="project-nav"[^]*data-shelf="recent"[^]*data-shelf="saved"[^]*id="drawer-items"/);
+ assert.match(menu,/aria-disabled="true"[^]*class="listing-soon"/);
+ assert.doesNotMatch(menu,/href="\/sell"/);
+ const shop=await(await get('/search')).text();
+ const restore=shop.slice(shop.indexOf('function appReopen('),shop.indexOf('function appPriceConfirmed('));
+ assert.match(restore,/fzRefineBridge\.restore\(/);
+ assert.doesNotMatch(restore,/fzPaidFetch|beforeSearch|accountSearch|requestSubmit|\.submit\(/);
+ assert.match(shop,/review:archive\?null:appReview/);
+ const service=read('../source/findzia-services.js').split('window.FindziaWeb.reopen=')[1].split('function startDesignSearch')[0];
+ assert.match(service,/renderResults\(false\)/);
+ assert.doesNotMatch(service,/fzBilling|requestSubmit|\.submit\(/);
+});
+test('local history projects only display fields, respects preferences and clears without re-adding deleted searches',async()=>{
+ const disk=new Map(),listeners={},prefs={},window={addEventListener:(k,fn)=>listeners[k]=fn};
+ const indexedDB={open(){
+  const request={result:{transaction(){
+   const tx={objectStore:()=>({
+    getAll(){const get={result:[...disk.values()]};queueMicrotask(()=>get.onsuccess());return get},
+    put:item=>disk.set(item.id,structuredClone(item)),delete:id=>disk.delete(id)
+   })};
+   queueMicrotask(()=>tx.oncomplete?.());return tx;
+  }}};
+  queueMicrotask(()=>request.onsuccess());return request;
+ }};
+ vm.runInNewContext(read('../source/app-drawer.js'),{window,document:{addEventListener(){}},indexedDB,URL,setTimeout,clearTimeout,
+  localStorage:{getItem:k=>k.endsWith('preferences')?JSON.stringify(prefs):null,setItem(){}}});
+ const {records}=window.FindziaDrawer;
+ const item={section:'shop',id:'lamp',market:'KW',title:'Lamp',depth:'quick',layout:'grid',image_base64:'secret',
+  items:[{url:'https://example.test/item/1',title:'Desk lamp',price_contract:'findzia-money-v1',price_display_currency:'KWD',price_amount:4.5,
+   image:'data:image/jpeg;base64,private',evaluation_token:'token'},{url:'javascript:alert(1)'}]};
+ records.save(item);
+ records.save({id:'svc',title:'ناقل',section:'services',items:[{title:'Mover',tel:'tel:+96521234567',website:'javascript:alert(1)',token:'secret'}]});
+ await listeners.pagehide();
+ assert.equal(disk.size,2);
+ assert.equal(disk.get('lamp').items.length,1);
+ assert.equal(disk.get('lamp').items[0].price_display_currency,'KWD');
+ assert.equal(disk.get('svc').items[0].tel,'tel:+96521234567');
+ assert.doesNotMatch(JSON.stringify([...disk.values()]),/secret|private|token|javascript:/);
+ prefs.history=false;
+ records.save({...item,id:'other',title:'Ignored'});
+ await listeners.pagehide();
+ assert(!disk.has('other'));
+ prefs.history=true;
+ await records.clear();records.save(item);await listeners.pagehide();
+ assert.equal(disk.size,0);
+});
+test('reopening a design loads only the selected existing room and rejects stale or invalid selections',async()=>{
+ const web={},id='a'.repeat(24),calls=[],job={id,designs:[{image:'one'},{image:'two'}]};
+ const state={auth:true,design:1,job};
+ const context={window:{FindziaWeb:web},document:{documentElement:{dataset:{hubProject:'space'}}},state,
+  api:async(path,...args)=>{calls.push([path,...args]);return path==='/api/jobs'?{jobs:[job]}:job},
+  resetRoom(){state.job=null},applyJob:j=>{state.job=j;return true},roomContext:{capture:()=>1},
+  active:()=>false,submitting:false,renderKey:'',shopKey:'',view:s=>state.view=s};
+ vm.runInNewContext(transformSpace('/app.js','',{}),context);
+ const row={section:'space',job:id,index:1};
+ assert.equal((await web.listRooms()).jobs[0].selected,1);
+ assert.equal(await web.reopen({...row,job:'bad'},()=>true),false);
+ assert.equal(await web.reopen(row,()=>false),false);
+ context.submitting=true;assert.equal(await web.reopen(row,()=>true),'busy');context.submitting=false;
+ assert.equal(await web.reopen(row,()=>true),true);
+ assert.deepEqual(calls,[['/api/jobs'],['/api/jobs/'+id]]);
+ assert.equal(state.design,1);assert.equal(state.view,'shopping');
+});
