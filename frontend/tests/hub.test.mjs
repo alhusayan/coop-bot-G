@@ -616,3 +616,75 @@ test('pack taps select only, with a separate sign-in or purchase action',()=>{
  member=true;rows[0].click();assert.match(confirm.textContent,/\$1\.00/);
  assert.deepEqual(calls,['signin']);confirm.click();assert.deepEqual(calls,['signin','A']);
 });
+
+test('compact shop bar reuses the original sort menu and drops the old results strip',async()=>{
+ const manifest=JSON.parse(read('../public/release.json'));
+ const page=await (await get('/search')).text(),js=read('../public'+manifest.hubBridge.script),css=read('../public'+manifest.hubBridge.style);
+ assert.equal(page.match(/<button [^>]* data-sort-trigger /g)?.length,1);
+ assert.match(js,/heading\.append\(sort\)/);
+ assert.match(js,/anchor\.replaceWith\(sort\)/);
+ assert.match(css,/\.fz-app-result-line\{\s*display:grid!important;grid-template-columns:minmax\(0,1fr\) max-content/);
+ assert.match(css,/\.fz-results-tools>:is\(\.fz-sort-row,\.fz-live-progress,[^}]+display:none!important/);
+ assert.match(page,/appPriceConfirmed\(row\)&&appPictureConfirmed\(row\)/);
+ assert.match(page,/\/api\/prices\/stream/);
+ assert.match(page,/if\(I==="price"\|\|I==="price-desc"\)fzResetResultSlots\(\)/);
+});
+
+function offerCheckFixture(){
+ const env={window:{},URL,AbortController,TextDecoder,clearTimeout,setTimeout};
+ vm.runInNewContext(read('../source/app-offer-checks.js'),env);
+ return env.window.FindziaWeb.offerChecks;
+}
+
+test('Thorough checks exact store links, accepts only confirmed prices, keeps merchant identity and deduplicates',async()=>{
+ const api=offerCheckFixture(), url='https://example.com/item/1';
+ const offer={url,price:'KWD 7',price_verified:true,price_source_url:url,price_source:'product_page'};
+ assert.ok(api.confirmed(offer));
+ for(const conflict of [{price_pending:true},{price_integrity_status:'rejected'},{price_source:'indexed_offer'},{price_source_url:url+'/other'},{in_stock:false}])
+  assert.equal(api.confirmed({...offer,...conflict}),false);
+ const replies=[
+  {event:'upsert',item:{...offer,url:url+'2',price_source_url:url+'2'}},
+  {event:'price',item:{...offer,price_verified:false}},
+  {event:'result',item:{...offer,title:'Do not merge',store:'Other',market_scope:'global',images:['bad']}},
+  {event:'done'}
+ ];
+ let requests=0,applied=[],finish;
+ const done=new Promise(resolve=>finish=resolve);
+ const check=api.session(finish);
+ const review={current:()=>true,busy:()=>false,rows:()=>[{url},{url}],
+  request:async items=>{
+   requests++;assert.equal(items.length,1);
+   return new Response(replies.map(row=>JSON.stringify(row)).join('\n'));
+  },apply:(id,patch)=>applied.push({id,patch})};
+ const options={market:'KW',lang:'en',generation:1,review};
+ check.update(options,'quick');assert.equal(requests,0);
+ check.update(options,'thorough');check.update(options,'thorough');await done;
+ check.update(options,'thorough');assert.equal(requests,1);
+ assert.equal(applied.length,1);assert.equal(applied[0].id,url);assert.equal(applied[0].patch.price,'KWD 7');
+ for(const key of ['title','market_scope','store','images'])assert.equal(key in applied[0].patch,false);
+});
+
+test('Quick cancels an outstanding price check and ignores late results',async()=>{
+ const api=offerCheckFixture(),url='https://example.com/item/2';
+ let resolve,signal,calls=0,changes=0;
+ const review={current:()=>true,busy:()=>false,rows:()=>[{url}],apply:()=>changes++,
+  request:(items,s)=>{signal=s;calls++;return new Promise(r=>{resolve=r;});}};
+ const session=api.session(()=>changes++);
+ const options={generation:1,lang:'ar',market:'KW',review};
+ session.update(options,'thorough');assert.equal(calls,1);
+ session.update(options,'quick');assert.equal(signal.aborted,true);
+ resolve(new Response(JSON.stringify({event:'remove',url})));
+ await new Promise(r=>setImmediate(r));assert.equal(changes,0);assert.equal(session.checking,false);
+});
+
+test('price checks limit batch size and stay within one active request',async()=>{
+ const api=offerCheckFixture(),offers=Array.from({length:52},(_,n)=>({url:'https://example.com/item/'+n}));
+ const sizes=[];
+ const review={current:()=>true,busy:()=>false,rows:()=>offers,request:async items=>{
+  sizes.push(items.length);return new Response('{"event":"done"}\n');
+ }};
+ const options={market:'KW',lang:'en',generation:1,review};
+ const session=api.session(()=>session.update(options,'thorough'));
+ session.update(options,'thorough');await new Promise(r=>setImmediate(r));
+ assert.deepEqual(sizes,[50,2]);assert.equal(session.checking,false);
+});

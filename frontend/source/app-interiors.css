@@ -44,10 +44,64 @@
  .fz-pack-ui button:disabled{opacity:.47!important}
  /* Search and cards */
  .fz-home:has([data-app-results]) :is([data-view-control],.fz-guide-open,.fz-results-head){display:none!important}
- .fz-home [data-app-results]{box-sizing:border-box!important;max-width:694px!important;width:100%!important;margin:0 auto!important;padding:14px 17px 36px!important}
+ .fz-home [data-app-results]{box-sizing:border-box!important;max-width:694px!important;width:100%!important;margin:0 auto!important;padding:2px 17px 36px!important}
  .fz-home [data-app-results] [data-results-body]{padding:0!important;margin:0!important}
  .fz-app-toolbar{display:grid!important;gap:14px!important;margin:0 0 14px!important;color:var(--app-type)!important}
  .fz-app-toolbar .fz-app-query{font-size:22px!important;font-weight:700!important;line-height:1.25!important;margin:0!important;overflow-wrap:anywhere!important;text-align:start!important;color:inherit!important}
+ /* Keep the original sort trigger and its menu, with the live total in the
+    same tap target. The legacy strip must reserve no height in results. */
+ .fz-home:has([data-app-results] .fz-app-result-line) .fz-results-tools{
+  display:contents!important;position:static!important;min-height:0!important;height:auto!important;
+  padding:0!important;margin:0!important;transform:none!important;
+ }
+ .fz-home:has([data-app-results]) .fz-results-tools>:is(.fz-sort-row,.fz-live-progress,.fz-refine-top,.fz-camera-hero,.fz-guide-fallback){display:none!important}
+ .fz-home [data-app-results] .fz-app-toolbar{grid-template-columns:minmax(0,1fr)!important;row-gap:11px!important}
+ .fz-app-result-line{
+  display:grid!important;grid-template-columns:minmax(0,1fr) max-content!important;align-items:center!important;
+  column-gap:10px!important;min-height:44px!important;min-width:0!important;margin:0!important;
+ }
+ .fz-app-result-line .fz-app-query{
+  min-width:0!important;display:block!important;font-size:clamp(18px,5.3vw,22px)!important;
+  font-weight:700!important;line-height:1.45!important;white-space:nowrap!important;
+  text-align:start!important;overflow:hidden!important;text-overflow:ellipsis!important;letter-spacing:normal!important;
+ }
+ .fz-app-result-line [data-sort-control]{
+  display:flex!important;position:static!important;width:auto!important;height:auto!important;align-items:center!important;
+  flex:none!important;padding:0!important;margin:0!important;border:0!important;background:none!important;transform:none!important;
+ }
+ .fz-app-result-line [data-sort-trigger]{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;
+  position:relative!important;width:auto!important;min-width:44px!important;height:44px!important;
+  box-sizing:border-box!important;padding:0 11px!important;margin:0!important;
+  background:transparent!important;box-shadow:none!important;border:0!important;border-radius:22px!important;
+  color:var(--app-type)!important;cursor:pointer!important;isolation:isolate!important;transform:none!important;
+ }
+ .fz-app-result-line [data-sort-trigger]::before{
+  content:""!important;position:absolute!important;inset:5px 0!important;z-index:-1!important;
+  border:1px solid var(--app-stroke)!important;border-radius:20px!important;background:var(--app-panel)!important;
+ }
+ .fz-app-result-line [data-sort-trigger]:is(:active,[aria-expanded=true])::before{background:var(--app-soft)!important;border-color:var(--app-sub)!important}
+ .fz-app-result-line [data-sort-label]{display:none!important}
+ .fz-app-result-line .fz-app-total{
+  display:inline-flex!important;align-items:center!important;gap:5px!important;white-space:nowrap!important;
+  color:var(--app-type)!important;font-size:13px!important;line-height:1.45!important;
+  font-weight:550!important;font-variant-numeric:tabular-nums!important;letter-spacing:normal!important;
+ }
+ .fz-app-result-line [data-sort-trigger] svg{
+  display:block!important;width:17px!important;height:17px!important;stroke:currentColor!important;stroke-width:1.65!important;flex:none!important;
+ }
+ .fz-app-result-line[data-checking] .fz-app-total:before{content:"";width:10px;height:10px;border:1.5px solid var(--app-stroke);border-top-color:currentColor;border-radius:50%}
+ @media(prefers-reduced-motion:no-preference){
+  .fz-app-result-line[data-checking] .fz-app-total:before{animation:fz-app-price-check .8s linear infinite}
+  @keyframes fz-app-price-check{to{transform:rotate(360deg)}}
+ }
+ [data-app-depth=thorough] .fz-market-head .fz-market-count{color:var(--app-type)!important;font-weight:600!important}
+ @media(max-width:360px){
+  .fz-app-result-line{column-gap:6px!important}
+  .fz-app-result-line [data-sort-trigger]{gap:5px!important;padding-inline:9px!important}
+  .fz-app-result-line .fz-app-total{font-size:12px!important}
+ }
+
  .fz-app-tools{display:flex!important;align-items:center!important;gap:9px!important;flex-wrap:wrap!important}
  .fz-app-segments{display:flex!important;align-items:stretch!important;flex:1 1 178px!important;min-width:0!important;padding:3px!important;gap:3px!important;background:var(--app-soft)!important;border-radius:11px!important}
  .fz-app-segments button:not([hidden]){flex:1 1 0!important;min-width:0!important;height:auto!important;min-height:31px!important;line-height:1.33!important;padding:5px 3px!important;border:0!important;border-radius:8px!important;color:inherit!important;background:transparent!important;font-size:13px!important;font-weight:500!important;text-align:center!important;white-space:normal!important;overflow-wrap:anywhere!important}
