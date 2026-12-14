@@ -103,22 +103,49 @@ export function displayedFacts(row,page){
  return facts;
 }
 export function syncProductFacts(root,rows=[],translate=value=>value,details){
- const byUrl=new Map(rows.map(row=>[productKey(row.url),row]));
+ const byUrl=new Map(rows.map(row=>[productKey(row.url),row])),doc=root.ownerDocument;
  for(const card of root.querySelectorAll('[data-results-body] .fz-card-shell')){
-  const link=card.querySelector('a.fz-tile'),body=card.querySelector('.fz-tile-body'),row=byUrl.get(productKey(link?.href));
-  if(!body||!row)continue;
-  const page=details?.peek(row.url),title=clean(row.title||row.raw_title),facts=summarizeFacts(displayedFacts(row,page),translate);
-  const state=details?(page?.status||'pending'):'';
-  const note=state==='pending'?'Reading store details…':'';
-  const missing=translate('Not listed'),label=translate('Listed details'),signature=JSON.stringify([title,facts,missing,label,translate(note),state]);
-  const old=body.querySelector('.spaces-product-facts');
-  if(old?.dataset.facts===signature&&body.querySelector('.spaces-product-name'))continue;
-  old?.remove();body.querySelector('.spaces-product-name')?.remove();body.querySelector('.spaces-product-source')?.remove();
-  const doc=root.ownerDocument,name=doc.createElement('h3');name.className='spaces-product-name';name.textContent=title;name.dir='auto';name.setAttribute('translate','no');name.title=title;body.prepend(name);
-  const list=doc.createElement('dl');list.className='spaces-product-facts';list.dataset.facts=signature;list.setAttribute('aria-label',label);list.setAttribute('translate','no');
-  for(const fact of facts){const group=doc.createElement('div'),term=doc.createElement('dt'),value=doc.createElement('dd');term.textContent=fact.label;value.textContent=fact.value||missing;value.dir='auto';if(!fact.value)value.className='is-unspecified';group.append(term,value);list.append(group);}
-  body.insertBefore(list,body.querySelector('.fz-store-row'));
-  if(note){const source=doc.createElement('p');source.className='spaces-product-source';source.dataset.state=state;source.textContent=translate(note)||note;source.setAttribute('translate','no');if(state==='pending')source.setAttribute('role','status');body.insertBefore(source,body.querySelector('.fz-store-row'));}
+  const key=productKey(card.querySelector('a.fz-tile')?.href),body=card.querySelector('.fz-tile-body'),row=key&&byUrl.get(key);
+  let panel=card.querySelector('.spaces-card-specs'),name=body?.querySelector('.spaces-product-name');
+  if(!body||!row){panel?.remove();name?.remove();continue;}
+  // Use the storefront's title when present. Older layouts need a fallback.
+  const title=clean(row.title||row.raw_title),nativeTitle=body.querySelector('.fz-app-title')?.textContent.trim();
+  if(nativeTitle||!title)name?.remove();
+  else if(!name||name.textContent!==title){
+   if(!name){name=doc.createElement('h3');name.className='spaces-product-name';name.dir='auto';name.setAttribute('translate','no');body.prepend(name);}
+   name.textContent=title;name.title=title;
+  }
+  const page=details?.peek(row.url),facts=summarizeFacts(displayedFacts(row,page),translate);
+  const pending=details&&(!page||page.status==='pending');
+  if(!facts.length&&!pending){panel?.remove();continue;}
+  const label=translate('Details','التفاصيل'),note=pending?translate('Reading store details…','نقرأ تفاصيل المتجر…'):'';
+  const signature=JSON.stringify([facts,label,note,nativeTitle||title]);
+  // Keep this disclosure outside the merchant link. Late merchant data must
+  // preserve the open state and keyboard focus only for the same offer.
+  if(panel&&panel.dataset.offer!==key){panel.remove();panel=null;}
+  if(panel?.dataset.facts===signature)continue;
+  if(!panel){
+   panel=doc.createElement('details');panel.className='fz-card-specs spaces-card-specs';
+   panel.setAttribute('translate','no');panel.dataset.noI18n='';panel.dataset.offer=key;
+   panel.append(doc.createElement('summary'));card.append(panel);
+  }
+  panel.dataset.facts=signature;
+  const toggle=panel.querySelector('summary');
+  if(toggle.textContent!==label)toggle.textContent=label;
+  toggle.setAttribute('aria-label',[label,nativeTitle||title].filter(Boolean).join(' · '));
+  panel.querySelector('dl')?.remove();panel.querySelector('.spaces-product-source')?.remove();
+  if(facts.length){
+   const list=doc.createElement('dl');list.className='spaces-product-facts';list.setAttribute('aria-label',translate('Listed details','التفاصيل المذكورة'));
+   for(const fact of facts){
+    const group=doc.createElement('div'),term=doc.createElement('dt'),value=doc.createElement('dd');
+    term.textContent=fact.label;value.textContent=fact.value;value.dir='auto';group.append(term,value);list.append(group);
+   }
+   panel.append(list);
+  }
+  if(note){
+   const source=doc.createElement('p');source.className='spaces-product-source';source.dataset.state='pending';
+   source.textContent=note;source.setAttribute('role','status');panel.append(source);
+  }
  }
 }
 

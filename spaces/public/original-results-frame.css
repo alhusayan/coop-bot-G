@@ -72,12 +72,15 @@ html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .fz-save-pro
 html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] [data-photo-retry]{display:none!important}
 @media(max-width:760px){html[data-findzia-spaces-results] #MainContent{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))!important}}
 
-/* Three quiet essentials, with the full merchant record behind the info icon. */
+/* The shared card footer keeps the summary and info action outside the link. */
+html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .fz-card-shell:has(>.spaces-card-specs) .fz-store-row{padding-inline-end:0!important}
+html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-card-specs>.spaces-product-source{padding-inline:12px!important;font-size:12px!important}
+html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-card-specs:not([open])>:not(summary){display:none!important}
 html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-product-name{font:inherit!important;font-size:14px!important;font-weight:650!important;line-height:1.5!important;margin:0 0 8px!important;color:inherit!important;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-product-facts{display:grid!important;gap:8px!important;margin:8px 0 14px!important;padding:11px 0 0!important;border:0!important;border-top:1px solid #71857824!important;font:inherit!important;text-align:start!important}
+html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-product-facts{display:grid!important;gap:8px!important;margin:0!important;padding:0 12px 12px!important;border:0!important;font:inherit!important;text-align:start!important}
 html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-product-facts>div{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:1px!important;min-width:0!important}
-html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-product-facts dt{font:inherit!important;font-size:11px!important;font-weight:400!important;line-height:1.45!important;color:var(--fz-muted,#667269)!important;margin:0!important;overflow-wrap:anywhere}
-html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-product-facts dd{font:inherit!important;font-size:12px!important;font-weight:500!important;line-height:1.5!important;color:inherit!important;margin:0!important;overflow-wrap:anywhere;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-product-facts dt{font:inherit!important;font-size:12px!important;font-weight:400!important;line-height:1.45!important;color:var(--fz-muted,#667269)!important;margin:0!important;overflow-wrap:anywhere}
+html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-product-facts dd{font:inherit!important;font-size:13px!important;font-weight:500!important;line-height:1.5!important;color:inherit!important;margin:0!important;overflow-wrap:anywhere;display:block!important}
 html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] :is(.spaces-product-name,.spaces-product-facts){width:100%!important;max-width:none!important;box-sizing:border-box!important;align-self:stretch!important;flex-shrink:0!important}
 html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-product-facts:empty{display:none!important}
 html[data-findzia-spaces-results] #MainContent .fz-home[data-theme] .spaces-product-source{width:100%!important;box-sizing:border-box!important;margin:0 0 12px!important;font:inherit!important;font-size:11px!important;line-height:1.5!important;color:var(--fz-muted,#647369)!important;text-align:start!important;overflow-wrap:anywhere}
