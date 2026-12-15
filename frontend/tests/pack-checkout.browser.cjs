@@ -37,7 +37,7 @@ test('mobile credit packs keep their selection until a single checkout is ready'
     localStorage.setItem('findzia-lang',lang);
     localStorage.setItem('findzia-appearance-v1',dark?'dark':'light');
    },{lang,dark});
-   let mode='ok';
+   let mode='ok',catalogRequests=0;
    await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
     if(url.origin===origin)return route.continue();
@@ -50,7 +50,9 @@ test('mobile credit packs keep their selection until a single checkout is ready'
        await new Promise(r=>setTimeout(r,220));
        data.member={id:'test',provider:'google',name:'Shopper'};break;
       case '/api/geo':data.country='KW';break;
-      case '/api/billing/config':Object.assign(data,{prepaid_enabled:true,payment_provider:'paddle',plans:catalog});break;
+      case '/api/billing/config':
+       if(++catalogRequests===1)return route.fulfill({status:502,json:{ok:false}});
+       Object.assign(data,{prepaid_enabled:true,payment_provider:'paddle',plans:catalog});break;
       case '/api/billing/status':data.remaining=0;break;
       case '/api/billing/paddle/config':
        configUsers.push(req.headers().authorization);
@@ -72,7 +74,13 @@ test('mobile credit packs keep their selection until a single checkout is ready'
     const signIn=key=>page.evaluate(id=>sessionStorage.setItem('findzia-account-v1-session',JSON.stringify({access_token:id,expires_at:Date.now()/1000+3600})),key);
     const rows=shop.locator('.app-pack-row'),button=shop.locator('.app-pack-confirm');
     const selected=()=>shop.locator('.app-pack-row[aria-pressed=true]').innerText();
-    await open();await rows.first().waitFor();
+    await open();
+    const retry=shop.locator('.fz-account[open] .fza-body button');
+    await retry.waitFor();
+    await retry.evaluate(b=>{b.click();b.click()});
+    await rows.first().waitFor();
+    assert.equal(catalogRequests,2);
+    assert.match(await selected(),/Starter/);
     await rows.last().click();await button.click();
     await shop.locator('.fz-account[open][data-view="signin"]').waitFor();
     assert.deepEqual(checkouts,[]);
