@@ -626,5 +626,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         return Response(await asyncio.to_thread(store.public, key, True), media_type='image/jpeg',
                         headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
+    from findzia_free_shopping import install_free_shopping
+    install_free_shopping(app, store, currencies)
     app.state.findzia_listings = store
     return store
