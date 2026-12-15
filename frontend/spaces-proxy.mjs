@@ -75,12 +75,33 @@ export function withAppPacks(source){
  const start='function renderCreditPacks(body,{onChoose}={}){';
  const intro="const intro=el('section','fzb-plans-intro');";
  if(!source.includes(start)||!source.includes(intro))return source;
+ // Balance refresh alone cannot populate an empty guest catalog. Both
+ // clients share this read-only retry. Never replay a checkout request.
+ const retryButton="if(error)body.append(button(tr('Try again','حاول مجددًا'),()=>refresh(true)))";
+ const catalogRetry=source.includes(retryButton)&&source.includes("configReady=json('/config',undefined,false)");
+ if(catalogRetry){
+  source=source.replace(retryButton,retryButton.replace('()=>refresh(true)','retryPackCatalog'))
+   .replace(start,`let packReload=null;
+    function retryPackCatalog(){
+      if(packReload||paymentBusy||startingPayment||checkoutView||mfView)return;
+      error='';
+      configReady=json('/config',undefined,false).then(data=>{
+        if(!data.plans?.length)throw Error('credits_unavailable');
+        config=data;paymentConfigAt=0;
+      }).catch(()=>{error='credits_unavailable';});
+      packReload=configReady.then(async()=>{
+        if(!error&&account.member())await paymentConfig();
+      }).finally(()=>{packReload=null;account.render();});
+      paint();
+    }
+    `+start);
+ }
  const options=`{
    root, account, tr, plans: (config?.plans||status?.plans||[]),
    blocked: id=> paymentProvider()==='paddle' && Array.isArray(paddleConfig?.checkout_plan_ids) && !paddleConfig.checkout_plan_ids.includes(id),
    working: ()=>paymentBusy||startingPayment||!!checkoutView||!!mfView,
    sandbox: mfConfig?.environment==='sandbox'||paddleConfig?.paddle_environment==='sandbox',
-   submit: choosePlan, retry: ()=>refresh(true)
+   submit: choosePlan, retry: ${catalogRetry?'retryPackCatalog':'()=>refresh(true)'}
  }`;
  return source.replace(start,start+'\n      if(window.FindziaWeb?.packs)return window.FindziaWeb.packs(body,'+options+', {onChoose});')
   .replace(intro,'if(window.FindziaWeb?.packs){window.FindziaWeb.packs(body,'+options+');return;}\n      '+intro);
