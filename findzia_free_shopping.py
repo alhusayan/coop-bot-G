@@ -3,6 +3,9 @@ import asyncio
 from collections import OrderedDict, deque
 from decimal import Decimal, InvalidOperation
 import json
+import os
+from pathlib import Path
+from findzia_merchant_catalog import search as merchant_search
 import re
 import time
 
@@ -11,7 +14,8 @@ from fastapi.responses import JSONResponse
 from starlette.requests import ClientDisconnect
 
 
-def install_free_shopping(app, store, markets):
+def install_free_shopping(app, store, markets, catalog_path=None):
+    catalog_path = catalog_path or os.environ.get('FINDZIA_MERCHANT_CATALOG_DB', str(Path(getattr(store, 'path', '/data/findzia-listings.sqlite3')).parent / 'findzia-merchant-catalog.sqlite3'))
     allowed = {k.lower(): v for k, v in markets.items() if k.upper() != 'CN'}
     visitors, global_calls = OrderedDict(), deque()
     slots = asyncio.Semaphore(4)
@@ -51,9 +55,16 @@ def install_free_shopping(app, store, markets):
             items.append(dict(id=key, title=title[:300], price=str(price), currency=allowed[country]))
         return items
 
+    def lookup_v2(query, country):
+        merchant = merchant_search(catalog_path, query, country)
+        listings = lookup(query, country) if store.ready else []
+        return (merchant[:8] + listings[:4] + merchant[8:] + listings[4:])[:12]
+
+    @app.post('/api/free-shopping/v2')
     @app.post('/api/free-shopping')
     async def free_shopping(request: Request):
-        if not store.ready:
+        v2 = request.url.path.endswith('/v2')
+        if not v2 and not store.ready:
             return reply({'ok': False, 'error': 'unavailable'}, 503)
         ip = request.client.host if request.client else 'unknown'
         if not permit(ip) or slots.locked():
@@ -79,7 +90,7 @@ def install_free_shopping(app, store, markets):
         if slots.locked():
             return reply({'ok': False, 'error': 'rate_limit'}, 429)
         await slots.acquire()
-        task = asyncio.create_task(asyncio.to_thread(lookup, query, country))
+        task = asyncio.create_task(asyncio.to_thread(lookup_v2 if v2 else lookup, query, country))
         task.add_done_callback(lambda _: slots.release())
         try:
             return reply({'ok': True, 'items': await asyncio.shield(task)})
