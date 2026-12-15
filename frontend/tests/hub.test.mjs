@@ -62,6 +62,34 @@ test('the iPhone strip remembers Get and close, including old dismissals',()=>{
  }
  assert.equal(visit({'findzia-iphone-promo-dismissed':'1680000000000'}).node('#iphone-strip').hidden,true);
 });
+test('iPhone handoff remembers a touch before click without moving the link under the finger',()=>{
+ const ios={userAgent:'iPhone'};
+ const f=hubFixture(undefined,{},ios);
+ const get=f.node('.iphone-get'),banner=f.node('#iphone-strip');
+ get.fire('pointercancel',{isPrimary:true,pointerType:'touch'});
+ get.fire('pointerup',{isPrimary:false,pointerType:'touch'});
+ get.fire('pointerup',{isPrimary:true,pointerType:'mouse'});
+ assert.equal(f.stored.has('findzia-iphone-promo-dismissed'),false);
+ get.fire('pointerup',{isPrimary:true,pointerType:'touch',preventDefault(){assert.fail('leave navigation to the store link')}});
+ assert.equal(banner.hidden,false);
+ assert.equal(f.stored.get('findzia-iphone-promo-dismissed'),'1');
+ f.listeners['document-visibilitychange']();
+ assert.equal(banner.hidden,true);
+ const returnVisit=hubFixture('https://findzia.com/?project=services',Object.fromEntries(f.stored),ios);
+ assert.equal(returnVisit.node('#iphone-strip').hidden,true);
+});
+test('iPhone dismissal survives a failed local storage write and an app switch',()=>{
+ const ios={userAgent:'iPhone'},storage={getItem:()=>null,setItem(){throw Error('unavailable')}};
+ const f=hubFixture(undefined,{},ios,'shop',{localStorage:storage});
+ f.node('.iphone-get').fire('click');
+ assert.equal(f.node('#iphone-strip').hidden,true);
+ const flag=f.document.cookie.split(';')[0];
+ assert.equal(flag,'findzia-iphone-promo-dismissed=1');
+ const other=hubFixture(undefined,{},ios,'shop',{localStorage:storage});
+ other.document.cookie='other=1; '+flag;
+ other.listeners['document-visibilitychange']();
+ assert.equal(other.node('#iphone-strip').hidden,true);
+});
 test('open, close, reopen and browser back preserve a single layer; forged messages ignored',()=>{
  const f=hubFixture();assert.equal(f.html.style['--hub-height'],'560px');f.window.visualViewport.height=488;f.listeners['viewport-resize']();assert.equal(f.html.style['--hub-height'],'560px');
  assert.equal(f.html.dataset.activeProject,'shop');assert.equal(f.frames.length,1);assert.equal(f.history.length,0);

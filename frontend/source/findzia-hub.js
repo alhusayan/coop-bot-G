@@ -370,22 +370,40 @@ appLink?.addEventListener('click',event=>{
 const appStrip=$('#iphone-strip');
 const iphoneWeb=/\biPhone\b/i.test(window.navigator?.userAgent||'')&&!window.navigator?.standalone&&!window.matchMedia?.('(display-mode: standalone)').matches;
 if(appStrip&&iphoneWeb){
- // Safari doesn't expose App Store installs. Remember the user's choice, including old dismissals.
+ // Remember the action even when iOS switches to the store before click.
+ // The preference applies to this browser, regardless of language or market.
  const dismissedKey='findzia-iphone-promo-dismissed';
+ const cookieValue=dismissedKey+'=1';
+ let dismissed=false;
+ const wasDismissed=()=>{
+  if(dismissed||read(dismissedKey))return true;
+  try{return (document.cookie||'').split(';').some(item=>item.trim()===cookieValue)}catch{return false}
+ };
+ const remember=()=>{
+  if(dismissed)return;
+  dismissed=true;
+  save(dismissedKey,'1');
+  try{document.cookie=cookieValue+'; Path=/; Max-Age=31536000; SameSite=Lax; Secure'}catch{}
+ };
  const hidePromo=()=>{
   if(appStrip.hidden)return;
   appStrip.hidden=true;
   measureHeader();
  };
- const dismissPromo=()=>{
-  save(dismissedKey,'1');
-  hidePromo();
- };
- appStrip.hidden=!!read(dismissedKey);
+ const dismissPromo=()=>{remember();hidePromo()};
+ const syncDismissal=()=>{if(!appStrip.hidden&&wasDismissed())hidePromo()};
+ appStrip.hidden=wasDismissed();
  $('#dismiss-iphone-strip').addEventListener('click',dismissPromo);
- all('.iphone-get,.menu-iphone-link,.iphone-store-link').forEach(link=>link.addEventListener('click',dismissPromo));
+ all('.iphone-get,.menu-iphone-link,.iphone-store-link').forEach(link=>{
+  // Keep the link in place for the browser's normal tap and navigation.
+  link.addEventListener('pointerup',event=>{
+   if(event.isPrimary&&event.pointerType==='touch'&&event.button===0)remember();
+  },{capture:true,passive:true});
+  link.addEventListener('click',dismissPromo,{capture:true});
+ });
  window.addEventListener('storage',event=>{if(event.key===dismissedKey&&event.newValue)hidePromo()});
- window.addEventListener('pageshow',()=>{if(read(dismissedKey))hidePromo()});
+ window.addEventListener('pageshow',syncDismissal);
+ document.addEventListener('visibilitychange',syncDismissal);
 }
 const drawer=window.FindziaDrawer?.mount({
  current:()=>active,
