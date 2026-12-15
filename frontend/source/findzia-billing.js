@@ -228,6 +228,7 @@
     function markStartingPayment(id){
       const buy=[...document.querySelectorAll('.fz-account[open] [data-plan-buy]')].find(b=>b.dataset.planBuy===id);
       if(!buy)return;
+      if(buy.refreshPackState){buy.refreshPackState();return;}
       const card=buy.closest('.fzb-plan');
       if(card){
         card.dataset.checkoutSelected='true';
@@ -287,7 +288,8 @@
           if(!mfConfig.embedded_available)throw Error('embedded_not_available');
           await openMF();return;
         }
-        if(!paddleConfig?.checkout_available)throw Error('live_checkout_not_available');
+        if(!paddleConfig)throw Error('checkout_config_unavailable');
+        if(!paddleConfig.checkout_available)throw Error('live_checkout_not_available');
         if(Array.isArray(paddleConfig.checkout_plan_ids)&&!paddleConfig.checkout_plan_ids.includes(id))throw Error('paddle_configuration_invalid');
         // SDK loading and transaction preparation are independent after config validation.
         // The transaction is created only after an explicit purchase click.
@@ -327,19 +329,23 @@
     }
     async function paymentConfig(){
       if(paymentConfigFlight)return paymentConfigFlight;
-      if(paymentConfigAt&&Date.now()-paymentConfigAt<30000)return;
+      if(account.member()&&paymentConfigAt&&Date.now()-paymentConfigAt<30000)return;
       const rev=revision;
       const pending=(async()=>{
         if(configReady)await configReady;
+        // A sibling frame may have shared the new session before /me resolved.
+        if(account.session()?.access_token&&!account.member())await account.ready;
+        if(rev!==revision)return;
+        const signedIn=!!account.member();
         const paddleOnly=config?.prepaid_enabled&&config.payment_provider==='paddle';
         const results=await Promise.allSettled([
           paddleOnly?Promise.resolve(null):json('/myfatoorah/config',account.member()?{}:undefined,!!account.member()),
-          account.member()?json('/paddle/config',{}):Promise.resolve(null)
+          signedIn?json('/paddle/config',{}):Promise.resolve(null)
         ]);
         if(rev!==revision)return;
         mfConfig=results[0].status==='fulfilled'?results[0].value:null;
         paddleConfig=results[1].status==='fulfilled'?results[1].value:null;
-        paymentConfigAt=results.every(r=>r.status==='fulfilled')?Date.now():0;
+        paymentConfigAt=signedIn&&paddleConfig&&results.every(r=>r.status==='fulfilled')?Date.now():0;
       })();paymentConfigFlight=pending;
       try{await pending;}finally{if(paymentConfigFlight===pending)paymentConfigFlight=null;}
     }
@@ -782,6 +788,7 @@
         paddle_configuration_invalid:tr('Payment configuration is not ready yet.','إعدادات الدفع غير مكتملة حاليًا.'),
         paddle_reload_required:tr('Please refresh the page to use the updated payment settings.','حدّث الصفحة لاستخدام إعدادات الدفع الجديدة.'),
         live_checkout_not_available:tr('Purchases are not available for this account yet.','الشراء غير متاح لهذا الحساب حاليًا.'),
+        checkout_config_unavailable:tr('Checkout could not load. Please try again.','تعذّر فتح الدفع. حاول مجددًا.'),
         sandbox_test_account_required:tr('Test checkout is available only to approved test accounts.','الدفع التجريبي متاح لحسابات الاختبار فقط.'),
         subscription_exists:tr('This purchase is unavailable. Please choose a search pack.','هذه العملية غير متاحة. اختر باقة بحث.'),
         payment_creation_pending:tr('A payment is being checked. Please do not pay again. Check Restore purchases before retrying.','في عملية دفع قيد التحقق. لا تدفع مرة ثانية؛ تحقق من استعادة المشتريات أولًا.'),

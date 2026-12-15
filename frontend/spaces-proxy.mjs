@@ -40,6 +40,34 @@ export function withHubWallet(source){
  ];
  if(!changes.every(([before])=>source.split(before).length===2))return source;
  for(const [before,after] of changes)source=source.replace(before,()=>after);
+ // Keep the pack underneath until the already loaded wallet covers it.
+ const show='view.dialog.showModal();walletHost.FindziaModalScroll?.lock(view.dialog);';
+ const ready="view.frame.inert=false;view.frame.setAttribute('aria-busy','false');";
+ if(source.includes(show+'account.close();')&&source.includes(ready)){
+  source=source.replace(show+'account.close();',show)
+    .replace(ready,ready+'account.close();')
+    .replace("{opacity:0,transform:'translateY(36px) scale(.955)'},","{opacity:.35,transform:'translateY(14px)'},")
+    .replace("{opacity:1,transform:'translateY(-2px) scale(1.003)',offset:.76},",'')
+    .replace("duration:480,easing:'cubic-bezier(.2,.8,.25,1)'","duration:240,easing:'cubic-bezier(.2,.8,.25,1)'");
+ }
+ return source;
+}
+// Space serves a separate copy of billing. Adapt the older session handshake
+// only while its original markers are present. The shop already awaits /me.
+function withSpaceSession(source){
+ const before="if(configReady)await configReady;";
+ const cache="paymentConfigAt=results.every(r=>r.status==='fulfilled')?Date.now():0;";
+ if(source.includes(cache)&&source.split(before).length===2&&source.includes('async function paymentConfig()')){
+  source=source.replace(before,before+`
+        if(account.session()?.access_token&&!account.member())await account.ready;
+        if(rev!==revision)return;`)
+    .replace(cache,"paymentConfigAt=paddleConfig&&account.member()&&results.every(r=>r.status==='fulfilled')?Date.now():0;")
+    .replace("if(!paddleConfig?.checkout_available)throw Error('live_checkout_not_available');",
+      "if(!paddleConfig)throw Error('paddle_load_failed');if(!paddleConfig.checkout_available)throw Error('live_checkout_not_available');");
+ }
+ if(!source.includes('buy.refreshPackState')){
+  source=source.replace("const card=buy.closest('.fzb-plan');","if(buy.refreshPackState){buy.refreshPackState();return;}const card=buy.closest('.fzb-plan');");
+ }
  return source;
 }
 export function withAppPacks(source){
@@ -58,7 +86,7 @@ export function withAppPacks(source){
   .replace(intro,'if(window.FindziaWeb?.packs){window.FindziaWeb.packs(body,'+options+');return;}\n      '+intro);
 }
 export function transformSpace(path,text,bridge){
- if(path==='/findzia/billing.js')return withAppPacks(text);
+ if(path==='/findzia/billing.js')return withAppPacks(withSpaceSession(text));
  if(path==='/space'||path==='/space/'||path==='/account')return text.replace(/src=(["'])(\/app\.js(?:\?[^"']*)?)\1/g,(_,quote,url)=>`src=${quote}${url}${url.includes('?')?'&':'?'}hubHeader=20261017.3&roomUI=2&walletUI=3&drawer=1&searchUI=1${quote}`).replace('<head>',`<head>${bridge.fonts||''}${bridge.copy?`<script src="${bridge.copy}"></script><script defer src="${bridge.focus}"></script>`:''}<link rel="stylesheet" href="${bridge.style}"><script src="${bridge.script}"></script>`);
  if(path==='/findzia/account.js')return text.replace('const dest=new URL(location.href);','const dest=new URL(window.FindziaHubBridge?.authReturnURL()||location.href);').replace('location.assign(url.href);','if(window.FindziaHubBridge)window.FindziaHubBridge.navigateAuth(url.href);else location.assign(url.href);');
  // Change the cached import chain alongside the Space module, without
