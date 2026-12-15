@@ -694,6 +694,15 @@ test('the Space module and checkout UI upgrade together and preserve fallbacks',
  assert.equal(updated.match(/return window\.FindziaWeb\.packs\(body/g)?.length,1);
  assert.equal(updated.match(/submit: choosePlan/g)?.length,2);
  assert.equal(transformSpace('/findzia/billing.js','unknown format',{}),'unknown format');
+ const legacy=read('../test-version/source/findzia-billing.js');
+ for(const client of [legacy,billing]){
+  const output=transformSpace('/findzia/billing.js',client,{});
+  new vm.Script(output);
+  const payment=output.slice(output.indexOf('async function paymentConfig()'),output.indexOf('async function confirmMyFatoorah()'));
+  assert.match(payment,/await account.ready;[^]+?if\(rev!==revision\)return;[^]+?json\('\/paddle\/config'/);
+  assert.match(payment,/paymentConfigAt=[^;]*paddleConfig&&/);
+  assert.equal(output.match(/if\(buy\.refreshPackState\)/g)?.length,1);
+ }
 });
 
 test('pack taps select only, with a separate sign-in or purchase action',()=>{
@@ -712,7 +721,8 @@ test('pack taps select only, with a separate sign-in or purchase action',()=>{
   plans,working:()=>false,blocked:id=>id==='blocked',submit:id=>calls.push(id)});
  const ui=body.children[0],rows=ui.children.find(el=>el.className==='app-pack-list').children;
  const confirm=ui.children.find(el=>el.className==='app-pack-footer').children[0];
- assert.equal(rows.length,3);assert.ok(rows[2].disabled);assert.ok(confirm.disabled);
+ assert.equal(rows.length,3);assert.ok(rows[2].disabled);assert.equal(confirm.disabled,false);
+ assert.equal(rows[0]['aria-pressed'],'true');assert.match(confirm.textContent,/\$1\.00/);assert.deepEqual(calls,[]);
  rows[0].click();rows[1].click();assert.deepEqual(calls,[]);
  confirm.click();assert.deepEqual(calls,['signin']);
  member=true;rows[0].click();assert.match(confirm.textContent,/\$1\.00/);
