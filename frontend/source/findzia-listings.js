@@ -235,7 +235,16 @@ function renderPhone(){
  $('phone-feedback').parentElement.dataset.verified=String(phoneVerified);
  if(seconds)resendTimer=setTimeout(renderPhone,1000);
 }
-let captchaSetup;
+// Load the SDK on focus, before asking the server to start an SMS challenge.
+let captchaSetup, warmup;
+function preparePhoneAuth(){
+ if (!token() || phoneVerified || warmup) return;
+ warmup = request('/phone/channel').then(config=>{
+  if(config.available && config.provider==='firebase' && config.browser_delivery)
+   return loadPhoneAuth(config);
+ }).catch(()=>{warmup=undefined;});
+}
+fields.phone.addEventListener('focus',preparePhoneAuth);
 const firebaseErrorText = {
  'captcha-check-failed':'otp_captcha', 'invalid-app-credential':'otp_captcha',
  'missing-app-credential':'otp_captcha', 'invalid-recaptcha-token':'otp_captcha',
@@ -270,9 +279,18 @@ async function loadPhoneAuth(config) {
   captchaSetup = Promise.all([
    import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js'),
    import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js')
-  ]).then(([app, sdk]) => {
+  ]).then(async ([app, sdk]) => {
    const auth = sdk.initializeAuth(app.initializeApp(config.firebase, 'listing-phone'), {persistence:sdk.inMemoryPersistence});
    auth.languageCode = language;
+   // Preload Enterprise signals. Keep the SDK's standard verifier on slow networks.
+   if (config.browser_delivery && typeof sdk.initializeRecaptchaConfig === 'function') {
+    let timer;
+    try {
+     await Promise.race([sdk.initializeRecaptchaConfig(auth),
+      new Promise(resolve=>{timer=setTimeout(resolve,4000);})]);
+    } catch { /* verifyPhoneNumber handles provider errors and protection policy */ }
+    finally { clearTimeout(timer); }
+   }
    return {auth, RecaptchaVerifier:sdk.RecaptchaVerifier, PhoneAuthProvider:sdk.PhoneAuthProvider};
   }).catch(error => { captchaSetup = null; throw error.code ? error : Object.assign(new Error(), {code:'auth/sdk-load-failed'}); });
  }
@@ -300,15 +318,10 @@ async function requestSms(target, revision) {
   stage = 'verifier';
   verifier = new RecaptchaVerifier(auth, container, {
    size:visible?'compact':'invisible',
-   callback:() => { stage = 'captcha-completed'; }
+   callback:() => { stage = 'captcha-completed'; if(revision===phoneRevision) note('phone-feedback','otpSending'); }
   });
-  if (visible) {
-   stage = 'visible-captcha';
-   note('phone-feedback', 'otp_checkbox');
-   await verifier.verify();
-   if (revision !== phoneRevision) return;
-   note('phone-feedback', 'otpSending');
-  }
+  // Let the SDK obtain the token exactly when needed, including checkbox fallback.
+  if (visible) note('phone-feedback', 'otp_checkbox');
   stage = 'firebase-request';
   if (pending) {
    const session = await new PhoneAuthProvider(auth).verifyPhoneNumber(pending.phone, verifier);
@@ -328,15 +341,18 @@ async function requestSms(target, revision) {
  if (revision !== phoneRevision) return;
  return post('/phone/request', {...data, captcha});
 }
+let verificationOnly=false;
 async function phoneAction(confirming=false){
- if(paused)return;
+ if(paused&&!verificationOnly)return;
  if(phoneBusy)return;
- if(!fields.country.value){$('listing-options').open=true;fields.country.reportValidity();return;}
+ if(!fields.country.value){if(!verificationOnly)$('listing-options').open=true;fields.country.reportValidity();return;}
  if(!fields.phone.reportValidity())return;
+ if(verificationOnly)message('');
+ if(!token()&&verificationOnly){message(root.fzAccount?'signNote':'unavailable');root.fzAccount?.open('signin');return;}
  if(!token()){await signForDraft(confirming?'edit':'verify-sms');return;}
  if(confirming&&!/^[0-9٠-٩۰-۹]{6}$/.test($('phone-code').value)){note('phone-feedback','otp_invalid');$('phone-code').focus();return;}
  const revision=phoneRevision, target={country:fields.country.value,phone:typedPhone(),language:get(localStorage,'findzia-lang')||''};
- const saved=saveDraft();
+ const saved=verificationOnly||saveDraft();
  phoneBusy=true;renderPhone();note('phone-feedback',confirming?'otpChecking':'otpSending');
  try{
   const result=confirming?await post('/phone/confirm',{...target,challenge,verification_id:verificationId,code:$('phone-code').value}):await requestSms(target, revision);
@@ -352,7 +368,7 @@ async function phoneAction(confirming=false){
   }
  }catch(e){
   if(revision!==phoneRevision)return;
-  if(e.status===401){root.fzAccount.expire();await signForDraft(confirming?'edit':'verify-sms');return;}
+  if(e.status===401){root.fzAccount.expire();if(verificationOnly){message('signNote');root.fzAccount.open('signin');return;}await signForDraft(confirming?'edit':'verify-sms');return;}
   if(e.code==='otp_expired'){challenge='';verificationId='';}
   if(!confirming&&e.retryAfter>0)resendAt=Date.now()+e.retryAfter*1000;
   note('phone-feedback',e.code==='otp_unavailable'&&!saved?'unavailable':errorText(e));
@@ -420,7 +436,7 @@ function clearForm() {
 }
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{if(b.dataset.kind!==kind)clearForm();configure(b.dataset.kind);});
 $('change-kind').onclick=()=>{if(!sending)show('choose');};
-fields.country.onchange=()=>{countryTouched=true;$('currency').textContent=markets[fields.country.value]||'';resetPhone();saveDraft();};
+fields.country.onchange=()=>{if(verificationOnly){resetPhone();return;}countryTouched=true;$('currency').textContent=markets[fields.country.value]||'';resetPhone();saveDraft();};
 async function shrink(file) {
  if(!file || file.size>35_000_000) throw Error();
  const image=new Image(), url=URL.createObjectURL(file);
@@ -610,8 +626,32 @@ async function detail() {
   actions.append(report);$('public-ad').hidden=false;status.hidden=true;
  }catch(e){status.textContent=t(e.status===404?'missing':'unavailable');if(e.status!==404)status.append(' ',button('refresh',detail));}
 }
+// Standalone check uses the regular authenticated endpoints and never restores or submits a draft.
+function showVerification(){
+ verificationOnly=true;
+ countries(preferredCountry);
+ const panel=el('section','','panel');
+ const check=$('phone-feedback').closest('.phone-check');
+ const country=fields.country.closest('label'), phone=fields.phone.closest('label');
+ form.replaceChildren(country,phone,check,$('form-message'));
+ form.onsubmit=e=>{e.preventDefault();};
+ panel.append(el('h1',language==='ar'?'تأكيد رقم الهاتف':'Verify phone number'),
+  el('p',language==='ar'?'جرّب استلام رمز التحقق من دون نشر إعلان.':'Check SMS delivery without posting a listing.','inline-note'),form);
+ root.prepend(panel);
+ resetPhone();
+}
 async function start() {
  if(location.pathname.replace(/\/$/,'')==='/listing'){await detail();return;}
+ if(paused&&params.get('view')==='verify'){
+  root.fzRefineBridge={api,context:()=>({country:fields.country.value}),accountSaved:()=>[],newSearch:()=>location.assign('/?project=shop')};
+  const returning=new URLSearchParams(location.hash.slice(1)).has('findzia-login');
+  showVerification();
+  try{await import(root.dataset.accountSrc);await root.fzAccount?.ready;}
+  catch{message('unavailable');return;}
+  if(token()&&returning)root.fzAccount.close();
+  else if(!token())message('signNote');
+  return;
+ }
  const validReceipt=/^[a-f0-9]{32}$/.test(params.get('id')||'');
  if(paused&&params.get('view')!=='mine'&&!validReceipt){
   const notice=el('section','','panel');
