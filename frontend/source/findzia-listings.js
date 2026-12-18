@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 const paused=root.hasAttribute('data-creation-paused');
 const form = $('ad-form'), fields = form.elements;
 const params = new URLSearchParams(location.search);
+const vonageTrial = paused && params.get('view')==='verify' && params.get('via')==='vonage';
 const get = (storage, key) => { try { return storage.getItem(key); } catch { return ''; } };
 const language = (get(localStorage,'findzia-lang') || navigator.language || 'ar').split('-')[0] === 'ar' ? 'ar' : 'en';
 const messages = {
@@ -238,7 +239,7 @@ function renderPhone(){
 // Load the SDK on focus, before asking the server to start an SMS challenge.
 let captchaSetup, warmup;
 function preparePhoneAuth(){
- if (!token() || phoneVerified || warmup) return;
+ if (vonageTrial || !token() || phoneVerified || warmup) return;
  warmup = request('/phone/channel').then(config=>{
   if(config.available && config.provider==='firebase' && config.browser_delivery)
    return loadPhoneAuth(config);
@@ -297,6 +298,9 @@ async function loadPhoneAuth(config) {
  return captchaSetup;
 }
 async function requestSms(target, revision) {
+ if (verificationOnly && vonageTrial) {
+  return post('/phone/request',{...target,sms_consent:'listing-vonage-sms-v1'});
+ }
  const config = await request('/phone/channel');
  if (revision !== phoneRevision) return;
  if (config.provider !== 'firebase') throw Object.assign(new Error(), {code:'otp_unavailable'});
@@ -352,6 +356,7 @@ async function phoneAction(confirming=false){
  if(!token()){await signForDraft(confirming?'edit':'verify-sms');return;}
  if(confirming&&!/^[0-9٠-٩۰-۹]{6}$/.test($('phone-code').value)){note('phone-feedback','otp_invalid');$('phone-code').focus();return;}
  const revision=phoneRevision, target={country:fields.country.value,phone:typedPhone(),language:get(localStorage,'findzia-lang')||''};
+ if(verificationOnly && vonageTrial)target.provider='vonage';
  const saved=verificationOnly||saveDraft();
  phoneBusy=true;renderPhone();note('phone-feedback',confirming?'otpChecking':'otpSending');
  try{
@@ -364,14 +369,17 @@ async function phoneAction(confirming=false){
    note('phone-feedback',confirming?'otpVerified':'otpAlreadyVerified');
    $('phone-code').value='';message('');
   }else{
-   note('phone-feedback','otpSent');
+   if(verificationOnly && vonageTrial){
+    $('phone-feedback').textContent=language==='ar'?'أدخل الرمز المكوّن من ٦ أرقام عند وصول الرسالة.':'Enter the six-digit code when the text arrives.';
+    $('phone-feedback').hidden=false;
+   }else note('phone-feedback','otpSent');
   }
  }catch(e){
   if(revision!==phoneRevision)return;
   if(e.status===401){root.fzAccount.expire();if(verificationOnly){message('signNote');root.fzAccount.open('signin');return;}await signForDraft(confirming?'edit':'verify-sms');return;}
   if(e.code==='otp_expired'){challenge='';verificationId='';}
   if(!confirming&&e.retryAfter>0)resendAt=Date.now()+e.retryAfter*1000;
-  note('phone-feedback',e.code==='otp_unavailable'&&!saved?'unavailable':errorText(e));
+  note('phone-feedback',e.code==='otp_unavailable'&&(!saved||verificationOnly)?'unavailable':errorText(e));
   if(e.reference)$('phone-feedback').append(' · '+t('otp_reference')+' '+e.reference.toUpperCase());
  }finally{
   if(revision===phoneRevision){phoneBusy=false;renderPhone();if(challenge&&!confirming)$('phone-code').focus();}
@@ -630,6 +638,13 @@ async function detail() {
 function showVerification(){
  verificationOnly=true;
  countries(preferredCountry);
+ if(vonageTrial){
+  countries('KW');
+  fields.country.disabled=true;
+  $('sms-notice').querySelector('[data-t="smsNotice"]').textContent=language==='ar'
+   ? 'بطلب الرمز، توافق على مشاركة رقمك مع Vonage لإرسال رسالة التحقق ومنع إساءة الاستخدام.'
+   : 'Requesting a code shares your number with Vonage for SMS verification and abuse prevention.';
+ }
  const panel=el('section','','panel');
  const check=$('phone-feedback').closest('.phone-check');
  const country=fields.country.closest('label'), phone=fields.phone.closest('label');
