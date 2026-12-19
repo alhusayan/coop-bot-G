@@ -142,3 +142,22 @@ class CatalogLimitTest(unittest.IsolatedAsyncioTestCase):
         await client._search('sneakers', 'KW', 'ar')
         await client._search('sneakers', 'KW', 'ar', origin_country='KW')
         self.assertEqual(limits, [24, 12, 6])
+
+    async def test_cursor_round_trip_only_when_more_products_available(self):
+        import httpx
+        from findzia_one_catalog import OneCatalog
+        sent = []
+        token = 'opaque+/=_token'
+
+        def respond(request):
+            params = json.loads(request.content)['params']['arguments']['catalog']
+            sent.append(params['pagination'])
+            page = {'cursor': token, 'has_next_page': len(sent) == 1}
+            return httpx.Response(200, json={'result': {'structuredContent': {'products': [], 'pagination': page}}})
+
+        client = OneCatalog(['kw'], lambda x:None, transport=httpx.MockTransport(respond))
+        result = await client.discover('sneakers', 'KW', 'ar')
+        self.assertEqual(result['cursor'], token)
+        result = await client.discover('sneakers', 'KW', 'ar', cursor=result['cursor'])
+        self.assertFalse(result['cursor'])
+        self.assertEqual(sent, [{'limit':24}, {'limit':24, 'cursor':token}])

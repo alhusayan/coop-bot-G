@@ -177,7 +177,7 @@ class ShopifyCatalog:
                 if not call.done(): call.cancel()
             await asyncio.gather(*calls, return_exceptions=True)
 
-    async def _search(self, query, country, lang='en', *, image_b64='', mime='image/jpeg', origin_country='', discovery=False):
+    async def _search(self, query, country, lang='en', *, image_b64='', mime='image/jpeg', origin_country='', discovery=False, cursor=''):
         country = str(country).upper()
         if country not in self.countries:
             return {'status': 'unsupported_country', 'items': []}
@@ -189,6 +189,8 @@ class ShopifyCatalog:
         catalog = {'context': {'address_country': country, 'language': lang},
                    'filters': {'ships_to': {'country': country}, 'available': True},
                    'pagination': {'limit': 6 if origin_country else (24 if discovery else 12)}}
+        if discovery and cursor:
+            catalog['pagination']['cursor'] = cursor
         if origin_country:
             catalog['filters']['ships_from'] = [{'country': origin_country}]
         if query:
@@ -234,7 +236,13 @@ class ShopifyCatalog:
             if any(isinstance(m, dict) and 'unsupported' in str(m.get('code', '')).lower()
                    for m in structured.get('messages', [])):
                 return {'status': 'unsupported_filter', 'items': []}
-            return {'status': 'ok', 'items': self.normalize_products(products, country, bool(image_b64), origin_country)}
+            result = {'status': 'ok', 'items': self.normalize_products(products, country, bool(image_b64), origin_country)}
+            page = structured.get('pagination')
+            if discovery and isinstance(page, dict) and page.get('has_next_page') is True:
+                token = page.get('cursor')
+                if isinstance(token, str) and token != cursor and 0 < len(token) <= 2048:
+                    result['cursor'] = token
+            return result
         except (TimeoutError, httpx.TimeoutException):
             return {'status': 'timeout', 'items': []}
         except (httpx.HTTPError, ValueError, TypeError, AttributeError, ImportError):
