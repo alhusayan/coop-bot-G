@@ -70,6 +70,19 @@ class OneCatalog(ShopifyCatalog):
         super().__init__(countries, transport=transport, markets=OneMarkets(countries, stores))
         self.signer = signer
 
+    async def discover(self, query, country, lang):
+        # Discovery displays stores by name. Only mark origin when proven, but
+        # an unknown origin can still have a verified price and destination.
+        result = await self._search(query, country, lang)
+        seen, items = set(), []
+        for row in result['items']:
+            key = row.get('product_id') or url_key(row['url'])
+            if key not in seen and row.get('shipping_evidence') == 'catalog_filter':
+                items.append(self.markets.classify(row, country))
+                seen.add(key)
+        print('DISCOVER CATALOG', result['status'], len(items), flush=True)
+        return dict(items=items[:12])
+
     async def search(self, query, country, lang='en', *, image_b64='', mime='image/jpeg'):
         # Also obtain a positively identified overseas origin. General results
         # with no country evidence never become local or international by guess.

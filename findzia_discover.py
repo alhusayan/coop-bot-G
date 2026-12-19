@@ -53,10 +53,10 @@ def install(app, store, currencies, reply, catalog):
                 last_call[key]=time.monotonic()
                 async with slots:
                     try:
-                        result=await asyncio.wait_for(catalog.search(TOPICS[topic],market,
+                        result=await asyncio.wait_for(catalog.discover(TOPICS[topic],market,
                             lang if lang in ('en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms','nl') else 'en'),9)
                         for item in result['items']:
-                            if item.get('market_scope') not in ('local','global') or not item.get('in_stock'):
+                            if not item.get('in_stock') or item.get('destination_country')!=market:
                                 continue
                             rows.append(dict(title=item['title'],merchant=item['store'],url=item['url'],
                                 image=item['image'],price=item['price_amount'],currency=item['currency'],
