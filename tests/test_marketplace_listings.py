@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
-from findzia_listing_review import classify_published, draft_product, review, verdict
+from findzia_listing_review import classify_published, draft_product, draft_service, review, verdict
 from findzia_firebase_phone import FirebasePhone
 from findzia_listing_phone import PhoneChecks, TwilioVerify
 from findzia_listing_search import add_results, supplement
@@ -594,6 +594,32 @@ class MarketplaceTests(unittest.TestCase):
         self.sender.ready=False
         self.assertTrue(self.checks.request('older',phone,'ar')['verified'])
         with self.assertRaises(HTTPException):self.checks.request('new',phone,'ar')
+
+    def test_service_draft_uses_work_photo_only_and_shares_limits(self):
+        app = FastAPI()
+        app.state.findzia_accounts = Accounts()
+        writer = Mock()
+        directory = install_listings(app, {'kw':'KWD'}, {}, yes, self.db.path, writer=writer,
+            service_writer=lambda image, lang: draft_service(image, lang, key='fixture', model='test'))
+        directory.initialize()
+        client = TestClient(app)
+        path = '/api/listings/service-draft'
+        data = {'photo':jpeg(), 'language':'ar', 'phone':'private-number', 'title':'private-name'}
+        guest = {'Origin':'https://findzia.com'}
+        self.assertEqual(client.post(path, json=data).status_code, 403)
+        self.assertEqual(client.post(path, json={'photo':'bad'}, headers=guest).status_code, 422)
+        with patch('findzia_listing_review.generate') as generate:
+            generate.return_value = {'usable':True, 'description':'تركيب الأبواب الخشبية', 'title':'fake'}
+            result = client.post(path, json=data, headers=guest).json()
+            self.assertEqual(result, {'suggestion':{'description':'تركيب الأبواب الخشبية'}})
+            parts = generate.call_args.args[0]
+            self.assertEqual(parts[0], {'text':'Write in Arabic.'})
+            self.assertNotIn('private-', str(parts))
+            self.assertEqual(parts[1]['inlineData']['mimeType'], 'image/jpeg')
+            self.assertEqual(client.post('/api/listings/product-draft', json=data, headers=guest).status_code, 429)
+            generate.return_value = {'usable':False, 'description':'unsupported'}
+            self.assertIsNone(draft_service(jpeg(), 'en', key='fixture', model='test'))
+        writer.assert_not_called()
 
     def test_photo_writer_contract(self):
         response=Mock()

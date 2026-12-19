@@ -11,6 +11,8 @@ const messages = {
   photos:'الصور',cover:'الغلاف',setCover:'اختيار كغلاف',addMore:'إضافة',addPhotos:'إضافة صور',removePhoto:'حذف',photoLimit:'أضفنا الصور حتى الحد الأقصى، ٥ صور.',close:'إغلاق',
   market:'السوق',browse:'تصفّح السوق',sellHere:'+ أضف إعلان',marketSearch:'ابحث في السوق',all:'الكل',loadMore:'عرض المزيد',
   emptyMarket:'ما في إعلانات منشورة في هالدولة للحين.',noMatches:'ما لقينا إعلانات مطابقة.',resetMarket:'عرض الكل',serviceCard:'خدمة',
+  workHeading:'أضف صورة من شغلك',skipPhoto:'المتابعة بدون صورة',rewriteCover:'إعادة كتابة التفاصيل من الصورة',
+  draftingService:'نجهّز وصف الخدمة…',serviceEmpty:'ما قدرنا نحدّد الخدمة من الصورة. اكتب وصفاً قصيراً.',
   photoHeading:'ماذا تريد أن تبيع؟', takePhoto:'التقاط صورة', pickPhoto:'اختيار صورة',
   soon:'إضافة الإعلانات قريبًا',
   sellerLabel:'المعلن', sellerInfo:'معلومات البائع', showName:'عرض اسمي', showEmail:'عرض بريدي الإلكتروني',
@@ -34,14 +36,14 @@ const messages = {
   draft_limit:'بلغت حد اقتراحات الصور مؤقتاً. تقدر تكتب التفاصيل بنفسك.',
   draft_unavailable:'تعذّر اقتراح وصف الآن. تقدر تكتب التفاصيل أو تحاول لاحقاً.',
   report:'إبلاغ عن الإعلان', mine:'إعلاناتي', choose:'ماذا تريد أن تضيف؟', product:'منتج للبيع', productHint:'أضف صورة المنتج وسعره',
-  service:'خدماتي كفنّي', serviceHint:'عرّف الناس بتخصصك ومنطقتك', changeKind:'تغيير نوع الإعلان',
+  service:'أعرض خدماتي', serviceHint:'عرّف الناس بتخصصك ومنطقتك', changeKind:'تغيير نوع الإعلان',
   price:'السعر', country:'الدولة', phone:'رقم التواصل', whatsapp:'هذا الرقم يستقبل واتساب',
   consent:'أملك حق نشر الإعلان وأوافق على عرض رقمي.', rulesTitle:'ما شروط النشر؟',
   rules:'اكتب عرضاً حقيقياً واستخدم صورة واضحة تملك حق نشرها. نراجع النص والصورة قبل النشر. تُرفض الممنوعات والاحتيال والإعلانات المضللة أو المكررة. تجنّب الوثائق والعناوين الدقيقة وصور الأطفال. ينشر وليّ الأمر إعلان القاصر من حسابه وبرقم تواصله.',
-  submit:'إرسال للمراجعة', again:'إضافة إعلان', productTitle:'تفاصيل المنتج', serviceTitle:'أضف خدمتك',
-  nameProduct:'اسم المنتج', nameService:'اسمك المهني أو اسم المحل', trade:'ما الخدمة التي تقدمها؟',
+  submit:'إرسال للمراجعة', again:'إضافة إعلان', productTitle:'تفاصيل المنتج', serviceTitle:'تفاصيل الخدمة',
+  nameProduct:'اسم المنتج', nameService:'اسمك أو اسم المحل', trade:'ما الخدمة التي تقدمها؟',
   description:'وصف المنتج', area:'منطقة الخدمة', areaOpt:'المنطقة (اختياري)',
-  productEg:'مثلاً، كرسي طعام من خشب البلوط', serviceEg:'مثلاً، ورشة الريان', tradeEg:'مثلاً، تصليح المكيفات وتنظيفها',
+  productEg:'مثلاً، كرسي طعام من خشب البلوط', serviceEg:'مثلاً، علي', tradeEg:'مثلاً، تصليح المكيفات وتنظيفها',
   areaEg:'مثلاً، السالمية', addPhoto:'أضف صورة المنتج', optPhoto:'أضف صورة لعملك (اختياري)', replace:'تغيير الصورة',
   preparing:'جارٍ تجهيز الصورة…', checking:'جارٍ إرسال إعلانك…', loading:'جارٍ التحميل…',
   queued:'إعلانك قيد المراجعة', queuedNote:'نراجع الإعلان بالذكاء الاصطناعي. تقدر تغلق الصفحة وتتابع النتيجة من «إعلاناتي».',
@@ -68,6 +70,8 @@ const messages = {
   photos:'Photos',cover:'Cover',setCover:'Make cover',addMore:'Add',addPhotos:'Add photos',removePhoto:'Remove',photoLimit:'Added photos up to the five-photo limit.',close:'Close',
   market:'Marketplace',browse:'Browse marketplace',sellHere:'+ List',marketSearch:'Search marketplace',all:'All',loadMore:'Show more',
   emptyMarket:'No listings in this country yet.',noMatches:'No matching listings.',resetMarket:'Show all',serviceCard:'Service',
+  workHeading:'Show your work',skipPhoto:'Continue without a photo',rewriteCover:'Rewrite from photo',
+  draftingService:'Preparing your service description…',serviceEmpty:'We couldn’t identify the service. Add a short description.',
   photoHeading:'What are you selling?', takePhoto:'Take photo', pickPhoto:'Choose photo',
   soon:'Add listing coming soon',
   sellerLabel:'Advertiser', sellerInfo:'Seller details', showName:'Show my name', showEmail:'Show my email',
@@ -95,10 +99,10 @@ const messages = {
   price:'Price', country:'Country', phone:'Contact number', whatsapp:'This number accepts WhatsApp',
   consent:'I can post this listing and agree to show my number.', rulesTitle:'What can I post?',
   rules:'Describe a genuine offer and use a clear photo you have permission to share. AI reviews the text and photo before publication. Prohibited goods and services, scams, misleading offers and duplicates are declined. Leave out documents, exact addresses and pictures of children. A parent or guardian should post for a minor using their own account and contact number.',
-  submit:'Send for review', again:'Add a listing', productTitle:'Product details', serviceTitle:'List your service',
-  nameProduct:'Product name', nameService:'Professional or business name', trade:'What service do you offer?',
+  submit:'Send for review', again:'Add a listing', productTitle:'Product details', serviceTitle:'Service details',
+  nameProduct:'Product name', nameService:'Name or business', trade:'What service do you offer?',
   description:'Product description', area:'Service area', areaOpt:'Area (optional)', productEg:'e.g. Oak dining chair',
-  serviceEg:'e.g. Green Workshop', tradeEg:'e.g. AC cleaning and repair', areaEg:'e.g. Salmiya',
+  serviceEg:'e.g. Ali', tradeEg:'e.g. AC cleaning and repair', areaEg:'e.g. Salmiya',
   addPhoto:'Add a product photo', optPhoto:'Add a photo of your work (optional)', replace:'Change photo',
   preparing:'Preparing your photo…', checking:'Sending your listing…', loading:'Loading…',
   queued:'Your listing is in review', queuedNote:'AI is checking your listing. You can close this page and follow its progress in My listings.',
@@ -150,7 +154,9 @@ const manualCountry=savedMarket('findzia_manual_market_v1');
 let preferredCountry=manualCountry||savedMarket('findzia-market-country-v1'), countryTouched=false;
 let phoneRevision=0, phoneBusy=false, phoneVerified=false, challenge='', resendAt=0, resendTimer;
 const copyFields=['title','description','keywords'];
-let drafting=false, lastSuggestion={};
+let drafting=false, lastDraftAt=0, lastSuggestion={};
+const suggestedFields=()=>kind==='service'?['description']:copyFields;
+const generatedFields=()=>suggestedFields().filter(key=>fields[key].value===lastSuggestion[key]);
 function previewCopy(){
  const product=kind==='product';
  $('copy-title').textContent=product?fields.title.value:'';
@@ -192,7 +198,7 @@ function token() { return root.fzAccount?.session()?.access_token || ''; }
 async function request(path, options={}, privateRequest=false) {
  const headers={...options.headers};
  if(privateRequest && token()) headers.Authorization='Bearer '+token();
- const response=await fetch(api+'/api/listings'+path,{...options,headers,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(path==='/product-draft'?45000:18000)});
+ const response=await fetch(api+'/api/listings'+path,{...options,headers,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(path.endsWith('-draft')?45000:18000)});
  const data=await response.json();
  if(!response.ok){const e=new Error('request failed');e.code=data.detail||data.error;e.status=response.status;e.retryAfter=Number(data.retry_after)||0;throw e;}
  return data;
@@ -213,7 +219,7 @@ async function locateCountry(){
   const geo=await res.json(), code=String(geo.country||geo.country_code||'').toUpperCase();
   if(countryTouched||geo.source==='default'||!geo.ok)return;
   preferredCountry=Object.hasOwn(markets,code)?code:'';
-  if(preferredCountry!==fields.country.value){countries(preferredCountry);resetPhone();if(kind==='product'&&preferredCountry)$('listing-options').open=false;}
+  if(preferredCountry!==fields.country.value){countries(preferredCountry);resetPhone();if(preferredCountry)$('listing-options').open=false;}
  }catch{}
 }
 function note(id,key){
@@ -223,7 +229,7 @@ function post(path,data){
  return request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)},true);
 }
 function saveDraft(intent='edit', strict=false){
- try{sessionStorage.setItem(draftKey,JSON.stringify({ad:payload(),at:Date.now(),intent,marketPreference:manualCountry}));return true;}
+ try{sessionStorage.setItem(draftKey,JSON.stringify({ad:payload(),generated:generatedFields(),pending:drafting,lastDraftAt,at:Date.now(),intent,marketPreference:manualCountry}));return true;}
  catch{if(strict)message('authStorage');return false;}
 }
 function resetPhone(){
@@ -239,7 +245,7 @@ function renderPhone(){
   fields.consent.disabled=!phoneVerified;
  }
  $('request-code').hidden=phoneVerified;
- $('request-code').disabled=preparing||phoneBusy||seconds>0;
+ $('request-code').disabled=preparing||drafting||phoneBusy||seconds>0;
  $('request-code').textContent=t(challenge?'resendCode':'sendCode')+(seconds?' ('+seconds+')':'');
  $('code-entry').hidden=!challenge||phoneVerified;
  $('request-code').classList.toggle('resending',!!challenge);
@@ -251,7 +257,7 @@ function renderPhone(){
 let verificationOnly=false;
 async function phoneAction(confirming=false){
  if(paused&&!verificationOnly)return;
- if(phoneBusy||preparing)return;
+ if(phoneBusy||preparing||drafting)return;
  if(!fields.country.value){if(!verificationOnly)$('listing-options').open=true;fields.country.reportValidity();return;}
  if(!fields.phone.reportValidity())return;
  if(verificationOnly)message('');
@@ -289,44 +295,70 @@ $('request-code').onclick=()=>phoneAction();
 $('confirm-code').onclick=()=>phoneAction(true);
 $('phone-code').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();void phoneAction(true);}};
 fields.phone.addEventListener('input',resetPhone);
-async function writeDraft(){
- if(drafting||!photo||kind!=='product')return;
- const version=photoVersion, before=Object.fromEntries(copyFields.map(key=>[key,fields[key].value]));
- drafting=true;$('write-draft').hidden=true;note('draft-feedback','drafting');
+async function writeDraft(rewrite=false){
+ if(drafting||!photo||sending)return;
+ const version=photoVersion, service=kind==='service', keys=suggestedFields();
+ const before=Object.fromEntries(keys.map(key=>[key,fields[key].value]));
+ drafting=true;$('submit-listing').disabled=true;renderPhone();
+ $('write-draft').hidden=true;note('draft-feedback',service?'draftingService':'drafting');
  try{
-  const {suggestion}=await post('/product-draft',{photo,language});
+  // The API admits one photo per five seconds. Only the current cover may use the next slot.
+  const wait=Math.min(5300,lastDraftAt+5300-Date.now());
+  if(wait>0)await new Promise(resolve=>setTimeout(resolve,wait));
   if(version!==photoVersion)return;
-  if(!suggestion){$('copy-details').open=true;note('draft-feedback','draftEmpty');return;}
-  for(const name of copyFields){
-   if(fields[name].value===before[name]&&(!before[name].trim()||before[name]===lastSuggestion[name])){
+  lastDraftAt=Date.now();
+  const {suggestion}=await post(service?'/service-draft':'/product-draft',{photo,language});
+  if(version!==photoVersion)return;
+  if(!suggestion){
+   $('copy-details').open=true;$('write-draft').hidden=false;
+   note('draft-feedback',service?'serviceEmpty':'draftEmpty');return;
+  }
+  for(const name of keys){
+   if(fields[name].value===before[name]&&(rewrite||!before[name].trim()||before[name]===lastSuggestion[name])){
     fields[name].value=suggestion[name]||'';lastSuggestion[name]=fields[name].value;
    }
   }
-  note('draft-feedback','');previewCopy();saveDraft();
+  note('draft-feedback','');previewCopy();
   if(!fields.title.value.trim())$('copy-details').open=true;
  }catch(e){
   if(version!==photoVersion)return;
   $('copy-details').open=true;$('write-draft').hidden=false;
   note('draft-feedback',e.code==='draft_limit'?'draft_limit':'draft_unavailable');
- }finally{if(version===photoVersion){drafting=false;$('write-draft').disabled=false;}}
+ }finally{
+  if(version===photoVersion){
+   drafting=false;$('submit-listing').disabled=preparing;renderPhone();saveDraft();
+  }
+ }
 }
-$('write-draft').onclick=writeDraft;
-function configure(nextKind, focus=true) {
+$('write-draft').onclick=()=>writeDraft();
+$('rewrite-cover').onclick=()=>{$('photo-editor').close();void writeDraft(true);};
+$('skip-photo').onclick=()=>{if(!preparing)configure('service',true,true);};
+function configure(nextKind, focus=true, skipPhoto=false) {
  kind=nextKind;
  const product=kind==='product';
- const first=product&&!photo;
+ const first=!photo&&(product||!skipPhoto);
+ $('compose').dataset.kind=kind;
+ $('photo-heading').textContent=t(product?'photoHeading':'workHeading');
+ $('skip-photo').hidden=product;
+ $('service-fields').hidden=product;
+ if(product){
+  $('copy-inputs').prepend($('name-field'));
+  $('market-fields').append($('area-field'));
+ }else{
+  $('service-fields').append($('name-field'),$('area-field'));
+ }
  $('compose').dataset.stage=first?'photo':nextKind;
  $('photo-start').hidden=!first;
  $('form-top').hidden=first;
  $('photo-field').hidden=first;
  $('ad-details').hidden=first;
  $('ad-details').disabled=first;
- $('copy-details').hidden=product&&!photo;
+ $('copy-details').hidden=first;
  $('copy-details').open=!product||Boolean(photo&&!fields.title.value&&!preparing);
  $('copy-edit').hidden=!product;
  $('keywords-field').hidden=!product;
  fields.keywords.placeholder=t('keywordEg');
- $('listing-options').open=!product||!fields.country.value;
+ $('listing-options').open=!fields.country.value;
  previewCopy();
  $('form-title').textContent=t(product?'productTitle':'serviceTitle');
  $('title-label').textContent=t(product?'nameProduct':'nameService');
@@ -337,7 +369,7 @@ function configure(nextKind, focus=true) {
  fields.description.required=fields.area.required=!product;
  fields.price.required=product; $('price-wrap').hidden=!product;
  renderPhotos();
- $('draft-assist').hidden=!product||!photo;
+ $('draft-assist').hidden=!photo;
  renderPhone();
  show('compose');
  if(focus){const heading=$(first?'photo-heading':'form-title');heading.tabIndex=-1;heading.focus({preventScroll:true});}
@@ -384,6 +416,7 @@ function renderPhotos(){
    $('preview').src=dataUrl(data);
    $('photo-name').textContent=index?t('photos')+' · '+(index+1):t('cover');
    $('make-cover').hidden=!index;
+   $('rewrite-cover').hidden=!!index||drafting;
    $('photo-editor').showModal();
   },'photo-tile');
   const img=new Image();img.src=dataUrl(data);img.alt=index?t('photos')+' '+(index+1):t('cover');
@@ -392,21 +425,21 @@ function renderPhotos(){
   return btn;
  }));
 }
-function updatePhotos(list,describe=false){
+function updatePhotos(list){
  const next=list[0]||'',changed=next!==photo,first=!photo;
  photo=next;extras=list.slice(1);
  if(changed){
   ++photoVersion;drafting=false;note('draft-feedback','');$('write-draft').hidden=true;
-  if(describe||!photo){
-   for(const name of copyFields)if(lastSuggestion[name]&&fields[name].value===lastSuggestion[name])fields[name].value='';
-   lastSuggestion={};
-  }
+  // Clear generated copy immediately, including when an extra photo becomes the cover.
+  for(const key of generatedFields())fields[key].value='';
+  lastSuggestion={};previewCopy();
+  $('submit-listing').disabled=preparing;
+  if(kind==='product')$('copy-details').open=false;
  }
- if(first||!photo)configure(kind,false);else renderPhotos();
- if(changed&&kind==='product'&&photo&&(describe||!fields.title.value.trim())){
-  previewCopy();void writeDraft();
- }
- if(first&&kind==='product'){$('form-title').tabIndex=-1;$('form-title').focus({preventScroll:true});}
+ if(first||!photo)configure(kind,false,true);else renderPhotos();
+ if(changed&&photo&&suggestedFields().some(key=>!fields[key].value.trim()))void writeDraft();
+ else renderPhone();
+ if(first&&photo){$('form-title').tabIndex=-1;$('form-title').focus({preventScroll:true});}
  saveDraft();
 }
 $('close-photo').onclick=()=>$('photo-editor').close();
@@ -426,7 +459,7 @@ $('take-photo').onchange=$('photo-file').onchange=$('replace-file').onchange=asy
  if(!files.length||sending||preparing)return;
  if(replace)$('photo-editor').close();
  const revision=++uploadRevision, list=images(), room=replace?1:maxPhotos-list.length;
- const feedback=key=>kind==='product'&&!photo?message(key):note('photo-feedback',key);
+ const feedback=key=>$('photo-field').hidden?message(key):note('photo-feedback',key);
  preparing=true;$('submit-listing').disabled=true;renderPhone();feedback('preparing');
  try{
   for(const file of files.slice(0,room)){
@@ -435,10 +468,10 @@ $('take-photo').onchange=$('photo-file').onchange=$('replace-file').onchange=asy
    if(replace)list[selectedPhoto]=data;else list.push(data);
   }
   message('');note('photo-feedback','');
-  updatePhotos(list,!photo||(replace&&!selectedPhoto));
+  updatePhotos(list);
   if(files.length>room)feedback('photoLimit');
  }catch{if(revision===uploadRevision)feedback('tryPhoto');}
- finally{if(revision===uploadRevision){preparing=false;$('submit-listing').disabled=false;renderPhone();}}
+ finally{if(revision===uploadRevision){preparing=false;$('submit-listing').disabled=drafting;renderPhone();}}
 };
 function gallery(ad,id){
  const rail=$('gallery'),dots=$('gallery-dots'),count=1+(ad.extra_count||0);
@@ -482,10 +515,14 @@ function payload() {
          ...(kind==='product'?{price:fields.price.value.trim()}:{}),area:fields.area.value.trim(),phone:typedPhone(),
          whatsapp:fields.whatsapp.checked,...selectedContacts(form),consent:fields.consent.checked,photo,extra_photos:extras};
 }
-function fill(ad) {
+function fill(ad,generated=[]) {
  clearForm();const chosen=(ad.country||'').toUpperCase();if(markets[chosen]){countryTouched=true;countries(chosen);}photo=ad.photo||'';extras=photo&&Array.isArray(ad.extra_photos)?ad.extra_photos.slice(0,4):[];
  for(const name of [...copyFields,'price','area','phone'])fields[name].value=ad[name]||'';
- profileChoices($('seller-choices'),ad);showDialPrefix();fields.whatsapp.checked=!!ad.whatsapp;fields.consent.checked=!!ad.consent;configure(ad.kind);
+ profileChoices($('seller-choices'),ad);showDialPrefix();fields.whatsapp.checked=!!ad.whatsapp;fields.consent.checked=!!ad.consent;
+ configure(ad.kind,true,true);
+ // Earlier browser drafts did not record which product fields came from the cover.
+ const keys=Array.isArray(generated)?generated:ad.kind==='product'&&photo?copyFields:[];
+ for(const key of suggestedFields())if(keys.includes(key))lastSuggestion[key]=fields[key].value;
 }
 async function signForDraft(intent='submit') {
  if(!root.fzAccount){message('unavailable');return;}
@@ -494,7 +531,7 @@ async function signForDraft(intent='submit') {
 }
 async function submit() {
  if(paused)return;
- if(sending||preparing||phoneBusy)return;
+ if(sending||preparing||drafting||phoneBusy)return;
  if(!phoneVerified){$('request-code').focus();return;}
  if(!form.reportValidity())return;
  if(kind==='product'&&!photo){message('photo');$('take-photo').focus();return;}
@@ -767,12 +804,17 @@ async function start() {
  if(!paused)void locateCountry();
  const callback=new URLSearchParams(location.hash.slice(1)).has('findzia-login');
  const saved=get(sessionStorage,draftKey);
- let draft,intent;
- try{const value=JSON.parse(saved);if(Date.now()-value.at<86400000){draft=value.ad;intent=value.intent;if(draft&&manualCountry&&value.marketPreference!==manualCountry)draft.country=manualCountry;}}catch{}
+ let draft,intent,generated,pending;
+ try{const value=JSON.parse(saved);if(Date.now()-value.at<86400000){draft=value.ad;intent=value.intent;generated=value.generated??null;pending=value.pending;
+  if(Number.isFinite(value.lastDraftAt))lastDraftAt=value.lastDraftAt;
+  if(draft&&manualCountry&&value.marketPreference!==manualCountry)draft.country=manualCountry;}}catch{}
  root.fzRefineBridge={api,context:()=>({country:fields.country.value}),accountSaved:()=>[],newSearch:()=>location.assign('/?project=shop')};
  const account=import(root.dataset.accountSrc).then(async()=>{await root.fzAccount?.ready;}).catch(()=>{});
  if(params.get('view')==='mine')show('manage');
- else if(!paused&&draft&&!params.get('id')&&(!params.has('kind')||draft.kind===params.get('kind')))fill(draft);
+ else if(!paused&&draft&&!params.get('id')&&(!params.has('kind')||draft.kind===params.get('kind'))){
+  fill(draft,generated);
+  if(pending&&photo)void writeDraft();
+ }
  else if(!paused&&['product','service'].includes(params.get('kind')))configure(params.get('kind'),false);
  await account;
  profileChoices($('seller-choices'),draft?.kind===kind?draft:{});

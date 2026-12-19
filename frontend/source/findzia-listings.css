@@ -224,3 +224,14 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 #market-query::placeholder{color:var(--muted);opacity:1}
 .chip-row:has(:nth-child(6)){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-block:3px;scroll-snap-type:x proximity}
 .chip{flex:none;scroll-snap-align:start}
+
+/* Use the same photographer for a tradesperson's portfolio. */
+#compose[data-kind=service] .capture-product,#compose[data-kind=product] .capture-service{display:none}
+#skip-photo{margin-top:12px;color:var(--accent);min-height:44px}
+#rewrite-cover{width:100%;margin-bottom:12px}
+#compose[data-stage=service] #copy-inputs{margin:0}
+#compose[data-stage=service] #market-fields{grid-template-columns:minmax(0,1fr)}
+#service-fields{align-items:end}
+#service-fields label{gap:5px}
+#compose[data-stage=service] #photo-strip.empty #add-photos{min-height:58px;display:flex;justify-content:center;gap:8px}
+#compose[data-stage=service] #photo-field:has(.empty) .photos-heading{display:none}

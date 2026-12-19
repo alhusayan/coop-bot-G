@@ -620,24 +620,51 @@ test('listing creation is open from the tab, drawer and direct links',async()=>{
  assert.doesNotMatch(code,/vonageTrial|firebasejs|listing-firebase-sms/);
 });
 
-test('product composer starts with a camera or library choice and reveals the form after capture',async()=>{
+test('both composers offer camera or library, and only services can skip photos',async()=>{
  const html=await (await get('/sell?kind=product')).text();
  assert.match(html,/id="take-photo" accept="image\/\*" capture="environment"/);
  assert.match(html,/id="pick-photo"/);
  const code=read('../source/findzia-listings.js');
- const nodes={}, node=id=>nodes[id]??={dataset:{},value:'',querySelector:()=>({toggleAttribute(){}}),removeAttribute(){}};
+ const nodes={}, node=id=>nodes[id]??={dataset:{},value:'',append(){},prepend(){},querySelector:()=>({toggleAttribute(){}}),removeAttribute(){}};
  const ctx={$:node,fields:new Proxy({},{get:(_,key)=>node(key)}),photo:'',preparing:false,
   t:key=>key,previewCopy(){},renderPhotos(){},renderPhone(){},show(){}};
  const configure=vm.runInNewContext('('+code.slice(code.indexOf('function configure('),code.indexOf('function clearForm('))+')',ctx);
- for(const [kind,photo,first] of [['product','',true],['product','image',false],['service','',false]]){
+ for(const [kind,photo,first,skip] of [['product','',true],['product','image',false],['service','',true],
+    ['service','image',false],['service','',false,true],['product','',true,true]]){
   ctx.photo=photo;
-  configure(kind,false);
+  configure(kind,false,skip);
+  assert.equal(node('skip-photo').hidden,kind==='product');
+  assert.equal(node('service-fields').hidden,kind==='product');
   assert.equal(node('photo-start').hidden,!first);
   assert.equal(node('ad-details').hidden,first);
   assert.equal(node('ad-details').disabled,first);
   assert.equal(node('price').required,kind==='product');
   assert.equal(node('area').required,kind==='service');
  }
+});
+
+
+test('only cover changes invalidate generated copy and request a new suggestion',()=>{
+ const code=read('../source/findzia-listings.js');
+ const nodes={},node=id=>nodes[id]??={value:''};
+ const previews=[],requests=[];
+ const ctx={$:node,fields:new Proxy({},{get:(_,key)=>node(key)}),kind:'product',photo:'bin',photoVersion:1,
+  preparing:false,note(){},renderPhotos(){},renderPhone(){},configure(){},saveDraft(){},
+  previewCopy(){previews.push([node('title').value,node('description').value,node('keywords').value])},
+  writeDraft(){requests.push(ctx.photo)}};
+ vm.runInNewContext(code.slice(code.indexOf('const copyFields='),code.indexOf('function previewCopy('))+
+   code.slice(code.indexOf('function updatePhotos('),code.indexOf("$('close-photo').onclick"))+
+   "lastSuggestion={title:'Bin',description:'Old copy',keywords:'trash'};",ctx);
+ node('title').value='Bin';node('description').value='Old copy';node('keywords').value='trash';
+ ctx.updatePhotos(['bin','lamp']);
+ assert.equal(node('title').value,'Bin');assert.deepEqual(requests,[]);
+ ctx.updatePhotos(['lamp']);
+ assert.deepEqual(previews,[['','','']]);assert.deepEqual(requests,['lamp']);
+ assert.equal(ctx.photoVersion,2);
+ node('title').value='My own title';
+ ctx.updatePhotos(['chair','lamp']);
+ assert.equal(node('title').value,'My own title');
+ assert.deepEqual(requests,['lamp','chair']);
 });
 
 test('public listing details still open without signing in',async()=>{
