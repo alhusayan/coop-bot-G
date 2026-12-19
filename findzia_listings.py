@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageOps, ImageStat
 
 from findzia_service_photo import normalize_photo
+from findzia_listing_review import LABELS
 from findzia_firebase_phone import FirebasePhone
 from findzia_vonage_phone import VonagePhone
 from findzia_listing_phone import SMS_CONSENT, PhoneChecks, TwilioVerify, contact_number, initialize as initialize_checks, verified
@@ -137,7 +138,14 @@ def prepare(payload, currencies, decimals):
             raise HTTPException(422, 'photo') from None
     if kind == 'product' and not photo:
         raise HTTPException(422, 'photo')
-    return dict(kind=kind, country=country, title=title, description=description, area=area,
+    extras = payload.get('extra_photos', [])
+    if not isinstance(extras, list) or len(extras) > 4 or (extras and not photo):
+        raise HTTPException(422, 'photo')
+    try:
+        extras = [base64.b64decode(normalize_photo(item), validate=True) for item in extras]
+    except ValueError:
+        raise HTTPException(422, 'photo') from None
+    return dict(extra_photos=extras, kind=kind, country=country, title=title, description=description, area=area,
                 keywords=search_keywords(payload) if kind == 'product' else '', phone=phone, whatsapp=int(payload.get('whatsapp') is True),
                 price=price, currency=currency, photo=photo)
 
@@ -174,6 +182,11 @@ class Listings:
                 CREATE UNIQUE INDEX IF NOT EXISTS listing_duplicate ON listings(fingerprint) WHERE state!='withdrawn';
                 CREATE INDEX IF NOT EXISTS listing_owner ON listings(owner,created);
                 CREATE INDEX IF NOT EXISTS listing_contact ON listings(phone,kind,country,state);
+                CREATE TABLE IF NOT EXISTS listing_photos(
+                    listing TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+                    position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 4), photo BLOB NOT NULL,
+                    PRIMARY KEY(listing,position)) WITHOUT ROWID;
+                CREATE INDEX IF NOT EXISTS listing_browse ON listings(country,state,created DESC,id DESC);
                 CREATE INDEX IF NOT EXISTS listing_queue ON listings(state,due);
                 CREATE TABLE IF NOT EXISTS terms(
                     kind TEXT NOT NULL,country TEXT NOT NULL,term TEXT NOT NULL,
@@ -186,16 +199,21 @@ class Listings:
             with db:
                 db.execute('BEGIN IMMEDIATE')
                 columns = {row[1] for row in db.execute('PRAGMA table_info(listings)')}
-                for column in ('keywords', 'seller_name', 'seller_email'):
+                if 'card_photo' not in columns:
+                    db.execute('ALTER TABLE listings ADD COLUMN card_photo BLOB')
+                for column in ('keywords', 'seller_name', 'seller_email', *LABELS):
                     if column not in columns:
                         db.execute(f"ALTER TABLE listings ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
             os.chmod(self.path, 0o600)
             self.ready = True
 
     def submit(self, owner, ad):
-        data = {key: value for key, value in ad.items() if key not in ('photo', 'seller_name', 'seller_email') and (key != 'keywords' or value)}
+        data = {key: value for key, value in ad.items() if key not in ('photo', 'extra_photos', 'seller_name', 'seller_email') and (key != 'keywords' or value)}
         digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).casefold().encode())
         digest.update(ad['photo'] or b'')
+        extras = ad.get('extra_photos', [])
+        for image in extras:
+            digest.update(hashlib.sha256(image).digest())
         fingerprint, now = digest.hexdigest(), int(time.time())
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -230,6 +248,8 @@ class Listings:
                 :keywords,:price,:currency,:phone,:whatsapp,:seller_name,:seller_email,:photo,:created,:created)""",
                        dict(ad, keywords=ad.get('keywords', ''), seller_name=ad.get('seller_name', ''),
                             seller_email=ad.get('seller_email', ''), id=key, owner=owner, fingerprint=fingerprint, created=now))
+            db.executemany("INSERT INTO listing_photos VALUES(?,?,?)",
+                           ((key, i, image) for i, image in enumerate(extras, 1)))
             return dict(db.execute(f'SELECT {OWNER_FIELDS} FROM listings WHERE id=?', (key,)).fetchone())
 
     def mine(self, owner):
@@ -265,12 +285,13 @@ class Listings:
 
     def withdraw(self, owner, key):
         with closing(self.connect()) as db, db:
-            found = db.execute("""UPDATE listings SET state='withdrawn',photo=NULL,thumbnail=NULL,
+            found = db.execute("""UPDATE listings SET state='withdrawn',photo=NULL,thumbnail=NULL,card_photo=NULL,
                 signature='',lease='',phone='',seller_email='',seller_name='',title='',description='',keywords='',area='',areas=''
                 WHERE id=? AND owner=?""", (key, owner))
             if not found.rowcount:
                 raise HTTPException(404, 'missing')
             db.execute('DELETE FROM terms WHERE listing=?', (key,))
+            db.execute('DELETE FROM listing_photos WHERE listing=?', (key,))
 
     def use_draft(self, owner):
         now = int(time.time())
@@ -309,12 +330,26 @@ class Listings:
                 return False
             key, lease = row['id'], uuid.uuid4().hex
             db.execute('UPDATE listings SET lease=?,due=?,attempts=attempts+1 WHERE id=?', (lease, now+120, key))
+            row = dict(row)
+            row['extra_photos'] = [r[0] for r in db.execute(
+                'SELECT photo FROM listing_photos WHERE listing=? ORDER BY position', (key,))]
+            row['taxonomy'] = [dict(r) for r in db.execute('''
+                SELECT section_en,section_ar,category_en,category_ar FROM listings
+                WHERE state='approved' AND kind=? AND section_en!=''
+                GROUP BY section_en,category_en ORDER BY count(*) DESC LIMIT 60''', (row['kind'],))]
         try:
-            state, reason, tags, areas = moderator(row)
+            state, reason, tags, areas, *classification = moderator(row)
+            labels = (classification and classification[0]) or ('', '', '', '')
             if state not in ('approved', 'changes', 'rejected'):
                 raise ValueError('invalid_state')
-            signature, thumbnail, tokens = '', None, set()
+            signature, thumbnail, tokens, card_photo = '', None, set(), None
             if state == 'approved':
+                if row['photo']:
+                    with Image.open(io.BytesIO(row['photo'])) as picture:
+                        picture.thumbnail((480, 480))
+                        buffer = io.BytesIO()
+                        picture.save(buffer, format='JPEG', quality=80)
+                        card_photo = buffer.getvalue()
                 tokens = set(words(' '.join((row['title'], row['description'], row['keywords'], *tags))))
                 if row['kind'] == 'product':
                     signature, thumbnail = photo_signature(row['photo'])
@@ -329,17 +364,67 @@ class Listings:
             return True
         with closing(self.connect()) as db, db:
             updated = db.execute("""UPDATE listings SET state=?,reason=?,lease='',signature=?,thumbnail=?,areas=?,
+                    section_en=?,section_ar=?,category_en=?,category_ar=?,card_photo=?,
                     photo=CASE WHEN ?='approved' THEN photo ELSE NULL END
                     WHERE id=? AND state='queued' AND lease=?""",
-                                 (state, reason, signature, thumbnail, '|'.join(areas), state, key, lease))
+                                 (state, reason, signature, thumbnail, '|'.join(areas), *labels, card_photo, state, key, lease))
+            if updated.rowcount and state != 'approved':
+                db.execute('DELETE FROM listing_photos WHERE listing=?', (key,))
             if updated.rowcount and tokens:
                 db.executemany('INSERT INTO terms VALUES(?,?,?,?)',
                                ((row['kind'], row['country'], term, key) for term in tokens))
         return True
 
-    def public(self, key, photo=False):
+    def browse(self, country, query='', section='', category='', cursor=''):
+        # Public card projection excludes contact data, moderation history and image bytes.
+        where = ["l.country=?", "l.state='approved'"]
+        args = [country.lower()]
+        if cursor:
+            match = re.fullmatch(r'(\d{1,12})-([0-9a-f]{32})', cursor)
+            if not match:
+                raise HTTPException(422, 'cursor')
+            where.append('(l.created,l.id)<(?,?)')
+            args.extend([int(match[1]), match[2]])
+        if section:
+            where.append('department=? COLLATE NOCASE')
+            args.append(section)
+        if category:
+            where.append('category_en=? COLLATE NOCASE')
+            args.append(category)
+        tokens = words(query)
+        if query.strip() and not tokens:
+            tokens = [query.strip().casefold().translate(DIGITS)[:64]]
+        for token in tokens[:8]:
+            where.append("""(EXISTS (SELECT 1 FROM terms t WHERE t.listing=l.id AND instr(t.term,?)=1)
+                          OR instr(lower(l.title||' '||l.area||' '||l.areas||' '||department||' '||
+                             department_ar||' '||l.category_en||' '||l.category_ar),?)>0)""")
+            args.extend([token, token])
+        columns = """coalesce(nullif(section_en,''),case kind when 'product' then 'Products' else 'Services' end) department,
+                     coalesce(nullif(section_ar,''),case kind when 'product' then 'منتجات' else 'خدمات' end) department_ar"""
         with closing(self.connect()) as db:
-            row = db.execute(f"SELECT {'photo' if photo else PUBLIC_FIELDS} FROM listings WHERE id=? AND state='approved'", (key,)).fetchone()
+            db.execute('BEGIN')
+            groups = [] if cursor else [dict(r) for r in db.execute(f"""
+                SELECT {columns}, category_en,category_ar,count(*) n FROM listings
+                WHERE country=? AND state='approved'
+                GROUP BY department COLLATE NOCASE,category_en COLLATE NOCASE
+                ORDER BY n DESC,department,category_en""", (args[0],))]
+            rows = db.execute(f"""SELECT l.id,l.kind,l.title,l.price,l.currency,l.area,l.created,
+                      photo IS NOT NULL AS has_photo,{columns},category_en,category_ar
+                      FROM listings l WHERE {' AND '.join(where)}
+                      ORDER BY l.created DESC,l.id DESC LIMIT 25""", args).fetchall()
+        next_page = f"{rows[23]['created']}-{rows[23]['id']}" if len(rows)>24 else ''
+        return {'items':[dict(r) for r in rows[:24]], 'groups':groups, 'next':next_page}
+
+    def public(self, key, photo=False, position=0, small=False):
+        with closing(self.connect()) as db:
+            if photo and position:
+                row = db.execute("""SELECT p.photo FROM listing_photos p JOIN listings l ON l.id=p.listing
+                                    WHERE l.id=? AND l.state='approved' AND p.position=?""", (key, position)).fetchone()
+            else:
+                fields = PUBLIC_FIELDS + ', (SELECT count(*) FROM listing_photos WHERE listing=listings.id) extra_count'
+                if photo:
+                    fields = 'coalesce(card_photo,photo) AS photo' if small else 'photo'
+                row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND state='approved'", (key,)).fetchone()
         if not row or photo and not row['photo']:
             raise HTTPException(404, 'missing')
         return row['photo'] if photo else dict(row)
@@ -492,6 +577,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
     def reply(data, code=200):
         return JSONResponse(data, status_code=code, headers={'Cache-Control':'no-store'})
 
+    @app.post('/api/listings/gallery')
     @app.post('/api/listings')
     async def submit(request: Request):
         member = await account(request, True)
@@ -618,6 +704,14 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         await asyncio.to_thread(store.withdraw, await owner(request, True), key)
         return reply({'ok': True})
 
+    @app.get('/api/listings/browse')
+    async def browse(country: str, q: str='', section: str='', category: str='', cursor: str=''):
+        if not store.ready:
+            raise HTTPException(503, 'unavailable')
+        if country.lower() not in currencies or len(q)>100 or max(len(section),len(category),len(cursor))>48:
+            raise HTTPException(422, 'market')
+        return reply(await asyncio.to_thread(store.browse, country, q, section, category, cursor))
+
     @app.get('/api/listings/{key}')
     async def detail(key: str):
         if not store.ready:
@@ -625,10 +719,10 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         return reply(await asyncio.to_thread(store.public, key))
 
     @app.get('/api/listings/{key}/photo')
-    async def photo(key: str):
+    async def photo(key: str, position: int=0, small: bool=False):
         if not store.ready:
             raise HTTPException(503, 'unavailable')
-        return Response(await asyncio.to_thread(store.public, key, True), media_type='image/jpeg',
+        return Response(await asyncio.to_thread(store.public, key, True, position, small), media_type='image/jpeg',
                         headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
     from findzia_free_shopping import install_free_shopping

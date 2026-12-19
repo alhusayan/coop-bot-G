@@ -627,7 +627,7 @@ test('product composer starts with a camera or library choice and reveals the fo
  const code=read('../source/findzia-listings.js');
  const nodes={}, node=id=>nodes[id]??={dataset:{},value:'',querySelector:()=>({toggleAttribute(){}}),removeAttribute(){}};
  const ctx={$:node,fields:new Proxy({},{get:(_,key)=>node(key)}),photo:'',preparing:false,
-  t:key=>key,previewCopy(){},renderPhone(){},show(){}};
+  t:key=>key,previewCopy(){},renderPhotos(){},renderPhone(){},show(){}};
  const configure=vm.runInNewContext('('+code.slice(code.indexOf('function configure('),code.indexOf('function clearForm('))+')',ctx);
  for(const [kind,photo,first] of [['product','',true],['product','image',false],['service','',false]]){
   ctx.photo=photo;
@@ -1193,4 +1193,18 @@ test('Space surfaces and photo controls use the shared day and night palette in 
  assert.match(rules,/\.piece-outline\s*\{[^}]*var\(--app-on\)[^}]*var\(--app-green\)/);
  assert.match(rules,/\.app-room-tool,\.compare-button[^{}]*\{[^}]*background:var\(--app-panel\)[^}]*color:var\(--app-type\)/);
  assert.match(rules,/\.original-results-bar[^{}]*\{[^}]*background:var\(--app-panel\)/);
+});
+
+test('marketplace and gallery are available from the home tabs and public routes',async()=>{
+ const home=await (await get('/')).text();
+ assert.match(home,/id="app-market"/);
+ assert.match(home,/location.assign\('\/marketplace'\)/);
+ for(const path of ['/marketplace','/marketplace/','/listing','/sell']){
+  const response=await get(path);
+  assert.equal(response.status,200);
+  const html=await response.text();
+  assert.match(html,/id="market-grid"/);
+  assert.match(html,/id="photo-file" accept="image\/\*" multiple/);
+  assert.match(html,/id="gallery"/);
+ }
 });

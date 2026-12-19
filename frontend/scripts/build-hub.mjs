@@ -89,7 +89,7 @@ if(!listingCreationEnabled){
   .replace('<a class="text-btn" href="/sell" data-t="again">إضافة إعلان</a>','<p data-t="soon"></p>');
 }
 emit('/sell','listings/index.html',listingPage,'html');
-for(const path of ['/sell/','/listing','/listing/']) manifest.routes[path]=manifest.routes['/sell'];
+for(const path of ['/sell/','/listing','/listing/','/marketplace','/marketplace/']) manifest.routes[path]=manifest.routes['/sell'];
 const sitemapEntry=manifest.routes['/sitemap.xml'];
 const sitemap=readFileSync(resolve(out,sitemapEntry.file),'utf8').replace('</urlset>','<url><loc>https://findzia.com/search</loc></url></urlset>');writeFileSync(resolve(out,sitemapEntry.file),sitemap);sitemapEntry.sha256=hash(sitemap);
 const healthEntry=manifest.routes['/healthz'];const health=JSON.parse(readFileSync(resolve(out,healthEntry.file),'utf8'));health.hub='20261021.1';health.projects={original:'/search',one:'/trial/one-55321448a0352f1ff18b',space:'/space',services:'/trial/services'};const healthBody=JSON.stringify(health);writeFileSync(resolve(out,healthEntry.file),healthBody);healthEntry.sha256=hash(healthBody);

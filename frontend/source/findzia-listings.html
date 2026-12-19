@@ -26,12 +26,23 @@
 <a id="mine-link" href="/sell?view=mine" data-t="mine">إعلاناتي</a>
 </header>
 <main id="listing-app" class="fz-home" data-account-src="__ACCOUNT__">
+<section id="market" hidden>
+<div class="market-heading"><h1 data-t="market"></h1><a class="primary" href="/sell" data-t="sellHere"></a></div>
+<div class="market-tools"><label class="market-search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="market-query" type="search" maxlength="100" dir="auto" enterkeyhint="search"></label>
+<select id="market-country"></select></div>
+<div id="market-sections" class="chip-row"></div>
+<div id="market-categories" class="chip-row" hidden></div>
+<div id="market-grid"></div>
+<div id="market-state" role="status"></div>
+<button id="market-more" class="secondary" hidden data-t="loadMore"></button>
+</section>
 <section id="choose" class="panel">
 <h1 data-t="choose">ماذا تريد أن تضيف؟</h1>
 <div class="choices">
 <button type="button" data-kind="product"><span class="choice-icon"><svg class="icon" aria-hidden="true"><use href="#box"/></svg></span><span><strong data-t="product">منتج للبيع</strong></span></button>
 <button type="button" data-kind="service"><span class="choice-icon"><svg class="icon" aria-hidden="true"><use href="#tool"/></svg></span><span><strong data-t="service">خدماتي كفنّي</strong></span></button>
 </div>
+<a href="/marketplace" class="text-btn market-link" data-t="browse"></a>
 </section>
 <section id="compose" class="panel" hidden>
 <div id="photo-start" hidden>
@@ -65,7 +76,19 @@
 </div>
 <div id="form-top"><h1 id="form-title"></h1></div>
 <form id="ad-form">
-<label id="photo-field" class="photo-field"><input type="file" id="photo-file" accept="image/*"><img id="preview" alt="" hidden><svg class="icon" aria-hidden="true"><use href="#photo"/></svg><span id="photo-label"></span></label>
+<div id="photo-field">
+<div class="photos-heading"><strong data-t="photos"></strong><bdi id="photo-total"></bdi></div>
+<div id="photo-strip"><div id="photo-thumbs"></div>
+<label id="add-photos"><input type="file" id="photo-file" accept="image/*" multiple><svg class="icon" aria-hidden="true"><use href="#photo"/></svg><span id="photo-label"></span></label>
+</div>
+<p id="photo-feedback" role="status" class="inline-note" hidden></p>
+</div>
+<dialog id="photo-editor" aria-labelledby="photo-name">
+<div class="photos-heading"><strong id="photo-name"></strong><button type="button" id="close-photo">×</button></div>
+<img id="preview" alt="">
+<button type="button" id="make-cover" class="primary" data-t="setCover"></button>
+<div class="pair"><label class="secondary"><input type="file" id="replace-file" accept="image/*"><span data-t="replace"></span></label><button type="button" id="delete-photo" class="secondary" data-t="removePhoto"></button></div>
+</dialog>
 <fieldset id="ad-details">
 <div id="draft-assist" hidden><button type="button" class="secondary" id="write-draft" hidden data-t="writeDraft">إعادة المحاولة</button><p id="draft-feedback" class="inline-note" role="status" hidden></p></div>
 <details id="copy-details"><summary><strong id="copy-title" dir="auto"></strong><span id="copy-edit" data-t="editDetails">تعديل التفاصيل</span></summary>
@@ -111,7 +134,7 @@
 <button class="primary" type="submit" data-t="saveContacts">حفظ</button><button type="button" class="text-btn" id="cancel-contacts" data-t="cancel">إلغاء</button></form>
 </section>
 <section id="detail" class="panel" hidden><p id="detail-status" role="status"></p><article id="public-ad" hidden>
-<img id="detail-photo" alt="" hidden><h1 id="ad-title" dir="auto"></h1><p id="ad-price"></p><p id="ad-description" dir="auto"></p><p id="ad-seller" hidden><span data-t="sellerLabel">المعلن</span> · <bdi></bdi></p><p id="ad-area"></p><div id="contacts" class="actions"></div>
+<div id="gallery" dir="ltr" hidden><img id="detail-photo" alt="" hidden></div><div id="gallery-dots" dir="ltr" hidden></div><h1 id="ad-title" dir="auto"></h1><p id="ad-price"></p><p id="ad-description" dir="auto"></p><p id="ad-seller" hidden><span data-t="sellerLabel">المعلن</span> · <bdi></bdi></p><p id="ad-area"></p><div id="contacts" class="actions"></div>
 </article></section>
 <noscript>يرجى تفعيل JavaScript لإضافة إعلان. Please enable JavaScript to add a listing.</noscript>
 </main></body></html>
