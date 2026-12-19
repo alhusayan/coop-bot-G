@@ -3,11 +3,11 @@
 const api='https://api.findzia.com';
 const $=id=>document.getElementById(id);
 const messages={
- ar:{market:'السوق',listings:'إعلانات السوق',marketSearch:'ابحث في السوق',all:'الكل',loadMore:'عرض المزيد',country:'الدولة',
-  emptyMarket:'ما في إعلانات منشورة في هالدولة للحين.',noMatches:'ما لقينا إعلانات مطابقة.',resetMarket:'عرض الكل',serviceCard:'خدمة',
+ ar:{market:'السوق',listings:'إعلانات السوق',marketSearch:'ابحث في الإعلانات',all:'الكل',loadMore:'عرض المزيد',country:'الدولة',
+  emptyMarket:'كن أول من يعلن في هالدولة',noMatches:'ما لقينا إعلانات مطابقة.',resetMarket:'عرض الكل',serviceCard:'خدمة',
   loading:'جارٍ التحميل…',again:'إضافة إعلان',unavailable:'تعذّر الاتصال. حاول مرة ثانية.',refresh:'إعادة المحاولة'},
- en:{market:'Marketplace',listings:'Marketplace listings',marketSearch:'Search marketplace',all:'All',loadMore:'Show more',country:'Country',
-  emptyMarket:'No listings in this country yet.',noMatches:'No matching listings.',resetMarket:'Show all',serviceCard:'Service',
+ en:{market:'Marketplace',listings:'Marketplace listings',marketSearch:'Search listings',all:'All',loadMore:'Show more',country:'Country',
+  emptyMarket:'Be the first to list in this country.',noMatches:'No matching listings.',resetMarket:'Show all',serviceCard:'Service',
   loading:'Loading…',again:'Add a listing',unavailable:'Could not connect. Please try again.',refresh:'Try again'}
 };
 const el=(tag,text,cls)=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;return node;};
@@ -18,7 +18,7 @@ async function request(path){
 }
 window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  const panel=$('market'),markets=countries.filter(code=>code!=='CN');
- let inline=false,language,ar,delay,revision=0,groups=[],section='',category='',cursor='',lastPath='';
+ let language,ar,delay,revision=0,groups=[],section='',category='',cursor='',lastPath='';
  const t=key=>(messages[language]||messages.en)[key];
  const button=(key,fn,cls)=>{const b=el('button',t(key),cls);b.type='button';b.onclick=fn;return b;};
  const link=(key,href,cls)=>{const a=el('a',t(key),cls);a.href=href;return a;};
@@ -102,8 +102,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   if(panel.hidden)return;
   const version=++revision,query=filterParams();
   lastPath='/marketplace?'+query;
-  if(!inline)history.replaceState(history.state,'',lastPath);
-  // Empty country inventories affect only the preview, never store search or filtered results.
+  history.replaceState(history.state,'',lastPath);
   const inventory=!append&&!section&&!category&&!search.value.trim();
   if(!append)panel.toggleAttribute('data-awaiting-inventory',inventory);
   if(append)query.set('cursor',cursor);
@@ -157,22 +156,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   }
  }
  return {
-  preview(lang,preferred){
-   // Browse locally in Products without touching its URL, search or billing state.
-   const selected=markets.includes(preferred)?preferred:'';
-   if(inline&&language===lang&&country.value===selected)return;
-   const previous=country.value;
-   const reuse=language===lang&&selected===previous&&!search.value&&!delay;
-   inline=true;
-   if(language!==lang)translate(lang);
-   $('market-title').textContent=t('listings');
-   if(!selected){panel.hidden=true;return}
-   if(reuse)return;
-   if(previous!==selected){section=category='';groups=[]}
-   country.value=selected;search.value='';panel.scrollTop=0;load();
-  },
   show(lang,preferred){
-   inline=false;
    const path=location.pathname+location.search;
    const params=new URL(location.href).searchParams;
    const same=language===lang&&lastPath===path;
@@ -186,6 +170,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    search.value=(params.get('q')||'').slice(0,100);
    section=params.get('section')||'';category=params.get('category')||'';
    groups=[];panel.scrollTop=0;load();
+   if(search.value||section||category)$('market-listings').scrollIntoView({block:'start'});
    if(!chosen)void locate(revision);
   },
   setCountry(value){

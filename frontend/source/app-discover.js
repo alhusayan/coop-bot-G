@@ -33,7 +33,7 @@ const node=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=te
 const topics=/* FINDZIA_DISCOVER_TOPICS */ {};
 const {facets,routes}=/* FINDZIA_DISCOVER_OPTIONS */ {};
 let context,version=0,requestTimer,controller;
-function show(lang,country){
+function show(lang,country,prefill){
  const area=$('discover');
  if(!area||context===lang+country)return;
  context=lang+country;
@@ -138,7 +138,7 @@ function show(lang,country){
   if(!initial){
    const focus=current?trail.lastElementChild:heading;
    focus.tabIndex=-1;focus.focus({preventScroll:true});
-   const box=area.getBoundingClientRect(),bounds=$('product-browse').getBoundingClientRect();
+   const box=area.getBoundingClientRect(),bounds=$('market').getBoundingClientRect();
    if(current||box.top<bounds.top||bounds.bottom-box.top<320)head.scrollIntoView({block:'start'});
   }
   if(current)state.textContent=ar?'نبحث في المتاجر…':'Checking stores…';
@@ -146,9 +146,6 @@ function show(lang,country){
  }
  let initial=true;
  select([]);initial=false;
- function prefill(value){
-  const input=$('app-text');input.value=value;input.focus();input.dispatchEvent(new Event('input'));
- }
  const seen=new Set();
  function render(items,append,next){
   const previous=cards.childElementCount;
@@ -223,7 +220,7 @@ function show(lang,country){
      picks.delete(Array.from(picks.keys()).pop());select(currentPath,true);
     }));
    }
-   const text=picks.size?(ar?'ابحث في كل المتاجر':'Search all stores'):ar?'ابحث عن «'+label+'» في كل المتاجر':'Search all stores for '+label;
+   const text=picks.size?(ar?'انتقل لبحث المنتجات':'Open product search'):ar?'ابحث عن «'+label+'» في المنتجات':'Open product search for '+label;
    state.append(button(text,'',()=>prefill(label)));
   }
  }
