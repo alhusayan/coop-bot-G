@@ -1157,11 +1157,12 @@ test('only the hub can sync night colors into embedded sections, with no search 
  }
 });
 
-test('home and embedded results ship the same palette and legible light and dark actions',()=>{
+test('home, listings and embedded results ship the same palette and legible light and dark actions',()=>{
  const palette=read('../source/findzia-palette.css').trim();
  const home=read('../public/index.html').match(/href="(\/assets\/findzia-hub\.[a-f0-9]+\.css)"/)[1];
  const {hubBridge}=JSON.parse(read('../public/release.json'));
- for(const url of [home,hubBridge.style])assert.ok(read('../public'+url).includes(palette),url);
+ const listing=read('../public/listings/index.html').match(/href="(\/assets\/findzia-listings\.[a-f0-9]+\.css)"/)[1];
+ for(const url of [home,listing,hubBridge.style])assert.ok(read('../public'+url).includes(palette),url);
  const luminance=hex=>{
   const [r,g,b]=hex.match(/../g).map(pair=>parseInt(pair,16)/255)
    .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);

@@ -8,7 +8,7 @@ const get = (storage, key) => { try { return storage.getItem(key); } catch { ret
 const language = (get(localStorage,'findzia-lang') || navigator.language || 'ar').split('-')[0] === 'ar' ? 'ar' : 'en';
 const messages = {
  ar: {
-  photoHeading:'صورة المنتج', photoHint:'نقترح الاسم والوصف تلقائيًا من الصورة.', takePhoto:'التقاط صورة', pickPhoto:'اختيار من الألبوم',
+  photoHeading:'ماذا تريد أن تبيع؟', takePhoto:'التقاط صورة', pickPhoto:'اختيار صورة',
   soon:'إضافة الإعلانات قريبًا',
   sellerLabel:'المعلن', sellerInfo:'معلومات البائع', showName:'عرض اسمي', showEmail:'عرض بريدي الإلكتروني',
  callShort:'اتصال', smsShort:'رسالة', emailShort:'إيميل',
@@ -62,7 +62,7 @@ const messages = {
   productShort:'منتج', serviceShort:'خدمة', tryPhoto:'تعذّر قراءة الصورة. اختر صورة JPG أو PNG واضحة.'
  },
  en: {
-  photoHeading:'Add a product photo', photoHint:'We’ll suggest a name and description.', takePhoto:'Take photo', pickPhoto:'Choose from library',
+  photoHeading:'What are you selling?', takePhoto:'Take photo', pickPhoto:'Choose photo',
   soon:'Add listing coming soon',
   sellerLabel:'Advertiser', sellerInfo:'Seller details', showName:'Show my name', showEmail:'Show my email',
  callShort:'Call', smsShort:'Text', emailShort:'Email',
