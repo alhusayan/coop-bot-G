@@ -1,0 +1,197 @@
+// Included in the listings module. No message content goes into a URL or browser storage.
+function chatLabels(){return language==='ar'?{
+ welcome:'ابدأ المحادثة',hint:'اختر سؤالًا جاهزًا أو اكتب رسالتك أدناه.',inbox:'الرسائل',chat:'دردش مع البائع',seller:'البائع',buyer:'مشتري',older:'رسائل أقدم',more:'عرض المزيد',
+ prompt:'اكتب رسالة…',send:'إرسال',hello:'مرحبًا، هل ما زال متوفرًا؟',price:'هل السعر قابل للتفاوض؟',
+ service:'مرحبًا، متى أقرب موعد؟',details:'ممكن تفاصيل أكثر؟',closed:'المحادثة غير متاحة للإرسال.',
+ missing:'الإعلان غير متاح',none:'هني تلقى محادثاتك مع المشترين والبائعين.',browse:'تصفّح المنتجات',
+ note:'تُحفظ الرسائل لمدة ٩٠ يومًا. لا تشارك رموز التحقق أو بيانات بطاقتك.',
+ login:'سجّل دخولك للدردشة ومتابعة الردود.',retry:'تعذّر الاتصال. حاول مرة ثانية.',slow:'انتظر شوي قبل إرسال رسالة ثانية.',
+ block:'حظر المستخدم',unblock:'رفع الحظر',report:'الإبلاغ عن المحادثة',tools:'خيارات المحادثة',new:'جديد'
+}:{
+ welcome:'Start a conversation',hint:'Choose a question or write your own message below.',inbox:'Messages',chat:'Chat with seller',seller:'Seller',buyer:'Buyer',older:'Earlier messages',more:'Show more',
+ prompt:'Write a message…',send:'Send',hello:'Hi, is this still available?',price:'Is the price negotiable?',
+ service:'Hi, when are you available?',details:'Could you share more details?',closed:'Messaging is unavailable.',
+ missing:'Listing unavailable',none:'Your conversations with buyers and sellers will appear here.',browse:'Browse products',
+ note:'Messages are kept for 90 days. Never share verification codes or card details.',
+ login:'Sign in to chat and see replies.',retry:'Could not connect. Please try again.',slow:'Please wait before sending another message.',
+ block:'Block user',unblock:'Unblock user',report:'Report conversation',tools:'Conversation options',new:'New'
+}}
+function chatIcon(){
+ const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('class','icon');icon.setAttribute('aria-hidden','true');
+ icon.innerHTML='<path d="M5 17a8 8 0 0 1-2-5.5C3 6.8 7 3 12 3s9 3.8 9 8.5S17 20 12 20c-1.3 0-2.5-.2-3.6-.7L3 21zM8 10h8m-8 4h5"/>';
+ return icon;
+}
+function chatLink(listing=''){
+ const labels=chatLabels();
+ const a=el('a',listing?labels.chat:labels.inbox,listing?'primary chat-cta':'text-btn chat-inbox');
+ a.href='/sell?view=messages'+(listing?'&listing='+listing:'');
+ a.prepend(chatIcon());return a;
+}
+async function startChat(){
+ const c=chatLabels(),box=$('messages'),listing=params.get('listing')||'';
+ let thread=params.get('thread')||'',busy=false,pending=false,stopped=false,unreadThrough=0;
+ let oldest=0,latest=0,nonce='',attempt='',more=false,next=0,initial=true;
+ const inboxUrl='/sell?view=messages',urlFor=id=>inboxUrl+'&thread='+id;
+ const room=!!(thread||listing);
+ if(room&&window.visualViewport){
+  const resize=()=>{document.body.style.setProperty('--chat-screen',Math.round(visualViewport.height)+'px')};
+  visualViewport.addEventListener('resize',resize);resize();
+ }
+ const note=el('p',t('loading'),'chat-notice');note.setAttribute('role','status');
+ const heading=el('div','','chat-heading'),list=el('div','','chat-list'),controls=el('div','','chat-controls');
+ const notice=text=>{note.textContent=text;note.hidden=!text};
+ const headingLink=$('mine-link');
+ if(room){headingLink.textContent=c.inbox;headingLink.href=inboxUrl}
+ show('messages');document.title=c.inbox+' · Findzia';
+ box.replaceChildren(heading,list,note,controls);
+ root.fzRefineBridge={api,context:()=>({country:preferredCountry}),accountSaved:()=>[],newSearch:()=>location.assign('/')};
+ const sign=()=>{
+  stopped=true;clearTimeout(timer);box.classList.remove('room');
+  const login=button('sign',()=>root.fzAccount?.open('signin'),'primary');
+  box.replaceChildren(el('h1',c.inbox),el('p',c.login),login);
+ };
+ const callback=location.hash.includes('findzia-login');
+ try{await import(root.dataset.accountSrc);await root.fzAccount.ready}
+ catch{notice(c.retry);controls.append(button('refresh',()=>location.reload()));return}
+ if(!token()){sign();if(!location.hash&&!callback)root.fzAccount.open('signin');return}
+ if(callback)root.fzAccount.close();
+ const access=token();
+ const valid=()=>!stopped&&token()===access;
+ root.addEventListener('fz:account-session',()=>{if(!valid())sign()});
+ window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(timer);box.replaceChildren()});
+ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
+ const format=(stamp,day=false)=>new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',
+  ...(day?{day:'numeric',month:'short'}:{})}).format(stamp*1000);
+ const role=r=>r.selling?c.buyer+' · '+r.thread.slice(-5).toUpperCase():r.ad.seller||c.seller;
+ function summary(r,full){
+  const ad=r.ad,a=el(ad.active||!full?'a':'div','','chat-summary');
+  if(!full)a.href=urlFor(r.thread);
+  else if(ad.active)a.href='/listing?id='+ad.id;
+  if(ad.photo){
+   const img=el('img');img.alt='';img.src=api+'/api/listings/'+ad.id+'/photo?small=true';a.append(img);
+  }else a.append(el('span','◇','chat-placeholder'));
+  const line=el('div','','chat-snippet'),title=el('strong',ad.title||c.missing);
+  title.dir='auto';line.append(title);
+  const sub=el('span',role(r));
+  if(full&&ad.price)sub.append(' · ',el('bdi',new Intl.NumberFormat(language,{currency:ad.currency,style:'currency'}).format(ad.price)));
+  line.append(sub);
+  if(!full){
+   const preview=el('div',r.preview);preview.dir='auto';line.append(preview);
+   const stamp=el('small',format(r.created,true));
+   if(r.unread){stamp.append(el('b',c.new));a.classList.add('unread')}
+   a.append(line,stamp);
+  }else a.append(line);
+  return a;
+ }
+ const command=data=>post('/chat/action',{thread,...data});
+ const composer=el('form','','chat-compose'),input=el('textarea'),send=el('button',c.send,'primary');
+ input.rows=1;input.maxLength=1000;input.placeholder=c.prompt;input.setAttribute('aria-label',c.prompt);
+ send.type='submit';send.disabled=true;composer.append(input,send);
+ const quick=el('div','','chat-quick'),closed=el('p',c.closed),older=el('button',c.older,'text-btn');
+ const actions=el('details','','chat-tools'),tools=el('summary','•••');
+ tools.setAttribute('aria-label',c.tools);actions.append(tools);
+ const options=el('div'),block=el('button'),report=el('a',c.report);
+ options.append(block,report);actions.append(options);
+ const intro=el('div','','chat-intro');intro.hidden=true;
+ intro.append(chatIcon(),el('strong',c.welcome),el('span',c.hint));
+ let previous='',blocked=false,seenInbox='',paged=false;
+ if(room){
+  box.classList.add('room');list.setAttribute('role','log');list.setAttribute('aria-live','polite');
+  older.hidden=true;list.append(older,intro);older.onclick=()=>load(true);
+  controls.append(quick,composer,closed,el('small',c.note));controls.hidden=true;
+ }else heading.append(el('h1',c.inbox));
+ function update(r){
+  const signature=JSON.stringify([r.thread,r.ad,r.writable,r.blocked,!!latest]);
+  if(signature===previous)return;
+  previous=signature;controls.hidden=false;blocked=r.blocked;
+  heading.replaceChildren(summary(r,true));
+  if(thread){
+   block.textContent=blocked?c.unblock:c.block;
+   report.href='mailto:info@findzia.com?subject='+encodeURIComponent(c.report+' · '+thread);
+   heading.append(actions);
+  }
+  composer.hidden=!r.writable;closed.hidden=r.writable;
+  quick.hidden=!r.writable||!!latest;quick.replaceChildren();
+  intro.hidden=quick.hidden;
+  if(!quick.hidden)for(const text of r.ad.price?[c.hello,c.price]:[c.service,c.details]){
+   const b=el('button',text);b.onclick=()=>{input.value=text;input.oninput();input.focus()};quick.append(b);
+  }
+ }
+ function failure(e){
+  if(e.status===401){root.fzAccount.expire();sign();return}
+  notice(e.status===429?c.slow:e.status===404?c.missing:e.status===403?c.closed:c.retry);
+  if(e.status===404){stopped=true;list.replaceChildren();controls.hidden=true;heading.replaceChildren(chatLink())}
+ }
+ async function load(earlier=false){
+  if(!valid()||document.hidden||busy||pending)return;
+  busy=true;clearTimeout(timer);
+  try{
+   if(!room){
+    const page=await request('/chat/inbox?lang='+language+'&before='+(earlier?next:0),{},true);
+    if(!valid())return;
+    const signature=JSON.stringify(page);
+    if(earlier||seenInbox!==signature){
+     if(!earlier)list.replaceChildren();
+     seenInbox=signature;paged=earlier;next=page.next;controls.replaceChildren();
+     if(!page.items.length&&!earlier){
+      const shop=el('a',c.browse,'secondary');shop.href='/';list.append(el('p',c.none),shop);
+     }
+     for(const row of page.items)list.append(summary(row,false));
+     if(next){const b=el('button',c.more,'secondary');b.onclick=()=>load(true);controls.append(b)}
+    }
+    notice('');return;
+   }
+   const query=new URLSearchParams({lang:language,...(thread?{thread}:{listing}),
+     ...(earlier?{before:oldest}:{after:latest})});
+   const r=await request('/chat/history?'+query,{},true);
+   if(!valid()||pending||document.hidden||thread&&!query.get('thread')&&r.thread!==thread)return;
+   if(r.own){location.replace(inboxUrl);return}
+   if(r.thread)thread=r.thread;
+   const stick=list.scrollHeight-list.scrollTop-list.clientHeight<70;
+   const fragment=document.createDocumentFragment(),height=list.scrollHeight;
+   for(const item of r.items){
+    const bubble=el('div','',item.mine?'bubble mine':'bubble');
+    const body=el('span',item.body);body.dir='auto';bubble.append(body,el('time',format(item.created,true)));
+    fragment.append(bubble);latest=Math.max(latest,item.id);oldest=Math.min(oldest||item.id,item.id);
+    if(!item.mine&&item.id>unreadThrough)unreadThrough=item.id;
+   }
+   if(initial||earlier)older.hidden=!r.more;
+   if(earlier)older.after(fragment);else list.append(fragment);
+   update(r);
+   if(earlier)list.scrollTop+=list.scrollHeight-height;
+   else if(initial||stick||r.items.at(-1)?.mine)list.scrollTop=list.scrollHeight;
+   initial=false;more=!earlier&&r.more&&query.get('after')!=='0';
+   if(unreadThrough&&list.scrollHeight-list.scrollTop-list.clientHeight<80){
+    const through=unreadThrough;await command({action:'read',through});unreadThrough=0;
+   }
+   if(!attempt)notice('');
+  }catch(e){failure(e)}
+  finally{
+   busy=false;
+   if(valid()&&!paged)timer=setTimeout(()=>load(),more?350:room?4500:12000);
+  }
+ }
+ input.oninput=()=>{send.disabled=pending||!input.value.trim();input.style.height='auto';input.style.height=Math.min(110,input.scrollHeight+2)+'px'};
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();composer.requestSubmit()}};
+ composer.onsubmit=async e=>{
+  e.preventDefault();const body=input.value.trim();
+  if(!body||pending||!valid())return;
+  pending=true;send.disabled=true;input.readOnly=true;notice('');
+  if(attempt!==body){attempt=body;nonce=crypto.randomUUID().replaceAll('-','')}
+  try{
+   const saved=await command({action:'send',listing,body,nonce});
+   if(!valid())return;
+   thread=saved.thread;attempt='';input.value='';history.replaceState(null,'',urlFor(thread));
+  }catch(e){failure(e)}
+  finally{pending=false;input.readOnly=false;input.oninput();if(!attempt)void load()}
+ };
+ block.onclick=async()=>{
+  if(!valid()||pending)return;
+  actions.open=false;pending=true;
+  try{await command({action:blocked?'unblock':'block'})}catch(e){failure(e)}
+  finally{pending=false;void load()}
+ };
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void load()});
+ await load();
+}

@@ -26,6 +26,7 @@ from findzia_spaces_gateway import SpacesImageGateway, PATHS as SPACES_PATHS
 
 _listings = install_listings(original.app, original.COUNTRY_CURRENCIES, original.CURRENCY_DECIMALS,
                              lambda ad: review_listing(ad, key=original.GEMINI_API_KEY, model=original.PHOTO_IDENTITY_MODEL),
+                             catalog=getattr(original, "_FZ_ONE_CATALOG", None),
                              translator=lambda ad, langs: translate_listing(ad, langs, key=original.GEMINI_API_KEY,
                                                                             model=original.PHOTO_IDENTITY_MODEL),
                              classifier=lambda items: classify_published(items, key=original.GEMINI_API_KEY,

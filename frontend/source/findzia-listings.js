@@ -163,7 +163,7 @@ document.title = t('again')+' · Findzia';
 root.dataset.lang = language;
 root.dataset.theme = document.documentElement.dataset.findziaTheme || 'light';
 document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
-const panels = ['choose','compose','receipt','manage','contact-edit','detail'];
+const panels = ['choose','compose','receipt','manage','contact-edit','detail','messages'];
 const draftKey = 'findzia-listing-login-draft';
 let kind = '', photo = '', photoVersion = 0, preparing = false, sending = false, timer, view = '', activeId = '';
 const markets = /* FINDZIA_MARKETS */ {};
@@ -650,7 +650,7 @@ async function withdraw(ad, actions) {
  }),button('cancel',manage));
 }
 async function manage() {
- show('manage');const box=$('my-items');box.replaceChildren();manageMessage('loading');
+ show('manage');if(!$('manage').querySelector('.chat-inbox'))$('manage-message').before(chatLink());const box=$('my-items');box.replaceChildren();manageMessage('loading');
  if(!token()){manageMessage('signNote');box.append(button('sign',()=>root.fzAccount?.open('signin'),'primary'));return;}
  try{
   const {items}=await request('/mine',{},true);if(view!=='manage')return;
@@ -732,7 +732,7 @@ async function detail() {
   const channels=el('div','','contact-channels');
   channels.append(contactLink('call','callShort','call','tel:'+ad.phone),contactLink('sms','smsShort','sms','sms:'+ad.phone));
   if(ad.whatsapp)channels.append(contactLink('wa','wa','wa','https://wa.me/'+ad.phone.slice(1)));
-  actions.replaceChildren(channels);
+  actions.replaceChildren(chatLink(id),channels);
   if(ad.seller_email){
    const href='mailto:'+encodeURIComponent(ad.seller_email).replace('%40','@');
    channels.append(contactLink('email','emailShort','emailLabel',href));
@@ -761,6 +761,7 @@ function showVerification(){
 $('close-photo').setAttribute('aria-label',t('close'));
 async function start() {
  if(location.pathname.replace(/\/$/,'')==='/listing'){await detail();return;}
+ if(params.get('view')==='messages'){await startChat();return;}
  if(params.get('view')==='verify'){
   root.fzRefineBridge={api,context:()=>({country:fields.country.value}),accountSaved:()=>[],newSearch:()=>location.assign('/?project=shop')};
   const returning=new URLSearchParams(location.hash.slice(1)).has('findzia-login');

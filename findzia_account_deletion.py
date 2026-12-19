@@ -253,6 +253,10 @@ class AccountDeletion:
             for member in ids:
                 db.execute('INSERT OR IGNORE INTO listing_erased_owners VALUES(?,?)', (hashed(member), int(time.time())))
                 db.execute('DELETE FROM terms WHERE listing IN (SELECT id FROM listings WHERE owner=?)', (member,))
+                if 'listing_chats' in existing:
+                    db.execute('DELETE FROM listing_chats WHERE buyer=? OR seller=?',(member,member))
+                if 'chat_blocks' in existing:
+                    db.execute('DELETE FROM chat_blocks WHERE member=? OR blocked=?',(member,member))
                 db.execute('DELETE FROM listings WHERE owner=?', (member,))
                 for table in ('listing_phone_checks','listing_verified_phones','listing_sms_consent','listing_draft_usage'):
                     if table in existing:

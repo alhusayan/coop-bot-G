@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import json
+import sqlite3
 
 from findzia_listings import product_card
 
@@ -10,7 +11,24 @@ def _cards(store, query, country, lang, image):
     if store is None or not store.ready:
         return []
     rows = store.find('product', country, query, photo=base64.b64decode(image) if image else None)
+    if rows and hasattr(store, 'localized'):
+        try:
+            store.localized(rows, lang)
+        except sqlite3.Error:
+            pass  # The approved original remains usable if translation storage is busy.
     return [product_card(row, lang) for row in rows]
+
+
+def _identity(data):
+    if not isinstance(data,dict):
+        return ''
+    text=data.get('query')
+    return text.strip()[:180] if isinstance(text,str) else ''
+
+
+def _extend(cards, additional):
+    urls={card['url'] for card in cards}
+    return [card for card in additional if card['url'] not in urls][:max(0,12-len(cards))]
 
 
 def merge(data, cards):
@@ -45,6 +63,9 @@ def merge(data, cards):
 
 async def add_results(store, result, query, country, lang, image=''):
     cards = await asyncio.to_thread(_cards, store, query, country, lang, image)
+    if image and _identity(result):
+        matched=await asyncio.to_thread(_cards,store,_identity(result),country,lang,'')
+        cards.extend(_extend(cards,matched))
     return merge(result, cards)
 
 
@@ -54,27 +75,39 @@ def line(event):
 
 async def supplement(source, store, query, country, lang, image):
     lookup = asyncio.create_task(asyncio.to_thread(_cards, store, query, country, lang, image))
-    cards, sent = [], False
+    cards, tasks, pending = [], [lookup], [lookup]
+    identified=False
     try:
         async for chunk in source:
-            if not sent and not lookup.done():
-                # Forward setup immediately. Never let an empty terminal event outrun the local lookup.
-                if b'"done"' not in (chunk.encode() if isinstance(chunk, str) else chunk) and b'"error"' not in (chunk.encode() if isinstance(chunk, str) else chunk):
-                    yield chunk
-                    continue
-            if not sent:
-                cards = await lookup
-                for card in cards:
-                    yield line({'event': 'result', 'market': 'local', 'item': card})
-                sent = True
-            if not cards:
-                yield chunk
-                continue
-            # The search and catalog generators hand off complete NDJSON records.
+            # The image stream emits the recognized product as a query event.
+            # Search the local index once, in addition to the near-identical photo check.
             for raw in chunk.splitlines(keepends=True):
-                event = json.loads(raw)
-                kind = event.get('event')
-                if kind in ('snapshot', 'done'):
+                if not raw.strip():
+                    yield raw
+                    continue
+                try:
+                    event=json.loads(raw)
+                except (ValueError,TypeError):
+                    yield raw
+                    continue
+                if not isinstance(event,dict):
+                    yield raw
+                    continue
+                kind=event.get('event')
+                if image and not identified and kind=='query' and _identity(event):
+                    identified=True
+                    task=asyncio.create_task(asyncio.to_thread(_cards,store,_identity(event),country,lang,''))
+                    tasks.append(task)
+                    pending.append(task)
+                for task in list(pending):
+                    if task.done() or kind in ('done','error'):
+                        pending.remove(task)
+                        for card in _extend(cards,await task):
+                            cards.append(card)
+                            yield line({'event':'result','market':'local','item':card})
+                if not cards:
+                    yield raw
+                elif kind in ('snapshot', 'done'):
                     yield line(merge(event, cards))
                 elif kind == 'error' and not event.get('recoverable'):
                     yield line(merge({'event': 'done', 'ok': True, 'partial': True}, cards))
@@ -82,9 +115,10 @@ async def supplement(source, store, query, country, lang, image):
                 else:
                     yield raw
     finally:
-        if not lookup.done():
-            lookup.cancel()
-        await asyncio.gather(lookup, return_exceptions=True)
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         if hasattr(source, 'aclose'):
             await source.aclose()
 

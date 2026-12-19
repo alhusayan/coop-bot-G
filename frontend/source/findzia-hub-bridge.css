@@ -160,3 +160,4 @@ html[data-hub-account-only] .fz-account::backdrop{background:transparent}
  .original-results-bar::before{content:"";position:absolute;inset-block-start:6px;inset-inline-start:calc(50% - 18px);width:36px;height:4px;border-radius:4px;background:currentColor;opacity:.28}
 }
 html .original-results-layer .original-results-back{border-radius:50%!important;background:color-mix(in srgb,currentColor 8%,transparent)!important}
+[data-app-results] .fz-listing-tag{font-size:12px!important;line-height:1.5!important;color:var(--fz-ui-action)!important;background:var(--fz-ui-soft)!important;width:fit-content!important;padding:3px 8px!important;border-radius:12px!important;font-weight:600!important}
