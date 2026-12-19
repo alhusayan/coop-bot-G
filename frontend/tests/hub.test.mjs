@@ -12,13 +12,19 @@ let server,origin;
 before(async()=>{server=createServer({FINDZIA_PAYMENT_PROVIDER:'paddle'});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port});
 after(()=>new Promise(resolve=>server.close(resolve)));
 const get=path=>fetch(origin+path,{redirect:'manual'});
-test('the homepage ships Design first, with search, professionals and Add listing',async()=>{
+test('the homepage combines product search and marketplace with a separate beta design link',async()=>{
  const response=await get('/'),html=await response.text();assert.equal(response.status,200);
  assert.doesNotMatch(html,/id="home-title"|class="home-actions"|__ASSET_/);
  assert.doesNotMatch(html,/class="home-hero"|rel="preload" as="image"|noindex/);
- for(const token of ['data-home-project="space"','id="app-landing"','class="lens-cart"','class="lens-helmet"','id="app-post"',"post:'Add listing'"])assert.ok(html.includes(token),token);
+ for(const token of ['data-home-project="shop"','id="app-landing"','class="lens-cart"','class="lens-helmet"','id="app-post"',"post:'Add listing'"])assert.ok(html.includes(token),token);
  for(const path of ['/index.html','/home','/home/','/?project=shop','/?project=services'])assert.equal(await (await get(path)).text(),html);
- for(const key of ['space','shop','services'])assert.ok(html.includes('data-experience="'+key+'"'));
+ const nav=html.split('<nav id="experience-nav"')[1].split('</nav>')[0];
+ assert.equal([...nav.matchAll(/<button /g)].length,3);
+ assert.match(nav,/data-experience="shop"/);assert.match(nav,/data-experience="services"/);assert.match(nav,/id="app-post"/);
+ assert.doesNotMatch(nav,/data-experience="(?:market|space)"|app-market/);
+ assert.match(html,/href="\/design" target="_blank" rel="noopener"/);
+ assert.match(html,/data-label="beta"/);
+ assert.doesNotMatch(html,/data-go="(?:space|market)"/);
  assert.match(html,/<dialog id="project-layer"/);assert.equal([...html.matchAll(/<header\b/g)].length,1);
  for(const asset of new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^" ]+)"/g)].map(m=>m[1]))){const r=await get(asset);assert.equal(r.status,200,asset);assert.match(r.headers.get('cache-control'),/immutable/)}
  const css=read('../source/findzia-hub.css');assert.match(css,/height:var\(--hub-height\)/);assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);assert.match(css,/env\(safe-area-inset-bottom\)/);assert.match(css,/prefers-reduced-motion/);
@@ -42,11 +48,11 @@ function hubFixture(href='https://findzia.com/',saved={},navigator={},homeProjec
  groups['.iphone-get,.menu-iphone-link,.iphone-store-link']=['.iphone-get','.menu-iphone-link','.iphone-store-link'].map(node);
  const window={navigator,setInterval:(fn,ms)=>{listeners['tick-'+ms]=fn},innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
  if(clock.marketView){
-  groups['[data-experience]'].push(new Element({experience:'market'}));
   window.FindziaMarket={mount:()=>clock.marketView};
  }
  const context={window,document,location,URL,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},sessionStorage:{getItem:key=>sessions.get(key)},history:{state:null,pushState:(state,_,url)=>{history.push(url);location.href=new URL(url,location).href},replaceState:(state,_,url)=>{location.href=new URL(url,location).href}},setTimeout:()=>1,clearTimeout(){},...clock};
- vm.runInNewContext(read('../source/findzia-home-copy.js'),context);vm.runInNewContext(read('../source/findzia-hub.js'),context);
+ vm.runInNewContext(read('../source/findzia-home-copy.js'),context);const source=read('../source/findzia-hub.js');
+ vm.runInNewContext(clock.marketView?source.replace('/* FINDZIA_MARKETS */ {}',read('../source/findzia-markets.json')):source,context);
  return{nodes,node,groups,html,window,document,location,messages,frames,listeners,stored,history};
 }
 test('the iPhone strip stays hidden on Android, desktop and standalone launches',()=>{
@@ -99,7 +105,7 @@ test('open, close, reopen and browser back preserve a single layer; forged messa
  assert.equal(f.html.dataset.activeProject,'shop');assert.equal(f.frames.length,1);assert.equal(f.history.length,0);
  for(const tab of f.groups['[data-experience]']){
   tab.fire('click');const key=tab.dataset.experience,frame=f.frames.findLast(x=>!x.hidden&&!x.removed);
-  assert.equal(f.node('#project-layer').open,true);assert.equal(f.node('#experience-nav').hidden,false);
+  assert.equal(f.node('#project-layer').open,true);assert.equal(f.node('#experience-nav').hidden,key==='space');
   assert.equal(new URL(frame.src).searchParams.get('hubProject'),key);
   f.listeners.message({origin:'https://evil.example',source:frame.contentWindow,data:{findziaHub:true,type:'close'}});
   assert.equal(f.html.dataset.activeProject,key);
@@ -257,12 +263,12 @@ test('account returns to Shop and the account icon works from Shop',()=>{
  f.groups['[data-account]'][0].fire('click');assert.equal(f.messages.at(-1).data.type,'account');
 });
 
-test('native Space keeps the section tabs while other sections show their composer',()=>{
+test('Space has its own landing without the main product tabs',()=>{
  const f=hubFixture(),open=key=>f.groups['[data-experience]'].find(x=>x.dataset.experience===key).fire('click');
  open('space');const frame=f.frames.at(-1),calls=[];
  frame.contentWindow.FindziaHubBridge={action:name=>{calls.push(name);return name==='state'?{scene:true,cameraReady:true}:true}};
  f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,data:{findziaHub:true,type:'ready'}});
- assert.equal(f.node('#header-search').hidden,true);assert.equal(f.node('#experience-nav').hidden,false);
+ assert.equal(f.node('#header-search').hidden,true);assert.equal(f.node('#experience-nav').hidden,true);
  assert.ok(!calls.includes('search'));
  open('shop');assert.equal(f.node('#header-search').hidden,false);assert.equal(f.node('#experience-nav').hidden,false);
  open('space');assert.equal(f.node('#header-search').hidden,true);assert.equal(f.frames.length,2);
@@ -311,10 +317,10 @@ test('the tabs stay hidden on non-result work screens in each section',()=>{
   const f=hubFixture('https://findzia.com/?project='+key),frame=f.frames[0];
   const stage=landing=>f.listeners.message({origin:'https://findzia.com',source:frame.contentWindow,
    data:{findziaHub:true,type:'header-state',landing}});
-  stage(true);assert.equal(f.node('#experience-nav').hidden,false);
+  stage(true);assert.equal(f.node('#experience-nav').hidden,key==='space');
   stage(false);assert.equal(f.node('#experience-nav').hidden,true);
   assert.equal(f.html.attributes['data-section-workspace'],'');
-  stage(true);assert.equal(f.node('#experience-nav').hidden,false);
+  stage(true);assert.equal(f.node('#experience-nav').hidden,key==='space');
   assert.equal(f.html.attributes['data-section-workspace'],undefined);
  }
 });
@@ -1253,14 +1259,15 @@ test('Space surfaces and photo controls use the shared day and night palette in 
 
 test('marketplace keeps the main navigation on direct visits and tab switches',()=>{
  const path='/marketplace?country=KW&q=lamp';
- const view={show(){},path:()=>path,leave(){}};
- const f=hubFixture('https://findzia.com'+path,{}, {},'space',{marketView:view});
+ const previews=[];
+ const view={preview:(lang,market)=>previews.push(market),show(){},path:()=>path,leave(){}};
+ const f=hubFixture('https://findzia.com'+path,{}, {},'shop',{marketView:view});
  const tabs=f.groups['[data-experience]'];
  function visible(){
   assert.equal(f.node('#experience-nav').hidden,false);
   assert.equal(f.node('#market').hidden,false);
   assert.equal(f.node('#header-search').hidden,true);
-  assert.equal(tabs[3].attributes['aria-current'],'true');
+  assert.equal(tabs[1].attributes['aria-current'],'true');
   assert.equal(f.location.pathname+f.location.search,path);
  }
  visible();
@@ -1269,11 +1276,15 @@ test('marketplace keeps the main navigation on direct visits and tab switches',(
  assert.equal(f.node('#hub-menu').open,true);
  f.node('#hub-menu').close();
  tabs[1].fire('click');
- assert.equal(f.node('#market').hidden,true);
+ assert.equal(f.node('#market').hidden,false);
+ assert.equal(f.html.attributes['data-products-home'],'');
+ assert.deepEqual(previews,['KW']);
  assert.equal(f.location.pathname,'/');
  assert.equal(f.location.searchParams.has('q'),false);
  assert.equal(f.frames.length,1);
- tabs[3].fire('click');
+ f.node('#product-browse').scrollTop=190;
+ f.node('#app-market').fire('click');
+ assert.equal(f.html.attributes['data-products-home'],undefined);
  visible();
  assert.equal(f.frames[0].hidden,true);
 });
@@ -1282,7 +1293,7 @@ test('home and marketplace share the navigation while listing pages keep the gal
   const response=await get(path);
   assert.equal(response.status,200);
   const html=await response.text();
-  for(const token of ['id="open-menu"','id="experience-nav"','data-go="market"','id="app-market" data-experience="market"','id="market-grid"','id="post-options"'])assert.ok(html.includes(token),token);
+  for(const token of ['id="open-menu"','id="experience-nav"','data-go="shop"','id="app-market"','id="product-browse"','id="market-grid"','id="post-options"'])assert.ok(html.includes(token),token);
   assert.doesNotMatch(html,/id="photo-file"/);
  }
  for(const path of ['/listing','/sell']){
@@ -1293,4 +1304,42 @@ test('home and marketplace share the navigation while listing pages keep the gal
   assert.match(html,/id="photo-file" accept="image\/\*" multiple/);
   assert.match(html,/id="gallery"/);
  }
+});
+
+test('Space opens directly in a dedicated beta page and returns to products',async()=>{
+ for(const path of ['/design','/design/']){
+  const page=await (await get(path)).text();
+  assert.match(page,/<title>Findzia Space · Beta<\/title>/);
+  assert.match(page,/class="space-identity"/);
+  const f=hubFixture('https://findzia.com'+path);
+  assert.equal(f.html.dataset.activeProject,'space');
+  assert.equal(f.node('#experience-nav').hidden,true);
+  assert.equal(new URL(f.frames[0].src).pathname,'/space');
+  f.node('#home-link').fire('click');
+  assert.equal(f.location.pathname,'/');
+  assert.equal(f.html.dataset.activeProject,'shop');
+  assert.equal(f.node('#experience-nav').hidden,false);
+ }
+});
+
+test('product browsing leaves the main URL intact and yields to results and overlays',()=>{
+ const seen=[];
+ const f=hubFixture('https://findzia.com/?utm_source=sample',{}, {},'shop',{
+  marketView:{preview:(lang,country)=>seen.push(country)}
+ });
+ const frame=f.frames[0];
+ const header=state=>f.listeners.message({origin:f.location.origin,source:frame.contentWindow,
+  data:{findziaHub:true,type:'header-state',...state}});
+ assert.equal(f.node('#market').hidden,false);
+ assert.equal(f.location.search,'?utm_source=sample');
+ f.node('#product-browse').scrollTop=240;
+ header({landing:false,results:true});
+ assert.equal(f.node('#market').hidden,true);
+ assert.equal(f.node('#experience-nav').hidden,false);
+ header({landing:true,country:'SA'});
+ assert.equal(seen.at(-1),'SA');
+ assert.equal(f.node('#product-browse').scrollTop,240);
+ header({overlay:true});assert.equal(f.node('#market').hidden,true);
+ header({overlay:false});assert.equal(f.node('#market').hidden,false);
+ assert.equal(f.frames.length,1);assert.equal(f.messages.length,0);
 });
