@@ -1343,3 +1343,45 @@ test('product browsing leaves the main URL intact and yields to results and over
  header({overlay:false});assert.equal(f.node('#market').hidden,false);
  assert.equal(f.frames.length,1);assert.equal(f.messages.length,0);
 });
+
+test('products explain store search separately from marketplace inventory',async()=>{
+ const html=await(await get('/')).text();
+ assert.match(html,/id="store-search" data-label="storeSearch"/);
+ const ctx={window:{}};
+ vm.runInNewContext(read('../source/findzia-home-copy.js'),ctx);
+ const {get:translate,languages}=ctx.window.FindziaHomeCopy;
+ for(const lang of languages)assert.ok(translate(lang,'storeSearch').trim(),lang);
+ assert.match(translate('ar','storeSearch'),/المتاجر المحلية والعالمية/);
+ assert.match(html,/html\[data-products-home\] #market:is\(\[data-awaiting-inventory\],\[data-empty-inventory\]\)\{display:none\}/);
+});
+
+test('empty inventory hides the preview but a filtered miss still offers reset',async()=>{
+ const nodes=new Map();
+ function node(id){
+  if(!nodes.has(id))nodes.set(id,{
+   hidden:false,value:'',children:[],get childElementCount(){return this.children.length},
+   setAttribute(k,v){this[k]=v},toggleAttribute(k,v){if(v)this[k]=true;else delete this[k]},
+   removeAttribute(k){delete this[k]},replaceChildren(...items){this.children=items},
+   append(...items){this.children.push(...items)},querySelector(){return null}
+  });
+  return nodes.get(id);
+ }
+ const ctx={window:{},document:{getElementById:node,createElement:()=>node(Symbol())},
+  Option:class{},location:new URL('https://findzia.com/'),history:{replaceState(){}},
+  URL,URLSearchParams,AbortSignal,clearTimeout,fetch:async()=>({ok:true,json:async()=>({items:[],groups:[]})})};
+ vm.runInNewContext(read('../source/app-market.js'),ctx);
+ const view=ctx.window.FindziaMarket.mount({countries:['KW','SA'],initialCountry:'KW',onCountry(){}});
+ view.preview('ar','SA');
+ assert.equal(node('market')['data-awaiting-inventory'],true);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(node('market')['data-awaiting-inventory'],undefined);
+ assert.equal(node('market')['data-empty-inventory'],true);
+ assert.equal(node('market-title').textContent,'إعلانات السوق');
+ assert.equal(node('market-state').children.at(-1).href,'/sell');
+ ctx.location=new URL('https://findzia.com/marketplace?country=KW&q=lamp');
+ view.show('ar','KW');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(node('market-title').textContent,'السوق');
+ assert.equal(node('market')['data-empty-inventory'],undefined);
+ assert.equal(typeof node('market-state').children.at(-1).onclick,'function');
+});

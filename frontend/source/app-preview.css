@@ -214,7 +214,16 @@ html[data-products-home]:not([data-writing]) #app-landing{
  overflow:visible;max-width:100%;margin-inline:auto
 }
 html[data-products-home] .app-center{width:min(100%,590px);padding:0}
-html[data-products-home] #app-question{margin-bottom:16px;font-size:clamp(25px,6.8vw,34px)}
+html[data-products-home] #app-question{margin-bottom:6px;font-size:clamp(25px,6.8vw,34px)}
+#store-search{display:none}
+html[data-active-project=shop][data-app-home]:not([data-writing]) #store-search{
+ display:block;margin:0 auto 18px;color:var(--quiet);line-height:1.55;font-size:clamp(14px,3.6vw,16px);text-wrap:balance
+}
+html[data-products-home] #market:is([data-awaiting-inventory],[data-empty-inventory]){display:none}
+html[data-products-home]:not([data-writing]) #product-browse:has(#market[data-empty-inventory]) #app-landing{
+ min-height:90%;padding-block:14px
+}
+html:not([data-writing]) #app-text{overflow-y:hidden}
 html[data-products-home] .app-emblem{width:50px;height:50px;margin-bottom:6px}
 html[data-products-home] #market{overflow:visible;max-width:988px;margin:0 auto}
 html[data-products-home] .market-inner{padding:12px 0 0;border-top:1px solid var(--line)}
