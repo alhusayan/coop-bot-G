@@ -201,6 +201,28 @@ class MarketplaceTests(unittest.TestCase):
         with closing(store.connect()) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM listing_copy').fetchone()[0],0)
 
+    def test_arabic_translation_refresh_keeps_existing_text_until_ready(self):
+        key = self.db.submit('alice',local(product()))['id']
+        self.db.review_one(yes)
+        with closing(self.db.connect()) as db, db:
+            db.execute('DROP INDEX listing_copy_pending')
+            db.execute('ALTER TABLE listing_copy DROP COLUMN pending')
+            db.execute("UPDATE listing_copy SET title='كرسي', description='قديم',area='السالمية' WHERE lang='ar'")
+            db.execute("UPDATE listing_copy SET title='Chair', description='Original',area='Salmiya' WHERE lang='en'")
+        self.db.initialize()
+        before = self.db.public(key)
+        self.assertTrue(self.db.localized([before],'ar'))
+        self.assertEqual(before['description'],'قديم')
+        writer = Mock(return_value={'ar':dict(title='كرسي',description='كرسي خشبي',area='السالمية')})
+        self.db.translate_next(writer)
+        self.assertEqual(writer.call_args.args[1],['ar'])
+        self.db.initialize()
+        after = self.db.public(key)
+        self.assertFalse(self.db.localized([after],'ar'))
+        self.assertEqual(after['description'],'كرسي خشبي')
+        self.assertEqual(after['english']['description'],'Original')
+        self.assertFalse(self.db.translate_next(writer))
+
     def test_service_translation_preserves_name_and_rejects_unsafe_output(self):
         key = self.db.submit('alice',local(product(kind='service', title='Ali', description='نجارة',photo=None)))['id']
         self.db.review_one(yes)

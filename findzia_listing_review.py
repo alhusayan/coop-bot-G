@@ -244,6 +244,15 @@ preserve personal and business names and translate trade names when generic. Tra
 transliterate the area without changing the location. If a field is already in the target language,
 copy it exactly. Empty fields stay empty. Never add prices, claims, contact information, links or
 new details. Return plain text only in the requested fields. Use the language codes as keys."""
+    if 'ar' in languages:
+        policy += """
+للتعريب، اكتب كأنك محرر عربي محترف في سوق خليجي. إذا كان النص الأصلي عربياً فاتركه كما هو.
+صغ النص المترجم بالعربية الفصحى السهلة بأسلوب طبيعي وموجز. انقل المعنى وتجنّب الترجمة
+الحرفية والحشو والمبالغات. اختر اسماً شائعاً للمنتج يتبعه وصف مختصر. راجع الإملاء والتذكير
+والتأنيث واتفاق الصفات مع الأسماء قبل الإجابة. احتفظ بالعلامة التجارية وأرقام الطراز.
+أمثلة لغوية عند انطباقها فقط: pendant light مصباح معلّق، slatted shade غطاء بشرائح،
+warm organic glow إضاءة دافئة وطبيعية، cup and saucer فنجان وصحن، espresso إسبريسو.
+لا تضف أي معلومة من الأمثلة إلى محتوى الإعلان."""
     fields = ('title','description','area')
     item = {'type':'OBJECT','properties':{k:{'type':'STRING'} for k in fields},'required':list(fields)}
     schema = {'type':'OBJECT','properties':{k:item for k in languages},'required':list(languages)}
