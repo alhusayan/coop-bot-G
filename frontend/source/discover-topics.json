@@ -1,0 +1,1282 @@
+{
+  "audio": {
+    "ar": "سماعات",
+    "en": "Headphones",
+    "query": "wireless headphones",
+    "children": {
+      "buds": {
+        "ar": "داخل الأذن",
+        "en": "Earbuds",
+        "query": "earbuds",
+        "children": {
+          "wireless": {
+            "ar": "لاسلكية",
+            "en": "Wireless",
+            "query": "true wireless earbuds"
+          },
+          "wired": {
+            "ar": "سلكية",
+            "en": "Wired",
+            "query": "wired earbuds"
+          },
+          "noise": {
+            "ar": "عزل الضوضاء",
+            "en": "Noise cancelling",
+            "query": "noise cancelling earbuds"
+          },
+          "open": {
+            "ar": "مفتوحة",
+            "en": "Open ear",
+            "query": "open ear earbuds"
+          }
+        }
+      },
+      "over": {
+        "ar": "فوق الأذن",
+        "en": "Over-ear",
+        "query": "over ear headphones",
+        "children": {
+          "noise": {
+            "ar": "عزل الضوضاء",
+            "en": "Noise cancelling",
+            "query": "over ear noise cancelling headphones"
+          },
+          "studio": {
+            "ar": "استوديو",
+            "en": "Studio",
+            "query": "studio monitor headphones"
+          },
+          "wireless": {
+            "ar": "بلوتوث",
+            "en": "Bluetooth",
+            "query": "bluetooth over ear headphones"
+          }
+        }
+      },
+      "sport": {
+        "ar": "رياضية",
+        "en": "Sports",
+        "query": "sports headphones",
+        "children": {
+          "run": {
+            "ar": "جري",
+            "en": "Running",
+            "query": "running headphones"
+          },
+          "bone": {
+            "ar": "توصيل عظمي",
+            "en": "Bone conduction",
+            "query": "bone conduction sports headphones"
+          },
+          "swim": {
+            "ar": "سباحة",
+            "en": "Swimming",
+            "query": "waterproof swimming headphones"
+          }
+        }
+      },
+      "gaming": {
+        "ar": "ألعاب",
+        "en": "Gaming",
+        "query": "gaming headset",
+        "children": {
+          "pc": {
+            "ar": "كمبيوتر",
+            "en": "PC",
+            "query": "PC gaming headset"
+          },
+          "ps": {
+            "ar": "بلايستيشن",
+            "en": "PlayStation",
+            "query": "PS5 gaming headset"
+          },
+          "xbox": {
+            "ar": "إكس بوكس",
+            "en": "Xbox",
+            "query": "Xbox gaming headset"
+          }
+        }
+      },
+      "speakers": {
+        "ar": "مكبرات صوت",
+        "en": "Speakers",
+        "query": "speakers",
+        "children": {
+          "portable": {
+            "ar": "محمولة",
+            "en": "Portable",
+            "query": "portable bluetooth speakers"
+          },
+          "home": {
+            "ar": "منزلية",
+            "en": "Home",
+            "query": "home stereo speakers"
+          },
+          "soundbar": {
+            "ar": "ساوند بار",
+            "en": "Soundbars",
+            "query": "TV soundbar"
+          }
+        }
+      }
+    }
+  },
+  "watch": {
+    "ar": "ساعات",
+    "en": "Watches",
+    "query": "watch",
+    "children": {
+      "women": {
+        "ar": "نسائية",
+        "en": "Women",
+        "query": "women watches",
+        "children": {
+          "gold": {
+            "ar": "ذهبية اللون",
+            "en": "Gold tone",
+            "query": "gold tone womens watches"
+          },
+          "leather": {
+            "ar": "سوار جلد",
+            "en": "Leather",
+            "query": "women leather strap watches"
+          },
+          "steel": {
+            "ar": "سوار معدني",
+            "en": "Metal",
+            "query": "women steel bracelet watch"
+          },
+          "mini": {
+            "ar": "صغيرة",
+            "en": "Petite",
+            "query": "petite womens watch"
+          }
+        }
+      },
+      "men": {
+        "ar": "رجالية",
+        "en": "Men",
+        "query": "men watches",
+        "children": {
+          "classic": {
+            "ar": "كلاسيكية",
+            "en": "Dress",
+            "query": "mens dress watch"
+          },
+          "auto": {
+            "ar": "أوتوماتيك",
+            "en": "Automatic",
+            "query": "mens automatic watch"
+          },
+          "chrono": {
+            "ar": "كرونوغراف",
+            "en": "Chronograph",
+            "query": "mens chronograph watch"
+          },
+          "dive": {
+            "ar": "غوص",
+            "en": "Diving",
+            "query": "mens dive watch"
+          }
+        }
+      },
+      "smart": {
+        "ar": "ذكية",
+        "en": "Smart",
+        "query": "smartwatch",
+        "children": {
+          "apple": {
+            "ar": "آبل",
+            "en": "Apple",
+            "query": "Apple Watch smartwatch"
+          },
+          "samsung": {
+            "ar": "سامسونج",
+            "en": "Samsung",
+            "query": "Samsung Galaxy Watch"
+          },
+          "garmin": {
+            "ar": "جارمن",
+            "en": "Garmin",
+            "query": "Garmin smartwatch"
+          },
+          "huawei": {
+            "ar": "هواوي",
+            "en": "Huawei",
+            "query": "Huawei smartwatch"
+          }
+        }
+      },
+      "sports": {
+        "ar": "رياضية",
+        "en": "Sports",
+        "query": "sports watch",
+        "children": {
+          "run": {
+            "ar": "جري",
+            "en": "Running",
+            "query": "GPS running watch"
+          },
+          "swim": {
+            "ar": "سباحة",
+            "en": "Swimming",
+            "query": "swimming watch"
+          },
+          "fitness": {
+            "ar": "لياقة",
+            "en": "Fitness",
+            "query": "fitness tracker watch"
+          }
+        }
+      },
+      "kids": {
+        "ar": "أطفال",
+        "en": "Kids",
+        "query": "kids watch",
+        "children": {
+          "gps": {
+            "ar": "تحديد الموقع",
+            "en": "GPS",
+            "query": "kids GPS watch"
+          },
+          "digital": {
+            "ar": "رقمية",
+            "en": "Digital",
+            "query": "kids digital watch"
+          },
+          "learn": {
+            "ar": "تعليم الوقت",
+            "en": "Learning",
+            "query": "kids time teaching watch"
+          }
+        }
+      },
+      "accessories": {
+        "ar": "إكسسوارات",
+        "en": "Accessories",
+        "query": "watch accessories",
+        "children": {
+          "strap": {
+            "ar": "أحزمة",
+            "en": "Bands",
+            "query": "watch straps"
+          },
+          "box": {
+            "ar": "علب",
+            "en": "Cases",
+            "query": "watch storage box"
+          },
+          "winder": {
+            "ar": "أجهزة تدوير",
+            "en": "Winders",
+            "query": "automatic watch winder"
+          }
+        }
+      }
+    }
+  },
+  "perfume": {
+    "ar": "عطور",
+    "en": "Perfume",
+    "query": "perfume",
+    "children": {
+      "women": {
+        "ar": "نسائية",
+        "en": "Women",
+        "query": "women perfume",
+        "children": {
+          "oud": {
+            "ar": "عود",
+            "en": "Oud",
+            "query": "women oud perfume"
+          },
+          "musk": {
+            "ar": "مسك",
+            "en": "Musk",
+            "query": "women musk perfume"
+          },
+          "floral": {
+            "ar": "زهور",
+            "en": "Floral",
+            "query": "women floral perfume"
+          },
+          "woody": {
+            "ar": "خشبية",
+            "en": "Woody",
+            "query": "women woody perfume"
+          },
+          "citrus": {
+            "ar": "حمضيات",
+            "en": "Citrus",
+            "query": "women citrus perfume"
+          },
+          "vanilla": {
+            "ar": "فانيلا",
+            "en": "Vanilla",
+            "query": "women vanilla perfume"
+          }
+        }
+      },
+      "men": {
+        "ar": "رجالية",
+        "en": "Men",
+        "query": "men perfume",
+        "children": {
+          "oud": {
+            "ar": "عود",
+            "en": "Oud",
+            "query": "men oud perfume"
+          },
+          "musk": {
+            "ar": "مسك",
+            "en": "Musk",
+            "query": "men musk perfume"
+          },
+          "floral": {
+            "ar": "زهور",
+            "en": "Floral",
+            "query": "men floral perfume"
+          },
+          "woody": {
+            "ar": "خشبية",
+            "en": "Woody",
+            "query": "men woody perfume"
+          },
+          "citrus": {
+            "ar": "حمضيات",
+            "en": "Citrus",
+            "query": "men citrus perfume"
+          },
+          "vanilla": {
+            "ar": "فانيلا",
+            "en": "Vanilla",
+            "query": "men vanilla perfume"
+          }
+        }
+      },
+      "unisex": {
+        "ar": "للجنسين",
+        "en": "Unisex",
+        "query": "unisex perfume",
+        "children": {
+          "oud": {
+            "ar": "عود",
+            "en": "Oud",
+            "query": "unisex oud perfume"
+          },
+          "musk": {
+            "ar": "مسك",
+            "en": "Musk",
+            "query": "unisex musk perfume"
+          },
+          "floral": {
+            "ar": "زهور",
+            "en": "Floral",
+            "query": "unisex floral perfume"
+          },
+          "woody": {
+            "ar": "خشبية",
+            "en": "Woody",
+            "query": "unisex woody perfume"
+          },
+          "citrus": {
+            "ar": "حمضيات",
+            "en": "Citrus",
+            "query": "unisex citrus perfume"
+          },
+          "vanilla": {
+            "ar": "فانيلا",
+            "en": "Vanilla",
+            "query": "unisex vanilla perfume"
+          }
+        }
+      },
+      "oil": {
+        "ar": "دهون عطرية",
+        "en": "Perfume oils",
+        "query": "perfume oil",
+        "children": {
+          "oud": {
+            "ar": "دهن العود",
+            "en": "Oud",
+            "query": "oud perfume oil"
+          },
+          "musk": {
+            "ar": "مسك أبيض",
+            "en": "White musk",
+            "query": "white musk perfume oil"
+          },
+          "rose": {
+            "ar": "ورد",
+            "en": "Rose",
+            "query": "rose perfume oil"
+          }
+        }
+      },
+      "home": {
+        "ar": "للمنزل",
+        "en": "Home",
+        "query": "home fragrance",
+        "children": {
+          "incense": {
+            "ar": "بخور",
+            "en": "Incense",
+            "query": "bakhoor incense"
+          },
+          "spray": {
+            "ar": "معطرات",
+            "en": "Room sprays",
+            "query": "room spray fragrance"
+          },
+          "diffuser": {
+            "ar": "فواحات",
+            "en": "Diffusers",
+            "query": "reed diffuser"
+          },
+          "candle": {
+            "ar": "شموع",
+            "en": "Candles",
+            "query": "scented candles"
+          }
+        }
+      }
+    }
+  },
+  "bag": {
+    "ar": "حقائب",
+    "en": "Bags",
+    "query": "bag",
+    "children": {
+      "women": {
+        "ar": "نسائية",
+        "en": "Women",
+        "query": "women handbags",
+        "children": {
+          "hand": {
+            "ar": "يد",
+            "en": "Handheld",
+            "query": "women top handle handbags",
+            "children": {
+              "leather": {
+                "ar": "جلد",
+                "en": "Leather",
+                "query": "leather top handle handbag"
+              },
+              "mini": {
+                "ar": "صغيرة",
+                "en": "Mini",
+                "query": "mini top handle handbag"
+              },
+              "large": {
+                "ar": "كبيرة",
+                "en": "Large",
+                "query": "large top handle handbag"
+              },
+              "woven": {
+                "ar": "منسوجة",
+                "en": "Woven",
+                "query": "woven top handle handbag"
+              }
+            }
+          },
+          "shoulder": {
+            "ar": "كتف",
+            "en": "Shoulder",
+            "query": "women shoulder bags",
+            "children": {
+              "leather": {
+                "ar": "جلد",
+                "en": "Leather",
+                "query": "women leather shoulder bags"
+              },
+              "mini": {
+                "ar": "صغيرة",
+                "en": "Mini",
+                "query": "mini shoulder bags"
+              },
+              "chain": {
+                "ar": "بسلسلة",
+                "en": "Chain strap",
+                "query": "chain strap shoulder bags"
+              },
+              "suede": {
+                "ar": "شمواه",
+                "en": "Suede",
+                "query": "suede shoulder bags"
+              },
+              "hobo": {
+                "ar": "هوبو",
+                "en": "Hobo",
+                "query": "hobo shoulder bags"
+              }
+            }
+          },
+          "crossbody": {
+            "ar": "كروس",
+            "en": "Crossbody",
+            "query": "women crossbody bags"
+          },
+          "tote": {
+            "ar": "توت",
+            "en": "Totes",
+            "query": "women tote bags"
+          },
+          "evening": {
+            "ar": "سهرة",
+            "en": "Evening",
+            "query": "evening clutch bags"
+          },
+          "backpack": {
+            "ar": "ظهر",
+            "en": "Backpacks",
+            "query": "women backpacks"
+          },
+          "bucket": {
+            "ar": "دلو",
+            "en": "Bucket",
+            "query": "women bucket bags"
+          }
+        }
+      },
+      "men": {
+        "ar": "رجالية",
+        "en": "Men",
+        "query": "men bags",
+        "children": {
+          "crossbody": {
+            "ar": "كروس",
+            "en": "Crossbody",
+            "query": "mens crossbody bags"
+          },
+          "work": {
+            "ar": "عمل",
+            "en": "Briefcases",
+            "query": "mens leather briefcase"
+          },
+          "sling": {
+            "ar": "صدر",
+            "en": "Sling",
+            "query": "men sling bag"
+          },
+          "backpack": {
+            "ar": "ظهر",
+            "en": "Backpacks",
+            "query": "men backpacks"
+          },
+          "belt": {
+            "ar": "خصر",
+            "en": "Belt bags",
+            "query": "men waist bag"
+          }
+        }
+      },
+      "travel": {
+        "ar": "سفر",
+        "en": "Travel",
+        "query": "travel luggage",
+        "children": {
+          "cabin": {
+            "ar": "داخل الطائرة",
+            "en": "Carry-on",
+            "query": "carry on luggage"
+          },
+          "duffel": {
+            "ar": "رياضية للسفر",
+            "en": "Duffel",
+            "query": "duffel travel bags"
+          },
+          "sets": {
+            "ar": "أطقم سفر",
+            "en": "Luggage sets",
+            "query": "luggage set"
+          },
+          "garment": {
+            "ar": "للبدل",
+            "en": "Garment",
+            "query": "garment travel bag"
+          },
+          "organizer": {
+            "ar": "منظمات",
+            "en": "Organizers",
+            "query": "travel packing cubes"
+          },
+          "suitcase": {
+            "ar": "حقائب بعجلات",
+            "en": "Suitcases",
+            "query": "rolling suitcases",
+            "children": {
+              "hard": {
+                "ar": "صلبة",
+                "en": "Hard shell",
+                "query": "hard shell spinner luggage"
+              },
+              "soft": {
+                "ar": "قماش",
+                "en": "Soft shell",
+                "query": "soft side rolling suitcase"
+              },
+              "large": {
+                "ar": "كبيرة",
+                "en": "Large",
+                "query": "large checked spinner luggage"
+              }
+            }
+          }
+        }
+      },
+      "school": {
+        "ar": "مدرسية",
+        "en": "School",
+        "query": "school bags",
+        "children": {
+          "kids": {
+            "ar": "روضة",
+            "en": "Preschool",
+            "query": "preschool backpacks"
+          },
+          "student": {
+            "ar": "ظهر",
+            "en": "Backpacks",
+            "query": "school backpacks"
+          },
+          "wheels": {
+            "ar": "بعجلات",
+            "en": "Wheeled",
+            "query": "rolling school backpacks"
+          },
+          "lunch": {
+            "ar": "طعام",
+            "en": "Lunch bags",
+            "query": "insulated school lunch bag"
+          }
+        }
+      },
+      "tech": {
+        "ar": "لابتوب",
+        "en": "Laptop",
+        "query": "laptop bags",
+        "children": {
+          "sleeve": {
+            "ar": "جراب",
+            "en": "Sleeves",
+            "query": "laptop sleeve"
+          },
+          "backpack": {
+            "ar": "ظهر",
+            "en": "Backpacks",
+            "query": "laptop backpack"
+          },
+          "messenger": {
+            "ar": "كتف",
+            "en": "Messenger",
+            "query": "laptop messenger bag"
+          },
+          "case": {
+            "ar": "صلبة",
+            "en": "Hard case",
+            "query": "hard shell laptop carrying case"
+          }
+        }
+      },
+      "sport": {
+        "ar": "رياضية",
+        "en": "Sports",
+        "query": "sports bags",
+        "children": {
+          "gym": {
+            "ar": "نادي",
+            "en": "Gym",
+            "query": "gym duffel bag"
+          },
+          "tennis": {
+            "ar": "تنس",
+            "en": "Tennis",
+            "query": "tennis racket bag"
+          },
+          "padel": {
+            "ar": "بادل",
+            "en": "Padel",
+            "query": "padel racket bag"
+          },
+          "hike": {
+            "ar": "رحلات",
+            "en": "Hiking",
+            "query": "hiking backpack"
+          }
+        }
+      },
+      "kids": {
+        "ar": "أطفال",
+        "en": "Kids",
+        "query": "kids bags",
+        "children": {
+          "girls": {
+            "ar": "بنات",
+            "en": "Girls",
+            "query": "girls handbags"
+          },
+          "boys": {
+            "ar": "أولاد",
+            "en": "Boys",
+            "query": "boys crossbody bags"
+          },
+          "baby": {
+            "ar": "حفاضات",
+            "en": "Diaper bags",
+            "query": "diaper bags"
+          }
+        }
+      }
+    }
+  },
+  "sofa": {
+    "ar": "كنب",
+    "en": "Sofas",
+    "query": "sofa",
+    "children": {
+      "corner": {
+        "ar": "زاوية",
+        "en": "Sectionals",
+        "query": "sectional sofa",
+        "children": {
+          "left": {
+            "ar": "يسار",
+            "en": "Left",
+            "query": "left facing sectional sofa"
+          },
+          "right": {
+            "ar": "يمين",
+            "en": "Right",
+            "query": "right facing sectional sofa"
+          },
+          "u": {
+            "ar": "شكل U",
+            "en": "U-shaped",
+            "query": "U shaped sectional sofa"
+          },
+          "modular": {
+            "ar": "وحدات",
+            "en": "Modular",
+            "query": "modular sectional sofa"
+          }
+        }
+      },
+      "size": {
+        "ar": "حسب المقاعد",
+        "en": "Seats",
+        "query": "sofa seating",
+        "children": {
+          "one": {
+            "ar": "مقعد واحد",
+            "en": "Armchair",
+            "query": "upholstered armchair"
+          },
+          "two": {
+            "ar": "مقعدين",
+            "en": "Two",
+            "query": "two seater sofa"
+          },
+          "three": {
+            "ar": "ثلاثة",
+            "en": "Three",
+            "query": "three seater sofa"
+          },
+          "four": {
+            "ar": "أربعة",
+            "en": "Four",
+            "query": "four seater sofa"
+          }
+        }
+      },
+      "material": {
+        "ar": "حسب الخامة",
+        "en": "Material",
+        "query": "sofa",
+        "children": {
+          "leather": {
+            "ar": "جلد",
+            "en": "Leather",
+            "query": "leather sofa"
+          },
+          "linen": {
+            "ar": "كتان",
+            "en": "Linen",
+            "query": "linen sofa"
+          },
+          "velvet": {
+            "ar": "مخمل",
+            "en": "Velvet",
+            "query": "velvet sofa"
+          },
+          "boucle": {
+            "ar": "بوكلية",
+            "en": "Bouclé",
+            "query": "boucle sofa"
+          }
+        }
+      },
+      "bed": {
+        "ar": "سرير",
+        "en": "Sleeper",
+        "query": "sofa bed",
+        "children": {
+          "single": {
+            "ar": "مفرد",
+            "en": "Single",
+            "query": "single sofa bed"
+          },
+          "double": {
+            "ar": "مزدوج",
+            "en": "Double",
+            "query": "double sofa bed"
+          },
+          "storage": {
+            "ar": "مع تخزين",
+            "en": "Storage",
+            "query": "storage sleeper sofa"
+          }
+        }
+      },
+      "outdoor": {
+        "ar": "خارجي",
+        "en": "Outdoor",
+        "query": "outdoor sofa",
+        "children": {
+          "garden": {
+            "ar": "حديقة",
+            "en": "Garden",
+            "query": "garden patio sofa"
+          },
+          "rattan": {
+            "ar": "راتان",
+            "en": "Rattan",
+            "query": "outdoor rattan sofa"
+          },
+          "wood": {
+            "ar": "خشب",
+            "en": "Wood",
+            "query": "outdoor wooden sofa"
+          }
+        }
+      }
+    }
+  },
+  "shoes": {
+    "ar": "أحذية",
+    "en": "Shoes",
+    "query": "shoes",
+    "children": {
+      "women": {
+        "ar": "نسائية",
+        "en": "Women",
+        "query": "women shoes",
+        "children": {
+          "heel": {
+            "ar": "كعب",
+            "en": "Heels",
+            "query": "women high heels"
+          },
+          "flat": {
+            "ar": "مسطحة",
+            "en": "Flats",
+            "query": "women flats"
+          },
+          "sandal": {
+            "ar": "صنادل",
+            "en": "Sandals",
+            "query": "women sandals"
+          },
+          "sneaker": {
+            "ar": "سنيكرز",
+            "en": "Sneakers",
+            "query": "women sneakers"
+          },
+          "boots": {
+            "ar": "بوت",
+            "en": "Boots",
+            "query": "women boots"
+          }
+        }
+      },
+      "men": {
+        "ar": "رجالية",
+        "en": "Men",
+        "query": "men shoes",
+        "children": {
+          "formal": {
+            "ar": "رسمية",
+            "en": "Formal",
+            "query": "men dress shoes"
+          },
+          "sneaker": {
+            "ar": "سنيكرز",
+            "en": "Sneakers",
+            "query": "men sneakers"
+          },
+          "loafer": {
+            "ar": "لوفر",
+            "en": "Loafers",
+            "query": "men loafers"
+          },
+          "sandal": {
+            "ar": "صنادل",
+            "en": "Sandals",
+            "query": "men sandals"
+          },
+          "boots": {
+            "ar": "بوت",
+            "en": "Boots",
+            "query": "men boots"
+          }
+        }
+      },
+      "kids": {
+        "ar": "أطفال",
+        "en": "Kids",
+        "query": "kids shoes",
+        "children": {
+          "school": {
+            "ar": "مدرسية",
+            "en": "School",
+            "query": "kids school shoes"
+          },
+          "sneaker": {
+            "ar": "رياضية",
+            "en": "Sneakers",
+            "query": "kids sneakers"
+          },
+          "baby": {
+            "ar": "رضّع",
+            "en": "Baby",
+            "query": "baby shoes"
+          },
+          "sandal": {
+            "ar": "صنادل",
+            "en": "Sandals",
+            "query": "kids sandals"
+          }
+        }
+      },
+      "sports": {
+        "ar": "رياضية",
+        "en": "Sports",
+        "query": "athletic shoes",
+        "children": {
+          "running": {
+            "ar": "جري",
+            "en": "Running",
+            "query": "running shoes"
+          },
+          "walking": {
+            "ar": "مشي",
+            "en": "Walking",
+            "query": "walking shoes"
+          },
+          "soccer": {
+            "ar": "كرة قدم",
+            "en": "Football",
+            "query": "football boots"
+          },
+          "padel": {
+            "ar": "بادل",
+            "en": "Padel",
+            "query": "padel shoes"
+          },
+          "basketball": {
+            "ar": "كرة سلة",
+            "en": "Basketball",
+            "query": "basketball shoes"
+          },
+          "tennis": {
+            "ar": "تنس",
+            "en": "Tennis",
+            "query": "tennis shoes",
+            "children": {
+              "men": {
+                "ar": "رجالية",
+                "en": "Men",
+                "query": "mens tennis shoes"
+              },
+              "women": {
+                "ar": "نسائية",
+                "en": "Women",
+                "query": "womens tennis shoes"
+              },
+              "junior": {
+                "ar": "للناشئين",
+                "en": "Junior",
+                "query": "junior tennis shoes"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "coffee": {
+    "ar": "مكائن قهوة",
+    "en": "Coffee makers",
+    "query": "coffee maker",
+    "children": {
+      "espresso": {
+        "ar": "إسبريسو",
+        "en": "Espresso",
+        "query": "espresso machine",
+        "children": {
+          "auto": {
+            "ar": "أوتوماتيك",
+            "en": "Automatic",
+            "query": "automatic espresso machine"
+          },
+          "manual": {
+            "ar": "يدوية",
+            "en": "Manual",
+            "query": "manual espresso machine"
+          },
+          "grinder": {
+            "ar": "بمطحنة",
+            "en": "With grinder",
+            "query": "espresso machine with grinder"
+          },
+          "commercial": {
+            "ar": "للمقاهي",
+            "en": "Commercial",
+            "query": "commercial espresso machine"
+          }
+        }
+      },
+      "pods": {
+        "ar": "كبسولات",
+        "en": "Pods",
+        "query": "coffee pod machine",
+        "children": {
+          "original": {
+            "ar": "نسبريسو أوريجينال",
+            "en": "Original",
+            "query": "Nespresso original coffee machine"
+          },
+          "vertuo": {
+            "ar": "فيرتو",
+            "en": "Vertuo",
+            "query": "Nespresso Vertuo machine"
+          },
+          "dolce": {
+            "ar": "دولتشي غوستو",
+            "en": "Dolce Gusto",
+            "query": "Dolce Gusto coffee machine"
+          }
+        }
+      },
+      "filter": {
+        "ar": "ترشيح",
+        "en": "Filter",
+        "query": "filter coffee maker",
+        "children": {
+          "drip": {
+            "ar": "تقطير",
+            "en": "Drip",
+            "query": "drip coffee machine"
+          },
+          "pour": {
+            "ar": "ترشيح يدوي",
+            "en": "Pour-over",
+            "query": "pour over coffee maker"
+          },
+          "cold": {
+            "ar": "باردة",
+            "en": "Cold brew",
+            "query": "cold brew coffee maker"
+          }
+        }
+      },
+      "traditional": {
+        "ar": "تقليدية",
+        "en": "Traditional",
+        "query": "traditional coffee maker",
+        "children": {
+          "arabic": {
+            "ar": "عربية",
+            "en": "Arabic",
+            "query": "Arabic coffee maker dallah"
+          },
+          "turkish": {
+            "ar": "تركية",
+            "en": "Turkish",
+            "query": "Turkish coffee machine"
+          },
+          "moka": {
+            "ar": "موكا بوت",
+            "en": "Moka pot",
+            "query": "moka pot"
+          }
+        }
+      },
+      "gear": {
+        "ar": "ملحقات",
+        "en": "Accessories",
+        "query": "coffee accessories",
+        "children": {
+          "grinder": {
+            "ar": "مطاحن",
+            "en": "Grinders",
+            "query": "coffee grinder"
+          },
+          "milk": {
+            "ar": "رغوة الحليب",
+            "en": "Milk frothers",
+            "query": "milk frother"
+          },
+          "scale": {
+            "ar": "موازين",
+            "en": "Scales",
+            "query": "coffee scale"
+          }
+        }
+      }
+    }
+  },
+  "lighting": {
+    "ar": "إضاءة",
+    "en": "Lighting",
+    "query": "lamp",
+    "children": {
+      "ceiling": {
+        "ar": "سقف",
+        "en": "Ceiling",
+        "query": "ceiling lights",
+        "children": {
+          "pendant": {
+            "ar": "معلّقة",
+            "en": "Pendant",
+            "query": "pendant ceiling light"
+          },
+          "chandelier": {
+            "ar": "ثريات",
+            "en": "Chandeliers",
+            "query": "chandelier"
+          },
+          "flush": {
+            "ar": "ملاصقة",
+            "en": "Flush",
+            "query": "flush mount ceiling light"
+          },
+          "spot": {
+            "ar": "سبوت لايت",
+            "en": "Spotlight",
+            "query": "recessed spotlight"
+          }
+        }
+      },
+      "table": {
+        "ar": "طاولات",
+        "en": "Table",
+        "query": "table lamp",
+        "children": {
+          "desk": {
+            "ar": "مكتب",
+            "en": "Desk",
+            "query": "desk lamp"
+          },
+          "bed": {
+            "ar": "جانب السرير",
+            "en": "Bedside",
+            "query": "bedside table lamp"
+          },
+          "charging": {
+            "ar": "قابلة للشحن",
+            "en": "Rechargeable",
+            "query": "rechargeable table lamp"
+          }
+        }
+      },
+      "floor": {
+        "ar": "أرضية",
+        "en": "Floor",
+        "query": "floor lamp",
+        "children": {
+          "arc": {
+            "ar": "مقوّسة",
+            "en": "Arc",
+            "query": "arc floor lamp"
+          },
+          "read": {
+            "ar": "قراءة",
+            "en": "Reading",
+            "query": "reading floor lamp"
+          },
+          "tripod": {
+            "ar": "ثلاثية الأرجل",
+            "en": "Tripod",
+            "query": "tripod floor lamp"
+          }
+        }
+      },
+      "wall": {
+        "ar": "جدارية",
+        "en": "Wall",
+        "query": "wall light",
+        "children": {
+          "sconce": {
+            "ar": "أبليك",
+            "en": "Sconce",
+            "query": "wall sconce"
+          },
+          "mirror": {
+            "ar": "مرايا",
+            "en": "Mirror",
+            "query": "bathroom mirror light"
+          },
+          "picture": {
+            "ar": "لوحات",
+            "en": "Picture",
+            "query": "picture light"
+          }
+        }
+      },
+      "garden": {
+        "ar": "خارجية",
+        "en": "Outdoor",
+        "query": "outdoor lights",
+        "children": {
+          "solar": {
+            "ar": "شمسية",
+            "en": "Solar",
+            "query": "solar garden lights"
+          },
+          "path": {
+            "ar": "ممرات",
+            "en": "Path",
+            "query": "outdoor pathway lights"
+          },
+          "string": {
+            "ar": "سلاسل",
+            "en": "String",
+            "query": "outdoor string lights"
+          }
+        }
+      },
+      "smart": {
+        "ar": "ذكية",
+        "en": "Smart",
+        "query": "smart lighting",
+        "children": {
+          "bulb": {
+            "ar": "لمبات",
+            "en": "Bulbs",
+            "query": "smart light bulb"
+          },
+          "strip": {
+            "ar": "شرائط",
+            "en": "Strips",
+            "query": "smart LED strip"
+          },
+          "panel": {
+            "ar": "ألواح",
+            "en": "Panels",
+            "query": "smart LED wall panel"
+          }
+        }
+      }
+    }
+  }
+}

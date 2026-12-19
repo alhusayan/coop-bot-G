@@ -1,6 +1,7 @@
 """Browse current merchant offers only. No access to personal search histories."""
 import asyncio
 from contextlib import closing
+import json
 import os
 from pathlib import Path
 import sqlite3
@@ -9,8 +10,17 @@ import time
 from fastapi import HTTPException
 from findzia_merchant_catalog import https_url, search
 
-TOPICS={'audio':'wireless headphones','watch':'watch','bag':'bag','shoes':'shoes',
-        'lighting':'lamp','sofa':'sofa','coffee':'coffee maker','perfume':'perfume'}
+def _topics(tree, prefix=''):
+    for key, node in tree.items():
+        path = prefix + key
+        yield path, node['query']
+        yield from _topics(node.get('children', {}), path + '.')
+
+
+# Share the same hierarchy with the web build and allow only exact paths.
+TOPICS = dict(_topics(json.loads(
+    (Path(__file__).parent / 'frontend/source/discover-topics.json').read_text(encoding='utf8')
+)))
 
 
 def offers(path, market, topic):
