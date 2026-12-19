@@ -20,6 +20,7 @@ from PIL import Image, ImageOps, ImageStat
 
 from findzia_service_photo import normalize_photo
 from findzia_firebase_phone import FirebasePhone
+from findzia_vonage_phone import VonagePhone
 from findzia_listing_phone import SMS_CONSENT, PhoneChecks, TwilioVerify, contact_number, initialize as initialize_checks, verified
 
 PUBLIC = 'https://findzia.com/listing?id='
@@ -432,6 +433,23 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
     worker = phone_worker = None
     sender = sender if sender is not None else FirebasePhone()
     checks = PhoneChecks(store.connect, sender, otp_secret)
+    pilot = VonagePhone()
+    pilot_checks = PhoneChecks(store.connect, pilot, otp_secret)
+    pilot_owner = os.getenv('FINDZIA_VONAGE_TEST_OWNER', '').strip()
+
+    def select_checks(member, data, phone):
+        if data.get('provider') != 'vonage':
+            return checks
+        # Only server-side OAuth claims are eligible, never form or contact fields.
+        eligible = member['id'] == pilot_owner
+        if pilot_owner.startswith('google:'):
+            email = (member.get('email') or '').strip().casefold()
+            eligible = bool(email and member.get('provider') == 'google'
+                            and 'google:' + email == pilot_owner.casefold())
+        if not pilot.ready or not pilot_owner or not eligible or phone != pilot.target:
+            raise HTTPException(403, 'otp_route')
+        return pilot_checks
+
     draft_slots = asyncio.Semaphore(3)
 
     async def refresh_sender():
@@ -523,12 +541,14 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
 
     @app.post('/api/listings/phone/request')
     async def request_phone_code(request: Request):
-        member = await owner(request, True)
+        member = await account(request, True)
         data = await read_body(request)
-        if data.get('sms_consent') != getattr(sender, 'consent_notice', SMS_CONSENT):
+        phone = phone_input(data)
+        selected = select_checks(member, data, phone)
+        if data.get('sms_consent') != getattr(selected.sender, 'consent_notice', SMS_CONSENT):
             raise HTTPException(422, 'otp_consent')
         try:
-            return reply(await asyncio.to_thread(checks.request, member, phone_input(data), data.get('language'),
+            return reply(await asyncio.to_thread(selected.request, member['id'], phone, data.get('language'),
                                                  data.get('captcha'), data.get('browser_delivery') is True))
         except HTTPException as exc:
             delay = (exc.headers or {}).get('Retry-After')
@@ -545,9 +565,11 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
 
     @app.post('/api/listings/phone/confirm')
     async def confirm_phone_code(request: Request):
-        member = await owner(request, True)
+        member = await account(request, True)
         data = await read_body(request)
-        return reply(await asyncio.to_thread(checks.confirm, member, phone_input(data), data.get('challenge'),
+        phone = phone_input(data)
+        selected = select_checks(member, data, phone)
+        return reply(await asyncio.to_thread(selected.confirm, member['id'], phone, data.get('challenge'),
                                              data.get('code'), data.get('verification_id')))
 
     @app.post('/api/listings/product-draft')
