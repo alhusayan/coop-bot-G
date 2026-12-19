@@ -132,7 +132,7 @@ function show(lang,country){
   const filters=Array.from(picks,([key,id])=>key+':'+id).join(',');
   const label=[ar?path.map(name).join(' '):current?.query,...Array.from(picks,([key,id])=>name(facets[key].values[id]))].join(' ');
   area.toggleAttribute('data-refining',!!current);
-  rail.hidden=!!current;panel.hidden=!current;more.hidden=true;
+  rail.hidden=!!current;panel.hidden=!current;more.hidden=true;more.disabled=false;more.textContent=ar?'عرض المزيد':'Show more';
   if(current)branch(path,field);else drawRoots();
   cards.replaceChildren();state.replaceChildren();
   if(!initial){
@@ -149,11 +149,21 @@ function show(lang,country){
  function prefill(value){
   const input=$('app-text');input.value=value;input.focus();input.dispatchEvent(new Event('input'));
  }
- function render(items){
-  cards.replaceChildren();state.replaceChildren();
+ const seen=new Set();
+ function render(items,append,next){
+  const previous=cards.childElementCount;
+  if(!append){cards.replaceChildren();state.replaceChildren();seen.clear()}
   for(const item of items){
    const price=Number(item.price);
    if(!/^https:\/\//i.test(item.url)||!/^https:\/\//i.test(item.image)||!(price>0)||!Number.isFinite(price)||!/^[A-Z]{3}$/.test(item.currency))continue;
+   let key;
+   try{
+    const url=new URL(item.url);
+    // Deduplicate tracking links without changing the actual merchant URLs.
+    key=url.origin+url.pathname+(url.pathname.includes('/products/')?'':url.search);
+   }catch{continue}
+   if(seen.has(key))continue;
+   seen.add(key);
    const a=node('a','');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';
    const image=new Image();image.loading='lazy';image.alt='';image.referrerPolicy='no-referrer';image.src=item.image;
    const title=node('strong',item.title);title.dir='auto';
@@ -162,25 +172,35 @@ function show(lang,country){
    const money=new Intl.NumberFormat(lang,{style:'currency',currency:item.currency,minimumFractionDigits:0}).format(price);
    a.append(image,node('bdi',money),title,shop);cards.append(a);
   }
-  cards.scrollLeft=0;
+  if(!append)cards.scrollLeft=0;
   const children=Array.from(cards.children);
-  let shown=12;
+  let shown=previous+12;
+  more.textContent=ar?'عرض المزيد':'Show more';
+  more.disabled=false;
   const update=()=>{
    children.forEach((card,i)=>card.hidden=i>=shown);
-   more.hidden=shown>=children.length;
+   more.hidden=shown>=children.length&&(!next||!children.length);
   };
   more.onclick=()=>{
+   if(shown>=children.length){
+    more.disabled=true;more.textContent=ar?'جاري التحميل…':'Loading…';
+    next();return;
+   }
    const first=children[shown];shown+=12;update();
    first?.focus({preventScroll:true});first?.scrollIntoView({block:'nearest'});
   };
   update();
+  if(append&&children[previous]){
+   children[previous].focus({preventScroll:true});
+   children[previous].scrollIntoView({block:'nearest'});
+  }
  }
- async function load(seq,topic,label,filters){
+ async function load(seq,topic,label,filters,cursor=''){
   if(seq!==version)return;
   const ctl=new AbortController();controller=ctl;
   const timeout=setTimeout(()=>ctl.abort(),12000);
   try{
-   const response=await fetch(api+'/discover?'+new URLSearchParams({country,lang,topic,filters}),{cache:'no-store',credentials:'omit',signal:ctl.signal});
+   const response=await fetch(api+'/discover?'+new URLSearchParams({country,lang,topic,filters,cursor}),{cache:'no-store',credentials:'omit',signal:ctl.signal});
    if(!response.ok)throw Error();
    const data=await response.json();
    if(seq!==version)return;
@@ -188,8 +208,14 @@ function show(lang,country){
     order=new Map(data.order.map((key,i)=>[key,i]));
     if(!rail.contains(document.activeElement))drawRoots();
    }
-   render(data.items);
-  }catch{if(seq!==version)return;render([])}
+   if(cursor&&data.retry)throw Error();
+   const next=data.cursor&&data.cursor!==cursor?()=>load(seq,topic,label,filters,data.cursor):null;
+   render(data.items,!!cursor,next);
+  }catch{
+   if(seq!==version)return;
+   if(cursor){more.disabled=false;more.textContent=ar?'حاول مرة ثانية':'Try again';return}
+   render([],false,null);
+  }
   finally{clearTimeout(timeout)}
   if(topic&&!cards.childElementCount){
    if(picks.size){

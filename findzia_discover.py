@@ -76,16 +76,23 @@ def install(app, store, currencies, reply, catalog):
     last_call={}
 
     @app.get('/api/listings/discover')
-    async def discover(country:str,topic:str='',lang:str='en',filters:str=''):
+    async def discover(country:str,topic:str='',lang:str='en',filters:str='',cursor:str=''):
         market=country.upper()
         if market.lower() not in currencies or (topic and topic not in TOPICS):
             raise HTTPException(422,'market')
+        if cursor and (not topic or len(cursor)>2048 or not cursor.isprintable()):
+            raise HTTPException(422, 'cursor')
         try:
             query = refine(topic, filters)
         except (KeyError, ValueError):
             raise HTTPException(422, 'filters')
-        rows, counts = await asyncio.gather(asyncio.to_thread(offers,path,market,query),
-                                            asyncio.to_thread(demand.read,store,market))
+        if cursor:
+            rows, counts = [], await asyncio.to_thread(demand.read, store, market)
+        else:
+            rows, counts = await asyncio.gather(asyncio.to_thread(offers,path,market,query),
+                                                asyncio.to_thread(demand.read,store,market))
+        next_page = ''
+        busy = bool(cursor)
         enabled=bool(catalog and catalog.enabled())
         # Fixed topics only, user-initiated, existing production provider only.
         # Never write live provider responses to disk or charge the search wallet.
@@ -94,13 +101,16 @@ def install(app, store, currencies, reply, catalog):
                 cutoff = time.monotonic() - 4
                 for old in [k for k, t in last_call.items() if t < cutoff]:
                     del last_call[old]
-            key=(market,query)
+            key=(market,query,cursor)
             if time.monotonic()-last_call.get(key,-100)>4:
                 last_call[key]=time.monotonic()
                 async with slots:
                     try:
                         result=await asyncio.wait_for(catalog.discover(query,market,
-                            lang if lang in ('en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms','nl') else 'en'),9)
+                            lang if lang in ('en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms','nl') else 'en',
+                            **({'cursor': cursor} if cursor else {})),9)
+                        busy = result.get('status', 'ok') not in ('ok', 'empty')
+                        next_page = result.get('cursor', '')
                         for item in result['items']:
                             if not item.get('in_stock') or item.get('destination_country')!=market:
                                 continue
@@ -117,6 +127,10 @@ def install(app, store, currencies, reply, catalog):
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope') if k in row})
         demand.rank(items, counts)
         payload = dict(items=items[:24], browse=enabled or bool(rows))
+        if next_page:
+            payload['cursor'] = next_page
+        if cursor and busy:
+            payload['retry'] = True
         if not topic:
             payload['order'] = demand.order(counts)
         return reply(payload)
