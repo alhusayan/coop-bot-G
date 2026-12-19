@@ -28,7 +28,11 @@ for(const [key,path] of Object.entries(files)){
  if(key==='findzia-hub.css')body=combine(['findzia-palette.css',path,'app-drawer.css']);
  if(key==='findzia-listings.css')body=combine(['findzia-palette.css',path,'listing-chat.css']);
  if(key==='findzia-listings.js')body=combine([path,'listing-chat.js']);
- if(key==='findzia-hub.js')body=combine(['app-drawer.js','app-market.js','app-discover.js',path]);
+ if(key==='findzia-hub.js'){
+  const topics=JSON.parse(readFileSync(resolve(source,'discover-topics.json'),'utf8'));
+  const code=combine(['app-drawer.js','app-market.js','app-discover.js',path]).toString();
+  body=Buffer.from(code.replace('/* FINDZIA_DISCOVER_TOPICS */ {}',()=>JSON.stringify(topics)));
+ }
  if(key==='findzia-hub-bridge.js')body=combine(['app-packs.js','app-products.js','app-room.js',path]);
  if(key==='findzia-hub-bridge.css')body=combine(['findzia-palette.css','app-interiors.css',path]);
  if(key==='findzia-listings.js'||key==='findzia-hub.js')body=Buffer.from(body.toString().replace('/* FINDZIA_MARKETS */ {}',JSON.stringify(siteMarkets)));
