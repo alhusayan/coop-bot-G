@@ -1,0 +1,1844 @@
+{
+  "routes": {
+    "shoes": [
+      "leather",
+      "color",
+      "shoeFabric",
+      "sole",
+      "size"
+    ],
+    "shoes.men.sneaker": [
+      "shoes",
+      "shape",
+      "color",
+      "shoeFabric",
+      "size"
+    ],
+    "shoes.women.sneaker": [
+      "shoes",
+      "shape",
+      "color",
+      "shoeFabric",
+      "size"
+    ],
+    "shoes.kids": [
+      "shoes",
+      "color",
+      "shoeFabric",
+      "sole",
+      "junior"
+    ],
+    "shoes.sports": [
+      "shoes",
+      "color",
+      "shoeFabric",
+      "sole",
+      "size"
+    ],
+    "shoes.sports.tennis.junior": [
+      "shoes",
+      "color",
+      "shoeFabric",
+      "sole",
+      "junior"
+    ],
+    "bag": [
+      "gear",
+      "color",
+      "bagMaterial",
+      "volume",
+      "detail"
+    ],
+    "bag.women": [
+      "bags",
+      "color",
+      "bagMaterial",
+      "volume",
+      "detail"
+    ],
+    "bag.women.shoulder": [
+      "bags",
+      "color",
+      "detail"
+    ],
+    "bag.women.hand": [
+      "bags",
+      "color",
+      "detail"
+    ],
+    "bag.sport": [
+      "sport",
+      "color",
+      "volume",
+      "detail"
+    ],
+    "audio": [
+      "audio",
+      "color",
+      "sound",
+      "audioFeature",
+      "link"
+    ],
+    "audio.buds.wired": [
+      "audio",
+      "color",
+      "sound",
+      "audioFeature"
+    ],
+    "watch": [
+      "watch",
+      "color",
+      "dial",
+      "watchFeature"
+    ],
+    "watch.smart": [
+      "color",
+      "strap",
+      "watchFeature",
+      "condition"
+    ],
+    "watch.accessories": [
+      "color",
+      "volume",
+      "quality",
+      "kind"
+    ],
+    "perfume": [
+      "perfume",
+      "strength",
+      "bottle",
+      "notes"
+    ],
+    "perfume.oil": [
+      "perfume",
+      "bottle",
+      "notes",
+      "pack"
+    ],
+    "perfume.home": [
+      "notes",
+      "volume",
+      "pack",
+      "quality"
+    ],
+    "sofa": [
+      "color",
+      "decor",
+      "room",
+      "fabric"
+    ],
+    "sofa.material": [
+      "color",
+      "decor",
+      "room",
+      "volume"
+    ],
+    "coffee": [
+      "coffee",
+      "color",
+      "finish",
+      "use"
+    ],
+    "lighting": [
+      "light",
+      "decor",
+      "color",
+      "lightFeature"
+    ],
+    "phones": [
+      "storage",
+      "color",
+      "sim",
+      "condition"
+    ],
+    "phones.accessories": [
+      "color",
+      "finish",
+      "kind",
+      "quality"
+    ],
+    "clothing": [
+      "fashion",
+      "color",
+      "fit",
+      "fabric",
+      "pattern"
+    ],
+    "computers": [
+      "pc",
+      "ram",
+      "storage",
+      "condition"
+    ],
+    "computers.laptops.macbook": [
+      "ram",
+      "storage",
+      "color",
+      "condition"
+    ],
+    "computers.accessories": [
+      "pc",
+      "color",
+      "finish",
+      "quality"
+    ],
+    "beauty": [
+      "beauty",
+      "formula",
+      "pack",
+      "bottle"
+    ],
+    "gaming": [
+      "gaming",
+      "region",
+      "condition",
+      "kind"
+    ],
+    "kitchen": [
+      "color",
+      "finish",
+      "volume",
+      "kind"
+    ],
+    "sports": [
+      "sport",
+      "level",
+      "age",
+      "color"
+    ],
+    "sports.fitness": [
+      "color",
+      "level",
+      "volume",
+      "kind"
+    ],
+    "appliances": [
+      "appliance",
+      "color",
+      "volume",
+      "finish"
+    ],
+    "furniture": [
+      "decor",
+      "color",
+      "surface",
+      "volume"
+    ],
+    "auto": [
+      "car",
+      "vehicle",
+      "color",
+      "kind"
+    ],
+    "toys": [
+      "age",
+      "color",
+      "volume",
+      "kind"
+    ],
+    "jewelry": [
+      "metal",
+      "stone",
+      "decor",
+      "volume"
+    ],
+    "eyewear": [
+      "eyewear",
+      "color",
+      "lens",
+      "volume"
+    ],
+    "baby": [
+      "baby",
+      "color",
+      "volume",
+      "kind"
+    ],
+    "decor": [
+      "decor",
+      "color",
+      "room",
+      "volume"
+    ],
+    "decor.textiles": [
+      "color",
+      "pattern",
+      "fabric",
+      "room"
+    ],
+    "outdoors": [
+      "outdoor",
+      "color",
+      "volume",
+      "kind"
+    ]
+  },
+  "facets": {
+    "shoes": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "nike": {
+          "ar": "نايكي",
+          "en": "Nike"
+        },
+        "adidas": {
+          "ar": "أديداس",
+          "en": "Adidas"
+        },
+        "new-balance": {
+          "ar": "نيو بالانس",
+          "en": "New Balance"
+        },
+        "asics": {
+          "ar": "أسكس",
+          "en": "ASICS"
+        },
+        "puma": {
+          "ar": "بوما",
+          "en": "Puma"
+        },
+        "skechers": {
+          "ar": "سكيتشرز",
+          "en": "Skechers"
+        },
+        "on-running": {
+          "ar": "أون",
+          "en": "On Running"
+        },
+        "hoka": {
+          "ar": "هوكا",
+          "en": "Hoka"
+        }
+      }
+    },
+    "leather": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "clarks": {
+          "ar": "كلاركس",
+          "en": "Clarks"
+        },
+        "ecco": {
+          "ar": "إيكو",
+          "en": "Ecco"
+        },
+        "geox": {
+          "ar": "جيوكس",
+          "en": "Geox"
+        },
+        "cole-haan": {
+          "ar": "كول هان",
+          "en": "Cole Haan"
+        },
+        "tods": {
+          "ar": "تودز",
+          "en": "Tods"
+        }
+      }
+    },
+    "shape": {
+      "ar": "التصميم",
+      "en": "Style",
+      "values": {
+        "low-top": {
+          "ar": "منخفض",
+          "en": "Low top"
+        },
+        "high-top": {
+          "ar": "مرتفع",
+          "en": "High top"
+        },
+        "retro": {
+          "ar": "كلاسيك",
+          "en": "Retro"
+        },
+        "chunky": {
+          "ar": "نعل عريض",
+          "en": "Chunky"
+        },
+        "slip-on": {
+          "ar": "بدون رباط",
+          "en": "Slip on"
+        }
+      }
+    },
+    "shoeFabric": {
+      "ar": "الخامة",
+      "en": "Material",
+      "values": {
+        "leather": {
+          "ar": "جلد",
+          "en": "Leather"
+        },
+        "mesh": {
+          "ar": "شبك",
+          "en": "Mesh"
+        },
+        "suede": {
+          "ar": "شمواه",
+          "en": "Suede"
+        },
+        "canvas": {
+          "ar": "قماش",
+          "en": "Canvas"
+        },
+        "knit": {
+          "ar": "نسيج محبوك",
+          "en": "Knit"
+        }
+      }
+    },
+    "sole": {
+      "ar": "النعل",
+      "en": "Sole",
+      "values": {
+        "rubber-sole": {
+          "ar": "مطاط",
+          "en": "Rubber sole"
+        },
+        "cushioned": {
+          "ar": "مبطّن",
+          "en": "Cushioned"
+        },
+        "lightweight": {
+          "ar": "خفيف",
+          "en": "Lightweight"
+        },
+        "non-slip": {
+          "ar": "مانع للانزلاق",
+          "en": "Non slip"
+        }
+      }
+    },
+    "size": {
+      "ar": "المقاس الأوروبي",
+      "en": "EU size",
+      "values": {
+        "eu-35": {
+          "ar": "٣٥",
+          "en": "EU 35"
+        },
+        "eu-36": {
+          "ar": "٣٦",
+          "en": "EU 36"
+        },
+        "eu-37": {
+          "ar": "٣٧",
+          "en": "EU 37"
+        },
+        "eu-38": {
+          "ar": "٣٨",
+          "en": "EU 38"
+        },
+        "eu-39": {
+          "ar": "٣٩",
+          "en": "EU 39"
+        },
+        "eu-40": {
+          "ar": "٤٠",
+          "en": "EU 40"
+        },
+        "eu-41": {
+          "ar": "٤١",
+          "en": "EU 41"
+        },
+        "eu-42": {
+          "ar": "٤٢",
+          "en": "EU 42"
+        },
+        "eu-43": {
+          "ar": "٤٣",
+          "en": "EU 43"
+        },
+        "eu-44": {
+          "ar": "٤٤",
+          "en": "EU 44"
+        },
+        "eu-45": {
+          "ar": "٤٥",
+          "en": "EU 45"
+        },
+        "eu-46": {
+          "ar": "٤٦",
+          "en": "EU 46"
+        },
+        "eu-47": {
+          "ar": "٤٧",
+          "en": "EU 47"
+        },
+        "eu-48": {
+          "ar": "٤٨",
+          "en": "EU 48"
+        }
+      }
+    },
+    "junior": {
+      "ar": "المقاس الأوروبي",
+      "en": "EU size",
+      "values": {
+        "eu-24": {
+          "ar": "٢٤",
+          "en": "EU 24"
+        },
+        "eu-26": {
+          "ar": "٢٦",
+          "en": "EU 26"
+        },
+        "eu-28": {
+          "ar": "٢٨",
+          "en": "EU 28"
+        },
+        "eu-30": {
+          "ar": "٣٠",
+          "en": "EU 30"
+        },
+        "eu-32": {
+          "ar": "٣٢",
+          "en": "EU 32"
+        },
+        "eu-34": {
+          "ar": "٣٤",
+          "en": "EU 34"
+        },
+        "eu-36": {
+          "ar": "٣٦",
+          "en": "EU 36"
+        },
+        "eu-38": {
+          "ar": "٣٨",
+          "en": "EU 38"
+        }
+      }
+    },
+    "color": {
+      "ar": "اللون",
+      "en": "Color",
+      "values": {
+        "black": {
+          "ar": "أسود",
+          "en": "Black"
+        },
+        "white": {
+          "ar": "أبيض",
+          "en": "White"
+        },
+        "brown": {
+          "ar": "بني",
+          "en": "Brown"
+        },
+        "beige": {
+          "ar": "بيج",
+          "en": "Beige"
+        },
+        "grey": {
+          "ar": "رمادي",
+          "en": "Grey"
+        },
+        "navy": {
+          "ar": "كحلي",
+          "en": "Navy"
+        },
+        "blue": {
+          "ar": "أزرق",
+          "en": "Blue"
+        },
+        "pink": {
+          "ar": "وردي",
+          "en": "Pink"
+        },
+        "red": {
+          "ar": "أحمر",
+          "en": "Red"
+        },
+        "green": {
+          "ar": "أخضر",
+          "en": "Green"
+        }
+      }
+    },
+    "bags": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "coach": {
+          "ar": "كوتش",
+          "en": "Coach"
+        },
+        "michael-kors": {
+          "ar": "مايكل كورس",
+          "en": "Michael Kors"
+        },
+        "kate-spade": {
+          "ar": "كيت سبيد",
+          "en": "Kate Spade"
+        },
+        "tory-burch": {
+          "ar": "توري برتش",
+          "en": "Tory Burch"
+        },
+        "longchamp": {
+          "ar": "لونغ شامب",
+          "en": "Longchamp"
+        },
+        "jw-pei": {
+          "ar": "جاي دبليو باي",
+          "en": "JW PEI"
+        }
+      }
+    },
+    "gear": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "samsonite": {
+          "ar": "سامسونايت",
+          "en": "Samsonite"
+        },
+        "tumi": {
+          "ar": "تومي",
+          "en": "Tumi"
+        },
+        "american-tourister": {
+          "ar": "أمريكان توريستر",
+          "en": "American Tourister"
+        },
+        "herschel": {
+          "ar": "هيرشل",
+          "en": "Herschel"
+        },
+        "jansport": {
+          "ar": "جان سبورت",
+          "en": "JanSport"
+        },
+        "thule": {
+          "ar": "ثولي",
+          "en": "Thule"
+        }
+      }
+    },
+    "bagMaterial": {
+      "ar": "الخامة",
+      "en": "Material",
+      "values": {
+        "leather": {
+          "ar": "جلد",
+          "en": "Leather"
+        },
+        "nylon": {
+          "ar": "نايلون",
+          "en": "Nylon"
+        },
+        "canvas": {
+          "ar": "قماش",
+          "en": "Canvas"
+        },
+        "suede": {
+          "ar": "شمواه",
+          "en": "Suede"
+        },
+        "polyester": {
+          "ar": "بوليستر",
+          "en": "Polyester"
+        }
+      }
+    },
+    "detail": {
+      "ar": "التفاصيل",
+      "en": "Features",
+      "values": {
+        "zipper": {
+          "ar": "سحّاب",
+          "en": "Zipper"
+        },
+        "pockets": {
+          "ar": "جيوب",
+          "en": "Pockets"
+        },
+        "adjustable-strap": {
+          "ar": "حزام قابل للتعديل",
+          "en": "Adjustable strap"
+        },
+        "water-resistant": {
+          "ar": "مقاومة الماء",
+          "en": "Water resistant"
+        }
+      }
+    },
+    "volume": {
+      "ar": "الحجم",
+      "en": "Size",
+      "values": {
+        "small": {
+          "ar": "صغير",
+          "en": "Small"
+        },
+        "medium": {
+          "ar": "متوسط",
+          "en": "Medium"
+        },
+        "large": {
+          "ar": "كبير",
+          "en": "Large"
+        }
+      }
+    },
+    "audio": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "sony": {
+          "ar": "سوني",
+          "en": "Sony"
+        },
+        "bose": {
+          "ar": "بوز",
+          "en": "Bose"
+        },
+        "apple": {
+          "ar": "آبل",
+          "en": "Apple"
+        },
+        "jbl": {
+          "ar": "جي بي إل",
+          "en": "JBL"
+        },
+        "samsung": {
+          "ar": "سامسونج",
+          "en": "Samsung"
+        },
+        "sennheiser": {
+          "ar": "سينهايزر",
+          "en": "Sennheiser"
+        },
+        "anker": {
+          "ar": "أنكر",
+          "en": "Anker"
+        }
+      }
+    },
+    "sound": {
+      "ar": "الصوت",
+      "en": "Sound",
+      "values": {
+        "surround": {
+          "ar": "صوت محيطي",
+          "en": "Surround"
+        },
+        "deep-bass": {
+          "ar": "جهير قوي",
+          "en": "Deep bass"
+        },
+        "hi-res": {
+          "ar": "دقة عالية",
+          "en": "Hi Res"
+        },
+        "spatial-audio": {
+          "ar": "صوت مكاني",
+          "en": "Spatial audio"
+        }
+      }
+    },
+    "audioFeature": {
+      "ar": "المزايا",
+      "en": "Features",
+      "values": {
+        "microphone": {
+          "ar": "مايكروفون",
+          "en": "Microphone"
+        },
+        "waterproof": {
+          "ar": "مقاومة الماء",
+          "en": "Waterproof"
+        },
+        "touch-control": {
+          "ar": "تحكم باللمس",
+          "en": "Touch control"
+        },
+        "multipoint": {
+          "ar": "متعددة الأجهزة",
+          "en": "Multipoint"
+        }
+      }
+    },
+    "link": {
+      "ar": "التوصيل",
+      "en": "Connection",
+      "values": {
+        "bluetooth": {
+          "ar": "بلوتوث",
+          "en": "Bluetooth"
+        },
+        "usb-c": {
+          "ar": "يو إس بي سي",
+          "en": "USB C"
+        },
+        "3-5-mm": {
+          "ar": "٣٫٥ مم",
+          "en": "3.5 mm"
+        }
+      }
+    },
+    "watch": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "casio": {
+          "ar": "كاسيو",
+          "en": "Casio"
+        },
+        "seiko": {
+          "ar": "سيكو",
+          "en": "Seiko"
+        },
+        "citizen": {
+          "ar": "سيتزن",
+          "en": "Citizen"
+        },
+        "tissot": {
+          "ar": "تيسو",
+          "en": "Tissot"
+        },
+        "fossil": {
+          "ar": "فوسيل",
+          "en": "Fossil"
+        },
+        "timex": {
+          "ar": "تايمكس",
+          "en": "Timex"
+        }
+      }
+    },
+    "strap": {
+      "ar": "السوار",
+      "en": "Strap",
+      "values": {
+        "leather-band": {
+          "ar": "جلد",
+          "en": "Leather band"
+        },
+        "steel-band": {
+          "ar": "ستانلس",
+          "en": "Steel band"
+        },
+        "silicone-band": {
+          "ar": "سيليكون",
+          "en": "Silicone band"
+        },
+        "nylon-band": {
+          "ar": "نايلون",
+          "en": "Nylon band"
+        }
+      }
+    },
+    "dial": {
+      "ar": "شكل الساعة",
+      "en": "Shape",
+      "values": {
+        "round": {
+          "ar": "دائرية",
+          "en": "Round"
+        },
+        "rectangular": {
+          "ar": "مستطيلة",
+          "en": "Rectangular"
+        },
+        "square": {
+          "ar": "مربعة",
+          "en": "Square"
+        }
+      }
+    },
+    "watchFeature": {
+      "ar": "المزايا",
+      "en": "Features",
+      "values": {
+        "waterproof": {
+          "ar": "مقاومة الماء",
+          "en": "Waterproof"
+        },
+        "date-display": {
+          "ar": "تاريخ",
+          "en": "Date display"
+        },
+        "backlight": {
+          "ar": "إضاءة",
+          "en": "Backlight"
+        },
+        "sport": {
+          "ar": "رياضية",
+          "en": "Sport"
+        }
+      }
+    },
+    "perfume": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "dior": {
+          "ar": "ديور",
+          "en": "Dior"
+        },
+        "chanel": {
+          "ar": "شانيل",
+          "en": "Chanel"
+        },
+        "tom-ford": {
+          "ar": "توم فورد",
+          "en": "Tom Ford"
+        },
+        "lattafa": {
+          "ar": "لطافة",
+          "en": "Lattafa"
+        },
+        "ajmal": {
+          "ar": "أجمل",
+          "en": "Ajmal"
+        },
+        "arabian-oud": {
+          "ar": "العربية للعود",
+          "en": "Arabian Oud"
+        },
+        "amouage": {
+          "ar": "أمواج",
+          "en": "Amouage"
+        }
+      }
+    },
+    "strength": {
+      "ar": "التركيز",
+      "en": "Concentration",
+      "values": {
+        "eau-de-parfum": {
+          "ar": "أو دو بارفان",
+          "en": "Eau de parfum"
+        },
+        "eau-de-toilette": {
+          "ar": "أو دو تواليت",
+          "en": "Eau de toilette"
+        },
+        "extrait": {
+          "ar": "إكستريت",
+          "en": "Extrait"
+        }
+      }
+    },
+    "bottle": {
+      "ar": "السعة",
+      "en": "Volume",
+      "values": {
+        "10ml": {
+          "ar": "١٠ مل",
+          "en": "10ml"
+        },
+        "30ml": {
+          "ar": "٣٠ مل",
+          "en": "30ml"
+        },
+        "50ml": {
+          "ar": "٥٠ مل",
+          "en": "50ml"
+        },
+        "75ml": {
+          "ar": "٧٥ مل",
+          "en": "75ml"
+        },
+        "100ml": {
+          "ar": "١٠٠ مل",
+          "en": "100ml"
+        },
+        "200ml": {
+          "ar": "٢٠٠ مل",
+          "en": "200ml"
+        }
+      }
+    },
+    "notes": {
+      "ar": "النفحات",
+      "en": "Notes",
+      "values": {
+        "amber": {
+          "ar": "عنبر",
+          "en": "Amber"
+        },
+        "rose": {
+          "ar": "ورد",
+          "en": "Rose"
+        },
+        "sandalwood": {
+          "ar": "صندل",
+          "en": "Sandalwood"
+        },
+        "jasmine": {
+          "ar": "ياسمين",
+          "en": "Jasmine"
+        },
+        "saffron": {
+          "ar": "زعفران",
+          "en": "Saffron"
+        },
+        "bergamot": {
+          "ar": "برغموت",
+          "en": "Bergamot"
+        }
+      }
+    },
+    "pack": {
+      "ar": "العبوة",
+      "en": "Packaging",
+      "values": {
+        "single": {
+          "ar": "قطعة واحدة",
+          "en": "Single"
+        },
+        "set": {
+          "ar": "مجموعة",
+          "en": "Set"
+        },
+        "gift-box": {
+          "ar": "للهدايا",
+          "en": "Gift box"
+        },
+        "travel-size": {
+          "ar": "للسفر",
+          "en": "Travel size"
+        }
+      }
+    },
+    "decor": {
+      "ar": "الطراز",
+      "en": "Style",
+      "values": {
+        "modern": {
+          "ar": "عصري",
+          "en": "Modern"
+        },
+        "classic": {
+          "ar": "كلاسيك",
+          "en": "Classic"
+        },
+        "minimalist": {
+          "ar": "بسيط",
+          "en": "Minimalist"
+        },
+        "rustic": {
+          "ar": "ريفي",
+          "en": "Rustic"
+        },
+        "scandinavian": {
+          "ar": "إسكندنافي",
+          "en": "Scandinavian"
+        }
+      }
+    },
+    "surface": {
+      "ar": "الخامة",
+      "en": "Material",
+      "values": {
+        "wood": {
+          "ar": "خشب",
+          "en": "Wood"
+        },
+        "metal": {
+          "ar": "معدن",
+          "en": "Metal"
+        },
+        "glass": {
+          "ar": "زجاج",
+          "en": "Glass"
+        },
+        "plastic": {
+          "ar": "بلاستيك",
+          "en": "Plastic"
+        },
+        "bamboo": {
+          "ar": "خيزران",
+          "en": "Bamboo"
+        }
+      }
+    },
+    "room": {
+      "ar": "المكان",
+      "en": "Room",
+      "values": {
+        "living-room": {
+          "ar": "الصالة",
+          "en": "Living room"
+        },
+        "bedroom": {
+          "ar": "غرفة النوم",
+          "en": "Bedroom"
+        },
+        "office": {
+          "ar": "المكتب",
+          "en": "Office"
+        },
+        "kids-room": {
+          "ar": "غرفة الأطفال",
+          "en": "Kids room"
+        }
+      }
+    },
+    "fabric": {
+      "ar": "الخامة",
+      "en": "Material",
+      "values": {
+        "cotton": {
+          "ar": "قطن",
+          "en": "Cotton"
+        },
+        "linen": {
+          "ar": "كتان",
+          "en": "Linen"
+        },
+        "wool": {
+          "ar": "صوف",
+          "en": "Wool"
+        },
+        "velvet": {
+          "ar": "مخمل",
+          "en": "Velvet"
+        },
+        "silk": {
+          "ar": "حرير",
+          "en": "Silk"
+        },
+        "polyester": {
+          "ar": "بوليستر",
+          "en": "Polyester"
+        }
+      }
+    },
+    "pattern": {
+      "ar": "النقشة",
+      "en": "Pattern",
+      "values": {
+        "solid": {
+          "ar": "سادة",
+          "en": "Solid"
+        },
+        "striped": {
+          "ar": "مخطط",
+          "en": "Striped"
+        },
+        "floral": {
+          "ar": "ورود",
+          "en": "Floral"
+        },
+        "geometric": {
+          "ar": "هندسي",
+          "en": "Geometric"
+        }
+      }
+    },
+    "coffee": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "delonghi": {
+          "ar": "ديلونغي",
+          "en": "DeLonghi"
+        },
+        "breville": {
+          "ar": "بريفيل",
+          "en": "Breville"
+        },
+        "philips": {
+          "ar": "فيليبس",
+          "en": "Philips"
+        },
+        "nespresso": {
+          "ar": "نسبريسو",
+          "en": "Nespresso"
+        },
+        "gaggia": {
+          "ar": "جاجيا",
+          "en": "Gaggia"
+        },
+        "smeg": {
+          "ar": "سميج",
+          "en": "Smeg"
+        }
+      }
+    },
+    "use": {
+      "ar": "الاستخدام",
+      "en": "Use",
+      "values": {
+        "home": {
+          "ar": "منزلي",
+          "en": "Home"
+        },
+        "professional": {
+          "ar": "احترافي",
+          "en": "Professional"
+        },
+        "portable": {
+          "ar": "للسفر",
+          "en": "Portable"
+        }
+      }
+    },
+    "finish": {
+      "ar": "التشطيب",
+      "en": "Finish",
+      "values": {
+        "matte": {
+          "ar": "مطفي",
+          "en": "Matte"
+        },
+        "glossy": {
+          "ar": "لامع",
+          "en": "Glossy"
+        },
+        "stainless-steel": {
+          "ar": "ستانلس",
+          "en": "Stainless steel"
+        },
+        "chrome": {
+          "ar": "كروم",
+          "en": "Chrome"
+        }
+      }
+    },
+    "light": {
+      "ar": "نوع الضوء",
+      "en": "Light",
+      "values": {
+        "warm-white": {
+          "ar": "دافئ",
+          "en": "Warm white"
+        },
+        "cool-white": {
+          "ar": "أبيض ناصع",
+          "en": "Cool white"
+        },
+        "daylight": {
+          "ar": "طبيعي",
+          "en": "Daylight"
+        },
+        "rgb": {
+          "ar": "متعدّد الألوان",
+          "en": "RGB"
+        }
+      }
+    },
+    "lightFeature": {
+      "ar": "المزايا",
+      "en": "Features",
+      "values": {
+        "dimmable": {
+          "ar": "تعتيم",
+          "en": "Dimmable"
+        },
+        "led": {
+          "ar": "ليد",
+          "en": "LED"
+        },
+        "remote-control": {
+          "ar": "ريموت",
+          "en": "Remote control"
+        },
+        "motion-sensor": {
+          "ar": "حساس حركة",
+          "en": "Motion sensor"
+        }
+      }
+    },
+    "storage": {
+      "ar": "التخزين",
+      "en": "Storage",
+      "values": {
+        "128gb": {
+          "ar": "١٢٨ جيجا",
+          "en": "128GB"
+        },
+        "256gb": {
+          "ar": "٢٥٦ جيجا",
+          "en": "256GB"
+        },
+        "512gb": {
+          "ar": "٥١٢ جيجا",
+          "en": "512GB"
+        },
+        "1tb": {
+          "ar": "١ تيرا",
+          "en": "1TB"
+        }
+      }
+    },
+    "sim": {
+      "ar": "الشريحة",
+      "en": "SIM",
+      "values": {
+        "esim": {
+          "ar": "إلكترونية",
+          "en": "eSIM"
+        },
+        "dual-sim": {
+          "ar": "شريحتان",
+          "en": "Dual SIM"
+        },
+        "physical-sim": {
+          "ar": "فعلية",
+          "en": "Physical SIM"
+        }
+      }
+    },
+    "condition": {
+      "ar": "الحالة",
+      "en": "Condition",
+      "values": {
+        "new": {
+          "ar": "جديد",
+          "en": "New"
+        },
+        "refurbished": {
+          "ar": "مجدّد",
+          "en": "Refurbished"
+        },
+        "used": {
+          "ar": "مستعمل",
+          "en": "Used"
+        }
+      }
+    },
+    "fashion": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "zara": {
+          "ar": "زارا",
+          "en": "Zara"
+        },
+        "mango": {
+          "ar": "مانجو",
+          "en": "Mango"
+        },
+        "h-m": {
+          "ar": "إتش آند إم",
+          "en": "H&M"
+        },
+        "ralph-lauren": {
+          "ar": "رالف لورين",
+          "en": "Ralph Lauren"
+        },
+        "tommy-hilfiger": {
+          "ar": "تومي",
+          "en": "Tommy Hilfiger"
+        },
+        "lacoste": {
+          "ar": "لاكوست",
+          "en": "Lacoste"
+        }
+      }
+    },
+    "fit": {
+      "ar": "المقاس",
+      "en": "Size",
+      "values": {
+        "xs": {
+          "ar": "XS",
+          "en": "XS"
+        },
+        "s": {
+          "ar": "S",
+          "en": "S"
+        },
+        "m": {
+          "ar": "M",
+          "en": "M"
+        },
+        "l": {
+          "ar": "L",
+          "en": "L"
+        },
+        "xl": {
+          "ar": "XL",
+          "en": "XL"
+        },
+        "xxl": {
+          "ar": "XXL",
+          "en": "XXL"
+        }
+      }
+    },
+    "pc": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "apple": {
+          "ar": "آبل",
+          "en": "Apple"
+        },
+        "dell": {
+          "ar": "ديل",
+          "en": "Dell"
+        },
+        "hp": {
+          "ar": "إتش بي",
+          "en": "HP"
+        },
+        "lenovo": {
+          "ar": "لينوفو",
+          "en": "Lenovo"
+        },
+        "asus": {
+          "ar": "أسوس",
+          "en": "ASUS"
+        },
+        "acer": {
+          "ar": "إيسر",
+          "en": "Acer"
+        }
+      }
+    },
+    "ram": {
+      "ar": "الذاكرة",
+      "en": "RAM",
+      "values": {
+        "8gb-ram": {
+          "ar": "٨ جيجا",
+          "en": "8GB RAM"
+        },
+        "16gb-ram": {
+          "ar": "١٦ جيجا",
+          "en": "16GB RAM"
+        },
+        "32gb-ram": {
+          "ar": "٣٢ جيجا",
+          "en": "32GB RAM"
+        },
+        "64gb-ram": {
+          "ar": "٦٤ جيجا",
+          "en": "64GB RAM"
+        }
+      }
+    },
+    "beauty": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "loreal": {
+          "ar": "لوريال",
+          "en": "Loreal"
+        },
+        "mac": {
+          "ar": "ماك",
+          "en": "MAC"
+        },
+        "nars": {
+          "ar": "نارس",
+          "en": "NARS"
+        },
+        "dior": {
+          "ar": "ديور",
+          "en": "Dior"
+        },
+        "clinique": {
+          "ar": "كلينيك",
+          "en": "Clinique"
+        },
+        "the-ordinary": {
+          "ar": "ذا أوردينري",
+          "en": "The Ordinary"
+        }
+      }
+    },
+    "formula": {
+      "ar": "التركيبة",
+      "en": "Formula",
+      "values": {
+        "natural": {
+          "ar": "طبيعي",
+          "en": "Natural"
+        },
+        "vegan": {
+          "ar": "نباتي",
+          "en": "Vegan"
+        },
+        "fragrance-free": {
+          "ar": "بدون عطر",
+          "en": "Fragrance free"
+        },
+        "organic": {
+          "ar": "عضوي",
+          "en": "Organic"
+        }
+      }
+    },
+    "sport": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "wilson": {
+          "ar": "ويلسون",
+          "en": "Wilson"
+        },
+        "babolat": {
+          "ar": "بابولات",
+          "en": "Babolat"
+        },
+        "head": {
+          "ar": "هيد",
+          "en": "Head"
+        },
+        "adidas": {
+          "ar": "أديداس",
+          "en": "Adidas"
+        },
+        "yonex": {
+          "ar": "يونكس",
+          "en": "Yonex"
+        },
+        "nox": {
+          "ar": "نوكْس",
+          "en": "Nox"
+        },
+        "bullpadel": {
+          "ar": "بولبادل",
+          "en": "Bullpadel"
+        }
+      }
+    },
+    "level": {
+      "ar": "المستوى",
+      "en": "Level",
+      "values": {
+        "beginner": {
+          "ar": "مبتدئ",
+          "en": "Beginner"
+        },
+        "intermediate": {
+          "ar": "متوسط",
+          "en": "Intermediate"
+        },
+        "pro": {
+          "ar": "محترف",
+          "en": "Pro"
+        }
+      }
+    },
+    "age": {
+      "ar": "الفئة",
+      "en": "Age",
+      "values": {
+        "kids": {
+          "ar": "أطفال",
+          "en": "Kids"
+        },
+        "junior": {
+          "ar": "ناشئين",
+          "en": "Junior"
+        },
+        "adult": {
+          "ar": "كبار",
+          "en": "Adult"
+        }
+      }
+    },
+    "appliance": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "philips": {
+          "ar": "فيليبس",
+          "en": "Philips"
+        },
+        "bosch": {
+          "ar": "بوش",
+          "en": "Bosch"
+        },
+        "samsung": {
+          "ar": "سامسونج",
+          "en": "Samsung"
+        },
+        "dyson": {
+          "ar": "دايسون",
+          "en": "Dyson"
+        },
+        "lg": {
+          "ar": "إل جي",
+          "en": "LG"
+        },
+        "ninja": {
+          "ar": "نينجا",
+          "en": "Ninja"
+        }
+      }
+    },
+    "car": {
+      "ar": "الشركة",
+      "en": "Make",
+      "values": {
+        "toyota": {
+          "ar": "تويوتا",
+          "en": "Toyota"
+        },
+        "lexus": {
+          "ar": "لكزس",
+          "en": "Lexus"
+        },
+        "nissan": {
+          "ar": "نيسان",
+          "en": "Nissan"
+        },
+        "ford": {
+          "ar": "فورد",
+          "en": "Ford"
+        },
+        "mercedes": {
+          "ar": "مرسيدس",
+          "en": "Mercedes"
+        },
+        "bmw": {
+          "ar": "BMW",
+          "en": "BMW"
+        },
+        "chevrolet": {
+          "ar": "شفروليه",
+          "en": "Chevrolet"
+        }
+      }
+    },
+    "vehicle": {
+      "ar": "نوع السيارة",
+      "en": "Vehicle",
+      "values": {
+        "suv": {
+          "ar": "دفع رباعي",
+          "en": "SUV"
+        },
+        "sedan": {
+          "ar": "صالون",
+          "en": "Sedan"
+        },
+        "pickup": {
+          "ar": "بيك أب",
+          "en": "Pickup"
+        }
+      }
+    },
+    "metal": {
+      "ar": "المعدن",
+      "en": "Metal",
+      "values": {
+        "yellow-gold": {
+          "ar": "ذهب أصفر",
+          "en": "Yellow gold"
+        },
+        "white-gold": {
+          "ar": "ذهب أبيض",
+          "en": "White gold"
+        },
+        "sterling-silver": {
+          "ar": "فضة",
+          "en": "Sterling silver"
+        },
+        "platinum": {
+          "ar": "بلاتين",
+          "en": "Platinum"
+        }
+      }
+    },
+    "stone": {
+      "ar": "الحجر",
+      "en": "Stone",
+      "values": {
+        "diamond": {
+          "ar": "ألماس",
+          "en": "Diamond"
+        },
+        "emerald": {
+          "ar": "زمرد",
+          "en": "Emerald"
+        },
+        "ruby": {
+          "ar": "ياقوت",
+          "en": "Ruby"
+        },
+        "pearl": {
+          "ar": "لؤلؤ",
+          "en": "Pearl"
+        },
+        "zircon": {
+          "ar": "زركون",
+          "en": "Zircon"
+        }
+      }
+    },
+    "lens": {
+      "ar": "العدسات",
+      "en": "Lenses",
+      "values": {
+        "polarized": {
+          "ar": "مستقطبة",
+          "en": "Polarized"
+        },
+        "gradient": {
+          "ar": "متدرّجة",
+          "en": "Gradient"
+        },
+        "mirrored": {
+          "ar": "عاكسة",
+          "en": "Mirrored"
+        }
+      }
+    },
+    "eyewear": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "ray-ban": {
+          "ar": "راي بان",
+          "en": "Ray Ban"
+        },
+        "oakley": {
+          "ar": "أوكلي",
+          "en": "Oakley"
+        },
+        "prada": {
+          "ar": "برادا",
+          "en": "Prada"
+        },
+        "gucci": {
+          "ar": "غوتشي",
+          "en": "Gucci"
+        },
+        "persol": {
+          "ar": "بيرسول",
+          "en": "Persol"
+        }
+      }
+    },
+    "outdoor": {
+      "ar": "المزايا",
+      "en": "Features",
+      "values": {
+        "waterproof": {
+          "ar": "مقاوم للماء",
+          "en": "Waterproof"
+        },
+        "lightweight": {
+          "ar": "خفيف",
+          "en": "Lightweight"
+        },
+        "foldable": {
+          "ar": "قابل للطي",
+          "en": "Foldable"
+        },
+        "heavy-duty": {
+          "ar": "متين",
+          "en": "Heavy duty"
+        }
+      }
+    },
+    "gaming": {
+      "ar": "الإصدار",
+      "en": "Edition",
+      "values": {
+        "standard": {
+          "ar": "عادي",
+          "en": "Standard"
+        },
+        "limited-edition": {
+          "ar": "محدود",
+          "en": "Limited edition"
+        },
+        "deluxe": {
+          "ar": "ديلوكس",
+          "en": "Deluxe"
+        },
+        "bundle": {
+          "ar": "حزمة",
+          "en": "Bundle"
+        }
+      }
+    },
+    "region": {
+      "ar": "النسخة",
+      "en": "Region",
+      "values": {
+        "global": {
+          "ar": "عالمية",
+          "en": "Global"
+        },
+        "eu": {
+          "ar": "أوروبية",
+          "en": "EU"
+        },
+        "us": {
+          "ar": "أمريكية",
+          "en": "US"
+        },
+        "japan": {
+          "ar": "يابانية",
+          "en": "Japan"
+        }
+      }
+    },
+    "kind": {
+      "ar": "نوع العرض",
+      "en": "Offer",
+      "values": {
+        "set": {
+          "ar": "طقم",
+          "en": "Set"
+        },
+        "bundle": {
+          "ar": "حزمة",
+          "en": "Bundle"
+        },
+        "single": {
+          "ar": "قطعة",
+          "en": "Single"
+        }
+      }
+    },
+    "quality": {
+      "ar": "الفئة",
+      "en": "Range",
+      "values": {
+        "budget": {
+          "ar": "اقتصادية",
+          "en": "Budget"
+        },
+        "luxury": {
+          "ar": "فاخرة",
+          "en": "Luxury"
+        },
+        "professional": {
+          "ar": "احترافية",
+          "en": "Professional"
+        }
+      }
+    },
+    "baby": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "chicco": {
+          "ar": "شيكو",
+          "en": "Chicco"
+        },
+        "joie": {
+          "ar": "جوي",
+          "en": "Joie"
+        },
+        "maxi-cosi": {
+          "ar": "ماكسي كوزي",
+          "en": "Maxi Cosi"
+        },
+        "cybex": {
+          "ar": "سايبكس",
+          "en": "Cybex"
+        },
+        "babyjoy": {
+          "ar": "بيبي جوي",
+          "en": "BabyJoy"
+        }
+      }
+    }
+  }
+}

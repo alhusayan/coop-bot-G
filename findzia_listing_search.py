@@ -5,11 +5,14 @@ import json
 import sqlite3
 
 from findzia_listings import product_card
+from findzia_discover import demand
 
 
 def _cards(store, query, country, lang, image):
     if store is None or not store.ready:
         return []
+    if not image:
+        demand.record(store, country, query)
     rows = store.find('product', country, query, photo=base64.b64decode(image) if image else None)
     if rows and hasattr(store, 'localized'):
         try:

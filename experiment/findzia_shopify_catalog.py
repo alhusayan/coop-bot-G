@@ -177,7 +177,7 @@ class ShopifyCatalog:
                 if not call.done(): call.cancel()
             await asyncio.gather(*calls, return_exceptions=True)
 
-    async def _search(self, query, country, lang='en', *, image_b64='', mime='image/jpeg', origin_country=''):
+    async def _search(self, query, country, lang='en', *, image_b64='', mime='image/jpeg', origin_country='', discovery=False):
         country = str(country).upper()
         if country not in self.countries:
             return {'status': 'unsupported_country', 'items': []}
@@ -188,7 +188,7 @@ class ShopifyCatalog:
             return {'status': 'unconfigured', 'items': []}
         catalog = {'context': {'address_country': country, 'language': lang},
                    'filters': {'ships_to': {'country': country}, 'available': True},
-                   'pagination': {'limit': 6 if origin_country else 12}}
+                   'pagination': {'limit': 6 if origin_country else (24 if discovery else 12)}}
         if origin_country:
             catalog['filters']['ships_from'] = [{'country': origin_country}]
         if query:

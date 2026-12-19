@@ -142,7 +142,7 @@ def search(db_path, query, country, limit=12, now=None):
             rows = db.execute('''SELECT p.id,p.title,p.merchant,p.price,p.currency,p.url,p.image,p.updated_at
  FROM merchant_fts JOIN merchant_products p ON p.id=merchant_fts.id
  WHERE merchant_fts MATCH ? AND p.market=? AND p.expires_at>? ORDER BY bm25(merchant_fts),p.updated_at DESC LIMIT ?''',
-                              (expression, market, now, max(1,min(12,int(limit))))).fetchall()
+                              (expression, market, now, max(1,min(24,int(limit))))).fetchall()
             return [dict(row, kind='merchant') for row in rows]
     except (sqlite3.Error, OSError):
         return []

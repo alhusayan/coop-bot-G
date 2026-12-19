@@ -9,6 +9,8 @@ import time
 
 from fastapi import HTTPException
 from findzia_merchant_catalog import https_url, search
+from findzia_discover_rank import Demand
+
 
 def _topics(tree, prefix=''):
     for key, node in tree.items():
@@ -18,14 +20,39 @@ def _topics(tree, prefix=''):
 
 
 # Share the same hierarchy with the web build and allow only exact paths.
-TOPICS = dict(_topics(json.loads(
-    (Path(__file__).parent / 'frontend/source/discover-topics.json').read_text(encoding='utf8')
-)))
+SOURCE = Path(__file__).parent / 'frontend/source'
+TREE = json.loads((SOURCE / 'discover-topics.json').read_text(encoding='utf8'))
+OPTIONS = json.loads((SOURCE / 'discover-options.json').read_text(encoding='utf8'))
+TOPICS = dict(_topics(TREE))
+demand = Demand(TREE, OPTIONS['facets'])
 
 
-def offers(path, market, topic):
-    if topic:
-        return search(path, TOPICS[topic], market, limit=10)
+def refine(topic, filters):
+    if not filters:
+        return TOPICS.get(topic, '')
+    if not topic or len(filters) > 180:
+        raise ValueError
+    branch = TREE
+    route = []
+    prefix = []
+    for part in topic.split('.'):
+        prefix.append(part)
+        branch = branch[part].get('children', {})
+        route = OPTIONS['routes'].get('.'.join(prefix), route)
+    if branch:
+        raise ValueError
+    chosen = {}
+    for pair in filters.split(','):
+        field, value = pair.split(':')
+        if field not in route or field in chosen:
+            raise ValueError
+        chosen[field] = OPTIONS['facets'][field]['values'][value]['en']
+    return ' '.join([TOPICS[topic]] + [chosen[k] for k in route if k in chosen])
+
+
+def offers(path, market, query):
+    if query:
+        return search(path, query, market, limit=24)
     if not Path(path).is_file():
         return []
     try:
@@ -49,21 +76,30 @@ def install(app, store, currencies, reply, catalog):
     last_call={}
 
     @app.get('/api/listings/discover')
-    async def discover(country:str,topic:str='',lang:str='en'):
+    async def discover(country:str,topic:str='',lang:str='en',filters:str=''):
         market=country.upper()
         if market.lower() not in currencies or (topic and topic not in TOPICS):
             raise HTTPException(422,'market')
-        rows=await asyncio.to_thread(offers,path,market,topic)
+        try:
+            query = refine(topic, filters)
+        except (KeyError, ValueError):
+            raise HTTPException(422, 'filters')
+        rows, counts = await asyncio.gather(asyncio.to_thread(offers,path,market,query),
+                                            asyncio.to_thread(demand.read,store,market))
         enabled=bool(catalog and catalog.enabled())
         # Fixed topics only, user-initiated, existing production provider only.
         # Never write live provider responses to disk or charge the search wallet.
-        if topic and enabled and not slots.locked() and len(rows)<6:
-            key=(market,topic)
+        if topic and enabled and not slots.locked() and len(rows)<24:
+            if len(last_call) >= 2048:
+                cutoff = time.monotonic() - 4
+                for old in [k for k, t in last_call.items() if t < cutoff]:
+                    del last_call[old]
+            key=(market,query)
             if time.monotonic()-last_call.get(key,-100)>4:
                 last_call[key]=time.monotonic()
                 async with slots:
                     try:
-                        result=await asyncio.wait_for(catalog.discover(TOPICS[topic],market,
+                        result=await asyncio.wait_for(catalog.discover(query,market,
                             lang if lang in ('en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms','nl') else 'en'),9)
                         for item in result['items']:
                             if not item.get('in_stock') or item.get('destination_country')!=market:
@@ -79,4 +115,8 @@ def install(app, store, currencies, reply, catalog):
                 continue
             seen.add(row['url'])
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope') if k in row})
-        return reply(dict(items=items[:12],browse=enabled or bool(rows)))
+        demand.rank(items, counts)
+        payload = dict(items=items[:24], browse=enabled or bool(rows))
+        if not topic:
+            payload['order'] = demand.order(counts)
+        return reply(payload)
