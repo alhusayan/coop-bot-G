@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
-from findzia_listing_review import draft_product, review, verdict
+from findzia_listing_review import classify_published, draft_product, review, verdict
 from findzia_firebase_phone import FirebasePhone
 from findzia_listing_phone import PhoneChecks, TwilioVerify
 from findzia_listing_search import add_results, supplement
@@ -135,6 +135,21 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(client.get(browse).json()['groups'], [])
         with closing(directory.connect()) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM listing_photos').fetchone()[0], 0)
+
+    def test_existing_approved_ads_gain_labels_without_resubmission(self):
+        key = self.db.submit('alice', local(product()))['id']
+        self.assertFalse(self.db.classify_missing(yes))
+        self.db.review_one(yes)
+        self.assertEqual(self.db.browse('kw')['groups'][0]['department'], 'Products')
+        labels = dict(index=0,section_en='Furniture',section_ar='أثاث',category_en='Chairs',category_ar='كراسي')
+        classify = lambda rows: classify_published(rows, key='fixture',model='test')
+        with patch('findzia_listing_review.generate', return_value=[labels]) as generate:
+            self.assertTrue(self.db.classify_missing(classify))
+            self.assertFalse(self.db.classify_missing(classify))
+        sent = json.loads(generate.call_args.args[0][0]['text'])
+        self.assertEqual(set(sent[0]), {'kind','title','description','index'})
+        self.assertEqual(self.db.browse('kw',section='Furniture')['items'][0]['id'], key)
+        self.assertEqual(self.db.public(key)['title'], product()['title'])
 
     def test_gallery_bounds_and_rejection(self):
         for bad in ('photo', [jpeg()]*5, ['invalid']):

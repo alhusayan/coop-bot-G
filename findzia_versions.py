@@ -21,11 +21,13 @@ import main as original
 from findzia_services import install_services
 from findzia_service_photo import identify_service
 from findzia_listings import install_listings
-from findzia_listing_review import draft_product, review as review_listing
+from findzia_listing_review import classify_published, draft_product, review as review_listing
 from findzia_spaces_gateway import SpacesImageGateway, PATHS as SPACES_PATHS
 
 _listings = install_listings(original.app, original.COUNTRY_CURRENCIES, original.CURRENCY_DECIMALS,
                              lambda ad: review_listing(ad, key=original.GEMINI_API_KEY, model=original.PHOTO_IDENTITY_MODEL),
+                             classifier=lambda items: classify_published(items, key=original.GEMINI_API_KEY,
+                                                                         model=original.PHOTO_IDENTITY_MODEL),
                              writer=lambda image, lang: draft_product(image, lang, key=original.GEMINI_API_KEY,
                                                                       model=original.PHOTO_IDENTITY_MODEL))
 from findzia_review_access import install_review_access
