@@ -59,4 +59,25 @@ const roomCopy={
 };
 keys.push('takeRoom','chooseRoom','roomTip','roomDemo');
 for(const [language,row] of Object.entries(rows))row.push(...(roomCopy[language]||roomCopy.en));
+const storeSearch={
+ "ar": "ابحث في المتاجر المحلية والعالمية وقارن الأسعار",
+ "en": "Search local and international stores and compare prices",
+ "fr": "Comparez les prix des boutiques locales et internationales",
+ "de": "Preise in lokalen und internationalen Shops vergleichen",
+ "it": "Confronta i prezzi nei negozi locali e internazionali",
+ "es": "Compara precios en tiendas locales e internacionales",
+ "pt": "Compare preços em lojas locais e internacionais",
+ "tr": "Yerel ve uluslararası mağazalarda fiyatları karşılaştırın",
+ "ru": "Сравнивайте цены в местных и зарубежных магазинах",
+ "zh": "搜索本地和海外商店，比较商品价格",
+ "ja": "国内外のショップを検索して価格を比較",
+ "ko": "국내외 쇼핑몰에서 검색하고 가격을 비교하세요",
+ "hi": "स्थानीय और अंतरराष्ट्रीय स्टोर में खोजें और कीमतों की तुलना करें",
+ "ur": "مقامی اور بین الاقوامی اسٹورز میں تلاش کریں اور قیمتوں کا موازنہ کریں",
+ "id": "Cari dan bandingkan harga di toko lokal dan internasional",
+ "ms": "Cari dan bandingkan harga di kedai tempatan dan antarabangsa",
+ "nl": "Vergelijk prijzen bij lokale en internationale winkels"
+};
+keys.push('storeSearch');
+for(const [language,row] of Object.entries(rows))row.push(storeSearch[language]||storeSearch.en);
 window.FindziaHomeCopy={languages:Object.keys(rows),get:(language,key)=>appKeys.includes(key)?(appLabels[language]||appLabels.en)[appKeys.indexOf(key)]:actionKeys.includes(key)?(actionLabels[language]||actionLabels.en)[actionKeys.indexOf(key)]:(rows[language]||rows.en)[keys.indexOf(key)]||''};})();

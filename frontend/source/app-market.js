@@ -3,10 +3,10 @@
 const api='https://api.findzia.com';
 const $=id=>document.getElementById(id);
 const messages={
- ar:{market:'السوق',marketSearch:'ابحث في السوق',all:'الكل',loadMore:'عرض المزيد',country:'الدولة',
+ ar:{market:'السوق',listings:'إعلانات السوق',marketSearch:'ابحث في السوق',all:'الكل',loadMore:'عرض المزيد',country:'الدولة',
   emptyMarket:'ما في إعلانات منشورة في هالدولة للحين.',noMatches:'ما لقينا إعلانات مطابقة.',resetMarket:'عرض الكل',serviceCard:'خدمة',
   loading:'جارٍ التحميل…',again:'إضافة إعلان',unavailable:'تعذّر الاتصال. حاول مرة ثانية.',refresh:'إعادة المحاولة'},
- en:{market:'Marketplace',marketSearch:'Search marketplace',all:'All',loadMore:'Show more',country:'Country',
+ en:{market:'Marketplace',listings:'Marketplace listings',marketSearch:'Search marketplace',all:'All',loadMore:'Show more',country:'Country',
   emptyMarket:'No listings in this country yet.',noMatches:'No matching listings.',resetMarket:'Show all',serviceCard:'Service',
   loading:'Loading…',again:'Add a listing',unavailable:'Could not connect. Please try again.',refresh:'Try again'}
 };
@@ -26,7 +26,6 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  const more=$('market-more'),status=$('market-state');
  function translate(lang){
   language=lang;ar=lang==='ar';
-  $('market-title').textContent=t('market');
   more.textContent=t('loadMore');
   search.placeholder=t('marketSearch');search.setAttribute('aria-label',t('marketSearch'));
   country.setAttribute('aria-label',t('country'));
@@ -104,6 +103,9 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   const version=++revision,query=filterParams();
   lastPath='/marketplace?'+query;
   if(!inline)history.replaceState(history.state,'',lastPath);
+  // Empty country inventories affect only the preview, never store search or filtered results.
+  const inventory=!append&&!section&&!category&&!search.value.trim();
+  if(!append)panel.toggleAttribute('data-awaiting-inventory',inventory);
   if(append)query.set('cursor',cursor);
   else{grid.replaceChildren();filters();}
   grid.setAttribute('aria-busy','true');
@@ -119,6 +121,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    if(result.translating)void refreshCards(path,()=>[...cards.values()].some(node=>node.isConnected),page=>{
     for(const ad of page?.items||[])cards.get(ad.id)?.updateCopy(ad);
    });
+   panel.toggleAttribute('data-empty-inventory',inventory&&!grid.childElementCount);
    cursor=result.next;more.hidden=!cursor;status.textContent='';
    if(!grid.childElementCount){
     if(section||category||search.value.trim()){
@@ -126,9 +129,15 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
     }else status.append(el('p',t('emptyMarket')),link('again','/sell','secondary'));
    }
   }catch{
-   if(revision===version)status.replaceChildren(el('p',t('unavailable')),button('refresh',()=>load(append)));
+   if(revision===version){
+    panel.toggleAttribute('data-empty-inventory',inventory);
+    status.replaceChildren(el('p',t('unavailable')),button('refresh',()=>load(append)));
+   }
   }finally{
-   if(revision===version)grid.removeAttribute('aria-busy');
+   if(revision===version){
+    panel.removeAttribute('data-awaiting-inventory');
+    grid.removeAttribute('aria-busy');
+   }
   }
  }
  function reset(){section=category=search.value='';load();}
@@ -156,6 +165,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    const reuse=language===lang&&selected===previous&&!search.value&&!delay;
    inline=true;
    if(language!==lang)translate(lang);
+   $('market-title').textContent=t('listings');
    if(!selected){panel.hidden=true;return}
    if(reuse)return;
    if(previous!==selected){section=category='';groups=[]}
@@ -167,6 +177,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    const params=new URL(location.href).searchParams;
    const same=language===lang&&lastPath===path;
    if(language!==lang)translate(lang);
+   $('market-title').textContent=t('market');
    document.title=t('market')+' · Findzia';
    if(same){onCountry(country.value);return}
    const chosen=[params.get('country'),preferred].find(code=>markets.includes(code));
