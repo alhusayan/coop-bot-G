@@ -26,6 +26,7 @@ for(const [key,path] of Object.entries(files)){
  // takes precedence over the embedded storefronts' older !important rules.
  const combine=names=>Buffer.concat(names.flatMap(name=>[readFileSync(resolve(source,name)),Buffer.from('\n')]));
  if(key==='findzia-hub.css')body=combine(['findzia-palette.css',path,'app-drawer.css']);
+ if(key==='findzia-listings.css')body=combine(['findzia-palette.css',path]);
  if(key==='findzia-hub.js')body=combine(['app-drawer.js',path]);
  if(key==='findzia-hub-bridge.js')body=combine(['app-packs.js','app-products.js','app-room.js',path]);
  if(key==='findzia-hub-bridge.css')body=combine(['findzia-palette.css','app-interiors.css',path]);
