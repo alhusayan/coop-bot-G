@@ -191,7 +191,6 @@ class Listings:
                     lang TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
                     area TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0,
                     PRIMARY KEY(listing,lang)) WITHOUT ROWID;
-                CREATE INDEX IF NOT EXISTS listing_copy_queue ON listing_copy(due,listing) WHERE title='';
                 CREATE INDEX IF NOT EXISTS listing_browse ON listings(country,state,created DESC,id DESC);
                 CREATE INDEX IF NOT EXISTS listing_queue ON listings(state,due);
                 CREATE TABLE IF NOT EXISTS terms(
@@ -204,6 +203,12 @@ class Listings:
             initialize_checks(db)
             with db:
                 db.execute('BEGIN IMMEDIATE')
+                # Refresh earlier Arabic translations in place, keeping them visible until ready.
+                if 'pending' not in {r[1] for r in db.execute('PRAGMA table_info(listing_copy)')}:
+                    db.execute('ALTER TABLE listing_copy ADD COLUMN pending INTEGER NOT NULL DEFAULT 1')
+                    db.execute("UPDATE listing_copy SET pending=0 WHERE title!='' AND lang!='ar'")
+                    db.execute("UPDATE listing_copy SET due=0 WHERE title!='' AND lang='ar'")
+                db.execute('CREATE INDEX IF NOT EXISTS listing_copy_pending ON listing_copy(due,listing) WHERE pending=1')
                 for lang in ('en','ar'):
                     db.execute("""INSERT OR IGNORE INTO listing_copy(listing,lang)
                         SELECT id,? FROM listings WHERE state='approved'""", (lang,))
@@ -398,13 +403,13 @@ class Listings:
             db.execute('BEGIN IMMEDIATE')
             ad = db.execute("""SELECT l.id,l.kind,l.title,l.description,l.area
                 FROM listing_copy c JOIN listings l ON l.id=c.listing
-                WHERE c.title='' AND c.due<=? AND l.state='approved'
+                WHERE c.pending=1 AND c.due<=? AND l.state='approved'
                 ORDER BY c.due,c.listing LIMIT 1""", (now,)).fetchone()
             if not ad:
                 return False
             key = ad['id']
             languages = [r[0] for r in db.execute("""SELECT lang FROM listing_copy
-                WHERE listing=? AND title='' AND due<=? ORDER BY lang='en' DESC, due LIMIT 2""", (key,now))]
+                WHERE listing=? AND pending=1 AND due<=? ORDER BY lang='en' DESC, due LIMIT 2""", (key,now))]
             db.executemany("""UPDATE listing_copy SET due=?, attempts=attempts+1
                 WHERE listing=? AND lang=?""", [(now+120,key,lang) for lang in languages])
         try:
@@ -422,11 +427,11 @@ class Listings:
                               for name,limit in [('title',200),('description',800),('area',160)]]
                 except (HTTPException,ValueError):
                     db.execute("""UPDATE listing_copy SET due=?+CASE WHEN attempts<3 THEN 45
-                        WHEN attempts<6 THEN 3600 ELSE 86400 END WHERE listing=? AND lang=? AND title=''""",
+                        WHEN attempts<6 THEN 3600 ELSE 86400 END WHERE listing=? AND lang=? AND pending=1""",
                         (int(time.time()),key,lang))
                     continue
-                db.execute("""UPDATE listing_copy SET title=?,description=?,area=?
-                    WHERE listing=? AND lang=? AND title='' AND EXISTS
+                db.execute("""UPDATE listing_copy SET title=?,description=?,area=?,pending=0
+                    WHERE listing=? AND lang=? AND pending=1 AND EXISTS
                     (SELECT 1 FROM listings WHERE id=? AND state='approved')""", (*values,key,lang,key))
         return True
 
@@ -446,14 +451,14 @@ class Listings:
                     SELECT ?,id FROM listings WHERE id=? AND state='approved'""", missing)
             # A detail page should not have to wait behind a full page of cards.
             if not cards and any((key,lang) not in copies or copies[key,lang]['due']==0
-                                 and not copies[key,lang]['title'] for key in ids):
+                                 and copies[key,lang]['pending'] for key in ids):
                 db.executemany("""UPDATE listing_copy SET due=-1 WHERE listing=? AND lang IN (?, 'en')
-                    AND title='' AND due=0""", [(key,lang) for key in ids])
+                    AND pending=1 AND due=0""", [(key,lang) for key in ids])
         pending = False
         for ad in items:
             local = copies.get((ad['id'],lang))
             english = copies.get((ad['id'],'en'))
-            pending |= any(not row or not row['title'] for row in (local,english))
+            pending |= any(not row or row['pending']==1 for row in (local,english))
             primary = local if local and local['title'] else english
             if primary and primary['title']:
                 for name in ('title','area') if cards else ('title','description','area'):
