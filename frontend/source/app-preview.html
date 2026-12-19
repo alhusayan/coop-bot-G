@@ -62,17 +62,26 @@
  <h1 id="market-title" tabindex="-1"></h1>
  <a href="/sell?view=mine" data-label="mine"></a>
 </div>
-<section id="discover"></section>
-<section id="market-listings" aria-labelledby="market-listings-title">
-<h2 id="market-listings-title" data-label="listings"></h2>
 <div class="market-tools"><label class="market-search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="market-query" type="search" maxlength="100" dir="auto" enterkeyhint="search"></label>
-<select id="market-country"></select></div>
-<div id="market-sections" class="chip-row"></div>
-<div id="market-categories" class="chip-row" hidden></div>
+<button id="market-browse" type="button" aria-controls="discover" aria-expanded="false"></button>
+</div>
+<section id="discover" hidden></section>
+<div id="market-feed">
+<section id="market-new" aria-labelledby="market-new-title" hidden>
+ <div class="feed-heading"><h2 id="market-new-title"></h2><button id="market-all" type="button"></button></div>
+ <div id="market-rail"></div>
+</section>
+<section id="market-listings" aria-labelledby="market-listings-title">
+<div class="feed-heading">
+ <h2 id="market-listings-title"></h2>
+ <button id="market-reset" type="button" hidden></button>
+</div>
+<select id="market-filter" hidden></select>
 <div id="market-grid"></div>
 <div id="market-state" role="status"></div>
 <button id="market-more" class="secondary" hidden></button>
 </section>
+</div>
 </div>
 </section>
 <nav id="experience-nav" class="app-tabs" aria-label="Findzia" hidden>

@@ -222,6 +222,26 @@ class MarketplaceTests(unittest.TestCase):
                 self.assertEqual(abroad['results'],[])
         asyncio.run(run())
 
+    def test_feed_only_includes_approved_photographed_products(self):
+        app = FastAPI()
+        store = install_listings(app, {'kw':'KWD','us':'USD'}, {'KWD':3}, yes, self.db.path)
+        store.initialize()
+        client = TestClient(app)
+        url = '/api/listings/browse?country=KW'
+        feed = url + '&photo_products=true'
+        key = store.submit('alice', local(product()))['id']
+        self.assertEqual(client.get(feed).json()['items'], [])
+        store.review_one(yes)
+        for name, photo in [('Repair', jpeg()), ('Install', None)]:
+            store.submit('alice', local(product(kind='service', title=name, photo=photo)))
+            store.review_one(yes)
+        self.assertEqual(len(client.get(url).json()['items']), 3)
+        self.assertEqual([ad['id'] for ad in client.get(feed).json()['items']], [key])
+        self.assertEqual(store.browse('us', photo_products=True)['items'], [])
+        with closing(store.connect()) as db, db:
+            db.execute('UPDATE listings SET photo=NULL WHERE id=?', (key,))
+        self.assertEqual(client.get(feed).json()['items'], [])
+
     def test_gallery_and_marketplace_are_gated_by_the_same_review(self):
         app = FastAPI()
         app.state.findzia_accounts = Accounts()
