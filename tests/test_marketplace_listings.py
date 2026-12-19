@@ -102,6 +102,28 @@ class MarketplaceTests(unittest.TestCase):
             self.assertEqual(cm.exception.status_code,404)
         self.assertEqual(self.db.find('product','kw','chair'),[])
 
+    def test_discovery_without_country_evidence_keeps_store_unlabelled(self):
+        from findzia_one_catalog import OneCatalog
+        from unittest.mock import AsyncMock
+        catalog=OneCatalog({'kw':'Kuwait'},lambda row:None)
+        catalog.enabled=lambda:True
+        sample=dict(title='Watch',product_id='a',store='A',url='https://shop.example.com/p',
+                    image='https://shop.example.com/image.jpg',market_scope='unknown',
+                    currency='KWD',price_amount=9.5,shipping_evidence='catalog_filter',in_stock=True,
+                    destination_country='KW')
+        catalog._search=AsyncMock(return_value={'status':'ok','items':[sample,sample,
+             dict(sample,product_id='b',url='https://example.com/b',destination_country='SA')]})
+        app=FastAPI()
+        install_listings(app,{'kw':'KWD'},{'KWD':3},yes,self.db.path,catalog=catalog)
+        client=TestClient(app)
+        path='/api/listings/discover?country=KW'
+        client.get(path)
+        catalog._search.assert_not_awaited()
+        result=client.get(path+'&topic=watch').json()
+        self.assertEqual(len(result['items']),1)
+        self.assertEqual(result['items'][0]['scope'],'unknown')
+        self.assertEqual(result['items'][0]['price'],9.5)
+
     def test_private_messages_and_account_isolation(self):
         class Members(Accounts):
             def token(self,request):
