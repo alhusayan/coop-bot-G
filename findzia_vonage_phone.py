@@ -1,4 +1,4 @@
-"""Opt-in Vonage Verify v2 pilot for one Kuwait contact. No automated retries."""
+"""Vonage Verify v2 SMS for authenticated advertisers in supported markets. No automated retries."""
 import os
 import re
 from uuid import UUID
@@ -14,8 +14,7 @@ class VonagePhone:
     def __init__(self):
         self.key = os.getenv('VONAGE_API_KEY', '').strip()
         self.secret = os.getenv('VONAGE_API_SECRET', '').strip()
-        self.target = os.getenv('FINDZIA_VONAGE_TEST_PHONE', '').strip()
-        self.ready = bool(self.key and self.secret and re.fullmatch(r'\+965[0-9]{8}', self.target))
+        self.ready = bool(self.key and self.secret)
 
     def _call(self, path, data):
         try:
@@ -42,7 +41,7 @@ class VonagePhone:
             raise HTTPException(503, 'otp_unavailable') from None
 
     def start(self, phone, language):
-        if not self.ready or phone != self.target:
+        if not self.ready or not re.fullmatch(r'\+[1-9][0-9]{6,14}', phone):
             raise HTTPException(503, 'otp_route')
         result = self._call('', {'brand':'Findzia', 'code_length':6, 'channel_timeout':300,
                                  'workflow':[{'channel':'sms', 'to':phone[1:]}]})
@@ -53,7 +52,7 @@ class VonagePhone:
         return 'vonage:' + request_id
 
     def check(self, sid, phone, code):
-        if not self.ready or phone != self.target or not sid.startswith('vonage:'):
+        if not self.ready or not re.fullmatch(r'\+[1-9][0-9]{6,14}', phone) or not sid.startswith('vonage:'):
             raise HTTPException(422, 'otp_expired')
         try:
             request_id = str(UUID(sid[7:]))

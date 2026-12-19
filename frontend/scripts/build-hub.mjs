@@ -54,8 +54,7 @@ let html=readFileSync(resolve(source,'findzia-hub.html'),'utf8').replace('__ANAL
 html=html.replace(/__ASSET_(.*?)__/g,(_,name)=>{if(!assets[name])throw Error('Missing hub asset: '+name);return assets[name];});
 if(/__ASSET_|__ANALYTICS__/.test(html))throw Error('Unresolved hub asset');
 // Build one app-style home. The former preview remains a non-indexable alias.
-// Re-enable all web entry points together once phone verification is ready.
-const listingCreationEnabled=false;
+const listingCreationEnabled=true;
 const trialPath='/trial/app-6f2b91';
 const trialModule=name=>readFileSync(resolve(source,'app-preview.'+name),'utf8');
 html=html.replace('<html ','<html data-home-project="space" ')

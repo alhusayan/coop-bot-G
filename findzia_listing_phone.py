@@ -202,8 +202,10 @@ class PhoneChecks:
                     WHERE owner=? AND phone=? AND created>? ORDER BY created DESC LIMIT 1""",
                     (owner,phone,now-86400)).fetchone()
                 show_captcha = bool(previous and previous['state'] == 'closed' and not previous['sent'])
+            # A rejected Vonage resend should not invalidate the code already in transit.
             db.execute("""UPDATE listing_phone_checks SET state='closed',digest=''
-                          WHERE owner=? AND phone=? AND state IN ('legacy','pending','sending','browser_sending')""",(owner,phone))
+                          WHERE owner=? AND phone=? AND state IN ('legacy','pending','sending','browser_sending')
+                          AND NOT (state='pending' AND provider_sid LIKE 'vonage:%')""",(owner,phone))
             state = 'browser_sending' if browser_delivery else 'sending'
             db.execute("INSERT INTO listing_phone_checks(id,owner,phone,created,digest,state) VALUES(?,?,?,?,'',?)",
                        (key,owner,phone,now,state))
@@ -228,6 +230,9 @@ class PhoneChecks:
                                   (sid,key,sid,owner)).rowcount
             if not accepted:
                 db.execute("UPDATE listing_phone_checks SET state='closed' WHERE id=?", (key,))
+            else:
+                db.execute("""UPDATE listing_phone_checks SET state='closed' WHERE owner=? AND phone=?
+                              AND state='pending' AND id!=? AND provider_sid LIKE 'vonage:%'""",(owner,phone,key))
         if not accepted:
             raise HTTPException(429, 'otp_limit')
         return pending
