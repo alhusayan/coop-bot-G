@@ -214,9 +214,9 @@ function marketplace(){
  marketView??=window.FindziaMarket.mount({
   countries:defaultCountries,
   initialCountry:currentCountry,
-  onCountry:code=>{
+  onCountry:(code,suggest)=>{
    marketCountry=code;$('#market-flag').textContent=flag(code);
-   window.FindziaDiscover?.show(lang,code,term=>{
+   return window.FindziaDiscover.show(lang,code,suggest,term=>{
     // Open a draft only. The shopper decides whether to submit a full search.
     openProject('shop',{reset:true});
     queueMicrotask(()=>{
@@ -381,7 +381,7 @@ all('[data-experience]').forEach(button=>{
  button.addEventListener('click',event=>{
   if(button.dataset.experience==='shop'&&active==='shop'&&sectionResults){goHome();return}
   if(button.dataset.experience==='market'&&active==='market'){
-   $('#market').scrollTop=0;
+   marketView.home();
    return;
   }
   openProject(button.dataset.experience);

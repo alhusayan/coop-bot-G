@@ -499,10 +499,13 @@ class Listings:
                                (*labels[i], row['id']))
         return True
 
-    def browse(self, country, query='', section='', category='', cursor=''):
+    def browse(self, country, query='', section='', category='', cursor='', *, photo_products=False):
         # Public card projection excludes contact data, moderation history and image bytes.
         where = ["l.country=?", "l.state='approved'"]
         args = [country.lower()]
+        # Apply the feed restriction before pagination so services cannot bury products.
+        if photo_products:
+            where.extend(["l.kind='product'", "length(l.photo)>0"])
         if cursor:
             match = re.fullmatch(r'(\d{1,12})-([0-9a-f]{32})', cursor)
             if not match:
@@ -869,12 +872,12 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         return reply({'ok': True})
 
     @app.get('/api/listings/browse')
-    async def browse(country: str, q: str='', section: str='', category: str='', cursor: str='', lang: str=''):
+    async def browse(country: str, q: str='', section: str='', category: str='', cursor: str='', lang: str='', photo_products: bool=False):
         if not store.ready:
             raise HTTPException(503, 'unavailable')
         if country.lower() not in currencies or len(q)>100 or max(len(section),len(category),len(cursor))>48:
             raise HTTPException(422, 'market')
-        page = await asyncio.to_thread(store.browse, country, q, section, category, cursor)
+        page = await asyncio.to_thread(store.browse, country, q, section, category, cursor, photo_products=photo_products)
         if await localize(page['items'], lang, cards=True):
             page['translating'] = True
         return reply(page)
