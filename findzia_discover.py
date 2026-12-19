@@ -8,7 +8,9 @@ import sqlite3
 import time
 
 from fastapi import HTTPException
-from findzia_merchant_catalog import https_url, search
+from urllib.parse import urlsplit
+from experiment.findzia_market_evidence import GENERIC_CCTLDS, MerchantMarkets
+from findzia_merchant_catalog import MARKETS, https_url, search
 from findzia_discover_rank import Demand
 
 
@@ -70,16 +72,53 @@ def offers(path, market, query):
         return []
 
 
+def storefront_matches(url, market, evidence, *, require_known):
+    """Shipping from a local warehouse must not override an overseas storefront."""
+    if not https_url(url):
+        return False
+    suffix = urlsplit(url).hostname.rstrip('.').split('.')[-1].lower()
+    if len(suffix) == 2 and suffix not in GENERIC_CCTLDS:
+        if ('gb' if suffix == 'uk' else suffix) != market.lower():
+            return False
+    code, _ = evidence.evidence({'url': url})
+    return code == market.lower() if code else not require_known
+
+
+def local_offers(store, path, market, currency, query, evidence):
+    rows = []
+    # Use the same approved public cards as All listings, never private seller fields.
+    if query and getattr(store, 'ready', False):
+        try:
+            page = store.browse(market, query, photo_products=True)
+            for ad in page['items']:
+                if ad['currency'] != currency or not ad['has_photo'] or ad['kind'] != 'product':
+                    continue
+                key = ad['id']
+                rows.append(dict(title=ad['title'], price=ad['price'], merchant='Findzia',
+                                 url='https://findzia.com/listing?from=market&id='+key,
+                                 image='https://api.findzia.com/api/listings/'+key+'/photo?small=true',
+                                 currency=currency, scope='local', country=market))
+        except sqlite3.Error:
+            pass
+    for row in offers(path, market, query):
+        # An imported feed's target country alone is not proof of store location.
+        if row.get('currency') == currency and storefront_matches(row.get('url'), market, evidence, require_known=True):
+            rows.append(dict(row, scope='local', country=market))
+    return rows[:24]
+
+
 def install(app, store, currencies, reply, catalog):
     path=os.getenv('FINDZIA_MERCHANT_CATALOG_DB') or str(Path(store.path).parent/'findzia-merchant-catalog.sqlite3')
     slots=asyncio.Semaphore(2)
     last_call={}
+    evidence = getattr(catalog, 'markets', None) or MerchantMarkets(MARKETS)
 
     @app.get('/api/listings/discover')
     async def discover(country:str,topic:str='',lang:str='en',filters:str='',cursor:str=''):
         market=country.upper()
         if market.lower() not in currencies or (topic and topic not in TOPICS):
             raise HTTPException(422,'market')
+        currency = currencies[market.lower()]
         if cursor and (not topic or len(cursor)>2048 or not cursor.isprintable()):
             raise HTTPException(422, 'cursor')
         try:
@@ -89,11 +128,11 @@ def install(app, store, currencies, reply, catalog):
         if cursor:
             rows, counts = [], await asyncio.to_thread(demand.read, store, market)
         else:
-            rows, counts = await asyncio.gather(asyncio.to_thread(offers,path,market,query),
+            rows, counts = await asyncio.gather(asyncio.to_thread(local_offers,store,path,market,currency,query,evidence),
                                                 asyncio.to_thread(demand.read,store,market))
         next_page = ''
-        busy = bool(cursor)
         enabled=bool(catalog and catalog.enabled())
+        busy = bool(topic and enabled and len(rows)<24)
         # Fixed topics only, user-initiated, existing production provider only.
         # Never write live provider responses to disk or charge the search wallet.
         if topic and enabled and not slots.locked() and len(rows)<24:
@@ -112,24 +151,29 @@ def install(app, store, currencies, reply, catalog):
                         busy = result.get('status', 'ok') not in ('ok', 'empty')
                         next_page = result.get('cursor', '')
                         for item in result['items']:
-                            if not item.get('in_stock') or item.get('destination_country')!=market:
+                            if (not item.get('in_stock') or item.get('destination_country') != market
+                                    or item.get('market_scope') != 'local' or item.get('merchant_country') != market
+                                    or item.get('currency') != currency
+                                    or not storefront_matches(item.get('url'), market, evidence, require_known=False)):
                                 continue
                             rows.append(dict(title=item['title'],merchant=item['store'],url=item['url'],
                                 image=item['image'],price=item['price_amount'],currency=item['currency'],
-                                scope=item['market_scope']))
+                                scope='local',country=market))
                     except (TimeoutError,KeyError,ValueError,TypeError,OSError):
                         pass
         items,seen=[],set()
         for row in rows:
+            if row.get('country') != market or row.get('scope') != 'local' or row.get('currency') != currency:
+                continue
             if row['url'] in seen or not https_url(row['url']) or not https_url(row['image']):
                 continue
             seen.add(row['url'])
-            items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope') if k in row})
+            items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope','country') if k in row})
         demand.rank(items, counts)
         payload = dict(items=items[:24], browse=enabled or bool(rows))
         if next_page:
             payload['cursor'] = next_page
-        if cursor and busy:
+        if busy and not items:
             payload['retry'] = True
         if not topic:
             payload['order'] = demand.order(counts)
