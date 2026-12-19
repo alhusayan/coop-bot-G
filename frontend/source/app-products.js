@@ -41,6 +41,11 @@
       body.prepend(title);
     }
     setText(title,String(row.card_brief?.title || row.card_evidence_title || row.raw_title || name || row.title || row.store || ''));
+    let label=body.querySelector('.fz-listing-tag');
+    if(row.source==='findzia_listing' && row.listing_id && row.url==='https://findzia.com/listing?id='+row.listing_id){
+      if(!label){label=node('span','fz-listing-tag');body.prepend(label);}
+      setText(label,lang==='ar'?'إعلان محلي · دردشة':'Local listing · Chat');
+    }else label?.remove();
     const code = group==='global' && (region(row.country)||region(row.merchant_country)||
       region(row.store_country)||region(row.market_country)||(row.market==='china'?'CN':region(row.market)));
     let caption = body.querySelector('.fz-app-origin');

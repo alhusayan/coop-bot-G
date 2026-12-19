@@ -221,7 +221,7 @@ html[data-active-project=shop][data-app-home]:not([data-writing]) #store-search{
 }
 html[data-products-home] #market:is([data-awaiting-inventory],[data-empty-inventory]){display:none}
 html[data-products-home]:not([data-writing]) #product-browse:has(#market[data-empty-inventory]) #app-landing{
- min-height:90%;padding-block:14px
+ min-height:52%;padding-block:14px
 }
 html:not([data-writing]) #app-text{overflow-y:hidden}
 html[data-products-home] .app-emblem{width:50px;height:50px;margin-bottom:6px}
@@ -280,3 +280,32 @@ html[data-active-project=space] .space-identity{
 }
 .space-identity small{font-size:12px;border-radius:14px;padding:3px 10px;background:var(--ink-soft)}
 #market-title:focus{outline:none}
+#open-menu{position:relative}
+#open-menu[data-new-messages]::after,html:has(#open-menu[data-new-messages]) #menu-messages::after{content:'';display:block;background:var(--fz-ui-copper);border-radius:50%;width:10px;height:10px}
+#open-menu[data-new-messages]::after{position:absolute;inset-inline-end:0;top:0}
+#hub-menu #menu-messages{display:flex;gap:13px;align-items:center;min-height:43px;padding:6px 13px;font-size:15px;font-weight:500}
+#discover{display:none}
+html[data-products-home]:not([data-writing]) #discover{display:block;max-width:988px;margin:0 auto 21px}
+#discover h2{font-size:clamp(18px,4vw,21px);margin:0 0 10px;font-weight:680}
+#discover :is(.discover-topics,.discover-cards){display:flex;gap:9px;overflow:auto;scrollbar-width:none;scroll-snap-type:x proximity;padding-block:2px}
+#discover :is(button,a){flex:none;scroll-snap-align:start}
+.discover-topics button{padding:9px 7px;border-radius:16px;background:var(--fz-ui-soft);display:grid;justify-items:center;gap:4px;min-width:clamp(72px,19vw,104px);font-weight:550;font-size:14px;color:var(--accent)}
+.discover-topics button[aria-pressed=true]{background:var(--fz-ui-action);color:var(--fz-ui-on-action)}
+.discover-topics button svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
+#discover .discover-cards:empty{display:none}
+#discover .discover-cards{padding-top:16px;gap:13px}
+.discover-cards a{width:clamp(146px,38vw,184px);display:grid;gap:4px;align-content:start;line-height:1.4}
+.discover-cards img{width:100%;aspect-ratio:1;object-fit:contain;background:white;border-radius:17px;margin-bottom:4px}
+.discover-cards :is(strong,small){text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.discover-cards strong{font-size:15px;font-weight:550}
+.discover-cards bdi{font-weight:750;color:var(--accent)}
+.discover-cards small,.discover-state{color:var(--muted);font-size:14px}
+.discover-state:not(:empty){margin-top:15px}
+.discover-state button{color:var(--accent);text-decoration:underline}
+#discover :is(a,button):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(min-width:900px){.discover-topics button{flex:1}}
+.discover-topics button{border:1px solid var(--line);color:var(--fz-ui-action);cursor:pointer}
+.discover-topics button:hover{border-color:var(--accent)}
+html[data-products-home] #product-browse:has(#market[data-empty-inventory]) .discover-topics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-products-home] #product-browse:has(#market[data-empty-inventory]) .discover-topics button{min-width:0;font-size:clamp(12px,3.5vw,15px);padding-inline:2px}
+@media(min-width:820px){html[data-products-home] #product-browse:has(#market[data-empty-inventory]) .discover-topics{grid-template-columns:repeat(8,minmax(0,1fr))}}

@@ -102,6 +102,104 @@ class MarketplaceTests(unittest.TestCase):
             self.assertEqual(cm.exception.status_code,404)
         self.assertEqual(self.db.find('product','kw','chair'),[])
 
+    def test_private_messages_and_account_isolation(self):
+        class Members(Accounts):
+            def token(self,request):
+                value=request.headers.get('authorization')
+                if value in ('Bearer alice','Bearer visitor'):
+                    return value
+                return super().token(request)
+        app=FastAPI()
+        app.state.findzia_accounts=Members()
+        store=install_listings(app,{'kw':'KWD'},{'KWD':3},yes,self.db.path)
+        store.initialize()
+        client=TestClient(app)
+        url='/api/listings/chat/'
+        seller={'Authorization':'Bearer alice','Origin':'https://findzia.com'}
+        buyer={**seller,'Authorization':'Bearer second'}
+        other={**seller,'Authorization':'Bearer visitor'}
+        def send(who,**payload):
+            return client.post(url+'action',headers=who,json=payload)
+        ad=store.submit('alice',local(product()))['id']
+        draft=dict(action='send',body='Hello',nonce='1'*32,listing=ad)
+        self.assertEqual(send(buyer,**draft).status_code,403)
+        store.review_one(yes)
+        self.assertEqual(client.get(url+'inbox').status_code,401)
+        self.assertEqual(send(seller,**draft).status_code,403)
+        self.assertEqual(send({**buyer,'Origin':'https://example.org'},**draft).status_code,403)
+        self.assertEqual(send(buyer,**{**draft,'body':' '}).status_code,422)
+        self.assertEqual(send(buyer,**{**draft,'body':'x'*1001}).status_code,422)
+        self.assertEqual(client.get(url+'history?listing='+ad,headers=buyer).json()['items'],[])
+        self.assertFalse(client.get(url+'inbox',headers=seller).json()['items'])
+        first=send(buyer,**draft).json()
+        self.assertEqual(first,send(buyer,**draft).json())
+        key=first['thread']
+        history=url+'history?thread='+key
+        self.assertEqual(client.get(history,headers=other).status_code,404)
+        self.assertFalse(client.get(url+'history?listing='+ad,headers=other).json()['items'])
+        self.assertEqual(send(other,action='send',thread=key,body='No',nonce='2'*32).status_code,404)
+        self.assertEqual(send(other,action='block',thread=key).status_code,404)
+        self.assertTrue(client.get(url+'unread',headers=seller).json()['unread'])
+        inbox=client.get(url+'inbox',headers=seller)
+        self.assertNotIn('second',inbox.text)
+        self.assertNotIn('+965',inbox.text)
+        self.assertEqual(inbox.headers['cache-control'],'no-store')
+        self.assertEqual(inbox.json()['items'][0]['preview'],'Hello')
+        self.assertTrue(send(seller,action='read',thread=key,through=first['id']).json()['ok'])
+        self.assertFalse(client.get(url+'unread',headers=seller).json()['unread'])
+        answer=dict(action='send',thread=key,body='هلا',nonce='2'*32)
+        self.assertEqual(send(seller,**answer).status_code,200)
+        fresh=client.get(history+'&after='+str(first['id']),headers=buyer).json()['items']
+        self.assertEqual(len(fresh),1)
+        self.assertFalse(fresh[0]['mine'])
+        self.assertEqual(fresh[0]['body'],'هلا')
+        self.assertTrue(send(seller,action='block',thread=key).json()['ok'])
+        self.assertEqual(send(buyer,**{**draft,'nonce':'3'*32}).status_code,403)
+        self.assertTrue(send(seller,action='unblock',thread=key).json()['ok'])
+        store.withdraw('alice',ad)
+        self.assertEqual(send(seller,**answer).status_code,403)
+        self.assertFalse(client.get(history,headers=buyer).json()['writable'])
+        with closing(store.connect()) as db,db:
+            db.execute('UPDATE chat_messages SET created=0')
+        store.clean_old()
+        self.assertFalse(client.get(url+'inbox',headers=buyer).json()['items'])
+
+    def test_discovery_permitted_prices_and_market(self):
+        from findzia_merchant_catalog import replace_feed
+        folder=Path(self.db.path).parent
+        feed=folder/'stock.csv'
+        feed.write_text('id,title,merchant,price,currency,link,image\n1,Gold watch,Merchant,29,KWD,https://example.com/buy,https://example.com/image.png\n')
+        path=folder/'feed.db'
+        replace_feed(path,feed,source='fixture',market='KW',ttl_hours=1,authorized=True)
+        with patch.dict(os.environ,FINDZIA_MERCHANT_CATALOG_DB=str(path)):
+            app=FastAPI()
+            install_listings(app,{'kw':'KWD','sa':'SAR'},{'KWD':3},yes,self.db.path)
+        client=TestClient(app)
+        url='/api/listings/discover?country='
+        self.assertEqual(client.get(url+'SA').json()['items'],[])
+        self.assertEqual(client.get(url+'KW&topic=bad').status_code,422)
+        self.assertEqual(client.get(url+'KW&topic=watch').json()['items'][0]['price'],'29')
+        self.assertEqual(client.get(url+'KW').json()['items'][0]['url'],'https://example.com/buy')
+        with patch('findzia_discover.time.time',return_value=time.time()+7200):
+            self.assertEqual(client.get(url+'KW').json()['items'],[])
+
+    def test_recognized_photo_query_includes_local_listing_once(self):
+        key=self.db.submit('alice',local(product()))['id']
+        self.db.review_one(yes)
+        async def source():
+            for event in ({'event':'start'},{'event':'query','query':'oak chair'},{'event':'done','count':0}):
+                yield (json.dumps(event)+'\n').encode()
+        async def run():
+            for photo in (jpeg(),base64.b64encode(b'no visual match').decode()):
+                events=[json.loads(e) async for e in supplement(source(),self.db,'','kw','en',photo)]
+                self.assertEqual([e['item']['listing_id'] for e in events if e['event']=='result'],[key])
+                self.assertEqual(events[-1]['count'],1)
+                result=await add_results(self.db,{'query':'oak chair','results':[]},'','kw','en',photo)
+                self.assertEqual(len(result['results']),1)
+                abroad=await add_results(self.db,{'query':'oak chair','results':[]},'','sa','en',photo)
+                self.assertEqual(abroad['results'],[])
+        asyncio.run(run())
+
     def test_gallery_and_marketplace_are_gated_by_the_same_review(self):
         app = FastAPI()
         app.state.findzia_accounts = Accounts()

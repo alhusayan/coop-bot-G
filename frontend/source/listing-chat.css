@@ -1,0 +1,51 @@
+.chat-cta,.chat-inbox{display:flex;align-items:center;justify-content:center;gap:9px}
+#contacts .chat-cta{width:100%;border-radius:30px;min-height:49px}
+.chat-inbox{margin:0 auto 12px;color:var(--accent)}
+#messages{margin:0 auto;overflow-wrap:anywhere}
+#messages.room{display:flex;flex-direction:column;height:min(82dvh,820px);padding:0;overflow:hidden}
+body:has(#messages.room){height:100dvh;display:flex;flex-direction:column}
+body:has(#messages.room) #listing-app{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;margin:0 auto;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+#messages.room{flex:1;width:100%;min-height:0;max-height:880px}
+.chat-heading,.chat-summary,.chat-compose,.chat-quick{display:flex;gap:11px;align-items:center}
+.chat-heading h1{margin:0 0 10px}
+.chat-summary{padding:15px 0;min-width:0;line-height:1.55;border-bottom:1px solid var(--line)}
+.room .chat-heading{padding:0 15px;border-bottom:1px solid var(--line)}
+.room .chat-summary{border:0;flex:1}
+.chat-summary img,.chat-placeholder{width:52px;height:52px;object-fit:cover;border-radius:14px;background:var(--tint);display:grid;place-items:center;flex:none;font-size:28px}
+.chat-snippet{flex:1;min-width:0}
+.chat-snippet>*{overflow:hidden;display:block;white-space:nowrap;text-overflow:ellipsis;text-align:start}
+.chat-snippet span,.chat-summary small,.chat-controls small,.chat-notice,.chat-snippet div{color:var(--muted)}
+.chat-snippet span,.chat-controls small{font-size:13px}
+.chat-summary small{max-width:25%;font-size:12px;text-align:end}
+.chat-summary small b{display:block;color:var(--accent)}
+.chat-summary.unread .chat-snippet div{font-weight:700;color:var(--ink)}
+.chat-tools{position:relative}
+.chat-tools summary{color:var(--accent);padding:10px;list-style:none;letter-spacing:2px}
+.chat-tools summary::-webkit-details-marker{display:none}
+.chat-tools>div{position:absolute;inset-inline-end:0;top:100%;z-index:1;border:1px solid var(--line);background:var(--surface);border-radius:15px;padding:5px;box-shadow:0 6px 24px #0002}
+.chat-tools :is(a,button){display:block;padding:10px 15px;white-space:nowrap;background:none;border:0;font-size:15px;text-align:start}
+.room .chat-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;background:var(--page);overflow-anchor:none}
+.bubble{max-width:84%;width:fit-content;padding:9px 14px;margin-block:6px;border:1px solid var(--line);border-radius:18px;border-end-start-radius:4px;background:var(--surface)}
+.bubble.mine{margin-inline-start:auto;background:var(--accent);border-color:transparent;color:var(--on-accent);border-end-start-radius:18px;border-end-end-radius:4px}
+.bubble span{white-space:pre-wrap;display:block;text-align:start;unicode-bidi:plaintext}
+.bubble time{display:block;font-size:11px;opacity:.78;text-align:end;margin-top:2px}
+.chat-notice{text-align:center;font-size:14px;margin:6px}
+.chat-controls{padding:12px;text-align:center}
+.chat-quick{flex-wrap:wrap;margin-bottom:10px;gap:6px}
+.chat-quick button{font-size:14px;padding:7px 12px;border-radius:18px;border:1px solid var(--line);background:var(--tint);color:var(--accent)}
+.chat-compose{gap:8px;align-items:end}
+.chat-compose textarea{resize:none;min-height:46px;height:46px;flex:1;min-width:0;line-height:24px;border-radius:23px;padding:10px 14px;font-size:16px;max-height:110px}
+.chat-compose button.primary{border-radius:23px;width:auto;padding-inline:16px}
+.chat-controls small{display:block;margin-top:9px;line-height:1.45}
+@media(max-width:600px){body:has(#messages.room) #listing-app{padding-inline:6px}#messages.room{border-radius:18px}.chat-quick button{font-size:13px}.chat-controls small{font-size:12px}}
+@media(max-height:520px){body:has(#messages.room) .listing-header{display:none}.chat-controls small{display:none}.room .chat-summary{padding-block:6px}}
+body:has(#messages.room) .listing-header{width:100%;flex:none;margin-block:0}
+body:has(#messages.room) .logo{white-space:nowrap}
+.chat-list:has(.chat-intro:not([hidden])){display:grid;place-items:center}
+.chat-intro{max-width:260px;text-align:center;color:var(--muted);line-height:1.55}
+.chat-intro svg{display:block;margin:0 auto 10px;width:40px;height:40px}
+.chat-intro strong{display:block;font-size:19px;color:var(--ink);margin-bottom:5px}
+.chat-intro span{font-size:14px}
+.chat-list .text-btn{display:block;margin:auto}
+.chat-list .text-btn[hidden]{display:none}
+body:has(#messages.room){height:var(--chat-screen,100dvh)}

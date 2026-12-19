@@ -226,6 +226,7 @@ function previewMarket(){
  html.toggleAttribute('data-products-home',inline);
  $('#market').hidden=!inline&&active!=='market';
  if(inline){
+  window.FindziaDiscover?.show(lang,currentCountry);
   marketplace().preview(lang,currentCountry);
   if(!browsing)area.scrollTop=browseScroll;
  }
@@ -283,7 +284,7 @@ function checkDaylight(){
 window.setInterval?.(checkDaylight,30000);
 window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',checkDaylight);
 window.addEventListener('focus',checkDaylight);
-function syncAccount(){let signedIn=false;try{const s=JSON.parse(sessionStorage.getItem('findzia-account-v1-session'));signedIn=!!s?.access_token&&s.expires_at>Date.now()/1000}catch{}all('.account-dot').forEach(el=>el.hidden=!signedIn)}
+function syncAccount(){window.FindziaDiscover?.badge();let signedIn=false;try{const s=JSON.parse(sessionStorage.getItem('findzia-account-v1-session'));signedIn=!!s?.access_token&&s.expires_at>Date.now()/1000}catch{}all('.account-dot').forEach(el=>el.hidden=!signedIn)}
 function viewport(){
  const v=window.visualViewport;if(v&&Math.abs(v.scale-1)>.05)return;
  const height=Math.min(window.innerHeight,v?.height||window.innerHeight),top=v?.offsetTop||0;

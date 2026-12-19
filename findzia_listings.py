@@ -18,6 +18,8 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageOps, ImageStat
 
+import findzia_discover
+import findzia_messages
 from findzia_service_photo import normalize_photo
 from findzia_listing_review import LABELS, LISTING_LANGUAGES
 from findzia_firebase_phone import FirebasePhone
@@ -200,6 +202,7 @@ class Listings:
                 CREATE INDEX IF NOT EXISTS terms_by_listing ON terms(listing);
                 CREATE TABLE IF NOT EXISTS listing_erased_owners(owner_hash TEXT PRIMARY KEY,created INTEGER NOT NULL);
             """)
+            db.executescript(findzia_messages.SCHEMA)
             initialize_checks(db)
             with db:
                 db.execute('BEGIN IMMEDIATE')
@@ -331,6 +334,7 @@ class Listings:
     def clean_old(self):
         with closing(self.connect()) as db, db:
             now = int(time.time())
+            findzia_messages.cleanup(db,now)
             db.execute('DELETE FROM listing_sms_consent WHERE agreed_at<=?', (now-365*DAY,))
             db.execute('DELETE FROM listing_phone_checks WHERE created<=?', (now-DAY,))
             db.execute('DELETE FROM listing_verified_phones WHERE expires<=?', (now,))
@@ -629,7 +633,7 @@ async def read_body(request):
         raise HTTPException(422, 'invalid') from None
 
 
-def install_listings(app, currencies, decimals, moderator, path=None, *, writer=None, service_writer=None, sender=None, otp_secret=None, classifier=None, translator=None):
+def install_listings(app, currencies, decimals, moderator, path=None, *, writer=None, service_writer=None, sender=None, otp_secret=None, classifier=None, translator=None, catalog=None):
     currencies = {code.lower(): currency for code, currency in SITE_MARKETS.items() if code.upper() != 'CN' and code.lower() in currencies}
     accounts = getattr(app.state, 'findzia_accounts', None)
     parent = Path(getattr(accounts, 'db_path', '') or '/data/accounts.sqlite3').parent
@@ -726,6 +730,9 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
 
     def reply(data, code=200):
         return JSONResponse(data, status_code=code, headers={'Cache-Control':'no-store'})
+
+    findzia_messages.install(app,store,owner,reply)
+    findzia_discover.install(app,store,currencies,reply,catalog)
 
     @app.post('/api/listings/gallery')
     @app.post('/api/listings')
