@@ -102,6 +102,52 @@ class MarketplaceTests(unittest.TestCase):
             self.assertEqual(cm.exception.status_code,404)
         self.assertEqual(self.db.find('product','kw','chair'),[])
 
+    def test_gallery_and_marketplace_are_gated_by_the_same_review(self):
+        app = FastAPI()
+        app.state.findzia_accounts = Accounts()
+        directory = install_listings(app, {'kw':'KWD','us':'USD'}, {'KWD':3}, yes, self.db.path)
+        directory.initialize()
+        client = TestClient(app)
+        key = directory.submit('alice', local(product(extra_photos=[jpeg()]*4)))['id']
+        photo_url = '/api/listings/'+key+'/photo?position=4'
+        browse = '/api/listings/browse?country=KW'
+        self.assertEqual(client.get(photo_url).status_code, 404)
+        self.assertEqual(client.get(browse).json()['groups'], [])
+        approved = dict(decision='approve',reason='clear',confidence=.95,terms=['chair','كرسي'],
+                        areas=['Salmiya'],section_en='Furniture',section_ar='أثاث',
+                        category_en='Chairs',category_ar='كراسي')
+        with patch('findzia_listing_review.generate', return_value=approved) as generate:
+            directory.review_one(lambda row: review(row, key='fixture', model='test'))
+        self.assertEqual(len(generate.call_args.args[0]), 6)
+        self.assertEqual(directory.public(key)['extra_count'], 4)
+        self.assertEqual(client.get(photo_url).status_code, 200)
+        self.assertEqual(client.get('/api/listings/'+key+'/photo?small=true').status_code, 200)
+        for q in ('chair','كرسي','طعام','Chairs'):
+            data = client.get(browse, params={'country':'KW','q':q,'section':'furniture','category':'chairs'}).json()
+            self.assertEqual(data['groups'][0]['department_ar'], 'أثاث')
+            self.assertEqual(data['items'][0]['id'], key)
+            self.assertFalse({'phone','owner','seller_email','photo'} & data['items'][0].keys())
+        self.assertEqual(directory.browse('US')['items'], [])
+        self.assertEqual(directory.browse('kw',section='Cars')['items'], [])
+        self.assertEqual(client.get(browse+'&cursor=invalid').status_code, 422)
+        directory.withdraw('alice', key)
+        self.assertEqual(client.get(photo_url).status_code, 404)
+        self.assertEqual(client.get(browse).json()['groups'], [])
+        with closing(directory.connect()) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM listing_photos').fetchone()[0], 0)
+
+    def test_gallery_bounds_and_rejection(self):
+        for bad in ('photo', [jpeg()]*5, ['invalid']):
+            with self.assertRaises(HTTPException):
+                local(product(extra_photos=bad))
+        key = self.db.submit('alice', local(product(extra_photos=[jpeg()])))['id']
+        self.db.review_one(lambda _: ('changes','photo',[],[]))
+        self.assertEqual(self.db.browse('kw')['items'], [])
+        with self.assertRaises(HTTPException):
+            self.db.public(key,True,1)
+        with closing(self.db.connect()) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM listing_photos').fetchone()[0], 0)
+
     def test_review_gate_local_search_media_and_withdrawal(self):
         ad=product(keywords='armchair، reading chair')
         item=self.db.submit('alice',local(ad))

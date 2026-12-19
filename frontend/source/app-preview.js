@@ -3,8 +3,8 @@
  const root=document.documentElement,$=s=>document.querySelector(s);
  const page=$('#app-landing'),form=$('#app-search'),input=$('#app-text'),alert=$('#app-alert');
  const labels={
-  ar:{design:'التصميم',shop:'منتجات',pros:'خدمات',post:'أضف إعلان',soon:'قريبًا',roomTitle:'صمّم مساحتك',productHeading:'ما الذي تبحث عنه؟',serviceHeading:'أيّ خدمة تحتاج؟',servicesQuery:'اسم الحرفة أو الخدمة',mechanic:'ميكانيكي سيارات',tailor:'خيّاط',electrician:'كهربائي',photos:'اختر من الألبوم',camera:'الكاميرا',search:'بحث',close:'إغلاق',postTitle:'شنو تبي تعلن عنه؟',sell:'بيع منتج',condition:'جديد أو مستعمل',offer:'عرض خدمة أو حرفة',skills:'مهنتك أو نشاطك',mine:'إعلاناتي',wait:'لحظة، نجهّز القسم…',error:'تعذّر فتح القسم. حاول مرة ثانية.',more:'اكتب حرفين على الأقل',loading:'جارٍ الفتح…'},
-  en:{design:'Design',shop:'Products',pros:'Find a pro',post:'Add listing',soon:'Soon',roomTitle:'Design your space',mechanic:'Auto mechanic',tailor:'Tailor',electrician:'Electrician',photos:'Choose from photos',camera:'Camera',search:'Search',close:'Close',postTitle:'What would you like to list?',sell:'Sell a product',condition:'New or used',offer:'Offer a service',skills:'Your skills or business',mine:'My listings',wait:'Getting this section ready…',error:'This section could not open. Please try again.',more:'Enter at least two characters.',loading:'Opening…'}
+  ar:{market:'السوق',design:'التصميم',shop:'منتجات',pros:'خدمات',post:'أضف إعلان',soon:'قريبًا',roomTitle:'صمّم مساحتك',productHeading:'ما الذي تبحث عنه؟',serviceHeading:'أيّ خدمة تحتاج؟',servicesQuery:'اسم الحرفة أو الخدمة',mechanic:'ميكانيكي سيارات',tailor:'خيّاط',electrician:'كهربائي',photos:'اختر من الألبوم',camera:'الكاميرا',search:'بحث',close:'إغلاق',postTitle:'شنو تبي تعلن عنه؟',sell:'بيع منتج',condition:'جديد أو مستعمل',offer:'عرض خدمة أو حرفة',skills:'مهنتك أو نشاطك',mine:'إعلاناتي',wait:'لحظة، نجهّز القسم…',error:'تعذّر فتح القسم. حاول مرة ثانية.',more:'اكتب حرفين على الأقل',loading:'جارٍ الفتح…'},
+  en:{market:'Market',design:'Design',shop:'Products',pros:'Find a pro',post:'Add listing',soon:'Soon',roomTitle:'Design your space',mechanic:'Auto mechanic',tailor:'Tailor',electrician:'Electrician',photos:'Choose from photos',camera:'Camera',search:'Search',close:'Close',postTitle:'What would you like to list?',sell:'Sell a product',condition:'New or used',offer:'Offer a service',skills:'Your skills or business',mine:'My listings',wait:'Getting this section ready…',error:'This section could not open. Please try again.',more:'Enter at least two characters.',loading:'Opening…'}
  };
  const copy=key=>{
   const local=window.FindziaHomeCopy.get;
@@ -233,6 +233,7 @@
   }
   report();
  },true);
+ $('#app-market').onclick=()=>location.assign('/marketplace');
  if(!$('#app-post').disabled)$('#app-post').onclick=()=>{edit(false);$('#post-options').showModal()};
  $('#post-options')?.addEventListener('click',e=>{
   if(e.target!==e.currentTarget)return;
