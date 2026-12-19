@@ -34,10 +34,43 @@
 </div>
 </section>
 <section id="compose" class="panel" hidden>
-<button type="button" id="change-kind" class="text-btn" data-t="changeKind">تغيير نوع الإعلان</button>
-<h1 id="form-title"></h1>
+<div id="photo-start" hidden>
+<svg class="camera-art" viewBox="0 0 224 161" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <linearGradient id="case" x2="0" y2="1"><stop stop-color="#3b8269"/><stop offset="1" stop-color="#104b3a"/></linearGradient>
+  <linearGradient id="rim" x2=".6" y2="1"><stop stop-color="#fffdf3"/><stop offset="1" stop-color="#bad9c8"/></linearGradient>
+  <radialGradient id="glass" cx=".37" cy=".28" r=".8"><stop stop-color="#45977c"/><stop offset=".63" stop-color="#103d34"/><stop offset="1" stop-color="#081f1a"/></radialGradient>
+ </defs>
+ <ellipse cx="112" cy="144" rx="73" ry="6" fill="currentColor" opacity=".12"/>
+ <g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+  <path d="M22 51V36q0-9 9-9h15M22 109v14q0 9 9 9h15m132 0h15q9 0 9-9v-14"/>
+ </g>
+ <g transform="rotate(-6 112 85)" stroke="#103b30" stroke-width="3" stroke-linejoin="round">
+  <rect x="59" y="40" width="24" height="13" rx="5" fill="#ff9756"/>
+  <path fill="url(#rim)" d="M48 67q0-17 16-17h22l7-13q2-5 9-5h24q6 0 9 5l7 13h18q16 0 16 17v46q0 16-16 16H64q-16 0-16-16Z"/>
+  <path fill="url(#case)" d="M48 74h128v39q0 16-16 16H64q-16 0-16-16Z"/>
+  <path d="M62 87v28" stroke="#a4d7bc" stroke-linecap="round" opacity=".45"/>
+  <rect x="150" y="59" width="14" height="6" rx="3" fill="#fe9d5b" stroke-width="2"/>
+  <circle cx="112" cy="93" r="38" fill="#06231c" opacity=".35" stroke="none"/>
+  <circle cx="112" cy="89" r="37" fill="url(#rim)"/>
+  <circle cx="112" cy="89" r="29" fill="url(#glass)"/>
+  <circle cx="112" cy="89" r="16" fill="#082a24" stroke="#508c77" stroke-width="1.5"/>
+  <path d="M93 82q4-11 16-13" stroke="#dff8e8" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <circle cx="119" cy="97" r="4" fill="#86ddbc" stroke="none"/>
+ </g>
+ <path fill="var(--spark)" d="M175 3q3 21 23 24-20 3-23 24-3-21-23-24 20-3 23-24Zm28 35q2 11 13 13-11 2-13 13-2-11-13-13 11-2 13-13Z"/>
+</svg>
+<h1 id="photo-heading" tabindex="-1" data-t="photoHeading">صورة المنتج</h1>
+<p data-t="photoHint">نقترح الاسم والوصف من الصورة.</p>
+<div class="photo-actions">
+ <label class="primary"><input type="file" id="take-photo" accept="image/*" capture="environment"><svg class="icon" aria-hidden="true"><use href="#photo"/></svg><span data-t="takePhoto">التقاط صورة</span></label>
+ <button type="button" id="pick-photo" class="secondary"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4 17 4-4 3 3 5-6 5 6"/></svg><span data-t="pickPhoto">اختيار من الألبوم</span></button>
+</div>
+</div>
+<div id="form-top"><h1 id="form-title"></h1></div>
 <form id="ad-form">
 <label id="photo-field" class="photo-field"><input type="file" id="photo-file" accept="image/*"><img id="preview" alt="" hidden><svg class="icon" aria-hidden="true"><use href="#photo"/></svg><span id="photo-label"></span></label>
+<fieldset id="ad-details">
 <div id="draft-assist" hidden><button type="button" class="secondary" id="write-draft" hidden data-t="writeDraft">إعادة المحاولة</button><p id="draft-feedback" class="inline-note" role="status" hidden></p></div>
 <details id="copy-details"><summary><strong id="copy-title" dir="auto"></strong><span id="copy-edit" data-t="editDetails">تعديل التفاصيل</span></summary>
 <div class="edit-fields">
@@ -48,22 +81,26 @@
 <p id="description-preview" dir="auto" hidden></p>
 <label id="price-wrap"><span data-t="price">السعر</span><span class="amount"><input name="price" type="text" inputmode="decimal" maxlength="15" dir="ltr"><bdi id="currency"></bdi></span></label>
 <label><span data-t="phone">رقم التواصل للإعلان</span><span class="phone-number" dir="ltr"><bdi id="dial-prefix" hidden></bdi><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></span></label>
-<label class="check"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span></label>
-<details id="seller-options" hidden><summary data-t="sellerInfo">معلومات البائع</summary><div id="seller-choices" class="edit-fields"></div></details>
-<div class="phone-check">
-<p id="sms-notice" class="inline-note"><span data-t="smsNotice">بضغطك على الإرسال، توافق على مشاركة الرقم مع Vonage للتحقق منه ومنع إساءة الاستخدام واستلام رمز برسالة نصية.</span> <span lang="en" dir="ltr">Standard message and data rates may apply.</span> <a class="sms-link" href="/policies/terms-of-service#listing-sms" target="_blank" rel="noopener" data-t="smsTerms">شروط الرسائل</a> · <a class="sms-link" href="/policies/privacy-policy#listing-sms" target="_blank" rel="noopener" data-t="smsPrivacy">الخصوصية</a></p>
-<button type="button" id="request-code" aria-describedby="sms-notice" class="secondary" data-t="sendCode">أرسل رمز التأكيد برسالة نصية</button>
-<div id="code-entry" hidden><label><span data-t="codeLabel">رمز التأكيد</span><input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="••••••"></label>
-<button type="button" class="secondary" id="confirm-code" data-t="confirmCode">تأكيد الرقم</button></div>
-<p id="phone-feedback" class="inline-note" role="status" hidden></p></div>
 <details id="listing-options"><summary data-t="options">خيارات الإعلان</summary><div class="edit-fields">
 <div class="pair"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
 <label><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
+<label class="check"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span></label>
+<div id="seller-options" hidden><div id="seller-choices" class="edit-fields"></div></div>
 </div></details>
+<div class="phone-check">
+<p id="sms-notice" class="inline-note"><span data-t="smsNotice">التحقق عبر Vonage. قد تُطبّق رسوم.</span> <a class="sms-link" href="/policies/terms-of-service#listing-sms" target="_blank" rel="noopener" data-t="smsTerms">الشروط</a> · <a class="sms-link" href="/policies/privacy-policy#listing-sms" target="_blank" rel="noopener" data-t="smsPrivacy">الخصوصية</a></p>
+<button type="button" id="request-code" aria-describedby="sms-notice" class="primary" data-t="sendCode">أرسل الرمز</button>
+<div id="code-entry" hidden><label><span data-t="codeLabel">رمز التأكيد</span><input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="••••••"></label>
+<button type="button" class="primary" id="confirm-code" data-t="confirmCode">تأكيد الرقم</button></div>
+<p id="phone-feedback" class="inline-note" role="status" hidden></p></div>
+<div id="publish" hidden>
 <label class="check"><input type="checkbox" required name="consent"><span data-t="consent">أملك حق نشر الإعلان وأوافق على إظهار الرقم للتواصل.</span></label>
 <details><summary data-t="rulesTitle">ما شروط النشر؟</summary><p data-t="rules"></p></details>
-<p class="notice" id="form-message" role="status" hidden></p>
 <button id="submit-listing" class="primary" data-t="submit" type="submit">إرسال للمراجعة</button>
+</div>
+</fieldset>
+<p class="notice" id="form-message" role="status" hidden></p>
+<button type="button" id="change-kind" class="text-btn" data-t="changeKind">تغيير نوع الإعلان</button>
 </form>
 </section>
 <section id="receipt" class="panel" hidden>
