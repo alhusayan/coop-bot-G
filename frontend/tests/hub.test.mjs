@@ -620,6 +620,26 @@ test('listing creation is open from the tab, drawer and direct links',async()=>{
  assert.doesNotMatch(code,/vonageTrial|firebasejs|listing-firebase-sms/);
 });
 
+test('product composer starts with a camera or library choice and reveals the form after capture',async()=>{
+ const html=await (await get('/sell?kind=product')).text();
+ assert.match(html,/id="take-photo" accept="image\/\*" capture="environment"/);
+ assert.match(html,/id="pick-photo"/);
+ const code=read('../source/findzia-listings.js');
+ const nodes={}, node=id=>nodes[id]??={dataset:{},value:'',querySelector:()=>({toggleAttribute(){}}),removeAttribute(){}};
+ const ctx={$:node,fields:new Proxy({},{get:(_,key)=>node(key)}),photo:'',preparing:false,
+  t:key=>key,previewCopy(){},renderPhone(){},show(){}};
+ const configure=vm.runInNewContext('('+code.slice(code.indexOf('function configure('),code.indexOf('function clearForm('))+')',ctx);
+ for(const [kind,photo,first] of [['product','',true],['product','image',false],['service','',false]]){
+  ctx.photo=photo;
+  configure(kind,false);
+  assert.equal(node('photo-start').hidden,!first);
+  assert.equal(node('ad-details').hidden,first);
+  assert.equal(node('ad-details').disabled,first);
+  assert.equal(node('price').required,kind==='product');
+  assert.equal(node('area').required,kind==='service');
+ }
+});
+
 test('public listing details still open without signing in',async()=>{
  const code=read('../source/findzia-listings.js');
  const start=code.slice(code.indexOf('async function start()'),code.indexOf('void start();'));
