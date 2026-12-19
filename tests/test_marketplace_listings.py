@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
 from findzia_listing_review import draft_product, review, verdict
+from findzia_firebase_phone import FirebasePhone
 from findzia_listing_phone import PhoneChecks, TwilioVerify
 from findzia_listing_search import add_results, supplement
 from findzia_listings import SITE_MARKETS, Listings, install_listings, prepare
@@ -381,7 +382,7 @@ class MarketplaceTests(unittest.TestCase):
         app.state.findzia_accounts = Accounts()
         env = {'FINDZIA_FIREBASE_PROJECT_ID':'fixture-project', 'FINDZIA_FIREBASE_WEB_API_KEY':'fixture-web-key'}
         with patch.dict(os.environ, env):
-            store = install_listings(app, {'kw':'KWD', 'cn':'CNY'}, {}, yes, self.db.path)
+            store = install_listings(app, {'kw':'KWD', 'cn':'CNY'}, {}, yes, self.db.path, sender=FirebasePhone())
         store.initialize()
         client = TestClient(app)
         headers = {'Origin':'https://findzia.com', 'Authorization':'Bearer owner'}
@@ -415,7 +416,7 @@ class MarketplaceTests(unittest.TestCase):
         app.state.findzia_accounts = Accounts()
         env = {'FINDZIA_FIREBASE_PROJECT_ID':'fixture', 'FINDZIA_FIREBASE_WEB_API_KEY':'fixture-key'}
         with patch.dict(os.environ, env):
-            store = install_listings(app, {'kw':'KWD'}, {}, yes, self.db.path)
+            store = install_listings(app, {'kw':'KWD'}, {}, yes, self.db.path, sender=FirebasePhone())
         store.initialize()
         client = TestClient(app)
         self.assertTrue(client.get('/api/listings/phone/channel').json()['browser_delivery'])

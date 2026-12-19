@@ -602,44 +602,40 @@ test('trial lens draws once, morphs in both directions, and respects reduced mot
  select('shop');assert.deepEqual(state(),cart);assert.equal(nodes.cart.attr.opacity,'1');assert.equal(frame,null);
 });
 
-test('paused listings show Soon on both menus and keep direct creation links out of the SMS form',async()=>{
+test('listing creation is open from the tab, drawer and direct links',async()=>{
  const home=await (await get('/')).text();
- assert.match(home,/<button type="button" id="app-post" disabled><small class="listing-soon" data-label="soon">Soon/);
- assert.match(home,/class="menu-add-listing" aria-disabled="true"/);
- assert.match(home,/soon:'قريبًا'/);
- assert.doesNotMatch(home,/href="\/sell(?:")|href="\/sell\?kind=|<dialog id="post-options"/);
+ assert.match(home,/<button type="button" id="app-post" aria-haspopup="dialog" aria-controls="post-options">/);
+ assert.match(home,/<dialog id="post-options"/);
+ assert.match(home,/<a class="menu-add-listing" href="\/sell"/);
+ for(const target of ['kind=service','kind=product','view=mine']) assert.ok(home.includes('href="/sell?'+target+'"'));
  for(const path of ['/sell','/sell/','/sell?kind=service','/sell?kind=product']){
   const page=await (await get(path)).text();
-  assert.match(page,/id="listing-app" data-creation-paused/);
-  assert.match(page,/id="choose" class="panel" hidden inert/);
-  assert.match(page,/<section inert id="compose" class="panel" hidden/);
+  assert.doesNotMatch(page,/data-creation-paused|<section inert id="compose"/);
+  assert.match(page,/id="choose" class="panel">/);
+  assert.match(page,/id="sms-notice"[^]*?Vonage/);
   assert.ok(page.includes('href="/sell?view=mine"'));
  }
+ const code=read('../source/findzia-listings.js');
+ assert.match(code,/sms_consent:'listing-vonage-sms-v1'/);
+ assert.doesNotMatch(code,/vonageTrial|firebasejs|listing-firebase-sms/);
 });
 
-test('paused composer returns before draft recovery, account or SMS and still serves public details',async()=>{
+test('public listing details still open without signing in',async()=>{
  const code=read('../source/findzia-listings.js');
  const start=code.slice(code.indexOf('async function start()'),code.indexOf('void start();'));
- for(const query of ['','?kind=product','?kind=service','?id=invalid']){
-  let notice;
-  const context={params:new URLSearchParams(query),location:{pathname:'/sell',hash:'#findzia-login=resume'},paused:true,
-   root:{prepend(node){notice=node}},t:key=>key,el:()=>({append(title,action){this.action=action}}),link:(key,href)=>href};
-  await vm.runInNewContext('('+start+')()',context);
-  assert.equal(notice.action,'/sell?view=mine');
- }
  let opened=false;
- await vm.runInNewContext('('+start+')()',{paused:true,location:{pathname:'/listing'},detail:()=>{opened=true}});
+ await vm.runInNewContext('('+start+')()',{location:{pathname:'/listing'},detail:()=>{opened=true}});
  assert.equal(opened,true);
 });
 
-test('the services tab, menu and initial markup use one Arabic label while posting is paused',()=>{
+test('the services tab, menu and initial markup use one Arabic label',()=>{
  const context={window:{}};
  vm.runInNewContext(read('../source/findzia-home-copy.js'),context);
  assert.equal(context.window.FindziaHomeCopy.get('ar','prosAction'),'خدمات');
  const html=read('../public/index.html');
  assert.match(html,/pros:'خدمات'/);
  assert.match(html,/data-go="services" data-t="services">خدمات</);
- assert.match(html,/id="app-post" disabled><small [^>]*data-label="soon"/);
+ assert.doesNotMatch(html,/id="app-post" disabled/);
 });
 
 test('the app tabs present the storefront market groups without reclassifying any results',async()=>{
@@ -875,8 +871,7 @@ test('the drawer ships in the main shell and restores a result without submittin
  const html=await(await get('/')).text();
  const menu=html.match(/<dialog id="hub-menu"[^]*?<\/dialog>/)?.[0];
  assert.match(menu,/class="project-nav"[^]*data-shelf="recent"[^]*data-shelf="saved"[^]*id="drawer-items"/);
- assert.match(menu,/aria-disabled="true"[^]*class="listing-soon"/);
- assert.doesNotMatch(menu,/href="\/sell"/);
+ assert.match(menu,/<a class="menu-add-listing" href="\/sell"/);
  const shop=await(await get('/search')).text();
  const restore=shop.slice(shop.indexOf('function appReopen('),shop.indexOf('function fzPinnedGroups(',shop.indexOf('function appReopen(')));
  assert.match(restore,/fzRefineBridge\.restore\(/);

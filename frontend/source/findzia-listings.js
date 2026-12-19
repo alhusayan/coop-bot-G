@@ -4,7 +4,6 @@ const $ = id => document.getElementById(id);
 const paused=root.hasAttribute('data-creation-paused');
 const form = $('ad-form'), fields = form.elements;
 const params = new URLSearchParams(location.search);
-const vonageTrial = paused && params.get('view')==='verify' && params.get('via')==='vonage';
 const get = (storage, key) => { try { return storage.getItem(key); } catch { return ''; } };
 const language = (get(localStorage,'findzia-lang') || navigator.language || 'ar').split('-')[0] === 'ar' ? 'ar' : 'en';
 const messages = {
@@ -19,7 +18,7 @@ const messages = {
   confirmCode:'تأكيد الرقم', codeLabel:'رمز التأكيد', otpSending:'جارٍ إرسال الرمز…', otpChecking:'جارٍ التحقق…',
   otpSent:'أدخل الرمز المكوّن من ٦ أرقام الذي أرسلناه برسالة نصية. تنتهي صلاحيته بعد ٥ دقائق.',
   otpVerified:'✓ تم تأكيد رقم التواصل', otpAlreadyVerified:'✓ سبق أن أكّدت هذا الرقم في حسابك. يمكنك متابعة إعلانك دون رمز جديد.', verify_phone:'أكّد رقم التواصل قبل إرسال الإعلان.',
-  otp_captcha:'تعذّر إكمال فحص الأمان. حدّث الصفحة وأعد المحاولة.', otp_network:'تعذّر الاتصال بخدمة التحقق. تأكد من اتصالك وحاول مجدداً.', otp_service_config:'تحتاج خدمة الرسائل في Findzia إلى مراجعة إعداداتها. حاول لاحقاً.', otp_quota:'بلغت الخدمة حدّ إرسال الرسائل. حاول لاحقاً.', smsNotice:'بطلب رسالة التحقق، توافق على مشاركة رقمك مع Google للتحقق ومنع إساءة الاستخدام.', smsTerms:'شروط الرسائل', smsPrivacy:'الخصوصية',
+  otp_captcha:'تعذّر إكمال فحص الأمان. حدّث الصفحة وأعد المحاولة.', otp_network:'تعذّر الاتصال بخدمة التحقق. تأكد من اتصالك وحاول مجدداً.', otp_service_config:'تحتاج خدمة الرسائل في Findzia إلى مراجعة إعداداتها. حاول لاحقاً.', otp_quota:'بلغت الخدمة حدّ إرسال الرسائل. حاول لاحقاً.', smsNotice:'بطلب رسالة التحقق، توافق على مشاركة رقمك مع Vonage لإرسال رمز التحقق ومنع إساءة الاستخدام.', smsTerms:'شروط الرسائل', smsPrivacy:'الخصوصية',
   otp_consent:'حدّث الصفحة واطلب رمزاً برسالة نصية.', otp_country:'استخدم رقم جوال من إحدى الدول المتاحة في Findzia.', otp_route:'خدمة الرسائل غير متاحة لهذا البلد حالياً.',
   otp_mobile:'أدخل رقم جوال يستقبل الرسائل النصية.',
   otp_wait:'انتظر انتهاء العدّاد قبل طلب رسالة أخرى.', otp_provider_restricted:'تعذّر إرسال الرمز. مزوّد الرسائل يقيّد الإرسال لهذا الرقم حالياً.',
@@ -72,7 +71,7 @@ const messages = {
   confirmCode:'Verify number', codeLabel:'Verification code', otpSending:'Sending your code…', otpChecking:'Checking your code…',
   otpSent:'Enter the six-digit code we sent by SMS. It expires in five minutes.',
   otpVerified:'✓ Contact number verified', otpAlreadyVerified:'✓ You’ve already verified this number on your account. You can continue your listing without a new code.', verify_phone:'Verify the contact number before submitting your listing.',
-  otp_captcha:'The security check could not finish. Refresh this page and try again.', otp_network:'Could not connect to the verification service. Check your connection and try again.', otp_service_config:'Findzia’s SMS settings need attention. Please try again later.', otp_quota:'The service has reached its SMS limit. Please try again later.', smsNotice:'Requesting an SMS shares your number with Google for verification and abuse prevention.', smsTerms:'SMS terms', smsPrivacy:'Privacy',
+  otp_captcha:'The security check could not finish. Refresh this page and try again.', otp_network:'Could not connect to the verification service. Check your connection and try again.', otp_service_config:'Findzia’s SMS settings need attention. Please try again later.', otp_quota:'The service has reached its SMS limit. Please try again later.', smsNotice:'Requesting an SMS shares your number with Vonage for verification and abuse prevention.', smsTerms:'SMS terms', smsPrivacy:'Privacy',
   otp_consent:'Refresh the page and request a code by SMS.', otp_country:'Use a mobile number from one of Findzia’s supported countries.', otp_route:'SMS delivery to this country is currently unavailable.',
   otp_mobile:'Enter a mobile number that can receive text messages.',
   otp_wait:'Wait for the countdown before requesting another text.', otp_provider_restricted:'The SMS provider currently restricts delivery to this number.',
@@ -141,7 +140,7 @@ const savedMarket = key => {
 };
 const manualCountry=savedMarket('findzia_manual_market_v1');
 let preferredCountry=manualCountry||savedMarket('findzia-market-country-v1'), countryTouched=false;
-let phoneRevision=0, phoneBusy=false, phoneVerified=false, challenge='', verificationId='', resendAt=0, resendTimer;
+let phoneRevision=0, phoneBusy=false, phoneVerified=false, challenge='', resendAt=0, resendTimer;
 const copyFields=['title','description','keywords'];
 let drafting=false, lastSuggestion={};
 function previewCopy(){
@@ -221,8 +220,7 @@ function saveDraft(intent='edit', strict=false){
 }
 function resetPhone(){
  showDialPrefix();
- phoneRevision++;phoneBusy=false;phoneVerified=false;challenge='';verificationId='';resendAt=0;
- $('phone-captcha').replaceChildren();
+ phoneRevision++;phoneBusy=false;phoneVerified=false;challenge='';resendAt=0;
  $('phone-code').value='';note('phone-feedback','');renderPhone();
 }
 function renderPhone(){
@@ -236,115 +234,6 @@ function renderPhone(){
  $('phone-feedback').parentElement.dataset.verified=String(phoneVerified);
  if(seconds)resendTimer=setTimeout(renderPhone,1000);
 }
-// Load the SDK on focus, before asking the server to start an SMS challenge.
-let captchaSetup, warmup;
-function preparePhoneAuth(){
- if (vonageTrial || !token() || phoneVerified || warmup) return;
- warmup = request('/phone/channel').then(config=>{
-  if(config.available && config.provider==='firebase' && config.browser_delivery)
-   return loadPhoneAuth(config);
- }).catch(()=>{warmup=undefined;});
-}
-fields.phone.addEventListener('focus',preparePhoneAuth);
-const firebaseErrorText = {
- 'captcha-check-failed':'otp_captcha', 'invalid-app-credential':'otp_captcha',
- 'missing-app-credential':'otp_captcha', 'invalid-recaptcha-token':'otp_captcha',
- 'invalid-phone-number':'otp_mobile', 'missing-phone-number':'otp_mobile',
- 'too-many-requests':'otp_limit', 'quota-exceeded':'otp_quota',
- 'sms-region-not-allowed':'otp_route', 'blocked-request':'otp_provider_restricted',
- 'operation-not-allowed':'otp_service_config', 'unauthorized-domain':'otp_service_config',
- 'app-not-authorized':'otp_service_config', 'recaptcha-not-enabled':'otp_service_config',
- 'invalid-app-id':'otp_service_config', 'invalid-api-key':'otp_service_config', 'billing-not-enabled':'otp_service_config',
- 'network-request-failed':'otp_network', 'sdk-load-failed':'otp_network', 'timeout':'otp_network',
- 'missing-recaptcha-token':'otp_captcha', 'invalid-recaptcha-action':'otp_captcha',
- 'web-storage-unsupported':'otp_browser', 'operation-not-supported-in-this-environment':'otp_browser',
- 'invalid-origin':'otp_service_config', 'unauthorized-continue-uri':'otp_service_config',
- 'SecurityError':'otp_browser', 'NotAllowedError':'otp_browser',
- 'recaptcha-script-failed':'otp_captcha', 'internal-error':'otp_unavailable'
-};
-function deliveryReason(error) {
- const code = String(error?.code || '').replace(/^(?:auth\/)+/, '');
- const message = String(error?.message || error);
- const numeric = code.match(/^error-code:?-{0,2}(\d{1,3})$/i) ||
-                 message.match(/\berror[ -]code\s*:\s*-?(\d{1,3})\b/i);
- if (numeric) return 'provider-code-' + numeric[1];
- if (Object.hasOwn(firebaseErrorText, code)) return code;
- if (/^sms-(?:unable-to-be-sent-until-this-region-enabled|not-allowed-in-this-region)\b/.test(code)) return 'sms-region-not-allowed';
- if (code.startsWith('billing-not-enabled') || code.startsWith('billing-is-not-enabled')) return 'billing-not-enabled';
- if (/^(?:timeout|timed out)\.?$/i.test(message)) return 'timeout';
- if (/recaptcha.*(?:already been rendered|could not|failed|expired)/i.test(message)) return 'recaptcha-script-failed';
- return /^(?:TypeError|SecurityError|AbortError|NotAllowedError)$/.test(error?.name) ? error.name : 'unknown';
-}
-async function loadPhoneAuth(config) {
- if (!captchaSetup) {
-  captchaSetup = Promise.all([
-   import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js'),
-   import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js')
-  ]).then(async ([app, sdk]) => {
-   const auth = sdk.initializeAuth(app.initializeApp(config.firebase, 'listing-phone'), {persistence:sdk.inMemoryPersistence});
-   auth.languageCode = language;
-   // Preload Enterprise signals. Keep the SDK's standard verifier on slow networks.
-   if (config.browser_delivery && typeof sdk.initializeRecaptchaConfig === 'function') {
-    let timer;
-    try {
-     await Promise.race([sdk.initializeRecaptchaConfig(auth),
-      new Promise(resolve=>{timer=setTimeout(resolve,4000);})]);
-    } catch { /* verifyPhoneNumber handles provider errors and protection policy */ }
-    finally { clearTimeout(timer); }
-   }
-   return {auth, RecaptchaVerifier:sdk.RecaptchaVerifier, PhoneAuthProvider:sdk.PhoneAuthProvider};
-  }).catch(error => { captchaSetup = null; throw error.code ? error : Object.assign(new Error(), {code:'auth/sdk-load-failed'}); });
- }
- return captchaSetup;
-}
-async function requestSms(target, revision) {
- if (verificationOnly && vonageTrial) {
-  return post('/phone/request',{...target,sms_consent:'listing-vonage-sms-v1'});
- }
- const config = await request('/phone/channel');
- if (revision !== phoneRevision) return;
- if (config.provider !== 'firebase') throw Object.assign(new Error(), {code:'otp_unavailable'});
- const data = {...target, sms_consent:'listing-firebase-sms-v1'};
- if (!config.available) return post('/phone/request', data);
- const pending = config.browser_delivery ? await post('/phone/request', {...data, browser_delivery:true}) : null;
- if (revision !== phoneRevision || pending?.verified) return pending;
- if (pending) {
-  challenge=''; verificationId=''; $('phone-code').value=''; renderPhone();
- }
- const container = document.createElement('div');
- let verifier, captcha;
- let stage = 'sdk';
- const visible = pending?.visible_captcha === true;
- try {
-  const {auth, RecaptchaVerifier, PhoneAuthProvider} = await loadPhoneAuth(config);
-  if (revision !== phoneRevision) return;
-  $('phone-captcha').appendChild(container);
-  stage = 'verifier';
-  verifier = new RecaptchaVerifier(auth, container, {
-   size:visible?'compact':'invisible',
-   callback:() => { stage = 'captcha-completed'; if(revision===phoneRevision) note('phone-feedback','otpSending'); }
-  });
-  // Let the SDK obtain the token exactly when needed, including checkbox fallback.
-  if (visible) note('phone-feedback', 'otp_checkbox');
-  stage = 'firebase-request';
-  if (pending) {
-   const session = await new PhoneAuthProvider(auth).verifyPhoneNumber(pending.phone, verifier);
-   return {...pending, verificationId:session};
-  }
-  // Older API deployments accept a reCAPTCHA token during a rolling update.
-  captcha = await verifier.verify();
- } catch (error) {
-  const reason = deliveryReason(error);
-  const code = firebaseErrorText[reason] || 'otp_unavailable';
-  const reference = pending?.challenge?.slice(-8);
-  if (pending) void post('/phone/delivery-failed', {challenge:pending.challenge, reason, stage}).catch(()=>{});
-  throw Object.assign(new Error(), {code, reference, retryAfter:pending?.retry_after});
- } finally {
-  verifier?.clear(); container.remove();
- }
- if (revision !== phoneRevision) return;
- return post('/phone/request', {...data, captcha});
-}
 let verificationOnly=false;
 async function phoneAction(confirming=false){
  if(paused&&!verificationOnly)return;
@@ -356,31 +245,28 @@ async function phoneAction(confirming=false){
  if(!token()){await signForDraft(confirming?'edit':'verify-sms');return;}
  if(confirming&&!/^[0-9٠-٩۰-۹]{6}$/.test($('phone-code').value)){note('phone-feedback','otp_invalid');$('phone-code').focus();return;}
  const revision=phoneRevision, target={country:fields.country.value,phone:typedPhone(),language:get(localStorage,'findzia-lang')||''};
- if(verificationOnly && vonageTrial)target.provider='vonage';
  const saved=verificationOnly||saveDraft();
  phoneBusy=true;renderPhone();note('phone-feedback',confirming?'otpChecking':'otpSending');
  try{
-  const result=confirming?await post('/phone/confirm',{...target,challenge,verification_id:verificationId,code:$('phone-code').value}):await requestSms(target, revision);
+  const result=confirming
+   ? await post('/phone/confirm',{...target,challenge,code:$('phone-code').value})
+   : await post('/phone/request',{...target,sms_consent:'listing-vonage-sms-v1'});
   if(revision!==phoneRevision)return;
   phoneVerified=result.verified===true;challenge=phoneVerified?'':result.challenge;
-  verificationId=phoneVerified?'':result.verificationId||'';
   resendAt=phoneVerified?0:Date.now()+result.retry_after*1000;
   if(phoneVerified){
    note('phone-feedback',confirming?'otpVerified':'otpAlreadyVerified');
    $('phone-code').value='';message('');
   }else{
-   if(verificationOnly && vonageTrial){
-    $('phone-feedback').textContent=language==='ar'?'أدخل الرمز المكوّن من ٦ أرقام عند وصول الرسالة.':'Enter the six-digit code when the text arrives.';
-    $('phone-feedback').hidden=false;
-   }else note('phone-feedback','otpSent');
+   $('phone-code').value='';
+   note('phone-feedback','otpSent');
   }
  }catch(e){
   if(revision!==phoneRevision)return;
   if(e.status===401){root.fzAccount.expire();if(verificationOnly){message('signNote');root.fzAccount.open('signin');return;}await signForDraft(confirming?'edit':'verify-sms');return;}
-  if(e.code==='otp_expired'){challenge='';verificationId='';}
+  if(e.code==='otp_expired'){challenge='';}
   if(!confirming&&e.retryAfter>0)resendAt=Date.now()+e.retryAfter*1000;
   note('phone-feedback',e.code==='otp_unavailable'&&(!saved||verificationOnly)?'unavailable':errorText(e));
-  if(e.reference)$('phone-feedback').append(' · '+t('otp_reference')+' '+e.reference.toUpperCase());
  }finally{
   if(revision===phoneRevision){phoneBusy=false;renderPhone();if(challenge&&!confirming)$('phone-code').focus();}
  }
@@ -638,13 +524,7 @@ async function detail() {
 function showVerification(){
  verificationOnly=true;
  countries(preferredCountry);
- if(vonageTrial){
-  countries('KW');
-  fields.country.disabled=true;
-  $('sms-notice').querySelector('[data-t="smsNotice"]').textContent=language==='ar'
-   ? 'بطلب الرمز، توافق على مشاركة رقمك مع Vonage لإرسال رسالة التحقق ومنع إساءة الاستخدام.'
-   : 'Requesting a code shares your number with Vonage for SMS verification and abuse prevention.';
- }
+ $('choose').hidden=true;
  const panel=el('section','','panel');
  const check=$('phone-feedback').closest('.phone-check');
  const country=fields.country.closest('label'), phone=fields.phone.closest('label');
@@ -657,7 +537,7 @@ function showVerification(){
 }
 async function start() {
  if(location.pathname.replace(/\/$/,'')==='/listing'){await detail();return;}
- if(paused&&params.get('view')==='verify'){
+ if(params.get('view')==='verify'){
   root.fzRefineBridge={api,context:()=>({country:fields.country.value}),accountSaved:()=>[],newSearch:()=>location.assign('/?project=shop')};
   const returning=new URLSearchParams(location.hash.slice(1)).has('findzia-login');
   showVerification();
