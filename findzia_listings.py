@@ -199,6 +199,8 @@ class Listings:
             with db:
                 db.execute('BEGIN IMMEDIATE')
                 columns = {row[1] for row in db.execute('PRAGMA table_info(listings)')}
+                if 'classification_attempts' not in columns:
+                    db.execute('ALTER TABLE listings ADD COLUMN classification_attempts INTEGER NOT NULL DEFAULT 0')
                 if 'card_photo' not in columns:
                     db.execute('ALTER TABLE listings ADD COLUMN card_photo BLOB')
                 for column in ('keywords', 'seller_name', 'seller_email', *LABELS):
@@ -375,6 +377,31 @@ class Listings:
                                ((row['kind'], row['country'], term, key) for term in tokens))
         return True
 
+    def classify_missing(self, classifier):
+        # Claim a small batch, release the transaction before the external call,
+        # and never change the publication state or re-publish a removed offer.
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            rows = db.execute("""SELECT id,kind,title,description FROM listings
+                WHERE state='approved' AND section_en='' AND classification_attempts<3
+                ORDER BY classification_attempts,created DESC LIMIT 8""").fetchall()
+            if not rows:
+                return False
+            db.executemany("""UPDATE listings SET classification_attempts=classification_attempts+1
+                            WHERE id=?""", [(row['id'],) for row in rows])
+        try:
+            labels = classifier(rows)
+        except Exception as exc:
+            print('LISTING CATEGORY unavailable', type(exc).__name__, flush=True)
+            return True
+        with closing(self.connect()) as db, db:
+            for i, row in enumerate(rows):
+                if labels.get(i):
+                    db.execute("""UPDATE listings SET section_en=?,section_ar=?,category_en=?,category_ar=?
+                                  WHERE id=? AND state='approved' AND section_en=''""",
+                               (*labels[i], row['id']))
+        return True
+
     def browse(self, country, query='', section='', category='', cursor=''):
         # Public card projection excludes contact data, moderation history and image bytes.
         where = ["l.country=?", "l.state='approved'"]
@@ -509,7 +536,7 @@ async def read_body(request):
         raise HTTPException(422, 'invalid') from None
 
 
-def install_listings(app, currencies, decimals, moderator, path=None, *, writer=None, sender=None, otp_secret=None):
+def install_listings(app, currencies, decimals, moderator, path=None, *, writer=None, sender=None, otp_secret=None, classifier=None):
     currencies = {code.lower(): currency for code, currency in SITE_MARKETS.items() if code.upper() != 'CN' and code.lower() in currencies}
     accounts = getattr(app.state, 'findzia_accounts', None)
     parent = Path(getattr(accounts, 'db_path', '') or '/data/accounts.sqlite3').parent
@@ -532,7 +559,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
 
 
     async def work():
-        next_cleanup = 0
+        next_cleanup = next_classification = 0
         while True:
             try:
                 if not store.ready:
@@ -542,6 +569,9 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
                     next_cleanup = time.monotonic() + DAY
                 if await asyncio.to_thread(store.review_one, moderator):
                     continue
+                if classifier and time.monotonic() >= next_classification:
+                    processed = await asyncio.to_thread(store.classify_missing, classifier)
+                    next_classification = time.monotonic() + (120 if processed else 3600)
             except (sqlite3.Error, OSError) as exc:
                 print('LISTING STORAGE unavailable', type(exc).__name__, flush=True)
             try:
