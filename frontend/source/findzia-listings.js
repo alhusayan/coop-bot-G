@@ -11,7 +11,7 @@ function selectedLanguage(){
  return siteLanguages.includes(code)?code:'en';
 }
 const language=selectedLanguage();
-if(['/listing','/marketplace'].includes(location.pathname.replace(/\/$/,''))){
+if(location.pathname.replace(/\/$/,'')==='/listing'){
  const syncLanguage=()=>{if(language!==selectedLanguage())location.reload();};
  window.addEventListener('pageshow',syncLanguage);
  window.addEventListener('storage',event=>{if(event.key==='findzia-lang')syncLanguage();});
@@ -19,8 +19,7 @@ if(['/listing','/marketplace'].includes(location.pathname.replace(/\/$/,''))){
 const messages = {
  ar: {
   photos:'الصور',cover:'الغلاف',setCover:'اختيار كغلاف',addMore:'إضافة',addPhotos:'إضافة صور',removePhoto:'حذف',photoLimit:'أضفنا الصور حتى الحد الأقصى، ٥ صور.',close:'إغلاق',
-  market:'السوق',browse:'تصفّح السوق',sellHere:'+ أضف إعلان',marketSearch:'ابحث في السوق',all:'الكل',loadMore:'عرض المزيد',
-  emptyMarket:'ما في إعلانات منشورة في هالدولة للحين.',noMatches:'ما لقينا إعلانات مطابقة.',resetMarket:'عرض الكل',serviceCard:'خدمة',
+  browse:'تصفّح السوق',
   workHeading:'أضف صورة من شغلك',skipPhoto:'المتابعة بدون صورة',rewriteCover:'إعادة كتابة التفاصيل من الصورة',
   draftingService:'نجهّز وصف الخدمة…',serviceEmpty:'ما قدرنا نحدّد الخدمة من الصورة. اكتب وصفاً قصيراً.',
   photoHeading:'ماذا تريد أن تبيع؟', takePhoto:'التقاط صورة', pickPhoto:'اختيار صورة',
@@ -78,8 +77,7 @@ const messages = {
  },
  en: {
   photos:'Photos',cover:'Cover',setCover:'Make cover',addMore:'Add',addPhotos:'Add photos',removePhoto:'Remove',photoLimit:'Added photos up to the five-photo limit.',close:'Close',
-  market:'Marketplace',browse:'Browse marketplace',sellHere:'+ List',marketSearch:'Search marketplace',all:'All',loadMore:'Show more',
-  emptyMarket:'No listings in this country yet.',noMatches:'No matching listings.',resetMarket:'Show all',serviceCard:'Service',
+  browse:'Browse marketplace',
   workHeading:'Show your work',skipPhoto:'Continue without a photo',rewriteCover:'Rewrite from photo',
   draftingService:'Preparing your service description…',serviceEmpty:'We couldn’t identify the service. Add a short description.',
   photoHeading:'What are you selling?', takePhoto:'Take photo', pickPhoto:'Choose photo',
@@ -165,7 +163,7 @@ document.title = t('again')+' · Findzia';
 root.dataset.lang = language;
 root.dataset.theme = document.documentElement.dataset.findziaTheme || 'light';
 document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
-const panels = ['market','choose','compose','receipt','manage','contact-edit','detail'];
+const panels = ['choose','compose','receipt','manage','contact-edit','detail'];
 const draftKey = 'findzia-listing-login-draft';
 let kind = '', photo = '', photoVersion = 0, preparing = false, sending = false, timer, view = '', activeId = '';
 const markets = /* FINDZIA_MARKETS */ {};
@@ -754,115 +752,8 @@ function showVerification(){
  resetPhone();
 }
 $('close-photo').setAttribute('aria-label',t('close'));
-async function marketplace(){
- show('market');root.classList.add('browsing');document.title=t('market')+' · Findzia';
- const country=$('market-country'), search=$('market-query'), grid=$('market-grid');
- const more=$('market-more'), status=$('market-state');
- const names=new Intl.DisplayNames([language],{type:'region'});
- const ar=language==='ar';
- let groups=[], section=params.get('section')||'',category=params.get('category')||'',cursor='',revision=0,delay;
- search.placeholder=t('marketSearch');search.setAttribute('aria-label',t('marketSearch'));
- search.value=(params.get('q')||'').slice(0,100);
- country.setAttribute('aria-label',t('country'));
- for(const code of Object.keys(markets).sort((a,b)=>names.of(a).localeCompare(names.of(b),language))){
-  country.add(new Option(names.of(code),code));
- }
- const saved=params.get('country');
- country.value=Object.hasOwn(markets,saved)?saved:preferredCountry||'KW';
- function chips(target,entries,active,select){
-  const box=$(target);box.hidden=!entries.size;
-  box.replaceChildren();
-  for(const [value,label] of [['',t('all')],...entries]){
-   const chip=button('all',()=>select(value),'chip');
-   chip.textContent=label;chip.setAttribute('aria-pressed',String(value===active));box.append(chip);
-  }
-  const selected=box.querySelector('[aria-pressed=true]');
-  if(selected&&box.scrollWidth>box.clientWidth){
-   const delta=selected.getBoundingClientRect().left-box.getBoundingClientRect().left;
-   if(delta<0||delta+selected.offsetWidth>box.clientWidth)box.scrollLeft+=delta+(selected.offsetWidth-box.clientWidth)/2;
-  }
- }
- function filters(){
-  const sections=new Map(), categories=new Map();
-  for(const group of groups){
-   const key=group.department.toLowerCase();
-   sections.set(key,ar?group.department_ar:group.department);
-   if(section===key&&group.category_en)categories.set(group.category_en.toLowerCase(),ar?group.category_ar:group.category_en);
-  }
-  chips('market-sections',sections,section,key=>{section=key;category='';load();});
-  chips('market-categories',categories,category,key=>{category=key;load();});
- }
- function card(ad){
-  const item=link('market','/listing?from=market&id='+encodeURIComponent(ad.id),'market-card');
-  const visual=el('div','','card-photo');
-  if(ad.has_photo){
-   const img=new Image();img.loading='lazy';img.alt='';
-   img.src=api+'/api/listings/'+ad.id+'/photo?small=true';visual.append(img);
-  }else{
-   const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
-   const use=document.createElementNS(icon.namespaceURI,'use');use.setAttribute('href','#tool');
-   icon.setAttribute('class','icon');icon.setAttribute('aria-hidden','true');icon.append(use);visual.append(icon);
-  }
-  const price=ad.price?new Intl.NumberFormat(language,{style:'currency',currency:ad.currency,minimumFractionDigits:0}).format(Number(ad.price)):t('serviceCard');
-  item.replaceChildren(visual,el('bdi',price));
-  const title=el('strong',ad.title);title.dir='auto';item.append(title);
-  const english=el('small',ad.english?.title||'','card-english');english.dir='ltr';english.lang='en';
-  english.hidden=!english.textContent;
-  const area=el('small',ad.area);area.dir='auto';area.hidden=!ad.area;
-  item.append(english,area);
-  item.updateCopy=fresh=>{
-   title.textContent=fresh.title;
-   english.textContent=fresh.english?.title||'';english.hidden=!english.textContent;
-   area.textContent=fresh.area;area.hidden=!fresh.area;
-  };
-  return item;
- }
- async function load(append=false){
-  clearTimeout(delay);
-  const version=++revision,query=new URLSearchParams({country:country.value});
-  if(section)query.set('section',section);
-  if(category)query.set('category',category);
-  if(search.value.trim())query.set('q',search.value.trim());
-  history.replaceState(null,'','/marketplace?'+query);
-  if(append)query.set('cursor',cursor);
-  else{grid.replaceChildren();filters();}
-  status.textContent=t('loading');more.hidden=true;
-  try{
-   query.set('lang',language);
-   const path='/browse?'+query;
-   const result=await request(path);
-   if(version!==revision)return;
-   if(!append){groups=result.groups;filters();}
-   const cards=new Map(result.items.map(ad=>[ad.id,card(ad)]));
-   grid.append(...cards.values());
-   if(result.translating)void refreshCopy(path,()=>[...cards.values()].some(node=>node.isConnected),page=>{
-    for(const ad of page?.items||[])cards.get(ad.id)?.updateCopy(ad);
-   });
-   cursor=result.next;more.hidden=!cursor;status.textContent='';
-   if(!grid.childElementCount){
-    if(section||category||search.value.trim()){
-     status.append(el('p',t('noMatches')),button('resetMarket',reset));
-    }else status.append(el('p',t('emptyMarket')),link('again','/sell','secondary'));
-   }
-  }catch{
-   if(revision===version)status.replaceChildren(el('p',t('unavailable')),button('refresh',()=>load(append)));
-  }
- }
- function reset(){section=category=search.value='';load();}
- more.onclick=()=>load(true);
- country.onchange=()=>{countryTouched=true;groups=[];reset();};
- search.oninput=()=>{revision++;more.hidden=true;clearTimeout(delay);delay=setTimeout(()=>load(),260);};
- if(!saved&&!preferredCountry){
-  status.textContent=t('loading');await locateCountry();
-  if(countryTouched)return;
-  if(preferredCountry)country.value=preferredCountry;
- }
- await load();
-}
-
 async function start() {
  if(location.pathname.replace(/\/$/,'')==='/listing'){await detail();return;}
- if(location.pathname.replace(/\/$/,'')==='/marketplace'){await marketplace();return;}
  if(params.get('view')==='verify'){
   root.fzRefineBridge={api,context:()=>({country:fields.country.value}),accountSaved:()=>[],newSearch:()=>location.assign('/?project=shop')};
   const returning=new URLSearchParams(location.hash.slice(1)).has('findzia-login');

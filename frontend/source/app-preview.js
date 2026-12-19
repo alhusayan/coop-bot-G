@@ -233,7 +233,6 @@
   }
   report();
  },true);
- $('#app-market').onclick=()=>location.assign('/marketplace');
  if(!$('#app-post').disabled)$('#app-post').onclick=()=>{edit(false);$('#post-options').showModal()};
  $('#post-options')?.addEventListener('click',e=>{
   if(e.target!==e.currentTarget)return;

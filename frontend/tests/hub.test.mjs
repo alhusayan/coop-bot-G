@@ -41,6 +41,10 @@ function hubFixture(href='https://findzia.com/',saved={},navigator={},homeProjec
  node('#iphone-strip').hidden=true;
  groups['.iphone-get,.menu-iphone-link,.iphone-store-link']=['.iphone-get','.menu-iphone-link','.iphone-store-link'].map(node);
  const window={navigator,setInterval:(fn,ms)=>{listeners['tick-'+ms]=fn},innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
+ if(clock.marketView){
+  groups['[data-experience]'].push(new Element({experience:'market'}));
+  window.FindziaMarket={mount:()=>clock.marketView};
+ }
  const context={window,document,location,URL,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},sessionStorage:{getItem:key=>sessions.get(key)},history:{state:null,pushState:(state,_,url)=>{history.push(url);location.href=new URL(url,location).href},replaceState:(state,_,url)=>{location.href=new URL(url,location).href}},setTimeout:()=>1,clearTimeout(){},...clock};
  vm.runInNewContext(read('../source/findzia-home-copy.js'),context);vm.runInNewContext(read('../source/findzia-hub.js'),context);
  return{nodes,node,groups,html,window,document,location,messages,frames,listeners,stored,history};
@@ -1240,15 +1244,45 @@ test('Space surfaces and photo controls use the shared day and night palette in 
  assert.match(rules,/\.original-results-bar[^{}]*\{[^}]*background:var\(--app-panel\)/);
 });
 
-test('marketplace and gallery are available from the home tabs and public routes',async()=>{
- const home=await (await get('/')).text();
- assert.match(home,/id="app-market"/);
- assert.match(home,/location.assign\('\/marketplace'\)/);
- for(const path of ['/marketplace','/marketplace/','/listing','/sell']){
+test('marketplace keeps the main navigation on direct visits and tab switches',()=>{
+ const path='/marketplace?country=KW&q=lamp';
+ const view={show(){},path:()=>path,leave(){}};
+ const f=hubFixture('https://findzia.com'+path,{}, {},'space',{marketView:view});
+ const tabs=f.groups['[data-experience]'];
+ function visible(){
+  assert.equal(f.node('#experience-nav').hidden,false);
+  assert.equal(f.node('#market').hidden,false);
+  assert.equal(f.node('#header-search').hidden,true);
+  assert.equal(tabs[3].attributes['aria-current'],'true');
+  assert.equal(f.location.pathname+f.location.search,path);
+ }
+ visible();
+ assert.equal(f.frames.length,0);
+ f.node('#open-menu').fire('click');
+ assert.equal(f.node('#hub-menu').open,true);
+ f.node('#hub-menu').close();
+ tabs[1].fire('click');
+ assert.equal(f.node('#market').hidden,true);
+ assert.equal(f.location.pathname,'/');
+ assert.equal(f.location.searchParams.has('q'),false);
+ assert.equal(f.frames.length,1);
+ tabs[3].fire('click');
+ visible();
+ assert.equal(f.frames[0].hidden,true);
+});
+test('home and marketplace share the navigation while listing pages keep the gallery',async()=>{
+ for(const path of ['/','/marketplace','/marketplace/']){
   const response=await get(path);
   assert.equal(response.status,200);
   const html=await response.text();
-  assert.match(html,/id="market-grid"/);
+  for(const token of ['id="open-menu"','id="experience-nav"','data-go="market"','id="app-market" data-experience="market"','id="market-grid"','id="post-options"'])assert.ok(html.includes(token),token);
+  assert.doesNotMatch(html,/id="photo-file"/);
+ }
+ for(const path of ['/listing','/sell']){
+  const response=await get(path);
+  assert.equal(response.status,200);
+  const html=await response.text();
+  assert.doesNotMatch(html,/id="experience-nav"/);
   assert.match(html,/id="photo-file" accept="image\/\*" multiple/);
   assert.match(html,/id="gallery"/);
  }
