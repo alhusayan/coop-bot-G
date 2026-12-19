@@ -73,7 +73,7 @@ class OneCatalog(ShopifyCatalog):
     async def discover(self, query, country, lang):
         # Discovery displays stores by name. Only mark origin when proven, but
         # an unknown origin can still have a verified price and destination.
-        result = await self._search(query, country, lang)
+        result = await self._search(query, country, lang, discovery=True)
         seen, items = set(), []
         for row in result['items']:
             key = row.get('product_id') or url_key(row['url'])
@@ -81,7 +81,7 @@ class OneCatalog(ShopifyCatalog):
                 items.append(self.markets.classify(row, country))
                 seen.add(key)
         print('DISCOVER CATALOG', result['status'], len(items), flush=True)
-        return dict(items=items[:12])
+        return dict(items=items[:24])
 
     async def search(self, query, country, lang='en', *, image_b64='', mime='image/jpeg'):
         # Also obtain a positively identified overseas origin. General results
