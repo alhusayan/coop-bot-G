@@ -703,7 +703,14 @@ async function detail() {
  if(params.get('from')==='market'){
   const home=document.querySelector('.listing-header .home');
   home.href='/marketplace';
-  if(document.referrer.startsWith(location.origin+'/marketplace'))home.onclick=e=>{e.preventDefault();history.back();};
+  if(document.referrer){
+   const ref=new URL(document.referrer);
+   const products=['/','/home','/home/','/index.html'].includes(ref.pathname);
+   if(ref.origin===location.origin&&(products||['/marketplace','/marketplace/'].includes(ref.pathname))){
+    if(products)home.href='/';
+    if(history.length>1)home.onclick=e=>{e.preventDefault();history.back();};
+   }
+  }
  } const status=$('detail-status');status.textContent=t('loading');
  const id=params.get('id');if(!/^[a-f0-9]{32}$/.test(id||'')){status.textContent=t('missing');return;}
  try{

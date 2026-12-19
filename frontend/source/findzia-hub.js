@@ -204,31 +204,48 @@ function headerState(data){
  if(typeof data.query==='string'&&document.activeElement!==query)query.value=data.query;
  if(/^[A-Z]{2}$/.test(data.country||'')){currentCountry=data.country;syncAppMarket();$('#market-flag').textContent=flag(currentCountry)}
  if(Array.isArray(data.countries)){const codes=data.countries.filter(c=>typeof c==='string'&&/^[A-Z]{2}$/.test(c));if(codes.length)marketOptions=codes;}
+ if(active==='shop'&&data.country)previewMarket();
  $('#header-camera').disabled=!isReady||data.busy===true||data.cameraReady===false;
  $('#submit-search').disabled=!isReady||data.busy===true;query.disabled=!isReady;
 }
-let marketView=null, marketCountry='';
+let marketView=null, marketCountry='', browseScroll=0, browsing=false;
+const isDesignPath=()=>location.pathname.replace(/\/$/,'')==='/design';
 const isMarketPath=()=>location.pathname.replace(/\/$/,'')==='/marketplace';
-function showMarket(){
+function marketplace(){
  marketView??=window.FindziaMarket.mount({
   countries:defaultCountries,
   initialCountry:currentCountry,
   onCountry:code=>{marketCountry=code;$('#market-flag').textContent=flag(code)}
  });
- marketView.show(lang,read('findzia_manual_market_v1')||read('findzia-market-country-v1'));
+ return marketView;
+}
+function previewMarket(){
+ const inline=active==='shop'&&sectionLanding&&!overlayOpen&&defaultCountries.includes(currentCountry)&&currentCountry!=='CN';
+ const area=$('#product-browse');
+ if(!inline&&browsing)browseScroll=area.scrollTop;
+ html.toggleAttribute('data-products-home',inline);
+ $('#market').hidden=!inline&&active!=='market';
+ if(inline){
+  marketplace().preview(lang,currentCountry);
+  if(!browsing)area.scrollTop=browseScroll;
+ }
+ browsing=inline;
+}
+function showMarket(){
+ marketplace().show(lang,read('findzia_manual_market_v1')||read('findzia-market-country-v1'));
 }
 function preferences(){renderMarkets();if(active==='market'&&marketCountry)$('#hub-country').value=marketCountry;$('#hub-theme').value=read('findzia-appearance-v1')||'auto';$('#hub-preferences').showModal()}
 function render(){syncAppMarket();html.lang=lang;html.dir=['ar','ur'].includes(lang)?'rtl':'ltr';all('[data-t]').forEach(el=>el.textContent=t(el.dataset.t));all('[data-language]').forEach(el=>{el.value=lang;el.setAttribute('aria-label',t('language'))});all('[data-language-name]').forEach(el=>el.textContent=languages[lang]);all('[data-account]').forEach(el=>el.setAttribute('aria-label',t('account')));$('#close-layer').setAttribute('aria-label',t('close'));renderThemeControls();if(active)$('#layer-title').textContent=active==='account'?t('account'):projects[active].title;
  const workspace=!!active&&active!=='account'&&!sectionLanding;
  const hideActions=!active||active==='account'||overlayOpen;
- $('#experience-nav').hidden=hideActions||(workspace&&!sectionResults);
- $('#market').hidden=active!=='market';
+ $('#experience-nav').hidden=hideActions||active==='space'||(workspace&&!sectionResults);
+ previewMarket();
  search.hidden=active==='market'||hideActions||sectionResults||(active==='space'&&spaceScene);
  html.toggleAttribute('data-section-results',sectionResults&&!overlayOpen);
  html.toggleAttribute('data-section-workspace',workspace);
  html.toggleAttribute('data-search-landing',!!active&&active!=='space'&&active!=='market'&&sectionLanding);
- html.toggleAttribute('data-space-open',active==='space');all('[data-experience]').forEach(el=>el.setAttribute('aria-current',String(el.dataset.experience===(active==='one'?'shop':active))));
- html.toggleAttribute('data-project-overlay',overlayOpen);html.toggleAttribute('data-product-search',['shop','one'].includes(active));$('#close-layer').hidden=!active||active==='market'||(active==='shop'&&sectionLanding&&!overlayOpen);$('#close-layer').setAttribute('aria-label',copy('home'));$('#section-options').hidden=!active||active==='market';$('#projects').inert=!!active;$('#projects').hidden=false;html.toggleAttribute('data-project-open',!!active);html.dataset.activeProject=active||'shop';all('[data-ui]').forEach(el=>el.textContent=copy(el.dataset.ui));all('[data-dismiss], #dismiss-iphone-strip').forEach(el=>el.setAttribute('aria-label',t('close')));$('#open-menu').setAttribute('aria-label',copy('menu'));$('#open-preferences').setAttribute('aria-label',copy('preferences'));$('#market-flag').textContent=flag(active==='market'&&marketCountry||currentCountry);query.placeholder=window.FindziaHomeCopy?.get(lang,active==='space'?'spaceQuery':active==='services'?'servicesQuery':'shopQuery')||copy(active||'shop');html.toggleAttribute('data-product-landing',['shop','one'].includes(active)&&sectionLanding);$('#search-label').textContent=query.placeholder;$('#header-camera').setAttribute('aria-label',copy('photo'));$('#submit-search').setAttribute('aria-label',copy('search'));measureHeader();}
+ html.toggleAttribute('data-space-open',active==='space');all('[data-experience]').forEach(el=>el.setAttribute('aria-current',String(el.dataset.experience===(['one','market'].includes(active)?'shop':active))));
+ html.toggleAttribute('data-project-overlay',overlayOpen);html.toggleAttribute('data-product-search',['shop','one'].includes(active));$('#close-layer').hidden=!active||(active==='shop'&&sectionLanding&&!overlayOpen);$('#close-layer').setAttribute('aria-label',copy('home'));$('#section-options').hidden=!active||active==='market';$('#projects').inert=!!active;$('#projects').hidden=false;html.toggleAttribute('data-project-open',!!active);html.dataset.activeProject=active||'shop';all('[data-ui]').forEach(el=>el.textContent=copy(el.dataset.ui));all('[data-dismiss], #dismiss-iphone-strip').forEach(el=>el.setAttribute('aria-label',t('close')));$('#open-menu').setAttribute('aria-label',copy('menu'));$('#open-preferences').setAttribute('aria-label',copy('preferences'));$('#market-flag').textContent=flag(active==='market'&&marketCountry||currentCountry);query.placeholder=window.FindziaHomeCopy?.get(lang,active==='space'?'spaceQuery':active==='services'?'servicesQuery':'shopQuery')||copy(active||'shop');html.toggleAttribute('data-product-landing',['shop','one'].includes(active)&&sectionLanding);$('#search-label').textContent=query.placeholder;$('#header-camera').setAttribute('aria-label',copy('photo'));$('#submit-search').setAttribute('aria-label',copy('search'));measureHeader();}
 
 function setLanguage(value,notify=true){lang=validLang(value);save('findzia-lang',lang);render();if(active==='market')showMarket();if(notify)send({type:'preferences',language:lang,theme:read('findzia-appearance-v1')||'auto'})}
 function renderThemeControls(){
@@ -323,6 +340,8 @@ function openProject(key,{push=true,hash='',prefill=null,carryQuery=false,reset=
   return;
  }
  if(active==='market')marketView.leave();
+ if(key==='space')document.title='Findzia Space · Beta';
+ else if(active==='space')document.title='Findzia';
  stopResultClock();
  const saved=sessions.get(key);
  const freshRoom=key==='space'&&push&&!hash&&(!saved||saved.needsNewRoom);
@@ -338,12 +357,18 @@ function openProject(key,{push=true,hash='',prefill=null,carryQuery=false,reset=
   showMarket();
   return;
  }
- if(push){const url=isMarketPath()?new URL('/',location.origin):new URL(location.href);if(!carryQuery)url.searchParams.delete('q');url.searchParams.set('project',key);url.hash='';history.pushState({findziaHub:true},'',url.pathname+url.search)}
+ if(push){
+  const url=(isMarketPath()||isDesignPath())?new URL('/',location.origin):new URL(location.href);
+  if(carryQuery&&isDesignPath())url.search=location.search;
+  if(!carryQuery)url.searchParams.delete('q');
+  url.searchParams.set('project',key);url.hash='';
+  history.pushState({findziaHub:true},'',url.pathname+url.search);
+ }
  if(saved&&!reset&&!freshRoom&&!hash&&frameMatchesProject(saved.frame,key)){saved.needsNewRoom=false;frame=saved.frame;frame.hidden=false;status.hidden=saved.ready||frame.dataset.surface==='ready';retry.hidden=true;if(saved.ready){ready();if(key==='account')send({type:'account'})}else if(frame.dataset.surface!=='ready')loadTimer=setTimeout(showError,30000)}else mountFrame(hash);
 
 }
 function goHome(){
- const url=isMarketPath()?new URL('/',location.origin):new URL(location.href);
+ const url=(isMarketPath()||isDesignPath())?new URL('/',location.origin):new URL(location.href);
  url.searchParams.delete('project');url.searchParams.delete('q');url.searchParams.delete('country');url.hash='';
  history.replaceState(null,'',url.pathname+url.search);
  const room=sessions.get('space');if(room)room.needsNewRoom=true;
@@ -353,10 +378,19 @@ function goHome(){
  $('#layer-title').focus({preventScroll:true});
 }
 all('[data-language]').forEach(select=>{for(const [value,label]of Object.entries(languages)){const option=document.createElement('option');option.value=value;option.textContent=label;select.append(option)}select.addEventListener('change',()=>setLanguage(select.value))});
+$('#app-market').addEventListener('click',()=>{
+ openProject('market');
+ $('#market').scrollTop=0;
+ $('#market-title').focus({preventScroll:true});
+});
 all('[data-experience]').forEach(button=>{
  // Keep the keyboard from moving the tapped button before its click fires.
  button.addEventListener('pointerdown',event=>{if(queryFocused)event.preventDefault()});
  button.addEventListener('click',event=>{
+  if(button.dataset.experience==='shop'&&active==='shop'&&sectionResults){goHome();return}
+  if(button.dataset.experience==='shop'&&active==='shop'&&sectionLanding){
+   $('#product-browse').scrollTop=0;
+  }
   openProject(button.dataset.experience);
   // Safari can leave focus on the previous tab after a tap.
   if(event.detail>0)$('#layer-title').focus({preventScroll:true});
@@ -427,7 +461,7 @@ if(appStrip&&iphoneWeb){
  document.addEventListener('visibilitychange',syncDismissal);
 }
 const drawer=window.FindziaDrawer?.mount({
- current:()=>active,
+ current:()=>active==='market'?'shop':active,
  section:key=>sessions.get(key)?.frame,
  enter:key=>{pendingQuery=null;openProject(key);return frame;},
  sync:()=>headerState(action('state')||{}),
@@ -485,7 +519,7 @@ window.addEventListener('storage',event=>{if(event.key==='findzia-lang')setLangu
 function restoreProject(){
  if(isMarketPath()){openProject('market',{push:false});return}
  const params=new URL(location.href).searchParams,key=params.get('project');
- const fallback=params.has('q')?'shop':homeProject;
+ const fallback=isDesignPath()?'space':params.has('q')?'shop':homeProject;
  openProject(Object.hasOwn(projects,key)?key:fallback,{push:false});
 }
 window.addEventListener('popstate',restoreProject);

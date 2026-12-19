@@ -58,8 +58,7 @@ if(/__ASSET_|__ANALYTICS__/.test(html))throw Error('Unresolved hub asset');
 const listingCreationEnabled=true;
 const trialPath='/trial/app-6f2b91';
 const trialModule=name=>readFileSync(resolve(source,'app-preview.'+name),'utf8');
-html=html.replace('<html ','<html data-home-project="space" ')
- .replace('data-active-project="shop"','data-active-project="space"')
+html=html.replace('<html ','<html data-home-project="shop" ')
  .replace(/<link rel="preload" as="image"[^>]+>/,'')
  .replace(/<section class="home-hero"[^]*?<\/section>/,'')
  .replace(/<nav hidden id="experience-nav"[^]*?<\/nav>/,()=>trialModule('html'))
@@ -90,6 +89,15 @@ if(!listingCreationEnabled){
 }
 emit('/sell','listings/index.html',listingPage,'html');
 for(const path of ['/sell/','/listing','/listing/']) manifest.routes[path]=manifest.routes['/sell'];
+// A separate entry for Findzia Space keeps the existing account, room and payment origin.
+const design=html.replace('data-active-project="shop"','data-active-project="space"')
+ .replace('rel="canonical" href="https://findzia.com/"','rel="canonical" href="https://findzia.com/design"')
+ .replace(/<meta property="og:title"[^>]*>/,'<meta property="og:title" content="Findzia Space — Home design · Beta">')
+ .replace(/<meta name="description"[^>]*>/,'<meta name="description" content="صمّم مساحتك من صورة غرفتك مع Findzia Space.">')
+ .replace(assets['retail-display.webp'],assets['home-calm.webp'])
+ .replace('<title>Findzia</title>','<title>Findzia Space · Beta</title><meta name="robots" content="noindex,follow">');
+emit('/design','design/index.html',design,'html');
+manifest.routes['/design/']=manifest.routes['/design'];
 const marketplace=html.replace('rel="canonical" href="https://findzia.com/"','rel="canonical" href="https://findzia.com/marketplace"')
  .replace('<title>Findzia</title>','<title>Findzia</title><meta name="robots" content="noindex,follow">');
 emit('/marketplace','marketplace/index.html',marketplace,'html');
@@ -98,4 +106,4 @@ const sitemapEntry=manifest.routes['/sitemap.xml'];
 const sitemap=readFileSync(resolve(out,sitemapEntry.file),'utf8').replace('</urlset>','<url><loc>https://findzia.com/search</loc></url></urlset>');writeFileSync(resolve(out,sitemapEntry.file),sitemap);sitemapEntry.sha256=hash(sitemap);
 const healthEntry=manifest.routes['/healthz'];const health=JSON.parse(readFileSync(resolve(out,healthEntry.file),'utf8'));health.hub='20261021.1';health.projects={original:'/search',one:'/trial/one-55321448a0352f1ff18b',space:'/space',services:'/trial/services'};const healthBody=JSON.stringify(health);writeFileSync(resolve(out,healthEntry.file),healthBody);healthEntry.sha256=hash(healthBody);
 manifest.hub='20261021.1';writeFileSync(resolve(out,'release.json'),JSON.stringify(manifest,null,2)+'\n');
-console.log('Findzia Home: Design, Products and Services; fixed shared room and visible search recovery.');
+console.log('Findzia Products, marketplace, services and Findzia Space.');

@@ -1,3 +1,4 @@
+<div id="product-browse">
 <section id="app-landing" aria-labelledby="app-question">
  <div class="app-center">
   <svg class="app-emblem" aria-hidden="true" viewBox="0 0 54 54">
@@ -29,6 +30,7 @@
     <path d="M42 5c1.2 6.6 2.8 8.2 9 9.5-6.2 1.2-7.8 2.9-9 9.5-1.2-6.6-2.9-8.3-9-9.5C39.1 13.2 40.8 11.6 42 5Z" stroke="none" fill="var(--copper)"/>
    </g>
   </svg>
+  <div class="space-identity"><span dir="ltr" lang="en">Findzia Space</span><small data-label="beta"></small></div>
   <h1 id="app-question"></h1>
   <div class="room-controls">
    <p id="room-advice" data-label="roomTip"></p>
@@ -57,7 +59,11 @@
 </section>
 <section id="market" aria-labelledby="market-title" hidden>
 <div class="market-inner">
-<div class="market-heading"><h1 id="market-title"></h1><a href="/sell?view=mine" data-label="mine"></a></div>
+<div class="market-heading">
+ <h2 id="market-title" tabindex="-1"></h2>
+ <button type="button" id="app-market" data-name="browseMarket"><span data-label="seeAll"></span><svg class="icon forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+ <a href="/sell?view=mine" data-label="mine"></a>
+</div>
 <div class="market-tools"><label class="market-search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="market-query" type="search" maxlength="100" dir="auto" enterkeyhint="search"></label>
 <select id="market-country"></select></div>
 <div id="market-sections" class="chip-row"></div>
@@ -67,8 +73,8 @@
 <button id="market-more" class="secondary" hidden></button>
 </div>
 </section>
+</div>
 <nav id="experience-nav" class="app-tabs" aria-label="Findzia" hidden>
- <button type="button" data-experience="space"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home-design" x="-.75" y="1"/></svg><span data-label="design"></span></button>
  <button type="button" data-experience="shop"><svg viewBox="9.6 11.65 26 24" aria-hidden="true" fill="currentColor" stroke="none" stroke-linejoin="round" stroke-linecap="round">
    <path d="M11.9 14.5H14.2Q15.45 14.5 15.8 16L18.35 26.6Q18.65 27.8 20 27.8H30.6" fill="none" stroke="currentColor" stroke-width="2.3"/>
    <path d="M16.2 18.4Q16.05 17.3 17.05 17.3H19L23 17.3L27 17.3H33Q34.85 17.3 34.35 19L32.9 23.6Q32.5 25 31 25H19.1Q17.75 25 17.4 23.5Z"/>
@@ -79,7 +85,6 @@
     <path d="M6.7 12h10a5 5 0 0 1-10 0ZM1.4 24.1a7.35 7.35 0 0 1 6.1-6.85l4.2 3.25 4.2-3.25a7 7 0 0 1 2.1.72l-4.05 5a3.2 3.2 0 0 0-.68 2.05H2.3a.88.88 0 0 1-.9-.92Z"/>
     <path d="M24.6 13.5a4.15 4.15 0 0 1 2.28.22l-2.45 2.48.43 1.72 1.71.44 2.46-2.48a4.2 4.2 0 0 1-5.37 5.34l-4.5 4.5a1.8 1.8 0 0 1-2.53-2.56l4.45-4.46a4.16 4.16 0 0 1 3.52-5.2Z"/>
   </g></svg><span data-label="pros"></span></button>
- <button type="button" id="app-market" data-experience="market"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-market"/></svg><span data-label="market"></span></button>
  <button type="button" id="app-post" aria-haspopup="dialog" aria-controls="post-options"><svg class="post-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.8v8.4M7.8 12h8.4"/></svg><span data-label="post"></span></button>
 </nav>
 <dialog id="post-options" class="hub-sheet" aria-labelledby="post-question">

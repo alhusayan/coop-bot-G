@@ -5,8 +5,8 @@
 <meta name="google-site-verification" content="GVQ77Guga4DapEI1VRhBrdibkjl9Ww5WA8RCnWNubpY">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f5ef">
-<meta name="description" content="صمّم مساحتك، وابحث عن أي منتج بالاسم أو الصورة، وقارن الأسعار، واعثر على مختص قريب منك.">
-<meta property="og:title" content="Findzia — Design your space, shop products and find local services">
+<meta name="description" content="ابحث عن المنتجات بالاسم أو الصورة، وقارن الأسعار، وتصفّح إعلانات السوق والخدمات القريبة منك.">
+<meta property="og:title" content="Findzia — Shop products, browse listings and find local services">
 <meta property="og:image" content="https://findzia.com__ASSET_retail-display.webp__">
 <title>Findzia</title>
 <link rel="canonical" href="https://findzia.com/">
@@ -95,7 +95,17 @@ __ANALYTICS__
   </div>
   <div id="drawer-field" hidden><input type="search" autocomplete="off" dir="auto" id="drawer-query" maxlength="160"></div>
   <div id="drawer-scroll">
-   <nav class="project-nav"><button type="button" id="menu-home" data-ui="home">الرئيسية</button><button type="button" data-go="space"><span data-t="space">صمّم بيتك</span> <small class="design-beta" lang="en">Beta</small></button><button type="button" data-go="shop" data-t="shop">المنتجات</button><button type="button" data-go="services" data-t="services">خدمات</button><button type="button" data-go="market"><span data-label="market">السوق</span></button><a class="menu-add-listing" href="/sell" data-ui="addListing">أضف إعلانك</a></nav>
+   <nav class="project-nav">
+    <button type="button" id="menu-home" data-ui="home">الرئيسية</button>
+    <button type="button" data-go="shop" data-t="shop">المنتجات</button>
+    <button type="button" data-go="services" data-t="services">خدمات</button>
+    <a class="menu-add-listing" href="/sell" data-ui="addListing">أضف إعلانك</a>
+    <a class="space-link" href="/design" target="_blank" rel="noopener">
+     <svg class="icon" aria-hidden="true"><use href="#i-home-design"/></svg>
+     <span><strong data-label="homeDesign"></strong><small dir="ltr" lang="en">Findzia Space <svg aria-hidden="true" class="icon"><use href="#i-arrow"/></svg></small></span>
+     <span class="design-beta" data-label="beta"></span>
+    </a>
+   </nav>
    <section class="drawer-history">
     <div class="drawer-tabs">
      <button type="button" data-shelf="recent" aria-pressed="true" aria-controls="drawer-items">History</button>

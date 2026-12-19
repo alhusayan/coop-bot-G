@@ -28,6 +28,15 @@
 #hub-menu .project-nav{display:flex;flex-direction:column;margin:0 0 5px;padding:0 0 11px;border-bottom:1px solid var(--line);gap:1px}
 #hub-menu .project-nav :is(button,.menu-add-listing){display:flex;align-items:center;justify-content:flex-start;gap:13px;padding:6px 13px;min-height:43px;font-size:15px;font-weight:500;line-height:1.4}
 #hub-menu .project-nav .menu-add-listing{color:var(--quiet)}
+#hub-menu .project-nav .space-link{
+ display:flex;align-items:center;gap:12px;padding:12px 13px;margin-top:7px;
+ background:var(--soft);line-height:1.4;font-size:15px
+}
+#hub-menu .space-link strong{font-weight:650}
+#hub-menu .space-link small{display:flex;align-items:center;gap:4px;color:var(--quiet);font-size:12px;justify-content:start;width:fit-content}
+#hub-menu .space-link small .icon{width:13px;height:13px}
+#hub-menu .space-link .design-beta{background:var(--surface);white-space:nowrap;border-color:var(--line);font-family:inherit}
+#hub-menu .space-link:hover{box-shadow:inset 0 0 0 1px var(--line)}
 #hub-menu .project-nav :is(.design-beta,.listing-soon){font-size:11px;line-height:1.4;padding:2px 7px;border-radius:9px;margin-inline-start:auto}
 #hub-menu .project-nav [data-current]{background:var(--soft);font-weight:650}
 #hub-menu .project-nav [data-current]::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--copper);margin-inline-start:auto}
