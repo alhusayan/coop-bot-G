@@ -648,6 +648,13 @@ test('both composers offer camera or library, and only services can skip photos'
 });
 
 
+test('optional WhatsApp appears above required consent and outside the collapsed options',async()=>{
+ const html=await (await get('/sell')).text();
+ const form=html.split('id="ad-form"')[1].split('</form>')[0];
+ assert.equal(form.match(/name="whatsapp"/g)?.length,1);
+ assert.match(form,/id="listing-options"[^]*?<\/details>[^]*?id="whatsapp-choice"><input type="checkbox" name="whatsapp">[^]*?<\/label>\s*<div id="publish" hidden>\s*<label class="check"><input type="checkbox" required name="consent">/);
+});
+
 test('only cover changes invalidate generated copy and request a new suggestion',()=>{
  const code=read('../source/findzia-listings.js');
  const nodes={},node=id=>nodes[id]??={value:''};

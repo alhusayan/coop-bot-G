@@ -102,7 +102,6 @@
 <details id="listing-options"><summary data-t="options">خيارات الإعلان</summary><div class="edit-fields">
 <div class="pair" id="market-fields"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
 <label id="area-field"><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
-<label class="check"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span></label>
 <div id="seller-options" hidden><div id="seller-choices" class="edit-fields"></div></div>
 </div></details>
 <div class="phone-check">
@@ -111,6 +110,7 @@
 <div id="code-entry" hidden><label><span data-t="codeLabel">رمز التأكيد</span><input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="••••••"></label>
 <button type="button" class="primary" id="confirm-code" data-t="confirmCode">تأكيد الرقم</button></div>
 <p id="phone-feedback" class="inline-note" role="status" hidden></p></div>
+<label class="check" id="whatsapp-choice"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span><svg class="icon" aria-hidden="true"><use href="#contact-wa"/></svg></label>
 <div id="publish" hidden>
 <label class="check"><input type="checkbox" required name="consent"><span data-t="consent">أملك حق نشر الإعلان وأوافق على إظهار الرقم للتواصل.</span></label>
 <details><summary data-t="rulesTitle">ما شروط النشر؟</summary><p data-t="rules"></p></details>
