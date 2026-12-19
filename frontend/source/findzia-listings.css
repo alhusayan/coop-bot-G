@@ -235,3 +235,14 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 #service-fields label{gap:5px}
 #compose[data-stage=service] #photo-strip.empty #add-photos{min-height:58px;display:flex;justify-content:center;gap:8px}
 #compose[data-stage=service] #photo-field:has(.empty) .photos-heading{display:none}
+
+#public-ad{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#public-ad :is(h1,h2,p,.actions){margin:0}
+#public-ad :is(h1,h2,p){overflow-wrap:anywhere}
+#public-ad #ad-price{color:var(--accent)}
+#ad-description,#english-description{line-height:1.65;font-size:1rem;color:var(--ink)}
+#ad-english{border-top:1px solid var(--line);padding-top:14px;text-align:start}
+#english-title{font-size:1.14rem;line-height:1.35;font-weight:650}
+#english-title:not([hidden])+#english-description{margin-top:6px}
+#public-ad .text-btn{justify-self:start}
+.market-card .card-english{font-size:.875rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

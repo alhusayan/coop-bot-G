@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
-from findzia_listing_review import classify_published, draft_product, draft_service, review, verdict
+from findzia_listing_review import classify_published, draft_product, draft_service, review, translate_listing, verdict
 from findzia_firebase_phone import FirebasePhone
 from findzia_listing_phone import PhoneChecks, TwilioVerify
 from findzia_listing_search import add_results, supplement
@@ -150,6 +150,79 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(set(sent[0]), {'kind','title','description','index'})
         self.assertEqual(self.db.browse('kw',section='Furniture')['items'][0]['id'], key)
         self.assertEqual(self.db.public(key)['title'], product()['title'])
+
+    def test_listing_languages_for_existing_and_new_offers(self):
+        app = FastAPI()
+        app.state.findzia_accounts = Accounts()
+        translate = lambda ad, langs: translate_listing(ad, langs, key='fixture', model='test')
+        store = install_listings(app, {'kw':'KWD'}, {}, yes, self.db.path, translator=translate)
+        store.initialize()
+        client = TestClient(app)
+        key = store.submit('alice', local(product()))['id']
+        path = '/api/listings/'+key
+        self.assertEqual(client.get(path+'?lang=ar').status_code,404)
+        self.assertFalse(store.translate_next(translate))
+        store.review_one(yes)
+        # Simulate the upgrade on a previously approved listing.
+        with closing(store.connect()) as db, db:
+            db.execute('DELETE FROM listing_copy')
+        store.initialize()
+        ar = dict(title='كرسي طعام', description='كرسي خشبي',area='السالمية')
+        en = dict(title='Oak dining chair', description='Wooden chair',area='Salmiya')
+        with patch('findzia_listing_review.generate', return_value={'ar':ar,'en':en}) as gen:
+            self.assertTrue(store.translate_next(translate))
+            sent = json.loads(gen.call_args.args[0][0]['text'])
+            self.assertEqual(set(sent['listing']),{'title','description','kind','area'})
+            self.assertEqual(set(sent['targets']),{'ar','en'})
+            self.assertFalse(store.translate_next(translate))
+        data = client.get(path+'?lang=ar').json()
+        self.assertEqual(data['title'],ar['title'])
+        self.assertEqual(data['description'],ar['description'])
+        self.assertEqual(data['english'],{'title':en['title'],'description':en['description']})
+        self.assertEqual(data['price'],'12.500')
+        self.assertEqual(data['area'],'السالمية')
+        self.assertNotIn('translating',data)
+        self.assertNotIn('english',client.get(path+'?lang=en').json())
+        self.assertEqual(client.get(path).json()['description'],product()['description'])
+        card = client.get('/api/listings/browse?country=KW&lang=ar').json()['items'][0]
+        self.assertEqual(card['title'],ar['title'])
+        self.assertEqual(card['english'],{'title':en['title']})
+        self.assertNotIn('description',card)
+        self.assertNotIn('phone',card)
+        self.assertNotIn('translating',client.get(path+'?lang=xyz').json())
+        self.assertTrue(client.get(path+'?lang=fr').json()['translating'])
+        self.assertTrue(store.translate_next(lambda ad, langs: {'fr':dict(en,title='Chaise',description='Chaise en bois')}))
+        french = client.get(path+'?lang=fr').json()
+        self.assertEqual(french['title'],'Chaise')
+        self.assertEqual(french['english']['description'],'Wooden chair')
+        self.assertFalse(store.translate_next(translate))
+        store.withdraw('alice', key)
+        self.assertEqual(client.get(path+'?lang=fr').status_code,404)
+        with closing(store.connect()) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM listing_copy').fetchone()[0],0)
+
+    def test_service_translation_preserves_name_and_rejects_unsafe_output(self):
+        key = self.db.submit('alice',local(product(kind='service', title='Ali', description='نجارة',photo=None)))['id']
+        self.db.review_one(yes)
+        self.db.translate_next(lambda ad, langs: {
+            'ar':dict(title='Ali',description='نجارة',area='السالمية'),
+            'en':dict(title='Ali',description='Carpentry',area='Salmiya')})
+        ad = self.db.public(key)
+        self.assertFalse(self.db.localized([ad],'ar'))
+        self.assertEqual(ad['english'], {'description':'Carpentry'})
+        self.assertTrue(self.db.localized([ad],'de'))
+        self.db.translate_next(lambda ad, langs: {'de':dict(title='Ali',description='https://spam.invalid',area='Salmiya')})
+        german = self.db.public(key)
+        self.assertTrue(self.db.localized([german],'de'))
+        self.assertEqual(german['description'],'Carpentry')
+        self.assertFalse(self.db.translate_next(yes))
+        self.assertTrue(self.db.localized([self.db.public(key)],'es'))
+        def withdraw_during_translation(ad,langs):
+            self.db.withdraw('alice',key)
+            return {'es':dict(title='Ali',description='Carpintería',area='Salmiya')}
+        self.db.translate_next(withdraw_during_translation)
+        with closing(self.db.connect()) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM listing_copy').fetchone()[0],0)
 
     def test_gallery_bounds_and_rejection(self):
         for bad in ('photo', [jpeg()]*5, ['invalid']):

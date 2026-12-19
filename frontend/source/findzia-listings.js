@@ -5,7 +5,17 @@ const paused=root.hasAttribute('data-creation-paused');
 const form = $('ad-form'), fields = form.elements;
 const params = new URLSearchParams(location.search);
 const get = (storage, key) => { try { return storage.getItem(key); } catch { return ''; } };
-const language = (get(localStorage,'findzia-lang') || navigator.language || 'ar').split('-')[0] === 'ar' ? 'ar' : 'en';
+const siteLanguages='ar en fr de es it pt tr ru zh ja ko hi ur id ms nl'.split(' ');
+function selectedLanguage(){
+ const code=(get(localStorage,'findzia-lang')||get(localStorage,'findzia-hub-language')||navigator.language||'en').toLowerCase().split('-')[0];
+ return siteLanguages.includes(code)?code:'en';
+}
+const language=selectedLanguage();
+if(['/listing','/marketplace'].includes(location.pathname.replace(/\/$/,''))){
+ const syncLanguage=()=>{if(language!==selectedLanguage())location.reload();};
+ window.addEventListener('pageshow',syncLanguage);
+ window.addEventListener('storage',event=>{if(event.key==='findzia-lang')syncLanguage();});
+}
 const messages = {
  ar: {
   photos:'الصور',cover:'الغلاف',setCover:'اختيار كغلاف',addMore:'إضافة',addPhotos:'إضافة صور',removePhoto:'حذف',photoLimit:'أضفنا الصور حتى الحد الأقصى، ٥ صور.',close:'إغلاق',
@@ -126,9 +136,31 @@ const messages = {
   productShort:'Product', serviceShort:'Service', tryPhoto:'Could not read the photo. Try a clear JPG or PNG.'
  }
 };
-const t = key => messages[language][key] || messages.en[key] || '';
+// Public listing actions follow the same language as the ad.
+const actionsByLanguage={
+ fr:['Appeler','SMS','E-mail','Signaler l’annonce','Mes annonces','Annonceur'],
+ de:['Anrufen','SMS','E-Mail','Anzeige melden','Meine Anzeigen','Anbieter'],
+ es:['Llamar','SMS','Correo','Reportar anuncio','Mis anuncios','Anunciante'],
+ it:['Chiama','SMS','Email','Segnala annuncio','I miei annunci','Inserzionista'],
+ pt:['Ligar','SMS','E-mail','Denunciar anúncio','Meus anúncios','Anunciante'],
+ tr:['Ara','Mesaj','E-posta','İlanı bildir','İlanlarım','İlan sahibi'],
+ ru:['Звонок','СМС','Почта','Пожаловаться','Мои объявления','Автор'],
+ zh:['致电','短信','电子邮件','举报广告','我的广告','发布者'],
+ ja:['電話','SMS','メール','掲載内容を報告','自分の掲載情報','掲載者'],
+ ko:['전화','문자','이메일','광고 신고','내 광고','게시자'],
+ hi:['कॉल','संदेश','ईमेल','विज्ञापन की शिकायत करें','मेरे विज्ञापन','विज्ञापनदाता'],
+ ur:['کال','پیغام','ای میل','اشتہار کی رپورٹ کریں','میرے اشتہارات','اشتہار دینے والا'],
+ id:['Telepon','SMS','Email','Laporkan iklan','Iklan saya','Pengiklan'],
+ ms:['Telefon','SMS','E-mel','Laporkan iklan','Iklan saya','Pengiklan'],
+ nl:['Bellen','Sms','E-mail','Advertentie melden','Mijn advertenties','Adverteerder']
+};
+if(actionsByLanguage[language]){
+ const [callShort,smsShort,emailShort,report,mine,sellerLabel]=actionsByLanguage[language];
+ messages[language]={callShort,smsShort,emailShort,report,mine,sellerLabel,call:callShort,sms:smsShort,emailLabel:emailShort};
+}
+const t = key => messages[language]?.[key] || messages.en[key] || '';
 document.documentElement.lang = language;
-document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+document.documentElement.dir = ['ar','ur'].includes(language) ? 'rtl' : 'ltr';
 document.title = t('again')+' · Findzia';
 root.dataset.lang = language;
 root.dataset.theme = document.documentElement.dataset.findziaTheme || 'light';
@@ -640,6 +672,34 @@ async function manage() {
   manageMessage(errorText(e));box.append(button('refresh',manage));
  }
 }
+// Show available copy immediately. A new language can take a few seconds on first view.
+async function refreshCopy(path,active,render){
+ for(const delay of [1500,2500,4000,6500,10000,15000,20000]){
+  await new Promise(resolve=>setTimeout(resolve,delay));
+  if(!active())return;
+  try{
+   const data=await request(path);
+   if(!active())return;
+   render(data);
+   if(!data.translating)return;
+  }catch(e){
+   if(e.status===404){render(null);return;}
+   if(e.status&&e.status<500)return;
+  }
+ }
+}
+function renderListingText(ad){
+ $('ad-title').textContent=ad.title;document.title=ad.title+' · Findzia';
+ $('ad-description').textContent=ad.description;$('ad-description').hidden=!ad.description;
+ const english=language==='en'?null:ad.english;
+ $('ad-english').hidden=!english?.title&&!english?.description;
+ for(const key of ['title','description']){
+  const node=$('english-'+key);
+  node.textContent=english?.[key]||'';node.hidden=!node.textContent;
+ }
+ const place=new Intl.DisplayNames([language],{type:'region'}).of(ad.country.toUpperCase());
+ $('ad-area').textContent=[ad.area,place].filter(Boolean).join(' · ');
+}
 async function detail() {
  show('detail');
  if(params.get('from')==='market'){
@@ -649,11 +709,17 @@ async function detail() {
  } const status=$('detail-status');status.textContent=t('loading');
  const id=params.get('id');if(!/^[a-f0-9]{32}$/.test(id||'')){status.textContent=t('missing');return;}
  try{
-  const ad=await request('/'+id);$('ad-title').textContent=ad.title;document.title=ad.title+' · Findzia';
-  $('ad-description').textContent=ad.description;$('ad-description').hidden=!ad.description;
+  const path='/'+id+'?lang='+language;
+  const ad=await request(path);
+  renderListingText(ad);
+  if(ad.translating)void refreshCopy(path,()=>view==='detail',fresh=>{
+   if(fresh){
+    renderListingText(fresh);
+    $('gallery').querySelectorAll('img').forEach((img,i)=>img.alt=fresh.title+' · '+(i+1));
+   }
+   else{$('public-ad').hidden=true;status.textContent=t('missing');status.hidden=false;}
+  });
   $('ad-price').textContent=ad.price?new Intl.NumberFormat(language,{style:'currency',currency:ad.currency}).format(ad.price):'';$('ad-price').hidden=!ad.price;
-  const place=new Intl.DisplayNames([language],{type:'region'}).of(ad.country.toUpperCase());
-  $('ad-area').textContent=[ad.area,place].filter(Boolean).join(' · ');
   if(ad.has_photo)gallery(ad,id);
   $('ad-seller').hidden=!ad.seller_name;
   $('ad-seller').querySelector('bdi').textContent=ad.seller_name||'';
@@ -738,9 +804,17 @@ async function marketplace(){
    icon.setAttribute('class','icon');icon.setAttribute('aria-hidden','true');icon.append(use);visual.append(icon);
   }
   const price=ad.price?new Intl.NumberFormat(language,{style:'currency',currency:ad.currency,minimumFractionDigits:0}).format(Number(ad.price)):t('serviceCard');
-  const title=el('strong',ad.title);title.dir='auto';
-  item.replaceChildren(visual,el('bdi',price),title);
-  if(ad.area)item.append(el('small',ad.area));
+  item.replaceChildren(visual,el('bdi',price));
+  const title=el('strong',ad.title);title.dir='auto';item.append(title);
+  const english=el('small',ad.english?.title||'','card-english');english.dir='ltr';english.lang='en';
+  english.hidden=!english.textContent;
+  const area=el('small',ad.area);area.dir='auto';area.hidden=!ad.area;
+  item.append(english,area);
+  item.updateCopy=fresh=>{
+   title.textContent=fresh.title;
+   english.textContent=fresh.english?.title||'';english.hidden=!english.textContent;
+   area.textContent=fresh.area;area.hidden=!fresh.area;
+  };
   return item;
  }
  async function load(append=false){
@@ -754,10 +828,16 @@ async function marketplace(){
   else{grid.replaceChildren();filters();}
   status.textContent=t('loading');more.hidden=true;
   try{
-   const result=await request('/browse?'+query);
+   query.set('lang',language);
+   const path='/browse?'+query;
+   const result=await request(path);
    if(version!==revision)return;
    if(!append){groups=result.groups;filters();}
-   grid.append(...result.items.map(card));
+   const cards=new Map(result.items.map(ad=>[ad.id,card(ad)]));
+   grid.append(...cards.values());
+   if(result.translating)void refreshCopy(path,()=>[...cards.values()].some(node=>node.isConnected),page=>{
+    for(const ad of page?.items||[])cards.get(ad.id)?.updateCopy(ad);
+   });
    cursor=result.next;more.hidden=!cursor;status.textContent='';
    if(!grid.childElementCount){
     if(section||category||search.value.trim()){

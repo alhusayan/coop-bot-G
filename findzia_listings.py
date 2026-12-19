@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageOps, ImageStat
 
 from findzia_service_photo import normalize_photo
-from findzia_listing_review import LABELS
+from findzia_listing_review import LABELS, LISTING_LANGUAGES
 from findzia_firebase_phone import FirebasePhone
 from findzia_vonage_phone import VonagePhone
 from findzia_listing_phone import SMS_CONSENT, PhoneChecks, TwilioVerify, contact_number, initialize as initialize_checks, verified
@@ -186,6 +186,12 @@ class Listings:
                     listing TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
                     position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 4), photo BLOB NOT NULL,
                     PRIMARY KEY(listing,position)) WITHOUT ROWID;
+                CREATE TABLE IF NOT EXISTS listing_copy(
+                    listing TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+                    lang TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+                    area TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY(listing,lang)) WITHOUT ROWID;
+                CREATE INDEX IF NOT EXISTS listing_copy_queue ON listing_copy(due,listing) WHERE title='';
                 CREATE INDEX IF NOT EXISTS listing_browse ON listings(country,state,created DESC,id DESC);
                 CREATE INDEX IF NOT EXISTS listing_queue ON listings(state,due);
                 CREATE TABLE IF NOT EXISTS terms(
@@ -198,6 +204,9 @@ class Listings:
             initialize_checks(db)
             with db:
                 db.execute('BEGIN IMMEDIATE')
+                for lang in ('en','ar'):
+                    db.execute("""INSERT OR IGNORE INTO listing_copy(listing,lang)
+                        SELECT id,? FROM listings WHERE state='approved'""", (lang,))
                 columns = {row[1] for row in db.execute('PRAGMA table_info(listings)')}
                 if 'classification_attempts' not in columns:
                     db.execute('ALTER TABLE listings ADD COLUMN classification_attempts INTEGER NOT NULL DEFAULT 0')
@@ -294,6 +303,7 @@ class Listings:
                 raise HTTPException(404, 'missing')
             db.execute('DELETE FROM terms WHERE listing=?', (key,))
             db.execute('DELETE FROM listing_photos WHERE listing=?', (key,))
+            db.execute('DELETE FROM listing_copy WHERE listing=?', (key,))
 
     def use_draft(self, owner):
         now = int(time.time())
@@ -372,10 +382,88 @@ class Listings:
                                  (state, reason, signature, thumbnail, '|'.join(areas), *labels, card_photo, state, key, lease))
             if updated.rowcount and state != 'approved':
                 db.execute('DELETE FROM listing_photos WHERE listing=?', (key,))
+            if updated.rowcount and state == 'approved':
+                db.executemany('INSERT OR IGNORE INTO listing_copy(listing,lang) VALUES(?,?)',
+                               [(key,'en'),(key,'ar')])
             if updated.rowcount and tokens:
                 db.executemany('INSERT INTO terms VALUES(?,?,?,?)',
                                ((row['kind'], row['country'], term, key) for term in tokens))
         return True
+
+    def translate_next(self, translator):
+        # Claim at most two languages for one approved ad. Do not hold a write lock
+        # while translating or delay publication, reviews, or phone verification.
+        now = int(time.time())
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            ad = db.execute("""SELECT l.id,l.kind,l.title,l.description,l.area
+                FROM listing_copy c JOIN listings l ON l.id=c.listing
+                WHERE c.title='' AND c.due<=? AND l.state='approved'
+                ORDER BY c.due,c.listing LIMIT 1""", (now,)).fetchone()
+            if not ad:
+                return False
+            key = ad['id']
+            languages = [r[0] for r in db.execute("""SELECT lang FROM listing_copy
+                WHERE listing=? AND title='' AND due<=? ORDER BY lang='en' DESC, due LIMIT 2""", (key,now))]
+            db.executemany("""UPDATE listing_copy SET due=?, attempts=attempts+1
+                WHERE listing=? AND lang=?""", [(now+120,key,lang) for lang in languages])
+        try:
+            copies = translator(ad, languages)
+        except Exception as exc:
+            print('LISTING TRANSLATION unavailable', type(exc).__name__, flush=True)
+            copies = {}
+        with closing(self.connect()) as db, db:
+            for lang in languages:
+                data = copies.get(lang) if isinstance(copies, dict) else None
+                try:
+                    if not isinstance(data, dict):
+                        raise ValueError()
+                    values = [field(data, name, 1, limit) if ad[name] else ''
+                              for name,limit in [('title',200),('description',800),('area',160)]]
+                except (HTTPException,ValueError):
+                    db.execute("""UPDATE listing_copy SET due=?+CASE WHEN attempts<3 THEN 45
+                        WHEN attempts<6 THEN 3600 ELSE 86400 END WHERE listing=? AND lang=? AND title=''""",
+                        (int(time.time()),key,lang))
+                    continue
+                db.execute("""UPDATE listing_copy SET title=?,description=?,area=?
+                    WHERE listing=? AND lang=? AND title='' AND EXISTS
+                    (SELECT 1 FROM listings WHERE id=? AND state='approved')""", (*values,key,lang,key))
+        return True
+
+    def localized(self, items, lang, *, cards=False):
+        """Use the requested language first, keeping English as a separate fallback."""
+        if not items or lang not in LISTING_LANGUAGES:
+            return False
+        ids = [ad['id'] for ad in items]
+        marks = ','.join('?' for _ in ids)
+        with closing(self.connect()) as db, db:
+            copies = {(r['listing'],r['lang']):r for r in db.execute(f"""
+                SELECT c.* FROM listing_copy c JOIN listings l ON l.id=c.listing
+                WHERE l.state='approved' AND c.listing IN ({marks}) AND c.lang IN (?, 'en')""", (*ids,lang))}
+            missing = [(lang,key) for key in ids if (key,lang) not in copies]
+            if missing:
+                db.executemany("""INSERT OR IGNORE INTO listing_copy(lang,listing)
+                    SELECT ?,id FROM listings WHERE id=? AND state='approved'""", missing)
+            # A detail page should not have to wait behind a full page of cards.
+            if not cards and any((key,lang) not in copies or copies[key,lang]['due']==0
+                                 and not copies[key,lang]['title'] for key in ids):
+                db.executemany("""UPDATE listing_copy SET due=-1 WHERE listing=? AND lang IN (?, 'en')
+                    AND title='' AND due=0""", [(key,lang) for key in ids])
+        pending = False
+        for ad in items:
+            local = copies.get((ad['id'],lang))
+            english = copies.get((ad['id'],'en'))
+            pending |= any(not row or not row['title'] for row in (local,english))
+            primary = local if local and local['title'] else english
+            if primary and primary['title']:
+                for name in ('title','area') if cards else ('title','description','area'):
+                    ad[name] = primary[name]
+            if lang!='en' and english and english['title']:
+                extra = {k:english[k] for k in (('title',) if cards else ('title','description'))
+                         if english[k] and english[k].casefold()!=ad[k].casefold()}
+                if extra:
+                    ad['english'] = extra
+        return pending
 
     def classify_missing(self, classifier):
         # Claim a small batch, release the transaction before the external call,
@@ -536,13 +624,14 @@ async def read_body(request):
         raise HTTPException(422, 'invalid') from None
 
 
-def install_listings(app, currencies, decimals, moderator, path=None, *, writer=None, service_writer=None, sender=None, otp_secret=None, classifier=None):
+def install_listings(app, currencies, decimals, moderator, path=None, *, writer=None, service_writer=None, sender=None, otp_secret=None, classifier=None, translator=None):
     currencies = {code.lower(): currency for code, currency in SITE_MARKETS.items() if code.upper() != 'CN' and code.lower() in currencies}
     accounts = getattr(app.state, 'findzia_accounts', None)
     parent = Path(getattr(accounts, 'db_path', '') or '/data/accounts.sqlite3').parent
     store = Listings(path or os.getenv('FINDZIA_LISTINGS_DB') or str(parent/'findzia-listings.sqlite3'))
     wake = asyncio.Event()
-    worker = phone_worker = None
+    translate_wake = asyncio.Event()
+    worker = phone_worker = translation_worker = None
     sender = sender if sender is not None else VonagePhone()
     checks = PhoneChecks(store.connect, sender, otp_secret)
     draft_slots = asyncio.Semaphore(3)
@@ -558,16 +647,40 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
             await asyncio.sleep(3600 if sender.ready else 180)
 
 
+    async def translations():
+        while True:
+            translate_wake.clear()
+            try:
+                if store.ready and await asyncio.to_thread(store.translate_next, translator):
+                    await asyncio.sleep(0.3)
+                    continue
+            except (sqlite3.Error, OSError) as exc:
+                print('LISTING TRANSLATION storage', type(exc).__name__, flush=True)
+            try:
+                await asyncio.wait_for(translate_wake.wait(), 15)
+            except asyncio.TimeoutError:
+                pass
+
+    async def localize(items, lang, cards=False):
+        if not translator or not lang:
+            return False
+        pending = await asyncio.to_thread(store.localized, items, lang, cards=cards)
+        if pending:
+            translate_wake.set()
+        return pending
+
     async def work():
         next_cleanup = next_classification = 0
         while True:
             try:
                 if not store.ready:
                     await asyncio.to_thread(store.initialize)
+                    translate_wake.set()
                 if time.monotonic() >= next_cleanup:
                     await asyncio.to_thread(store.clean_old)
                     next_cleanup = time.monotonic() + DAY
                 if await asyncio.to_thread(store.review_one, moderator):
+                    translate_wake.set()
                     continue
                 if classifier and time.monotonic() >= next_classification:
                     processed = await asyncio.to_thread(store.classify_missing, classifier)
@@ -582,14 +695,16 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
 
     @app.on_event('startup')
     async def start():
-        nonlocal worker, phone_worker
+        nonlocal worker, phone_worker, translation_worker
         worker = asyncio.create_task(work())
+        if translator:
+            translation_worker = asyncio.create_task(translations())
         if isinstance(sender, TwilioVerify):
             phone_worker = asyncio.create_task(refresh_sender())
 
     @app.on_event('shutdown')
     async def stop():
-        tasks = [task for task in (worker, phone_worker) if task]
+        tasks = [task for task in (worker, phone_worker, translation_worker) if task]
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -688,7 +803,9 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         if suggest is None or draft_slots.locked():
             raise HTTPException(503, 'draft_unavailable')
         data = await read_body(request)
-        language = 'ar' if data.get('language') == 'ar' else 'en'
+        language = data.get('language')
+        if not isinstance(language, str) or language not in LISTING_LANGUAGES:
+            language = 'en'
         if draft_slots.locked():
             raise HTTPException(503, 'draft_unavailable')
         async with draft_slots:
@@ -740,18 +857,24 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         return reply({'ok': True})
 
     @app.get('/api/listings/browse')
-    async def browse(country: str, q: str='', section: str='', category: str='', cursor: str=''):
+    async def browse(country: str, q: str='', section: str='', category: str='', cursor: str='', lang: str=''):
         if not store.ready:
             raise HTTPException(503, 'unavailable')
         if country.lower() not in currencies or len(q)>100 or max(len(section),len(category),len(cursor))>48:
             raise HTTPException(422, 'market')
-        return reply(await asyncio.to_thread(store.browse, country, q, section, category, cursor))
+        page = await asyncio.to_thread(store.browse, country, q, section, category, cursor)
+        if await localize(page['items'], lang, cards=True):
+            page['translating'] = True
+        return reply(page)
 
     @app.get('/api/listings/{key}')
-    async def detail(key: str):
+    async def detail(key: str, lang: str=''):
         if not store.ready:
             raise HTTPException(503, 'unavailable')
-        return reply(await asyncio.to_thread(store.public, key))
+        ad = await asyncio.to_thread(store.public, key)
+        if await localize([ad], lang):
+            ad['translating'] = True
+        return reply(ad)
 
     @app.get('/api/listings/{key}/photo')
     async def photo(key: str, position: int=0, small: bool=False):

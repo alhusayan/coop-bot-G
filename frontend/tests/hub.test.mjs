@@ -667,6 +667,24 @@ test('only cover changes invalidate generated copy and request a new suggestion'
  assert.deepEqual(requests,['lamp','chair']);
 });
 
+test('public listings show site language first and English only when distinct',()=>{
+ const code=read('../source/findzia-listings.js');
+ const nodes={}, $=id=>nodes[id]??={};
+ const ctx={$,Intl,document:{},language:'ar'};
+ const render=vm.runInNewContext('('+code.slice(code.indexOf('function renderListingText('),code.indexOf('async function detail('))+')',ctx);
+ const ad={title:'إضاءة معلقة',description:'خشب',country:'KW',english:{title:'Pendant light',description:'Wood'}};
+ render(ad);
+ assert.equal($('ad-title').textContent,ad.title);
+ assert.equal($('ad-english').hidden,false);
+ assert.equal($('english-description').textContent,'Wood');
+ render({...ad,english:{description:'Wood'}});
+ assert.equal($('english-title').hidden,true);
+ ctx.language='en';render({...ad,...ad.english});
+ assert.equal($('ad-english').hidden,true);
+ assert.equal($('english-description').textContent,'');
+ assert.equal($('ad-title').textContent,'Pendant light');
+});
+
 test('public listing details still open without signing in',async()=>{
  const code=read('../source/findzia-listings.js');
  const start=code.slice(code.indexOf('async function start()'),code.indexOf('void start();'));
