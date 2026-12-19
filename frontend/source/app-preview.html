@@ -1,4 +1,3 @@
-<div id="product-browse">
 <section id="app-landing" aria-labelledby="app-question">
  <div class="app-center">
   <svg class="app-emblem" aria-hidden="true" viewBox="0 0 54 54">
@@ -32,7 +31,6 @@
   </svg>
   <div class="space-identity"><span dir="ltr" lang="en">Findzia Space</span><small data-label="beta"></small></div>
   <h1 id="app-question"></h1>
-  <p id="store-search" data-label="storeSearch"></p>
   <div class="room-controls">
    <p id="room-advice" data-label="roomTip"></p>
    <div class="room-actions" role="group" aria-labelledby="app-question" aria-describedby="room-advice">
@@ -58,14 +56,15 @@
   <button type="button" id="app-retry" hidden data-t="retry"></button>
  </div>
 </section>
-<section id="discover"></section>
 <section id="market" aria-labelledby="market-title" hidden>
 <div class="market-inner">
 <div class="market-heading">
- <h2 id="market-title" tabindex="-1"></h2>
- <button type="button" id="app-market" data-name="browseMarket"><span data-label="seeAll"></span><svg class="icon forward" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+ <h1 id="market-title" tabindex="-1"></h1>
  <a href="/sell?view=mine" data-label="mine"></a>
 </div>
+<section id="discover"></section>
+<section id="market-listings" aria-labelledby="market-listings-title">
+<h2 id="market-listings-title" data-label="listings"></h2>
 <div class="market-tools"><label class="market-search"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="market-query" type="search" maxlength="100" dir="auto" enterkeyhint="search"></label>
 <select id="market-country"></select></div>
 <div id="market-sections" class="chip-row"></div>
@@ -73,15 +72,16 @@
 <div id="market-grid"></div>
 <div id="market-state" role="status"></div>
 <button id="market-more" class="secondary" hidden></button>
-</div>
 </section>
 </div>
+</section>
 <nav id="experience-nav" class="app-tabs" aria-label="Findzia" hidden>
  <button type="button" data-experience="shop"><svg viewBox="9.6 11.65 26 24" aria-hidden="true" fill="currentColor" stroke="none" stroke-linejoin="round" stroke-linecap="round">
    <path d="M11.9 14.5H14.2Q15.45 14.5 15.8 16L18.35 26.6Q18.65 27.8 20 27.8H30.6" fill="none" stroke="currentColor" stroke-width="2.3"/>
    <path d="M16.2 18.4Q16.05 17.3 17.05 17.3H19L23 17.3L27 17.3H33Q34.85 17.3 34.35 19L32.9 23.6Q32.5 25 31 25H19.1Q17.75 25 17.4 23.5Z"/>
    <circle cx="20.5" cy="31.9" r="2.05"/><circle cx="29.5" cy="31.9" r="2.05"/>
   </svg><span data-label="shop"></span></button>
+ <button type="button" id="app-market" data-experience="market"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-market"/></svg><span data-label="market"></span></button>
  <button type="button" data-experience="services"><svg class="worker-icon" aria-hidden="true" viewBox="-.5 -1 31.4 28.8"><g fill="currentColor">
     <path d="M2.2 10a.85.85 0 0 1 .85-.85h.9A7.05 7.05 0 0 1 9.1 2.6v4a.75.75 0 1 0 1.5 0V2.1a1.1 1.1 0 0 1 2.2 0v4.5a.75.75 0 0 0 1.5 0v-4a7.05 7.05 0 0 1 5.15 6.55h.85a.85.85 0 1 1 0 1.7H3.05A.85.85 0 0 1 2.2 10Z"/>
     <path d="M6.7 12h10a5 5 0 0 1-10 0ZM1.4 24.1a7.35 7.35 0 0 1 6.1-6.85l4.2 3.25 4.2-3.25a7 7 0 0 1 2.1.72l-4.05 5a3.2 3.2 0 0 0-.68 2.05H2.3a.88.88 0 0 1-.9-.92Z"/>
