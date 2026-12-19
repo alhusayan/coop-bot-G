@@ -214,9 +214,9 @@ function marketplace(){
  marketView??=window.FindziaMarket.mount({
   countries:defaultCountries,
   initialCountry:currentCountry,
-  onCountry:(code,suggest)=>{
+  onCountry:(code,openListings)=>{
    marketCountry=code;$('#market-flag').textContent=flag(code);
-   return window.FindziaDiscover.show(lang,code,suggest,term=>{
+   return window.FindziaDiscover.show(lang,code,openListings,term=>{
     // Open a draft only. The shopper decides whether to submit a full search.
     openProject('shop',{reset:true});
     queueMicrotask(()=>{
