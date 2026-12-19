@@ -536,7 +536,7 @@ async def read_body(request):
         raise HTTPException(422, 'invalid') from None
 
 
-def install_listings(app, currencies, decimals, moderator, path=None, *, writer=None, sender=None, otp_secret=None, classifier=None):
+def install_listings(app, currencies, decimals, moderator, path=None, *, writer=None, service_writer=None, sender=None, otp_secret=None, classifier=None):
     currencies = {code.lower(): currency for code, currency in SITE_MARKETS.items() if code.upper() != 'CN' and code.lower() in currencies}
     accounts = getattr(app.state, 'findzia_accounts', None)
     parent = Path(getattr(accounts, 'db_path', '') or '/data/accounts.sqlite3').parent
@@ -672,7 +672,10 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
                                              data.get('code'), data.get('verification_id')))
 
     @app.post('/api/listings/product-draft')
-    async def product_draft(request: Request):
+    @app.post('/api/listings/service-draft')
+    async def photo_draft(request: Request):
+        service = request.url.path.endswith('/service-draft')
+        suggest = service_writer if service else writer
         if request.headers.get('authorization'):
             member = await owner(request, True)
         else:
@@ -682,7 +685,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
                 raise HTTPException(403, 'origin')
             peer = request.client.host if request.client else 'unknown'
             member = 'guest-draft:' + hashlib.sha256(peer.encode()).hexdigest()
-        if writer is None or draft_slots.locked():
+        if suggest is None or draft_slots.locked():
             raise HTTPException(503, 'draft_unavailable')
         data = await read_body(request)
         language = 'ar' if data.get('language') == 'ar' else 'en'
@@ -695,11 +698,13 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
                 raise HTTPException(422, 'photo') from None
             await asyncio.to_thread(store.use_draft, member)
             try:
-                result = await asyncio.to_thread(writer, image, language)
+                result = await asyncio.to_thread(suggest, image, language)
                 if not result:
                     return reply({'suggestion':None})
-                title = field(result, 'title', 2, 90)
                 description = field(result, 'description', 2, 300)
+                if service:
+                    return reply({'suggestion':{'description':description}})
+                title = field(result, 'title', 2, 90)
                 keywords = search_keywords({'keywords': ', '.join(result.get('keywords', []))})
                 return reply({'suggestion':{'title':title,'description':description,'keywords':keywords}})
             except Exception:

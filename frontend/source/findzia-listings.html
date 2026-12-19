@@ -63,9 +63,15 @@
  <g class="capture-flash" stroke="var(--orange)" stroke-width="3">
   <path d="m54 10 4-5m0 10 6-2m-8 8 4 2"/>
  </g>
- <g>
+ <g class="capture-product">
   <path d="M61 29h22l2 21a2 2 0 0 1-2 2H61a2 2 0 0 1-2-2Z" fill="var(--accent)"/>
   <path d="M66 33v-7a6 6 0 0 1 12 0v7" stroke="var(--orange)" stroke-width="3.6" fill="none"/>
+ </g>
+ <g class="capture-service" transform="translate(56 25)">
+  <rect y="6" width="32" height="22" rx="4" fill="var(--accent)"/>
+  <path d="M10 6V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" stroke="var(--accent)" stroke-width="3" fill="none"/>
+  <path d="M1 15h30" stroke="var(--page)" stroke-width="2"/>
+  <rect x="13" y="12" width="6" height="7" rx="1" fill="var(--orange)"/>
  </g>
 </svg>
 <h1 id="photo-heading" tabindex="-1" data-t="photoHeading">ماذا تريد أن تبيع؟</h1>
@@ -73,6 +79,7 @@
  <label class="primary"><input type="file" id="take-photo" accept="image/*" capture="environment"><svg class="icon" aria-hidden="true"><use href="#photo"/></svg><span data-t="takePhoto">التقاط صورة</span></label>
  <button type="button" id="pick-photo" class="secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="3" width="16" height="14.5" rx="3"/><path d="m6 14 4-4 3.5 3.5 2.5-2.5 5 5M2 7.5V18a3 3 0 0 0 3 3h12"/><circle cx="16.5" cy="7.5" r="1"/></svg><span data-t="pickPhoto">اختيار صورة</span></button>
 </div>
+<button type="button" class="text-btn" id="skip-photo" hidden data-t="skipPhoto"></button>
 </div>
 <div id="form-top"><h1 id="form-title"></h1></div>
 <form id="ad-form">
@@ -87,22 +94,24 @@
 <div class="photos-heading"><strong id="photo-name"></strong><button type="button" id="close-photo">×</button></div>
 <img id="preview" alt="">
 <button type="button" id="make-cover" class="primary" data-t="setCover"></button>
+<button type="button" id="rewrite-cover" class="secondary" data-t="rewriteCover"></button>
 <div class="pair"><label class="secondary"><input type="file" id="replace-file" accept="image/*"><span data-t="replace"></span></label><button type="button" id="delete-photo" class="secondary" data-t="removePhoto"></button></div>
 </dialog>
 <fieldset id="ad-details">
 <div id="draft-assist" hidden><button type="button" class="secondary" id="write-draft" hidden data-t="writeDraft">إعادة المحاولة</button><p id="draft-feedback" class="inline-note" role="status" hidden></p></div>
 <details id="copy-details"><summary><strong id="copy-title" dir="auto"></strong><span id="copy-edit" data-t="editDetails">تعديل التفاصيل</span></summary>
-<div class="edit-fields">
-<label><span id="title-label"></span><input name="title" minlength="2" maxlength="90" required dir="auto"></label>
+<div class="edit-fields" id="copy-inputs">
+<label id="name-field"><span id="title-label"></span><input name="title" minlength="2" maxlength="90" required dir="auto"></label>
 <label><span id="description-label"></span><textarea name="description" maxlength="300" dir="auto" rows="2"></textarea></label>
 <label id="keywords-field"><span data-t="keywordLabel">كلمات البحث</span><input name="keywords" maxlength="240" dir="auto"></label>
 </div></details>
 <p id="description-preview" dir="auto" hidden></p>
+<div class="pair" id="service-fields" hidden></div>
 <label id="price-wrap"><span data-t="price">السعر</span><span class="amount"><input name="price" type="text" inputmode="decimal" maxlength="15" dir="ltr"><bdi id="currency"></bdi></span></label>
 <label><span data-t="phone">رقم التواصل للإعلان</span><span class="phone-number" dir="ltr"><bdi id="dial-prefix" hidden></bdi><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></span></label>
 <details id="listing-options"><summary data-t="options">خيارات الإعلان</summary><div class="edit-fields">
-<div class="pair"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
-<label><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
+<div class="pair" id="market-fields"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
+<label id="area-field"><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
 <label class="check"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span></label>
 <div id="seller-options" hidden><div id="seller-choices" class="edit-fields"></div></div>
 </div></details>
