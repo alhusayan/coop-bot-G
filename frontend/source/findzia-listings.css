@@ -148,10 +148,10 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 @media(max-width:370px){.logo{font-size:34px}#mine-link{font-size:.8rem}}
 
 /* Keep the cover, suggested copy and both required inputs in one mobile view. */
-#listing-app:has(#compose:not([hidden])),#listing-app.browsing{margin-block:8px}
+#listing-app:has(#compose:not([hidden])){margin-block:8px}
 #form-title{font-size:1.46rem;margin-bottom:12px}
 #ad-form,#ad-details{gap:12px}
-.photos-heading,.market-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.photos-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #photo-total{font-size:.85rem;color:var(--muted)}
 #photo-strip{display:flex;gap:7px;overflow:auto;padding:5px 0;scrollbar-width:thin}
 #photo-thumbs{display:contents}
@@ -173,7 +173,7 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 #copy-title{font-size:1.08rem}
 #ad-form #copy-details>summary{padding:0;align-items:center}
 #copy-edit{font-size:.83rem;text-decoration:none;border:1px solid var(--line);border-radius:20px;padding:4px 12px;background:var(--surface)}
-#description-preview,.market-card strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#description-preview{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #description-preview{font-size:.91rem;margin-top:-8px}
 #ad-form label>span:first-child{font-size:.93rem}
 .amount,.phone-number{border:1px solid var(--edge);border-radius:14px;gap:0;background:var(--surface)}
@@ -196,35 +196,6 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 .gallery-dot:after{content:'';display:block;width:8px;height:8px;background:var(--line);border-radius:9px}
 .gallery-dot[aria-pressed=true]:after{background:var(--accent);width:20px}
 .market-link{display:block;text-align:center;margin-top:14px}
-#listing-app.browsing{max-width:1020px}
-.market-heading h1{font-size:clamp(1.55rem,5vw,2rem);margin:0}
-.market-heading a{border-radius:28px;min-height:40px;padding:7px 16px}
-.market-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,28%);gap:8px;margin:16px 0}
-.market-search{display:flex;align-items:center;gap:2px;border-radius:18px;background:var(--surface);border:1px solid var(--line);padding-inline-start:13px}
-.market-search svg{flex:none;color:var(--muted);width:19px}
-#market-query{border:none;background:none;padding-inline:7px;outline:none}
-.market-search:focus-within{outline:2px solid var(--accent)}
-#market-country{border-radius:18px;padding-inline:10px}
-.chip-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
-.chip{border:1px solid var(--line);font-weight:600;font-size:.9rem;border-radius:25px;padding:7px 15px;background:var(--surface)}
-.chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
-#market-categories .chip{font-size:.85rem;border:0;background:transparent;padding:6px 11px}
-#market-categories .chip[aria-pressed=true]{background:var(--tint);color:var(--accent)}
-#market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,200px),1fr));gap:22px 12px;margin-top:18px}
-.market-card{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
-.card-photo{aspect-ratio:1;background:var(--tint);border-radius:17px;overflow:hidden;display:grid;place-items:center;margin-bottom:6px}
-.card-photo .icon{width:30%;height:30%;color:var(--accent)}
-.card-photo img{width:100%;height:100%;object-fit:cover;min-height:0}
-.market-card bdi{font-size:1.07rem;color:var(--accent);font-weight:750}
-.market-card strong{font-weight:550;line-height:1.35;font-size:.95rem}
-.market-card small,#market-state{color:var(--muted)}
-#market-state{text-align:center;margin-block:26px}
-#market-more{display:flex;margin:0 auto}
-@media(max-width:370px){#market-query{font-size:1rem}#market-country{padding-inline:4px}.market-search{padding-inline-start:6px}.market-search svg{display:none}}
-#market-query::placeholder{color:var(--muted);opacity:1}
-.chip-row:has(:nth-child(6)){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-block:3px;scroll-snap-type:x proximity}
-.chip{flex:none;scroll-snap-align:start}
-
 /* Use the same photographer for a tradesperson's portfolio. */
 #compose[data-kind=service] .capture-product,#compose[data-kind=product] .capture-service{display:none}
 #skip-photo{margin-top:12px;color:var(--accent);min-height:44px}
@@ -245,4 +216,3 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 #english-title{font-size:1.14rem;line-height:1.35;font-weight:650}
 #english-title:not([hidden])+#english-description{margin-top:6px}
 #public-ad .text-btn{justify-self:start}
-.market-card .card-english{font-size:.875rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

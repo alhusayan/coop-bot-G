@@ -153,3 +153,51 @@ html[data-section-workspace]:not([data-section-results]):is([data-active-project
  width:min(534px,calc(100% - 36px));max-width:534px;min-height:54px;border-radius:28px;
  top:calc(var(--frame-bottom,var(--hub-height)) - 12px);box-shadow:0 3px 18px #192d2214;
 }
+
+/* The market scrolls independently between the shared masthead and tab bar. */
+html[data-active-project=market] #project-layer[open]{
+ inset:var(--header-height) 0 auto;width:100%;max-width:none;margin:0;
+ height:calc(var(--section-bottom,100dvh) - var(--header-height));
+ border-radius:0;box-shadow:none;animation:none;background:var(--paper)
+}
+html[data-active-project=market] #project-content{display:none}
+#market{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin-bottom:8px;line-height:1.5}
+.market-inner{max-width:1020px;margin:auto;padding:8px max(16px,env(safe-area-inset-right)) 16px max(16px,env(safe-area-inset-left))}
+.market-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.market-heading h1{font-size:clamp(1.55rem,5vw,2rem);margin:0;line-height:1.3}
+.market-heading a{font-size:.94rem;color:var(--accent);font-weight:650;padding-block:8px}
+#market :is(button,input,select){font:inherit;color:inherit;min-width:0}
+#market :is(#market-query,#market-country){width:100%;min-height:46px;font-size:1rem}
+#market-country,#market .secondary{background:var(--surface);border:1px solid var(--line)}
+#market .secondary{padding:10px 18px;border-radius:24px}
+#market .chip{font-size:.91rem;font-weight:600}
+#market .chip[aria-pressed=true]{color:var(--fz-ui-on-action)}
+#market-categories .chip[aria-pressed=true]{color:var(--accent)}
+#market .market-card strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.market-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(96px,28%);gap:8px;margin:12px 0}
+.market-search{display:flex;align-items:center;gap:2px;border-radius:18px;background:var(--surface);border:1px solid var(--line);padding-inline-start:13px}
+.market-search svg{flex:none;color:var(--muted);width:19px}
+#market-query{border:none;background:none;padding-inline:7px;outline:none}
+.market-search:focus-within{outline:2px solid var(--accent)}
+#market-country{border-radius:18px;padding-inline:10px}
+.chip-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);font-weight:600;font-size:.9rem;border-radius:25px;padding:7px 15px;background:var(--surface)}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--fz-ui-on-action);border-color:var(--accent)}
+#market-categories .chip{font-size:.85rem;border:0;background:transparent;padding:6px 11px}
+#market-categories .chip[aria-pressed=true]{background:var(--ink-soft);color:var(--accent)}
+#market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,200px),1fr));gap:22px 12px;margin-top:18px}
+.market-card{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.card-photo{aspect-ratio:1;background:var(--ink-soft);border-radius:17px;overflow:hidden;display:grid;place-items:center;margin-bottom:6px}
+.card-photo .icon{width:30%;height:30%;color:var(--accent)}
+.card-photo img{width:100%;height:100%;object-fit:cover;min-height:0}
+.market-card bdi{font-size:1.07rem;color:var(--accent);font-weight:750}
+.market-card strong{font-weight:550;line-height:1.35;font-size:.95rem}
+.market-card small,#market-state{color:var(--muted)}
+#market-state{text-align:center;margin-block:26px}
+#market-more{display:flex;margin:0 auto}
+@media(max-width:370px){#market-query{font-size:1rem}#market-country{padding-inline:4px}.market-search{padding-inline-start:6px}.market-search svg{display:none}}
+#market-query::placeholder{color:var(--muted);opacity:1}
+.chip-row:has(:nth-child(6)){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-block:3px;scroll-snap-type:x proximity}
+.chip{flex:none;scroll-snap-align:start}
+
+.market-card .card-english{font-size:.875rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
