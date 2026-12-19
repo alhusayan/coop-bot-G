@@ -102,7 +102,7 @@ class MarketplaceTests(unittest.TestCase):
             self.assertEqual(cm.exception.status_code,404)
         self.assertEqual(self.db.find('product','kw','chair'),[])
 
-    def test_discovery_without_country_evidence_keeps_store_unlabelled(self):
+    def test_discovery_without_country_evidence_excludes_store(self):
         from findzia_one_catalog import OneCatalog
         from unittest.mock import AsyncMock
         catalog=OneCatalog({'kw':'Kuwait'},lambda row:None)
@@ -120,9 +120,7 @@ class MarketplaceTests(unittest.TestCase):
         client.get(path)
         catalog._search.assert_not_awaited()
         result=client.get(path+'&topic=watch').json()
-        self.assertEqual(len(result['items']),1)
-        self.assertEqual(result['items'][0]['scope'],'unknown')
-        self.assertEqual(result['items'][0]['price'],9.5)
+        self.assertEqual(result['items'],[])
 
     def test_private_messages_and_account_isolation(self):
         class Members(Accounts):
@@ -190,7 +188,7 @@ class MarketplaceTests(unittest.TestCase):
         from findzia_merchant_catalog import replace_feed
         folder=Path(self.db.path).parent
         feed=folder/'stock.csv'
-        feed.write_text('id,title,merchant,price,currency,link,image\n1,Gold watch,Merchant,29,KWD,https://example.com/buy,https://example.com/image.png\n')
+        feed.write_text('id,title,merchant,price,currency,link,image\n1,Gold watch,Merchant,29,KWD,https://shop.example.com.kw/buy,https://example.com/image.png\n2,Gold watch,Foreign,27,KWD,https://example.sa/watch,https://example.com/image.png\n3,Gold watch,Unknown,29,KWD,https://unknown.com/watch,https://example.com/image.png\n')
         path=folder/'feed.db'
         replace_feed(path,feed,source='fixture',market='KW',ttl_hours=1,authorized=True)
         with patch.dict(os.environ,FINDZIA_MERCHANT_CATALOG_DB=str(path)):
@@ -200,10 +198,29 @@ class MarketplaceTests(unittest.TestCase):
         url='/api/listings/discover?country='
         self.assertEqual(client.get(url+'SA').json()['items'],[])
         self.assertEqual(client.get(url+'KW&topic=bad').status_code,422)
-        self.assertEqual(client.get(url+'KW&topic=watch').json()['items'][0]['price'],'29')
-        self.assertEqual(client.get(url+'KW').json()['items'][0]['url'],'https://example.com/buy')
+        results=client.get(url+'KW&topic=watch').json()['items']
+        self.assertEqual([(r['price'], r['scope'], r['country']) for r in results],[('29','local','KW')])
+        self.assertEqual(client.get(url+'KW').json()['items'][0]['url'],'https://shop.example.com.kw/buy')
         with patch('findzia_discover.time.time',return_value=time.time()+7200):
             self.assertEqual(client.get(url+'KW').json()['items'],[])
+
+    def test_category_includes_only_public_products_in_the_selected_market(self):
+        app = FastAPI()
+        store = install_listings(app, {'kw':'KWD','sa':'SAR'}, {'KWD':3}, yes, self.db.path)
+        store.initialize()
+        client = TestClient(app)
+        ad = store.submit('alice', local(product(title='LEGO set')))['id']
+        url = '/api/listings/discover?topic=toys.building.lego&country='
+        self.assertEqual(client.get(url+'KW').json()['items'], [])
+        store.review_one(yes)
+        self.assertEqual(client.get(url+'SA').json()['items'], [])
+        results = client.get(url+'KW').json()['items']
+        self.assertEqual(len(results), 1)
+        self.assertIn(ad, results[0]['url'])
+        self.assertEqual(results[0]['currency'], 'KWD')
+        self.assertFalse({'phone', 'owner', 'seller_email'} & results[0].keys())
+        store.withdraw('alice', ad)
+        self.assertEqual(client.get(url+'KW').json()['items'], [])
 
     def test_recognized_photo_query_includes_local_listing_once(self):
         key=self.db.submit('alice',local(product()))['id']
