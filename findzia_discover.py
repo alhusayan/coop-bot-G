@@ -16,6 +16,7 @@ from fastapi import HTTPException, Request
 from experiment.findzia_market_evidence import MerchantMarkets
 from findzia_merchant_catalog import MARKETS, https_url, search
 from findzia_discover_rank import Demand
+import findzia_store_review
 
 
 def _topics(tree, prefix=''):
@@ -156,6 +157,7 @@ def install(app, store, currencies, reply, catalog):
         hits.append(now)
     evidence = getattr(catalog, 'markets', None) or MerchantMarkets(MARKETS)
     display_rates = DisplayRates()
+    screen = findzia_store_review.install(app, store, reply)
 
     @app.get('/api/listings/discover/rates')
     async def rates():
@@ -221,8 +223,8 @@ def install(app, store, currencies, reply, catalog):
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope') if k in row})
         demand.rank(items, counts)
         # Do not let feed offers displace results from a live page and skip them on the next cursor.
-        items.sort(key=lambda row: {'local': 0, 'global': 1}.get(row['scope'], 2))
-        payload = dict(items=items, browse=enabled or bool(rows))
+        items, checks = screen(items)
+        payload = dict(items=items, browse=enabled or bool(rows), checks=checks)
         if next_page:
             payload['cursor'] = next_page
         if busy and not items:
