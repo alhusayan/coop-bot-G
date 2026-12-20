@@ -419,7 +419,14 @@ class Credits:
                     free_searches_total=sum(r['quantity'] for r in rows if r['kind']=='trial'),
                     trial_linked=bool(db.execute('SELECT 1 FROM fz_guests WHERE member=? AND linked_member IS NOT NULL',(member,)).fetchone()),
                     preview=False)
-        return self.space_policy.snapshot(db,member,data,client) if self.spaces_pricing else data
+        if self.spaces_pricing:
+            data=self.space_policy.snapshot(db,member,data,client)
+        # Web trials restrict designs and searches separately. iOS has its own
+        # legacy allowance calculation, so leave the native response unchanged.
+        if client!='ios':
+            data['searches_remaining']=(data['free_searches']+data['flexible_remaining']//data['search_cost']
+                                        if self.spaces_pricing else data['remaining'])
+        return data
 
     def status(self, member, client=None):
         self.check(); now=int(time.time())
@@ -733,6 +740,14 @@ def install_billing(app, accounts):
     async def guest_status(request:Request):
         accounts.allow_request(request);payload=await accounts.body(request)
         return result(await service.runtime.run(service.guest_trial_status,payload.get('device_id'),payload.get('client')))
+    @app.post('/api/billing/search-access')
+    async def search_access(request:Request):
+        # The marketplace can load before either search client. Never claim,
+        # transfer, or reserve credits just to draw its navigation.
+        accounts.allow_request(request)
+        member=await service.runtime.run(service.actor,request)
+        data=await service.runtime.run(service.status,member['id'])
+        return result(dict(ok=True,searches_remaining=data['searches_remaining'],reserved=data['reserved']))
     @app.post('/api/billing/status')
     async def status(request:Request):
         accounts.allow_request(request);payload=await accounts.body(request)

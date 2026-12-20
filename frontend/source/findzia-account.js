@@ -63,9 +63,9 @@ renderedBillingStamp=root.fzBilling?.renderStamp?.(view)||'';
 function refreshBilling(){
  if(!dialog.open)return;
  // A server balance refresh must not replace a focused control or an entire page.
- if(view==='home'){
-  const value=root.fzBilling?.status(),amount=body.querySelector('[data-account-balance]');
-  if(amount){const text=value?new Intl.NumberFormat(root.dataset.lang||'en').format(value.remaining):'—';if(amount.textContent!==text)amount.textContent=text;}
+ if(view==='home'||view==='creditLimit'){
+  const box=body.querySelector('[data-account-balance]');
+  if(box)paintBalance(box);
   return;
  }
  if(['plans','checkout','usage','subscription'].includes(view)){
@@ -86,13 +86,26 @@ function updateProviderSection(login){
  login.querySelector('[data-account-retry]').hidden=!configError||connecting||busy;
  for(const b of login.querySelectorAll('[data-account-provider]')){const enabled=config?.providers?.[b.dataset.accountProvider]===true;b.disabled=busy||!enabled;b.setAttribute('aria-busy',String(busy));b.title=config&&!configError&&!connecting&&!enabled?t('providerUnavailable'):'';}
 }
+function paintBalance(box){
+ const rows=root.fzBilling?.balanceRows?.()||[[t('membership'),'—']];
+ const stamp=JSON.stringify(rows);
+ if(box.dataset.values===stamp)return;
+ box.dataset.values=stamp;
+ box.replaceChildren(...rows.map(([label,value],index)=>{
+  const line=node('div',index?'fza-metric':'fza-credit-summary');
+  line.append(node('span','',label),node('strong','',value));return line;
+ }));
+}
+function balanceBox(){
+ const box=node('div','fza-balance');box.dataset.accountBalance='';paintBalance(box);return box;
+}
 function creditLimitPage(){
  const text=(en,arabic)=>window.FindziaI18n?.t(en,arabic,root)||(ar()?arabic:en);
  const actions=node('div','fzb-credit-actions');
  if(!session)actions.append(button(t('signin'),()=>open('signin'),'fza-primary'));
  actions.append(button(text('View plans','عرض الباقات'),()=>open('plans'),session?'fza-primary':'fza-button'));
  const message=session?text('Add credits to keep searching.','أضف رصيداً لمتابعة البحث.'):text('Sign in to use your account credits.','سجّل الدخول لاستخدام رصيد حسابك.');
- body.append(node('p','fza-caption',message),actions);
+ body.append(balanceBox(),node('p','fza-caption',message),actions);
 }
 function signInPage(){heading(root.fzBilling?.selectedPlan()?t('chooseSignin'):t('signin'),root.fzBilling?.selectedPlan()?'':t('welcome'));root.fzBilling?.planSummary(body);if(!member)body.append(providerButtons());else body.append(node('p','fza-caption',t('member')+' '+member.email));body.append(button(t('keepBrowsing'),()=>dialog.close(),'fza-text'));}
 function home(){
@@ -101,9 +114,7 @@ function home(){
  if(member?.name)name.setAttribute('translate','no');text.append(name);
  if(member?.email){const email=node('p','fza-muted',member.email);email.setAttribute('translate','no');text.append(email);}
  intro.append(avatar,text);body.append(intro);if(!member)body.append(providerButtons());
- const card=node('section','fza-credit-card'),balance=root.fzBilling?.status();
- const summary=node('div','fza-credit-summary');summary.append(node('span','',t('membership')));
- const amount=node('strong','',balance?new Intl.NumberFormat(root.dataset.lang||'en').format(balance.remaining):'—');amount.dataset.accountBalance='';summary.append(amount);card.append(summary);
+ const card=node('section','fza-credit-card');card.append(balanceBox());
  const buy=button(t('upgrade'),()=>open('plans'),'fza-primary');buy.dataset.accountUpgrade='';card.append(buy);body.append(card);
  body.append(block(row('details','user','profile'),row('usage','usage','usage')));
  if(member){const restore=button(t('restore'),restorePurchases,'fza-text');restore.dataset.accountRestore='';body.append(restore);const out=button(t('logout'),logout,'fza-logout');out.dataset.accountLogout='';out.prepend(icon('logout'));body.append(out);}
@@ -312,6 +323,7 @@ html.fz-account-open{overflow:hidden}
 .fza-header{min-height:68px;padding:14px 24px}.fza-header h2{font-size:19px;font-weight:650}.fza-round{width:40px;height:40px;border-radius:12px;background:transparent}
 .fza-body{padding:24px}.fza-identity{gap:12px;margin-bottom:24px}.fza-identity h3{font-size:19px;letter-spacing:-.3px}.fza-avatar{width:46px;height:46px;border-radius:12px}.fza-identity .fza-muted{font-size:13px;overflow-wrap:anywhere}.fza-identity>div:last-child{min-width:0}
 .fza-login-label{display:flex;align-items:center;justify-content:space-between;gap:8px;height:32px;min-height:32px;margin:0 0 10px;font-size:12px;line-height:1.25}.fza-login-label [role=status]{min-width:0}.fza-login-label .fza-login-retry{border:0;background:none;color:var(--a-accent);font:inherit;text-decoration:underline;padding:6px;min-width:0;min-height:32px;flex:none}.fza-providers .fza-provider{height:49px;flex-wrap:nowrap}.fza-credit-card{background:var(--a-soft);border:1px solid var(--a-line);border-radius:14px;padding:20px;margin-bottom:24px}.fza-credit-summary{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.fza-credit-summary span{font-size:14px}.fza-credit-summary strong{font-size:38px;line-height:1.15;letter-spacing:-1px}.fza-credit-card .fza-primary{width:100%}
+.fza-balance{margin-bottom:16px}.fza-balance .fza-credit-summary{margin-bottom:6px}.fza-balance .fza-metric{display:flex;justify-content:space-between;align-items:center;padding:6px 0;gap:12px;font-size:14px}
 .fza-primary,.fza-upgrade{border-radius:10px;min-height:46px;font-size:14px;font-weight:600}.fza-group{border-radius:12px;margin-bottom:18px}.fza-row{min-height:56px;padding:13px 16px}.fza-row-copy strong{font-size:14px;font-weight:500}.fza-row-copy small{font-size:12px}.fza-page-intro{margin:0 0 20px}.fza-page-intro h3{font-size:21px;font-weight:650}.fza-page-intro p{font-size:14px;line-height:1.65}.fza-empty{min-height:280px;padding:36px 12px}.fza-empty h3{font-size:20px}.fza-empty-icon{width:56px;height:56px;border-radius:14px;margin-bottom:18px}.fza-policy{font-size:14px;line-height:1.8;margin:0}.fza-usage-summary{border-radius:14px;padding:24px}.fza-usage-summary strong{font-size:42px;letter-spacing:-1px}.fza-footnote{font-size:12px;line-height:1.65}.fza-logout{margin-top:14px;justify-content:flex-start;padding-inline:0}.fza-toast{font-size:13px}
 @media(max-width:600px){.fz-account{height:100dvh;max-height:100dvh;border-radius:0}.fza-header{padding:calc(12px + env(safe-area-inset-top)) 20px 12px}.fza-body{padding:22px 20px max(22px,env(safe-area-inset-bottom))}}
 `;style.dataset.findziaAccountStyle='';if(!document.querySelector('[data-findzia-account-style]'))document.head.append(style);
