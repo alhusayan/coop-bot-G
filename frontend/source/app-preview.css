@@ -91,6 +91,8 @@ html:not([data-active-project=services]) .app-trades{display:none}
  padding:5px;border:1px solid color-mix(in srgb,var(--edge) 38%,transparent);
  box-shadow:0 5px 26px #172a2110,0 1px 4px #182b2108;flex:none
 }
+#experience-nav.app-tabs:lang(ar){grid-template-columns:1.23fr .82fr 1.08fr .87fr}
+#experience-nav.app-tabs:lang(en){grid-template-columns:1.28fr 1.04fr .9fr .78fr}
 /* Keep a common icon row and text baseline even when a translation wraps. */
 #experience-nav.app-tabs button{
  appearance:none;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:24px auto;
@@ -103,7 +105,7 @@ html:not([data-active-project=services]) .app-trades{display:none}
 #experience-nav.app-tabs svg{display:block;height:24px;width:26px}
 #experience-nav.app-tabs .post-icon{color:var(--copper)}
 #experience-nav.app-tabs button:enabled:hover{color:var(--active)}
-#experience-nav.app-tabs span{max-width:100%;overflow-wrap:anywhere}
+#experience-nav.app-tabs span{max-width:100%;overflow-wrap:anywhere;text-wrap:balance}
 html[data-writing] #experience-nav,html[data-writing] :is(.app-emblem,#app-question,.app-trades){display:none}
 html[data-writing] #app-landing{padding:10px max(16px,env(safe-area-inset-left)) 16px}
 html[data-writing] #project-layer[open]{height:calc(var(--hub-viewport-height,100dvh) - var(--header-height) + var(--hub-viewport-top,0px))}
@@ -127,6 +129,7 @@ html[data-writing] #app-landing #app-camera{color:var(--ink);background:none}
 @media(max-width:365px){html[data-app-home] #app-landing{padding-inline:12px}#experience-nav.app-tabs{width:calc(100% - 16px)}#experience-nav.app-tabs button:lang(ar){font-size:11px}#app-landing .app-trades button{font-size:13px;padding-inline:8px}}
 @media(max-height:540px){html[data-app-home] #app-landing{padding-block:10px}.app-emblem{display:none}#app-question{font-size:24px;margin-bottom:12px}#experience-nav.app-tabs{margin-bottom:5px}}
 @media(max-height:540px) and (min-width:512px){
+ #experience-nav.app-tabs{width:min(560px,calc(100% - 24px))}
  #experience-nav.app-tabs button{min-height:45px;grid-template-columns:26px minmax(0,max-content);grid-template-rows:auto;place-items:center;place-content:center;gap:6px;padding-block:4px}
 }
 @media(max-height:430px){html[data-writing] .site-header{visibility:hidden}html[data-app-home][data-writing] #project-layer[open]{inset-block-start:var(--hub-viewport-top,0px);height:var(--hub-viewport-height,100dvh)}}
