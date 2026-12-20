@@ -27,11 +27,11 @@ for(const [key,path] of Object.entries(files)){
  const combine=names=>Buffer.concat(names.flatMap(name=>[readFileSync(resolve(source,name)),Buffer.from('\n')]));
  if(key==='findzia-hub.css')body=combine(['findzia-palette.css',path,'app-drawer.css']);
  if(key==='findzia-listings.css')body=combine(['findzia-palette.css',path,'listing-chat.css']);
- if(key==='findzia-listings.js')body=combine([path,'listing-chat.js']);
+ if(key==='findzia-listings.js')body=combine(['app-idle.js',path,'listing-chat.js']);
  if(key==='findzia-hub.js'){
   const topics=JSON.parse(readFileSync(resolve(source,'discover-topics.json'),'utf8'));
   const options=JSON.parse(readFileSync(resolve(source,'discover-options.json'),'utf8'));
-  const code=combine(['app-drawer.js','app-market.js','app-discover.js',path]).toString();
+  const code=combine(['app-idle.js','app-drawer.js','app-market.js','app-discover.js',path]).toString();
   body=Buffer.from(code.replace('/* FINDZIA_DISCOVER_TOPICS */ {}',()=>JSON.stringify(topics))
    .replace('/* FINDZIA_DISCOVER_OPTIONS */ {}',()=>JSON.stringify(options)));
  }
@@ -65,7 +65,7 @@ if(/__ASSET_|__ANALYTICS__/.test(html))throw Error('Unresolved hub asset');
 const listingCreationEnabled=true;
 const trialPath='/trial/app-6f2b91';
 const trialModule=name=>readFileSync(resolve(source,'app-preview.'+name),'utf8');
-html=html.replace('<html ','<html data-home-project="shop" ')
+html=html.replace('<html ','<html data-home-project="market" ')
  .replace(/<link rel="preload" as="image"[^>]+>/,'')
  .replace(/<section class="home-hero"[^]*?<\/section>/,'')
  .replace(/<nav hidden id="experience-nav"[^]*?<\/nav>/,()=>trialModule('html'))
@@ -97,7 +97,7 @@ if(!listingCreationEnabled){
 emit('/sell','listings/index.html',listingPage,'html');
 for(const path of ['/sell/','/listing','/listing/']) manifest.routes[path]=manifest.routes['/sell'];
 // A separate entry for Findzia Space keeps the existing account, room and payment origin.
-const design=html.replace('data-active-project="shop"','data-active-project="space"')
+const design=html.replace('data-active-project="market"','data-active-project="space"')
  .replace('rel="canonical" href="https://findzia.com/"','rel="canonical" href="https://findzia.com/design"')
  .replace(/<meta property="og:title"[^>]*>/,'<meta property="og:title" content="Findzia Space — Home design · Beta">')
  .replace(/<meta name="description"[^>]*>/,'<meta name="description" content="صمّم مساحتك من صورة غرفتك مع Findzia Space.">')

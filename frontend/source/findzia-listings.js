@@ -12,6 +12,7 @@ function selectedLanguage(){
 }
 const language=selectedLanguage();
 if(location.pathname.replace(/\/$/,'')==='/listing'){
+ window.FindziaIdle(()=>{if(view==='detail')location.replace('/')});
  const syncLanguage=()=>{if(language!==selectedLanguage())location.reload();};
  window.addEventListener('pageshow',syncLanguage);
  window.addEventListener('storage',event=>{if(event.key==='findzia-lang')syncLanguage();});
