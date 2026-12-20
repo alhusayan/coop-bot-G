@@ -166,6 +166,7 @@ class ShopifyCatalog:
         self.countries = frozenset(c.upper() for c in countries)
         self.transport = transport
         self.markets = markets or MerchantMarkets(countries)
+        self.market_auth = None
         self.inflight = 0
         self.retry_after = 0.0
         self.throttles = 0
@@ -228,8 +229,16 @@ class ShopifyCatalog:
             async with asyncio.timeout(12):
                 async with httpx.AsyncClient(transport=self.transport, timeout=httpx.Timeout(10, connect=3),
                                              follow_redirects=False) as client:
-                    async with client.stream('POST', ENDPOINT, json=payload,
-                            headers={'Accept': 'application/json, text/event-stream'}) as response:
+                    headers = {'Accept': 'application/json, text/event-stream'}
+                    token = ''
+                    if discovery and self.market_auth is not None:
+                        token = await self.market_auth.bearer(client)
+                        if not token:
+                            return {'status': 'unavailable', 'items': []}
+                        headers['Authorization'] = 'Bearer ' + token
+                    async with client.stream('POST', ENDPOINT, json=payload, headers=headers) as response:
+                        if token and response.status_code == 401:
+                            self.market_auth.reject(token)
                         if response.status_code == 429:
                             self.throttles += 1
                             delay = retry_seconds(response.headers.get('Retry-After'), self.throttles)

@@ -1,0 +1,200 @@
+"""Marketplace-only credentials and approved eBay Browse outage fallback."""
+import asyncio
+from contextlib import closing
+from copy import copy
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import time
+from urllib.parse import urlsplit
+
+import httpx
+
+from experiment.findzia_shopify_catalog import ShopifyCatalog, retry_seconds
+from findzia_merchant_catalog import MARKETS, https_url
+
+
+class MarketToken:
+    """Only send each provider's credentials to its fixed token endpoint."""
+
+    def __init__(self, provider):
+        if provider not in ('SHOPIFY', 'EBAY'):
+            raise ValueError('unknown provider')
+        self.provider = provider
+        prefix = 'FINDZIA_MARKET_' + provider + '_'
+        self.client_id = os.getenv(prefix + 'CLIENT_ID', '').strip()
+        self.secret = os.getenv(prefix + 'CLIENT_SECRET', '').strip()
+        self.enabled = (os.getenv(prefix + 'ENABLED') == '1'
+                        and bool(self.client_id and self.secret))
+        self.lock = asyncio.Lock()
+        self.token = ''
+        self.expires = self.blocked = 0
+
+    async def bearer(self, client):
+        if not self.enabled:
+            return ''
+        async with self.lock:
+            now = time.monotonic()
+            if now < self.blocked:
+                return ''
+            if now < self.expires:
+                return self.token
+            self.blocked = now + 60
+            async with asyncio.timeout(1.8):
+                if self.provider == 'SHOPIFY':
+                    response = await client.post('https://api.shopify.com/auth/access_token',
+                        json=dict(grant_type='client_credentials', client_id=self.client_id,
+                                  client_secret=self.secret))
+                else:
+                    response = await client.post('https://api.ebay.com/identity/v1/oauth2/token',
+                        auth=(self.client_id, self.secret),
+                        data=dict(grant_type='client_credentials', scope='https://api.ebay.com/oauth/api_scope'))
+            if response.status_code == 429:
+                delay = retry_seconds(response.headers.get('Retry-After'), 6)
+                self.blocked = max(self.blocked, time.monotonic() + delay)
+            response.raise_for_status()
+            data = response.json()
+            token = data.get('access_token')
+            raw_ttl = data.get('expires_in', 3600)
+            if not str(raw_ttl).isascii() or not str(raw_ttl).isdigit():
+                raise ValueError('invalid token lifetime')
+            ttl = int(raw_ttl)
+            if not isinstance(token, str) or not re.fullmatch(r'[!-~]{1,16384}', token) or ttl <= 60:
+                raise ValueError('invalid token response')
+            self.token = token
+            self.expires = now + min(3600, ttl) - 60
+            self.blocked = 0
+            return token
+
+    def reject(self, token):
+        if token and self.token == token:
+            self.token = ''
+            self.expires = 0
+            self.blocked = time.monotonic() + 60
+
+
+def marketplace_catalog(catalog):
+    # The wallet-backed search shares the original anonymous client. Keep
+    # separate cooldowns only when the Marketplace has its own API quota.
+    auth = MarketToken('SHOPIFY')
+    if not auth.enabled or not isinstance(catalog, ShopifyCatalog):
+        return catalog
+    market = copy(catalog)
+    market.market_auth = auth
+    market.inflight = market.throttles = 0
+    market.retry_after = 0.0
+    return market
+
+
+def ebay_items(data):
+    # Browse returns warnings for ignored filters. Do not guess the destination.
+    if data.get('warnings') or data.get('errors'):
+        return []
+    rows, seen = [], set()
+    for item in (data.get('itemSummaries') or [])[:24]:
+        if (not isinstance(item, dict) or not isinstance(item.get('buyingOptions'), list)
+                or 'FIXED_PRICE' not in item['buyingOptions']):
+            continue
+        price, image = item.get('price'), item.get('image')
+        if not isinstance(price, dict) or not isinstance(image, dict):
+            continue
+        amount = str(price.get('value', ''))
+        currency = price.get('currency')
+        title = item.get('title')
+        url = https_url(item.get('itemWebUrl'))
+        photo = https_url(image.get('imageUrl'))
+        parsed = urlsplit(url)
+        if (not isinstance(title, str) or not title.strip() or not photo
+                or parsed.hostname not in ('www.ebay.com', 'ebay.com')
+                or not re.fullmatch(r'/itm/(?:[^/]+/)?[0-9]+/?', parsed.path)
+                or urlsplit(photo).hostname != 'i.ebayimg.com'
+                or not re.fullmatch(r'[0-9]{1,9}(?:\.[0-9]{1,4})?', amount) or float(amount) <= 0
+                or not isinstance(currency, str) or not re.fullmatch('[A-Z]{3}', currency)):
+            continue
+        key = parsed.path.rstrip('/').split('/')[-1]
+        if key in seen:
+            continue
+        seen.add(key)
+        # The item location and the shipping destination do not establish
+        # seller location. A cross-border marketplace is not a local seller.
+        rows.append(dict(title=title.strip()[:300], merchant='eBay', price=amount,
+                         currency=currency, url=url, image=photo, scope='unknown'))
+    return rows
+
+
+class EbayBackup:
+    endpoint = 'https://api.ebay.com/buy/browse/v1/item_summary/search'
+    daily_cap = 4500
+
+    def __init__(self, store_path, *, transport=None):
+        self.auth = MarketToken('EBAY')
+        self.path = Path(store_path).parent / 'market-ebay-budget.sqlite3'
+        self.transport = transport
+        self.blocked = 0
+        self.pending = {}
+
+    def reserve(self):
+        # Atomic even across restarts on the same volume. No query or user data.
+        now = int(time.time())
+        with closing(sqlite3.connect(self.path, timeout=.2)) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('CREATE TABLE IF NOT EXISTS calls (stamp INTEGER NOT NULL)')
+            db.execute('DELETE FROM calls WHERE stamp <= ?', (now - 86400,))
+            if db.execute('SELECT COUNT(*) FROM calls').fetchone()[0] >= self.daily_cap:
+                return False
+            db.execute('INSERT INTO calls VALUES (?)', (now,))
+            return True
+
+    async def search(self, query, market):
+        if (not self.auth.enabled or market not in MARKETS or not 1 <= len(query) <= 100
+                or not query.isprintable() or '@' in query or '://' in query
+                or time.monotonic() < self.blocked):
+            return []
+        key = market, query
+        if key in self.pending:
+            return await asyncio.shield(self.pending[key])
+        if len(self.pending) >= 2:
+            return []
+
+        async def run():
+            try:
+                async with asyncio.timeout(2.6):
+                    return await self.fetch(query, market)
+            except (TimeoutError, httpx.HTTPError, OSError, sqlite3.Error, ValueError,
+                    TypeError, OverflowError, AttributeError, KeyError):
+                self.blocked = max(self.blocked, time.monotonic() + 10)
+                return []
+            finally:
+                self.pending.pop(key, None)
+
+        self.pending[key] = asyncio.create_task(run())
+        return await asyncio.shield(self.pending[key])
+
+    async def fetch(self, query, market):
+        async with httpx.AsyncClient(transport=self.transport, timeout=2.5,
+                                     follow_redirects=False) as client:
+            token = await self.auth.bearer(client)
+            if not token or time.monotonic() < self.blocked:
+                return []
+            if not await asyncio.to_thread(self.reserve):
+                self.blocked = time.monotonic() + 60
+                return []
+            params = dict(q=query, limit=24,
+                          filter='buyingOptions:{FIXED_PRICE},deliveryCountry:' + market)
+            headers = {'Authorization': 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_US'}
+            async with client.stream('GET', self.endpoint, params=params, headers=headers) as response:
+                if response.status_code == 429:
+                    delay = retry_seconds(response.headers.get('Retry-After'), 6)
+                    self.blocked = max(self.blocked, time.monotonic() + delay)
+                    return []
+                if response.status_code == 401:
+                    self.auth.reject(token)
+                response.raise_for_status()
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    body.extend(chunk)
+                    if len(body) > 2_000_000:
+                        return []
+                return ebay_items(json.loads(body))

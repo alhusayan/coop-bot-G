@@ -16,6 +16,7 @@ from fastapi import HTTPException, Request
 from experiment.findzia_market_evidence import MerchantMarkets
 from findzia_merchant_catalog import MARKETS, https_url, search, tokens
 from findzia_discover_rank import Demand
+from findzia_market_providers import EbayBackup, marketplace_catalog
 import findzia_store_review
 
 
@@ -237,7 +238,9 @@ class MarketPages:
 
 def install(app, store, currencies, reply, catalog):
     path=os.getenv('FINDZIA_MERCHANT_CATALOG_DB') or str(Path(store.path).parent/'findzia-merchant-catalog.sqlite3')
+    catalog = marketplace_catalog(catalog)
     pages = MarketPages(catalog)
+    backup = EbayBackup(store.path)
     recent = OrderedDict()
 
     def admit(request):
@@ -292,8 +295,7 @@ def install(app, store, currencies, reply, catalog):
         next_page = ''
         busy = bool(cursor)
         enabled=bool(catalog and catalog.enabled())
-        # Marketplace uses the existing free catalog, merchant feeds and native
-        # listings only. No paid search provider, wallet or Smart Shopping call.
+        # No paid search provider, wallet or Smart Shopping call.
         wait = 0
         if query and enabled and len(rows) < 24:
             language = lang if lang in ('en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms','nl') else 'en'
@@ -310,7 +312,15 @@ def install(app, store, currencies, reply, catalog):
             row['scope'] = display_scope(row, market)
             seen.add(row['url'])
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope') if k in row})
-        demand.rank(items, counts)
+        # Exhaust useful merchant and recent category results first. Never send
+        # a Shopify cursor to another provider or retry a normal empty result.
+        if busy and not cursor and not items and backup.auth.enabled:
+            items = [dict(row) for row in await backup.search(query, market)]
+            if items:
+                next_page = ''
+                print('MARKET BACKUP ebay', len(items), flush=True)
+        else:
+            demand.rank(items, counts)
         # Do not let feed offers displace results from a live page and skip them on the next cursor.
         items, checks = screen(items)
         payload = dict(items=items, browse=enabled or bool(rows), checks=checks)
