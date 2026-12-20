@@ -1,5 +1,6 @@
 """Browse current merchant offers only. No access to personal search histories."""
 import asyncio
+from collections import OrderedDict, deque
 from contextlib import closing
 from datetime import date, datetime, timezone
 import json
@@ -11,7 +12,7 @@ import time
 from urllib.parse import urlsplit
 
 import httpx
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from experiment.findzia_market_evidence import MerchantMarkets
 from findzia_merchant_catalog import MARKETS, https_url, search
 from findzia_discover_rank import Demand
@@ -138,7 +139,21 @@ def offers(path, market, query):
 def install(app, store, currencies, reply, catalog):
     path=os.getenv('FINDZIA_MERCHANT_CATALOG_DB') or str(Path(store.path).parent/'findzia-merchant-catalog.sqlite3')
     slots=asyncio.Semaphore(2)
-    last_call={}
+    recent = OrderedDict()
+
+    def admit(request):
+        # Keep only per-client request times, never shopper text or catalog data.
+        key = hash(request.client.host if request.client else '')
+        now = time.monotonic()
+        hits = recent.pop(key, deque())
+        recent[key] = hits
+        if len(recent) > 2048:
+            recent.popitem(last=False)
+        while hits and now - hits[0] >= 60:
+            hits.popleft()
+        if len(hits) >= 40:
+            raise HTTPException(429, 'busy')
+        hits.append(now)
     evidence = getattr(catalog, 'markets', None) or MerchantMarkets(MARKETS)
     display_rates = DisplayRates()
 
@@ -147,16 +162,25 @@ def install(app, store, currencies, reply, catalog):
         return reply(await display_rates.read())
 
     @app.get('/api/listings/discover')
-    async def discover(country:str,topic:str='',lang:str='en',filters:str='',cursor:str=''):
+    async def discover(request:Request,country:str,topic:str='',lang:str='en',filters:str='',cursor:str='',q:str=''):
         market=country.upper()
         if market.lower() not in currencies or (topic and topic not in TOPICS):
             raise HTTPException(422,'market')
-        if cursor and (not topic or len(cursor)>2048 or not cursor.isprintable()):
+        if len(q) > 100 or (q and not q.isprintable()):
+            raise HTTPException(422, 'q')
+        q = ' '.join(q.split())
+        if cursor and (not (topic or q) or len(cursor)>2048 or not cursor.isprintable()):
             raise HTTPException(422, 'cursor')
         try:
             query = refine(topic, filters)
         except (KeyError, ValueError):
             raise HTTPException(422, 'filters')
+        if q:
+            # A typed model or brand refines the current path, even on subsequent pages.
+            known = set(query.casefold().split())
+            query = ' '.join([query] + [w for w in q.split() if w.casefold() not in known]).strip()
+        if query:
+            admit(request)
         if cursor:
             rows, counts = [], await asyncio.to_thread(demand.read, store, market)
         else:
@@ -168,16 +192,11 @@ def install(app, store, currencies, reply, catalog):
         next_page = ''
         busy = bool(cursor)
         enabled=bool(catalog and catalog.enabled())
-        # Fixed topics only, user-initiated, existing production provider only.
+        # Marketplace shares its merchant provider for both categories and submitted text.
         # Never write live provider responses to disk or charge the search wallet.
-        if topic and enabled and not slots.locked() and len(rows)<24:
-            if len(last_call) >= 2048:
-                cutoff = time.monotonic() - 4
-                for old in [k for k, t in last_call.items() if t < cutoff]:
-                    del last_call[old]
-            key=(market,query,cursor)
-            if time.monotonic()-last_call.get(key,-100)>4:
-                last_call[key]=time.monotonic()
+        if query and enabled and len(rows)<24:
+            busy = True
+            if not slots.locked():
                 async with slots:
                     try:
                         result=await asyncio.wait_for(catalog.discover(query,market,
@@ -206,8 +225,8 @@ def install(app, store, currencies, reply, catalog):
         payload = dict(items=items, browse=enabled or bool(rows))
         if next_page:
             payload['cursor'] = next_page
-        if cursor and busy:
+        if busy and not items:
             payload['retry'] = True
-        if not topic:
+        if not query:
             payload['order'] = demand.order(counts)
         return reply(payload)

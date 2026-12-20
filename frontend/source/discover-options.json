@@ -271,6 +271,235 @@
       "color",
       "volume",
       "kind"
+    ],
+    "sports.football": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.basketball": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.running": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.swimming": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.cycling": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.volleyball": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.boxing": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.golf": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.yoga": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.pilates": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.martial-arts": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.horse-riding": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.water-sports": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.skating": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.handball": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.cricket": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.hiking": [
+      "age",
+      "level",
+      "color",
+      "kind"
+    ],
+    "sports.tennis.balls": [
+      "ballStage",
+      "sport",
+      "ballPack",
+      "level",
+      "age"
+    ],
+    "sports.tennis.shoes": [
+      "shoes",
+      "age",
+      "color",
+      "size"
+    ],
+    "sports.padel.shoes": [
+      "shoes",
+      "age",
+      "color",
+      "size"
+    ],
+    "sports.running.shoes": [
+      "shoes",
+      "age",
+      "color",
+      "size"
+    ],
+    "sports.football.boots": [
+      "shoes",
+      "age",
+      "color",
+      "size"
+    ],
+    "sports.basketball.shoes": [
+      "shoes",
+      "age",
+      "color",
+      "size"
+    ],
+    "sports.volleyball.shoes": [
+      "shoes",
+      "age",
+      "color",
+      "size"
+    ],
+    "sports.squash.shoes": [
+      "shoes",
+      "age",
+      "color",
+      "size"
+    ],
+    "sports.badminton.shoes": [
+      "shoes",
+      "age",
+      "color",
+      "size"
+    ],
+    "sports.handball.shoes": [
+      "shoes",
+      "age",
+      "color",
+      "size"
+    ],
+    "computers.printing": [
+      "condition",
+      "color",
+      "kind",
+      "volume"
+    ],
+    "computers.networking": [
+      "condition",
+      "color",
+      "kind",
+      "volume"
+    ],
+    "computers.storage": [
+      "condition",
+      "color",
+      "kind",
+      "volume"
+    ],
+    "computers.components": [
+      "condition",
+      "color",
+      "kind",
+      "volume"
+    ],
+    "phones.power": [
+      "condition",
+      "color",
+      "kind",
+      "volume"
+    ],
+    "gaming.sim-racing": [
+      "condition",
+      "color",
+      "kind",
+      "volume"
+    ],
+    "audio.studio": [
+      "condition",
+      "color",
+      "kind",
+      "volume"
+    ],
+    "audio.accessories": [
+      "condition",
+      "color",
+      "kind",
+      "volume"
+    ],
+    "sofa.covers": [
+      "condition",
+      "color",
+      "kind",
+      "volume"
+    ],
+    "shoes.care": [
+      "condition",
+      "color",
+      "kind",
+      "volume"
+    ],
+    "coffee.grinders": [
+      "condition",
+      "color",
+      "kind",
+      "volume"
     ]
   },
   "facets": {
@@ -1837,6 +2066,58 @@
         "babyjoy": {
           "ar": "بيبي جوي",
           "en": "BabyJoy"
+        }
+      }
+    },
+    "ballStage": {
+      "ar": "نوع الكرة",
+      "en": "Ball type",
+      "values": {
+        "red": {
+          "ar": "حمراء",
+          "en": "Red dot"
+        },
+        "orange": {
+          "ar": "برتقالية",
+          "en": "Orange dot"
+        },
+        "green": {
+          "ar": "خضراء",
+          "en": "Green dot"
+        },
+        "regular": {
+          "ar": "عادية",
+          "en": "Regular duty"
+        },
+        "extra": {
+          "ar": "شديدة التحمّل",
+          "en": "Extra duty"
+        },
+        "pressureless": {
+          "ar": "بدون ضغط",
+          "en": "Pressureless"
+        }
+      }
+    },
+    "ballPack": {
+      "ar": "العبوة",
+      "en": "Pack",
+      "values": {
+        "three": {
+          "ar": "٣ كرات",
+          "en": "3 balls"
+        },
+        "four": {
+          "ar": "٤ كرات",
+          "en": "4 balls"
+        },
+        "dozen": {
+          "ar": "١٢ كرة",
+          "en": "12 balls"
+        },
+        "bulk": {
+          "ar": "عبوة تدريب",
+          "en": "Training bucket"
         }
       }
     }

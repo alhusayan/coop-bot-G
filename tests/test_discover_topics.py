@@ -31,6 +31,43 @@ class DiscoverTopicsTest(unittest.TestCase):
                     check(item["children"], topic + ".", depth + 1)
         check(tree)
 
+    def test_navigation_coverage(self):
+        for key, root in discover.TREE.items():
+            self.assertGreaterEqual(len(root['children']), 6, key)
+        self.assertGreaterEqual(len(discover.TREE['sports']['children']), 24)
+        for path in ('sports.football.boots', 'sports.running.shoes', 'sports.swimming',
+                     'sports.padel.bags', 'sports.tennis.balls', 'sports.cycling'):
+            self.assertIn(path, discover.TOPICS)
+        self.assertFalse(set(discover.OPTIONS['routes']) - discover.TOPICS.keys())
+
+    def test_text_with_and_without_context(self):
+        calls = []
+
+        async def lookup(query, country, lang, cursor=''):
+            calls.append((query, cursor))
+            return {'items': [], 'cursor': 'p2' if not cursor else ''}
+
+        with tempfile.TemporaryDirectory() as folder:
+            app = FastAPI()
+            discover.install(app, SimpleNamespace(path=Path(folder)/'store.db'), {'kw':'KWD'}, lambda x:x,
+                             SimpleNamespace(enabled=lambda:True, discover=lookup))
+            with TestClient(app) as client:
+                def get(**kwargs):
+                    return client.get('/api/listings/discover', params={'country':'KW', **kwargs})
+
+                for invalid in [dict(q='x'*101), dict(q='a\nb'), dict(q='shoe', topic='wrong'),
+                                dict(cursor='p2', q='   '), dict(q='test', filters='age:junior')]:
+                    self.assertEqual(get(**invalid).status_code, 422)
+                self.assertIn('order', get(q='  ').json())
+                self.assertFalse(calls)
+                self.assertNotIn('order', get(q='  كرة   قدم ').json())
+                args = dict(topic='sports.tennis.balls', q='head Tour', filters='sport:head')
+                self.assertEqual(get(**args).json()['cursor'], 'p2')
+                self.assertEqual(get(**args, cursor='p2').status_code, 200)
+                self.assertEqual(get(**args).status_code, 200)
+                self.assertEqual(calls, [('كرة قدم', ''), ('tennis balls Head Tour', ''),
+                                         ('tennis balls Head Tour', 'p2'), ('tennis balls Head Tour', '')])
+
     def test_only_valid_paths_reach_catalog(self):
         calls = []
 

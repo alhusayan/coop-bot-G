@@ -31,6 +31,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  function translate(lang){
   language=lang;ar=lang==='ar';
   more.textContent=t('loadMore');
+  $('market-submit').setAttribute('aria-label',ar?'بحث':'Search');
   search.placeholder=t('marketSearch');search.setAttribute('aria-label',t('marketSearch'));
   filter.setAttribute('aria-label',t('filter'));
   back.textContent=t('categories');
@@ -56,8 +57,8 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   }
  }
  filter.onchange=()=>{[section,category]=JSON.parse(filter.value||'["",""]');load()};
- function isHome(){return !allAds&&!section&&!category&&!search.value.trim()}
- function openListings(){allAds=true;load()}
+ function isHome(){return !allAds&&!section&&!category}
+ function openListings(){allAds=true;search.value='';load()}
  function setMarket(code){
   country=code;
   const view=onCountry(country,openListings);
@@ -118,11 +119,14 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   if(append)query.set('cursor',cursor);
   else{
    const home=isHome();
-   discovery.close();
+   if(!home){
+    discovery.close();
+    search.placeholder=t('marketSearch');search.setAttribute('aria-label',t('marketSearch'));
+   }
    discover.hidden=!home;listings.hidden=home;panel.scrollTop=0;
    entries.clear();grid.replaceChildren();status.replaceChildren();
    grid.removeAttribute('aria-busy');more.hidden=true;
-   if(home)return;
+   if(home){discovery.search(search.value.trim());return}
    title.textContent=t(search.value.trim()?'results':'allAds');
    back.hidden=false;filters();
   }
@@ -158,7 +162,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   }
  }
  function home(){
-  allAds=false;section=category=search.value='';load();
+  hideSuggestions();discovery.close();allAds=false;section=category=search.value='';load();
  }
  back.onclick=()=>{home();discover.querySelector('h2').focus({preventScroll:true})};
  panel.addEventListener('keydown',e=>{
@@ -167,12 +171,34 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   }
  });
  more.onclick=()=>load(true);
+ const suggestions=$('market-suggestions');
+ function hideSuggestions(){suggestions.hidden=true;suggestions.replaceChildren()}
+ function submit(){
+  hideSuggestions();search.blur();load();
+ }
+ search.form.onsubmit=e=>{e.preventDefault();submit()};
  search.oninput=()=>{
-  section=category='';allAds=false;filter.hidden=true;
-  revision++;more.hidden=true;clearTimeout(delay);
-  if(!search.value.trim())home();
-  else delay=setTimeout(()=>load(),260);
+  clearTimeout(delay);delay=null;hideSuggestions();
+  if(!isHome()){
+   revision++;more.hidden=true;delay=setTimeout(()=>load(),260);return;
+  }
+  const text=search.value.trim();
+  if(!text){load();return}
+  // Match the local tree instantly. Only submit the shopper's text on an explicit search.
+  const action=el('button',(ar?'بحث عن «':'Search for “')+text+(ar?'»':'”'));
+  action.type='button';action.onclick=submit;suggestions.append(action);
+  for(const match of discovery.suggest(text)){
+   const b=el('button',match.text);b.type='button';
+   b.onclick=()=>{search.value='';match.open();submit()};
+   suggestions.append(b);
+  }
+  suggestions.hidden=false;
  };
+ panel.addEventListener('pointerdown',e=>{
+  if(!suggestions.hidden&&!e.target.closest('.market-tools')){
+   hideSuggestions();search.value=new URLSearchParams(location.search).get('q')||'';
+  }
+ });
  async function refreshCards(path,active,render){
   for(const delay of [1500,2500,4000,6500,10000,15000,20000]){
    await new Promise(resolve=>setTimeout(resolve,delay));
@@ -188,6 +214,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  return {
   home,
   show(lang,preferred){
+   hideSuggestions();
    const path=location.pathname+location.search;
    const params=new URL(location.href).searchParams;
    const same=language===lang&&lastPath===path;

@@ -66,6 +66,13 @@ class Demand:
                     self.paths[term].add(path.split('.')[0])
                 visit(item.get('children', {}), path + '.')
         visit(tree)
+        # A top-level name still identifies its department when a sport also
+        # lists e.g. watches, shoes or bags. Do not guess for shared leaf names.
+        for root in tree:
+            if len(self.labels[root]) == 1:
+                term = next(iter(self.labels[root]))
+                if term not in COMMON:
+                    self.paths[term] = {root}
         for group, facet in facets.items():
             for name, item in facet['values'].items():
                 add(group + ':' + name, item)
