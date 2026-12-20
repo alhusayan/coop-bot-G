@@ -645,6 +645,26 @@
             "ar": "دلو",
             "en": "Bucket",
             "query": "women bucket bags"
+          },
+          "women-wallets": {
+            "ar": "محافظ",
+            "en": "Women wallets",
+            "query": "women wallets"
+          },
+          "women-wristlets": {
+            "ar": "حقائب معصم",
+            "en": "Women wristlets",
+            "query": "women wristlets"
+          },
+          "women-satchels": {
+            "ar": "حقائب ساتشل",
+            "en": "Women satchels",
+            "query": "women satchels"
+          },
+          "women-belt-bags": {
+            "ar": "حقائب خصر",
+            "en": "Women belt bags",
+            "query": "women belt bags"
           }
         }
       },
@@ -731,6 +751,116 @@
                 "query": "large checked spinner luggage"
               }
             }
+          },
+          "travel-luggage": {
+            "ar": "أمتعة السفر",
+            "en": "Travel luggage",
+            "query": "travel luggage",
+            "children": {
+              "checked-luggage": {
+                "ar": "حقائب شحن",
+                "en": "Checked luggage",
+                "query": "checked luggage",
+                "children": {
+                  "hardside-checked-luggage": {
+                    "ar": "حقائب صلبة",
+                    "en": "Hardside checked luggage",
+                    "query": "hardside checked luggage",
+                    "children": {
+                      "hardside-spinner-luggage": {
+                        "ar": "أربع عجلات",
+                        "en": "Hardside spinner luggage",
+                        "query": "hardside spinner luggage",
+                        "children": {
+                          "24-inch-hardside-spinner-luggage": {
+                            "ar": "٢٤ بوصة",
+                            "en": "24 inch hardside spinner luggage",
+                            "query": "24 inch hardside spinner luggage"
+                          },
+                          "26-inch-hardside-spinner-luggage": {
+                            "ar": "٢٦ بوصة",
+                            "en": "26 inch hardside spinner luggage",
+                            "query": "26 inch hardside spinner luggage"
+                          },
+                          "28-inch-hardside-spinner-luggage": {
+                            "ar": "٢٨ بوصة",
+                            "en": "28 inch hardside spinner luggage",
+                            "query": "28 inch hardside spinner luggage"
+                          },
+                          "30-inch-hardside-spinner-luggage": {
+                            "ar": "٣٠ بوصة",
+                            "en": "30 inch hardside spinner luggage",
+                            "query": "30 inch hardside spinner luggage"
+                          }
+                        }
+                      },
+                      "hardside-two-wheel-luggage": {
+                        "ar": "عجلتان",
+                        "en": "Hardside two wheel luggage",
+                        "query": "hardside two wheel luggage"
+                      }
+                    }
+                  },
+                  "softside-checked-luggage": {
+                    "ar": "حقائب قماش",
+                    "en": "Softside checked luggage",
+                    "query": "softside checked luggage"
+                  }
+                }
+              },
+              "underseat-luggage": {
+                "ar": "حقائب تحت المقعد",
+                "en": "Underseat luggage",
+                "query": "underseat luggage"
+              },
+              "kids-luggage": {
+                "ar": "حقائب سفر أطفال",
+                "en": "Kids luggage",
+                "query": "kids luggage"
+              }
+            }
+          },
+          "travel-accessories": {
+            "ar": "إكسسوارات السفر",
+            "en": "Travel accessories",
+            "query": "travel accessories",
+            "children": {
+              "passport-covers": {
+                "ar": "أغلفة جواز",
+                "en": "Passport covers",
+                "query": "passport covers"
+              },
+              "travel-pillows": {
+                "ar": "مخدات سفر",
+                "en": "Travel pillows",
+                "query": "travel pillows"
+              },
+              "luggage-scales": {
+                "ar": "موازين حقائب",
+                "en": "Luggage scales",
+                "query": "luggage scales"
+              },
+              "luggage-tags": {
+                "ar": "بطاقات أمتعة",
+                "en": "Luggage tags",
+                "query": "luggage tags"
+              },
+              "luggage-locks": {
+                "ar": "أقفال",
+                "en": "Luggage locks",
+                "query": "luggage locks"
+              },
+              "travel-toiletry-bags": {
+                "ar": "حقائب عناية",
+                "en": "Travel toiletry bags",
+                "query": "travel toiletry bags"
+              }
+            }
+          },
+          "travel-backpacks": {
+            "ar": "حقائب ظهر للسفر",
+            "en": "Travel backpacks",
+            "query": "travel backpacks"
           }
         }
       },
@@ -1633,6 +1763,21 @@
             "ar": "فولد",
             "en": "Fold",
             "query": "Samsung Galaxy Z Fold"
+          },
+          "galaxy-a-phones": {
+            "ar": "جالكسي A",
+            "en": "Galaxy A phones",
+            "query": "galaxy a phones"
+          },
+          "galaxy-m-phones": {
+            "ar": "جالكسي M",
+            "en": "Galaxy M phones",
+            "query": "galaxy m phones"
+          },
+          "galaxy-s-ultra-phones": {
+            "ar": "جالكسي ألترا",
+            "en": "Galaxy S Ultra phones",
+            "query": "galaxy s ultra phones"
           }
         }
       },
@@ -1777,6 +1922,31 @@
             "ar": "بناطيل",
             "en": "Pants",
             "query": "womens pants"
+          },
+          "women-skirts": {
+            "ar": "تنانير",
+            "en": "Women skirts",
+            "query": "women skirts"
+          },
+          "women-jumpsuits": {
+            "ar": "جمبسوت",
+            "en": "Women jumpsuits",
+            "query": "women jumpsuits"
+          },
+          "women-jeans": {
+            "ar": "جينز",
+            "en": "Women jeans",
+            "query": "women jeans"
+          },
+          "women-blouses": {
+            "ar": "بلوزات",
+            "en": "Women blouses",
+            "query": "women blouses"
+          },
+          "women-knitwear": {
+            "ar": "تريكو",
+            "en": "Women knitwear",
+            "query": "women knitwear"
           }
         }
       },
@@ -1943,6 +2113,26 @@
             "ar": "ماك بوك",
             "en": "MacBook",
             "query": "macbook"
+          },
+          "chromebooks": {
+            "ar": "كروم بوك",
+            "en": "Chromebooks",
+            "query": "chromebooks"
+          },
+          "2-in-1-laptops": {
+            "ar": "قابلة للتحويل",
+            "en": "2 in 1 laptops",
+            "query": "2 in 1 laptops"
+          },
+          "student-laptops": {
+            "ar": "للطلبة",
+            "en": "Student laptops",
+            "query": "student laptops"
+          },
+          "mobile-workstations": {
+            "ar": "محطات عمل",
+            "en": "Mobile workstations",
+            "query": "mobile workstations"
           }
         }
       },
@@ -2014,6 +2204,77 @@
             "ar": "لوحات أم",
             "en": "Motherboards",
             "query": "motherboard"
+          },
+          "computer-cases": {
+            "ar": "صناديق",
+            "en": "Computer cases",
+            "query": "computer cases"
+          },
+          "power-supplies": {
+            "ar": "مزودات طاقة",
+            "en": "Power supplies",
+            "query": "power supplies"
+          },
+          "computer-cooling": {
+            "ar": "تبريد",
+            "en": "Computer cooling",
+            "query": "computer cooling",
+            "children": {
+              "cpu-coolers": {
+                "ar": "مبردات المعالج",
+                "en": "CPU coolers",
+                "query": "cpu coolers",
+                "children": {
+                  "cpu-air-coolers": {
+                    "ar": "تبريد هوائي",
+                    "en": "CPU air coolers",
+                    "query": "cpu air coolers"
+                  },
+                  "aio-liquid-cpu-coolers": {
+                    "ar": "تبريد سائل",
+                    "en": "AIO liquid CPU coolers",
+                    "query": "aio liquid cpu coolers",
+                    "children": {
+                      "240mm-aio-cpu-coolers": {
+                        "ar": "٢٤٠ مم",
+                        "en": "240mm AIO CPU coolers",
+                        "query": "240mm aio cpu coolers"
+                      },
+                      "280mm-aio-cpu-coolers": {
+                        "ar": "٢٨٠ مم",
+                        "en": "280mm AIO CPU coolers",
+                        "query": "280mm aio cpu coolers"
+                      },
+                      "360mm-aio-cpu-coolers": {
+                        "ar": "٣٦٠ مم",
+                        "en": "360mm AIO CPU coolers",
+                        "query": "360mm aio cpu coolers"
+                      }
+                    }
+                  }
+                }
+              },
+              "case-fans": {
+                "ar": "مراوح",
+                "en": "Case fans",
+                "query": "case fans"
+              },
+              "pc-water-cooling-kits": {
+                "ar": "تبريد مائي",
+                "en": "PC water cooling kits",
+                "query": "pc water cooling kits"
+              },
+              "thermal-paste": {
+                "ar": "معجون حراري",
+                "en": "Thermal paste",
+                "query": "thermal paste"
+              }
+            }
+          },
+          "sound-cards": {
+            "ar": "بطاقات صوت",
+            "en": "Sound cards",
+            "query": "sound cards"
           }
         }
       },
@@ -2131,6 +2392,31 @@
             "ar": "واقي شمس",
             "en": "Sunscreen",
             "query": "sunscreen"
+          },
+          "face-wash": {
+            "ar": "غسول الوجه",
+            "en": "Face wash",
+            "query": "face wash"
+          },
+          "toners": {
+            "ar": "تونر",
+            "en": "Toners",
+            "query": "toners"
+          },
+          "face-masks": {
+            "ar": "ماسكات",
+            "en": "Face masks",
+            "query": "face masks"
+          },
+          "eye-creams": {
+            "ar": "كريمات العين",
+            "en": "Eye creams",
+            "query": "eye creams"
+          },
+          "lip-care": {
+            "ar": "عناية الشفاه",
+            "en": "Lip care",
+            "query": "lip care"
           }
         }
       },
@@ -2248,6 +2534,26 @@
             "ar": "يد تحكم",
             "en": "Controllers",
             "query": "PlayStation controller"
+          },
+          "playstation-headsets": {
+            "ar": "سماعات",
+            "en": "PlayStation headsets",
+            "query": "playstation headsets"
+          },
+          "playstation-storage": {
+            "ar": "تخزين",
+            "en": "PlayStation storage",
+            "query": "playstation storage"
+          },
+          "playstation-charging-docks": {
+            "ar": "قواعد شحن",
+            "en": "PlayStation charging docks",
+            "query": "playstation charging docks"
+          },
+          "playstation-racing-wheels": {
+            "ar": "دركسون",
+            "en": "PlayStation racing wheels",
+            "query": "playstation racing wheels"
           }
         }
       },
@@ -2392,6 +2698,31 @@
             "ar": "صواني",
             "en": "Trays",
             "query": "baking tray"
+          },
+          "dutch-ovens": {
+            "ar": "قدور حديد",
+            "en": "Dutch ovens",
+            "query": "dutch ovens"
+          },
+          "pressure-cookers": {
+            "ar": "قدور ضغط",
+            "en": "Pressure cookers",
+            "query": "pressure cookers"
+          },
+          "cookware-sets": {
+            "ar": "أطقم طبخ",
+            "en": "Cookware sets",
+            "query": "cookware sets"
+          },
+          "woks": {
+            "ar": "مقالي ووك",
+            "en": "Woks",
+            "query": "woks"
+          },
+          "grill-pans": {
+            "ar": "مقالي شواء",
+            "en": "Grill pans",
+            "query": "grill pans"
           }
         }
       },
@@ -2480,6 +2811,31 @@
             "ar": "مبشرات",
             "en": "Graters",
             "query": "cheese grater"
+          },
+          "kitchen-scales": {
+            "ar": "موازين مطبخ",
+            "en": "Kitchen scales",
+            "query": "kitchen scales"
+          },
+          "measuring-cups": {
+            "ar": "أكواب قياس",
+            "en": "Measuring cups",
+            "query": "measuring cups"
+          },
+          "colanders": {
+            "ar": "مصافي",
+            "en": "Colanders",
+            "query": "colanders"
+          },
+          "can-openers": {
+            "ar": "فتاحات علب",
+            "en": "Can openers",
+            "query": "can openers"
+          },
+          "kitchen-tongs": {
+            "ar": "ملاقط طعام",
+            "en": "Kitchen tongs",
+            "query": "kitchen tongs"
           }
         }
       },
@@ -2566,6 +2922,77 @@
             "ar": "ماكينات كرات",
             "en": "Ball machines",
             "query": "tennis ball machines"
+          },
+          "tennis-racket-accessories": {
+            "ar": "ملحقات المضارب",
+            "en": "Tennis racket accessories",
+            "query": "tennis racket accessories",
+            "children": {
+              "tennis-vibration-dampeners": {
+                "ar": "مخففات الاهتزاز",
+                "en": "Tennis vibration dampeners",
+                "query": "tennis vibration dampeners"
+              },
+              "tennis-grommets": {
+                "ar": "واقيات الأوتار",
+                "en": "Tennis grommets",
+                "query": "tennis grommets"
+              },
+              "tennis-racket-covers": {
+                "ar": "أغطية المضارب",
+                "en": "Tennis racket covers",
+                "query": "tennis racket covers"
+              },
+              "tennis-stringing-tools": {
+                "ar": "معدات شد الأوتار",
+                "en": "Tennis stringing tools",
+                "query": "tennis stringing tools",
+                "children": {
+                  "tennis-stringing-machines": {
+                    "ar": "مكائن الشد",
+                    "en": "Tennis stringing machines",
+                    "query": "tennis stringing machines",
+                    "children": {
+                      "electronic-tennis-stringing-machines": {
+                        "ar": "إلكترونية",
+                        "en": "Electronic tennis stringing machines",
+                        "query": "electronic tennis stringing machines"
+                      },
+                      "drop-weight-stringing-machines": {
+                        "ar": "بالأوزان",
+                        "en": "Drop weight stringing machines",
+                        "query": "drop weight stringing machines"
+                      },
+                      "crank-stringing-machines": {
+                        "ar": "يدوية",
+                        "en": "Crank stringing machines",
+                        "query": "crank stringing machines"
+                      }
+                    }
+                  },
+                  "tennis-string-clamps": {
+                    "ar": "مشابك الأوتار",
+                    "en": "Tennis string clamps",
+                    "query": "tennis string clamps"
+                  },
+                  "tennis-tension-calibrators": {
+                    "ar": "معايرة الشد",
+                    "en": "Tennis tension calibrators",
+                    "query": "tennis tension calibrators"
+                  }
+                }
+              }
+            }
+          },
+          "tennis-court-equipment": {
+            "ar": "تجهيزات الملعب",
+            "en": "Tennis court equipment",
+            "query": "tennis court equipment"
+          },
+          "tennis-ball-baskets": {
+            "ar": "سلال الكرات",
+            "en": "Tennis ball baskets",
+            "query": "tennis ball baskets"
           }
         }
       },
@@ -2613,6 +3040,38 @@
             "ar": "أساور رياضية",
             "en": "Wristbands",
             "query": "padel wristbands"
+          },
+          "padel-court-equipment": {
+            "ar": "تجهيزات الملعب",
+            "en": "Padel court equipment",
+            "query": "padel court equipment"
+          },
+          "padel-training-equipment": {
+            "ar": "أدوات تدريب",
+            "en": "Padel training equipment",
+            "query": "padel training equipment"
+          },
+          "padel-racket-accessories": {
+            "ar": "ملحقات المضارب",
+            "en": "Padel racket accessories",
+            "query": "padel racket accessories",
+            "children": {
+              "padel-racket-weights": {
+                "ar": "أوزان المضارب",
+                "en": "Padel racket weights",
+                "query": "padel racket weights"
+              },
+              "padel-replacement-straps": {
+                "ar": "أحزمة بديلة",
+                "en": "Padel replacement straps",
+                "query": "padel replacement straps"
+              },
+              "padel-racket-covers": {
+                "ar": "أغطية المضارب",
+                "en": "Padel racket covers",
+                "query": "padel racket covers"
+              }
+            }
           }
         }
       },
@@ -2660,6 +3119,94 @@
             "ar": "عقلة",
             "en": "Pull-up bars",
             "query": "pull up bar"
+          },
+          "strength-training-equipment": {
+            "ar": "تمارين القوة",
+            "en": "Strength training equipment",
+            "query": "strength training equipment",
+            "children": {
+              "free-weights": {
+                "ar": "أوزان حرة",
+                "en": "Free weights",
+                "query": "free weights",
+                "children": {
+                  "dumbbells": {
+                    "ar": "دمبل",
+                    "en": "Dumbbells",
+                    "query": "dumbbells",
+                    "children": {
+                      "adjustable-dumbbells": {
+                        "ar": "قابلة للتعديل",
+                        "en": "Adjustable dumbbells",
+                        "query": "adjustable dumbbells",
+                        "children": {
+                          "selectorized-dumbbells": {
+                            "ar": "تعديل سريع",
+                            "en": "Selectorized dumbbells",
+                            "query": "selectorized dumbbells"
+                          },
+                          "spinlock-dumbbells": {
+                            "ar": "قفل لولبي",
+                            "en": "Spinlock dumbbells",
+                            "query": "spinlock dumbbells"
+                          },
+                          "loadable-olympic-dumbbells": {
+                            "ar": "أقراص أولمبية",
+                            "en": "Loadable Olympic dumbbells",
+                            "query": "loadable olympic dumbbells"
+                          }
+                        }
+                      },
+                      "fixed-dumbbells": {
+                        "ar": "ثابتة",
+                        "en": "Fixed dumbbells",
+                        "query": "fixed dumbbells"
+                      }
+                    }
+                  },
+                  "barbells": {
+                    "ar": "بارات",
+                    "en": "Barbells",
+                    "query": "barbells"
+                  },
+                  "weight-plates": {
+                    "ar": "أقراص حديد",
+                    "en": "Weight plates",
+                    "query": "weight plates"
+                  }
+                }
+              },
+              "power-racks": {
+                "ar": "أقفاص التمارين",
+                "en": "Power racks",
+                "query": "power racks"
+              },
+              "weight-lifting-belts": {
+                "ar": "أحزمة رفع الأثقال",
+                "en": "Weight lifting belts",
+                "query": "weight lifting belts"
+              },
+              "weight-storage-racks": {
+                "ar": "حوامل الأوزان",
+                "en": "Weight storage racks",
+                "query": "weight storage racks"
+              }
+            }
+          },
+          "cardio-equipment": {
+            "ar": "أجهزة كارديو",
+            "en": "Cardio equipment",
+            "query": "cardio equipment"
+          },
+          "resistance-machines": {
+            "ar": "أجهزة مقاومة",
+            "en": "Resistance machines",
+            "query": "resistance machines"
+          },
+          "recovery-equipment": {
+            "ar": "استشفاء رياضي",
+            "en": "Recovery equipment",
+            "query": "recovery equipment"
           }
         }
       },
@@ -3264,6 +3811,281 @@
             "query": "hiking jackets"
           }
         }
+      },
+      "baseball": {
+        "ar": "بيسبول",
+        "en": "Baseball",
+        "query": "baseball",
+        "children": {
+          "baseball-gloves": {
+            "ar": "قفازات",
+            "en": "Baseball gloves",
+            "query": "baseball gloves"
+          },
+          "baseball-bats": {
+            "ar": "مضارب",
+            "en": "Baseball bats",
+            "query": "baseball bats"
+          },
+          "baseballs": {
+            "ar": "كرات",
+            "en": "Baseballs",
+            "query": "baseballs"
+          },
+          "baseball-helmets": {
+            "ar": "خوذ",
+            "en": "Baseball helmets",
+            "query": "baseball helmets"
+          }
+        }
+      },
+      "rugby": {
+        "ar": "رغبي",
+        "en": "Rugby",
+        "query": "rugby",
+        "children": {
+          "rugby-balls": {
+            "ar": "كرات",
+            "en": "Rugby balls",
+            "query": "rugby balls"
+          },
+          "rugby-shirts": {
+            "ar": "قمصان",
+            "en": "Rugby shirts",
+            "query": "rugby shirts"
+          },
+          "rugby-boots": {
+            "ar": "أحذية",
+            "en": "Rugby boots",
+            "query": "rugby boots"
+          },
+          "rugby-pads": {
+            "ar": "واقيات",
+            "en": "Rugby pads",
+            "query": "rugby pads"
+          }
+        }
+      },
+      "ice-hockey": {
+        "ar": "هوكي الجليد",
+        "en": "Ice hockey",
+        "query": "ice hockey",
+        "children": {
+          "hockey-skates": {
+            "ar": "أحذية",
+            "en": "Hockey skates",
+            "query": "hockey skates"
+          },
+          "ice-hockey-sticks": {
+            "ar": "عصي",
+            "en": "Ice hockey sticks",
+            "query": "ice hockey sticks"
+          },
+          "hockey-pucks": {
+            "ar": "أقراص",
+            "en": "Hockey pucks",
+            "query": "hockey pucks"
+          },
+          "hockey-helmets": {
+            "ar": "خوذ",
+            "en": "Hockey helmets",
+            "query": "hockey helmets"
+          }
+        }
+      },
+      "skiing": {
+        "ar": "تزلج على الثلج",
+        "en": "Skiing",
+        "query": "skiing",
+        "children": {
+          "skis": {
+            "ar": "زلاجات",
+            "en": "Skis",
+            "query": "skis"
+          },
+          "ski-poles": {
+            "ar": "عصي",
+            "en": "Ski poles",
+            "query": "ski poles"
+          },
+          "ski-goggles": {
+            "ar": "نظارات",
+            "en": "Ski goggles",
+            "query": "ski goggles"
+          },
+          "ski-boots": {
+            "ar": "أحذية",
+            "en": "Ski boots",
+            "query": "ski boots"
+          },
+          "ski-helmets": {
+            "ar": "خوذ",
+            "en": "Ski helmets",
+            "query": "ski helmets"
+          },
+          "ski-jackets": {
+            "ar": "سترات",
+            "en": "Ski jackets",
+            "query": "ski jackets"
+          }
+        }
+      },
+      "snowboarding": {
+        "ar": "ألواح تزلج ثلجي",
+        "en": "Snowboarding",
+        "query": "snowboarding",
+        "children": {
+          "snowboards": {
+            "ar": "ألواح",
+            "en": "Snowboards",
+            "query": "snowboards"
+          },
+          "snowboard-boots": {
+            "ar": "أحذية",
+            "en": "Snowboard boots",
+            "query": "snowboard boots"
+          },
+          "snowboard-bindings": {
+            "ar": "مثبتات",
+            "en": "Snowboard bindings",
+            "query": "snowboard bindings"
+          },
+          "snowboard-bags": {
+            "ar": "حقائب",
+            "en": "Snowboard bags",
+            "query": "snowboard bags"
+          }
+        }
+      },
+      "climbing": {
+        "ar": "تسلّق",
+        "en": "Climbing",
+        "query": "climbing",
+        "children": {
+          "climbing-shoes": {
+            "ar": "أحذية",
+            "en": "Climbing shoes",
+            "query": "climbing shoes"
+          },
+          "climbing-helmets": {
+            "ar": "خوذ",
+            "en": "Climbing helmets",
+            "query": "climbing helmets"
+          },
+          "climbing-chalk": {
+            "ar": "طباشير",
+            "en": "Climbing chalk",
+            "query": "climbing chalk"
+          },
+          "climbing-bags": {
+            "ar": "حقائب",
+            "en": "Climbing bags",
+            "query": "climbing bags"
+          }
+        }
+      },
+      "bowling": {
+        "ar": "بولينغ",
+        "en": "Bowling",
+        "query": "bowling",
+        "children": {
+          "bowling-balls": {
+            "ar": "كرات",
+            "en": "Bowling balls",
+            "query": "bowling balls"
+          },
+          "bowling-shoes": {
+            "ar": "أحذية",
+            "en": "Bowling shoes",
+            "query": "bowling shoes"
+          },
+          "bowling-bags": {
+            "ar": "حقائب",
+            "en": "Bowling bags",
+            "query": "bowling bags"
+          }
+        }
+      },
+      "gymnastics": {
+        "ar": "جمباز",
+        "en": "Gymnastics",
+        "query": "gymnastics",
+        "children": {
+          "gymnastics-mats": {
+            "ar": "فرش",
+            "en": "Gymnastics mats",
+            "query": "gymnastics mats"
+          },
+          "gymnastics-bars": {
+            "ar": "عوارض",
+            "en": "Gymnastics bars",
+            "query": "gymnastics bars"
+          },
+          "gymnastics-rings": {
+            "ar": "حلقات",
+            "en": "Gymnastics rings",
+            "query": "gymnastics rings"
+          },
+          "gymnastics-leotards": {
+            "ar": "ملابس",
+            "en": "Gymnastics leotards",
+            "query": "gymnastics leotards"
+          }
+        }
+      },
+      "track-and-field": {
+        "ar": "ألعاب قوى",
+        "en": "Track and field",
+        "query": "track and field",
+        "children": {
+          "running-spikes": {
+            "ar": "أحذية مسامير",
+            "en": "Running spikes",
+            "query": "running spikes"
+          },
+          "relay-batons": {
+            "ar": "عصي التتابع",
+            "en": "Relay batons",
+            "query": "relay batons"
+          },
+          "training-hurdles": {
+            "ar": "حواجز",
+            "en": "Training hurdles",
+            "query": "training hurdles"
+          },
+          "starting-blocks": {
+            "ar": "قواعد الانطلاق",
+            "en": "Starting blocks",
+            "query": "starting blocks"
+          }
+        }
+      },
+      "billiards": {
+        "ar": "بلياردو",
+        "en": "Billiards",
+        "query": "billiards",
+        "children": {
+          "pool-tables": {
+            "ar": "طاولات",
+            "en": "Pool tables",
+            "query": "pool tables"
+          },
+          "pool-cues": {
+            "ar": "عصي",
+            "en": "Pool cues",
+            "query": "pool cues"
+          },
+          "pool-balls": {
+            "ar": "كرات",
+            "en": "Pool balls",
+            "query": "pool balls"
+          },
+          "pool-table-felt": {
+            "ar": "قماش الطاولة",
+            "en": "Pool table felt",
+            "query": "pool table felt"
+          }
+        }
       }
     }
   },
@@ -3291,6 +4113,36 @@
             "ar": "أفران",
             "en": "Ovens",
             "query": "kitchen oven"
+          },
+          "stand-mixers": {
+            "ar": "عجانات",
+            "en": "Stand mixers",
+            "query": "stand mixers"
+          },
+          "food-processors": {
+            "ar": "محضرات طعام",
+            "en": "Food processors",
+            "query": "food processors"
+          },
+          "electric-kettles": {
+            "ar": "غلايات",
+            "en": "Electric kettles",
+            "query": "electric kettles"
+          },
+          "toasters": {
+            "ar": "حماصات",
+            "en": "Toasters",
+            "query": "toasters"
+          },
+          "juicers": {
+            "ar": "عصارات",
+            "en": "Juicers",
+            "query": "juicers"
+          },
+          "rice-cookers": {
+            "ar": "طباخات أرز",
+            "en": "Rice cookers",
+            "query": "rice cookers"
           }
         }
       },
@@ -3474,6 +4326,26 @@
             "ar": "كومود",
             "en": "Nightstands",
             "query": "nightstands"
+          },
+          "dressers": {
+            "ar": "تسريحات",
+            "en": "Dressers",
+            "query": "dressers"
+          },
+          "mattresses": {
+            "ar": "مراتب",
+            "en": "Mattresses",
+            "query": "mattresses"
+          },
+          "headboards": {
+            "ar": "رؤوس أسرّة",
+            "en": "Headboards",
+            "query": "headboards"
+          },
+          "bedroom-sets": {
+            "ar": "أطقم نوم",
+            "en": "Bedroom sets",
+            "query": "bedroom sets"
           }
         }
       },
@@ -3679,6 +4551,31 @@
             "ar": "بطاريات",
             "en": "Batteries",
             "query": "car battery"
+          },
+          "car-brake-parts": {
+            "ar": "فرامل",
+            "en": "Car brake parts",
+            "query": "car brake parts"
+          },
+          "car-suspension-parts": {
+            "ar": "نظام التعليق",
+            "en": "Car suspension parts",
+            "query": "car suspension parts"
+          },
+          "spark-plugs": {
+            "ar": "بواجي",
+            "en": "Spark plugs",
+            "query": "spark plugs"
+          },
+          "wiper-blades": {
+            "ar": "مساحات",
+            "en": "Wiper blades",
+            "query": "wiper blades"
+          },
+          "engine-belts": {
+            "ar": "سيور",
+            "en": "Engine belts",
+            "query": "engine belts"
           }
         }
       }
@@ -3708,6 +4605,26 @@
             "ar": "مغناطيس",
             "en": "Magnetic",
             "query": "magnetic tiles"
+          },
+          "model-building-kits": {
+            "ar": "نماذج تركيب",
+            "en": "Model building kits",
+            "query": "model building kits"
+          },
+          "marble-runs": {
+            "ar": "مسارات كرات",
+            "en": "Marble runs",
+            "query": "marble runs"
+          },
+          "wooden-blocks": {
+            "ar": "مكعبات خشبية",
+            "en": "Wooden blocks",
+            "query": "wooden blocks"
+          },
+          "building-bricks": {
+            "ar": "طوب تركيب",
+            "en": "Building bricks",
+            "query": "building bricks"
           }
         }
       },
@@ -4403,6 +5320,31 @@
             "ar": "كراسي",
             "en": "Chairs",
             "query": "camping chair"
+          },
+          "sleeping-bags": {
+            "ar": "أكياس نوم",
+            "en": "Sleeping bags",
+            "query": "sleeping bags"
+          },
+          "camp-stoves": {
+            "ar": "مواقد رحلات",
+            "en": "Camp stoves",
+            "query": "camp stoves"
+          },
+          "camping-tables": {
+            "ar": "طاولات",
+            "en": "Camping tables",
+            "query": "camping tables"
+          },
+          "camping-beds": {
+            "ar": "أسرّة رحلات",
+            "en": "Camping beds",
+            "query": "camping beds"
+          },
+          "camping-cookware": {
+            "ar": "أواني رحلات",
+            "en": "Camping cookware",
+            "query": "camping cookware"
           }
         }
       },
@@ -4469,6 +5411,26 @@
             "ar": "صناديق عدة",
             "en": "Tackle boxes",
             "query": "fishing tackle boxes"
+          },
+          "fishing-lines": {
+            "ar": "خيوط",
+            "en": "Fishing lines",
+            "query": "fishing lines"
+          },
+          "fishing-nets": {
+            "ar": "شباك",
+            "en": "Fishing nets",
+            "query": "fishing nets"
+          },
+          "fishing-tackle": {
+            "ar": "معدات الصيد",
+            "en": "Fishing tackle",
+            "query": "fishing tackle"
+          },
+          "fishing-bags": {
+            "ar": "حقائب",
+            "en": "Fishing bags",
+            "query": "fishing bags"
           }
         }
       },
@@ -4513,6 +5475,4316 @@
             "ar": "صلبة",
             "en": "Hard",
             "query": "hard cooler"
+          }
+        }
+      }
+    }
+  },
+  "electronics": {
+    "ar": "إلكترونيات",
+    "en": "Electronics",
+    "query": "consumer electronics",
+    "children": {
+      "tv-video": {
+        "ar": "تلفزيون وفيديو",
+        "en": "TV & video",
+        "query": "tv & video",
+        "children": {
+          "televisions": {
+            "ar": "تلفزيونات",
+            "en": "Televisions",
+            "query": "televisions",
+            "children": {
+              "smart-tvs": {
+                "ar": "تلفزيونات ذكية",
+                "en": "Smart TVs",
+                "query": "smart tvs",
+                "children": {
+                  "oled-tvs": {
+                    "ar": "شاشات OLED",
+                    "en": "OLED TVs",
+                    "query": "oled tvs",
+                    "children": {
+                      "4k-oled-tvs": {
+                        "ar": "دقة 4K",
+                        "en": "4K OLED TVs",
+                        "query": "4k oled tvs",
+                        "children": {
+                          "42-inch-4k-oled-tv": {
+                            "ar": "٤٢ بوصة",
+                            "en": "42 inch 4K OLED TV",
+                            "query": "42 inch 4k oled tv"
+                          },
+                          "48-inch-4k-oled-tv": {
+                            "ar": "٤٨ بوصة",
+                            "en": "48 inch 4K OLED TV",
+                            "query": "48 inch 4k oled tv"
+                          },
+                          "55-inch-4k-oled-tv": {
+                            "ar": "٥٥ بوصة",
+                            "en": "55 inch 4K OLED TV",
+                            "query": "55 inch 4k oled tv"
+                          },
+                          "65-inch-4k-oled-tv": {
+                            "ar": "٦٥ بوصة",
+                            "en": "65 inch 4K OLED TV",
+                            "query": "65 inch 4k oled tv"
+                          },
+                          "77-inch-4k-oled-tv": {
+                            "ar": "٧٧ بوصة",
+                            "en": "77 inch 4K OLED TV",
+                            "query": "77 inch 4k oled tv"
+                          },
+                          "83-inch-4k-oled-tv": {
+                            "ar": "٨٣ بوصة",
+                            "en": "83 inch 4K OLED TV",
+                            "query": "83 inch 4k oled tv"
+                          }
+                        }
+                      },
+                      "8k-oled-tvs": {
+                        "ar": "دقة 8K",
+                        "en": "8K OLED TVs",
+                        "query": "8k oled tvs"
+                      }
+                    }
+                  },
+                  "qled-tvs": {
+                    "ar": "شاشات QLED",
+                    "en": "QLED TVs",
+                    "query": "qled tvs"
+                  },
+                  "mini-led-tvs": {
+                    "ar": "شاشات ميني LED",
+                    "en": "Mini LED TVs",
+                    "query": "mini led tvs"
+                  },
+                  "led-tvs": {
+                    "ar": "شاشات LED",
+                    "en": "LED TVs",
+                    "query": "led tvs"
+                  }
+                }
+              },
+              "outdoor-tvs": {
+                "ar": "تلفزيونات خارجية",
+                "en": "Outdoor TVs",
+                "query": "outdoor tvs"
+              },
+              "portable-tvs": {
+                "ar": "تلفزيونات محمولة",
+                "en": "Portable TVs",
+                "query": "portable tvs"
+              },
+              "commercial-displays": {
+                "ar": "شاشات تجارية",
+                "en": "Commercial displays",
+                "query": "commercial displays"
+              }
+            }
+          },
+          "projectors": {
+            "ar": "بروجكترات",
+            "en": "Projectors",
+            "query": "projectors",
+            "children": {
+              "home-theater-projectors": {
+                "ar": "سينما منزلية",
+                "en": "Home theater projectors",
+                "query": "home theater projectors"
+              },
+              "mini-projectors": {
+                "ar": "محمولة",
+                "en": "Mini projectors",
+                "query": "mini projectors"
+              },
+              "gaming-projectors": {
+                "ar": "ألعاب",
+                "en": "Gaming projectors",
+                "query": "gaming projectors"
+              },
+              "office-projectors": {
+                "ar": "مكتبية",
+                "en": "Office projectors",
+                "query": "office projectors"
+              }
+            }
+          },
+          "streaming-devices": {
+            "ar": "أجهزة بث",
+            "en": "Streaming devices",
+            "query": "streaming devices"
+          },
+          "tv-mounts": {
+            "ar": "حوامل التلفزيون",
+            "en": "TV mounts",
+            "query": "tv mounts"
+          },
+          "projection-screens": {
+            "ar": "شاشات عرض",
+            "en": "Projection screens",
+            "query": "projection screens"
+          },
+          "tv-remotes": {
+            "ar": "ريموتات",
+            "en": "TV remotes",
+            "query": "tv remotes"
+          }
+        }
+      },
+      "home-audio": {
+        "ar": "صوت منزلي",
+        "en": "Home audio",
+        "query": "home audio",
+        "children": {
+          "soundbars": {
+            "ar": "ساوند بار",
+            "en": "Soundbars",
+            "query": "soundbars"
+          },
+          "subwoofers": {
+            "ar": "مكبرات باس",
+            "en": "Subwoofers",
+            "query": "subwoofers"
+          },
+          "av-receivers": {
+            "ar": "ريسيفرات صوت",
+            "en": "AV receivers",
+            "query": "av receivers"
+          },
+          "turntables": {
+            "ar": "مشغلات أسطوانات",
+            "en": "Turntables",
+            "query": "turntables"
+          },
+          "bookshelf-speakers": {
+            "ar": "سماعات رفوف",
+            "en": "Bookshelf speakers",
+            "query": "bookshelf speakers"
+          }
+        }
+      },
+      "smart-home": {
+        "ar": "منزل ذكي",
+        "en": "Smart home",
+        "query": "smart home",
+        "children": {
+          "smart-plugs": {
+            "ar": "مقابس ذكية",
+            "en": "Smart plugs",
+            "query": "smart plugs"
+          },
+          "smart-switches": {
+            "ar": "مفاتيح ذكية",
+            "en": "Smart switches",
+            "query": "smart switches"
+          },
+          "smart-thermostats": {
+            "ar": "منظمات حرارة ذكية",
+            "en": "Smart thermostats",
+            "query": "smart thermostats"
+          },
+          "smart-displays": {
+            "ar": "شاشات ذكية",
+            "en": "Smart displays",
+            "query": "smart displays"
+          },
+          "smart-hubs": {
+            "ar": "مراكز تحكم",
+            "en": "Smart hubs",
+            "query": "smart hubs"
+          }
+        }
+      },
+      "home-security": {
+        "ar": "أمان المنزل",
+        "en": "Home security",
+        "query": "home security",
+        "children": {
+          "video-doorbells": {
+            "ar": "أجراس بكاميرا",
+            "en": "Video doorbells",
+            "query": "video doorbells"
+          },
+          "door-sensors": {
+            "ar": "حساسات أبواب",
+            "en": "Door sensors",
+            "query": "door sensors"
+          },
+          "smart-locks": {
+            "ar": "أقفال ذكية",
+            "en": "Smart locks",
+            "query": "smart locks"
+          },
+          "smoke-alarms": {
+            "ar": "كاشفات دخان",
+            "en": "Smoke alarms",
+            "query": "smoke alarms"
+          },
+          "water-leak-detectors": {
+            "ar": "كاشفات تسرب",
+            "en": "Water leak detectors",
+            "query": "water leak detectors"
+          }
+        }
+      },
+      "portable-audio": {
+        "ar": "صوت محمول",
+        "en": "Portable audio",
+        "query": "portable audio",
+        "children": {
+          "mp3-players": {
+            "ar": "مشغلات موسيقى",
+            "en": "MP3 players",
+            "query": "mp3 players"
+          },
+          "portable-radios": {
+            "ar": "راديو محمول",
+            "en": "Portable radios",
+            "query": "portable radios"
+          },
+          "bluetooth-speakers": {
+            "ar": "سماعات بلوتوث",
+            "en": "Bluetooth speakers",
+            "query": "bluetooth speakers"
+          },
+          "karaoke-machines": {
+            "ar": "أجهزة كاريوكي",
+            "en": "Karaoke machines",
+            "query": "karaoke machines"
+          }
+        }
+      },
+      "gps-navigation": {
+        "ar": "ملاحة",
+        "en": "GPS & navigation",
+        "query": "gps & navigation",
+        "children": {
+          "car-gps": {
+            "ar": "ملاحة السيارات",
+            "en": "Car GPS",
+            "query": "car gps"
+          },
+          "marine-gps": {
+            "ar": "ملاحة بحرية",
+            "en": "Marine GPS",
+            "query": "marine gps"
+          },
+          "hiking-gps": {
+            "ar": "ملاحة الرحلات",
+            "en": "Hiking GPS",
+            "query": "hiking gps"
+          },
+          "bike-computers": {
+            "ar": "عدادات الدراجات",
+            "en": "Bike computers",
+            "query": "bike computers"
+          }
+        }
+      },
+      "cables-adapters": {
+        "ar": "كابلات ومحولات",
+        "en": "Cables & adapters",
+        "query": "cables & adapters",
+        "children": {
+          "hdmi-cables": {
+            "ar": "كابلات HDMI",
+            "en": "HDMI cables",
+            "query": "hdmi cables"
+          },
+          "usb-cables": {
+            "ar": "كابلات USB",
+            "en": "USB cables",
+            "query": "usb cables"
+          },
+          "audio-cables": {
+            "ar": "كابلات الصوت",
+            "en": "Audio cables",
+            "query": "audio cables"
+          },
+          "displayport-cables": {
+            "ar": "كابلات الشاشة",
+            "en": "DisplayPort cables",
+            "query": "displayport cables"
+          },
+          "video-adapters": {
+            "ar": "محولات فيديو",
+            "en": "Video adapters",
+            "query": "video adapters"
+          }
+        }
+      },
+      "power-accessories": {
+        "ar": "ملحقات الطاقة",
+        "en": "Power accessories",
+        "query": "power accessories",
+        "children": {
+          "rechargeable-batteries": {
+            "ar": "بطاريات شحن",
+            "en": "Rechargeable batteries",
+            "query": "rechargeable batteries"
+          },
+          "surge-protectors": {
+            "ar": "حماية من ارتفاع الجهد",
+            "en": "Surge protectors",
+            "query": "surge protectors"
+          },
+          "power-strips": {
+            "ar": "توصيلات كهرباء",
+            "en": "Power strips",
+            "query": "power strips"
+          },
+          "battery-chargers": {
+            "ar": "شواحن بطاريات",
+            "en": "Battery chargers",
+            "query": "battery chargers"
+          }
+        }
+      }
+    }
+  },
+  "camera": {
+    "ar": "كاميرات",
+    "en": "Cameras",
+    "query": "camera photography equipment",
+    "children": {
+      "digital-cameras": {
+        "ar": "كاميرات رقمية",
+        "en": "Digital cameras",
+        "query": "digital cameras",
+        "children": {
+          "mirrorless-cameras": {
+            "ar": "كاميرات بدون مرآة",
+            "en": "Mirrorless cameras",
+            "query": "mirrorless cameras",
+            "children": {
+              "full-frame-mirrorless-cameras": {
+                "ar": "إطار كامل",
+                "en": "Full frame mirrorless cameras",
+                "query": "full frame mirrorless cameras"
+              },
+              "aps-c-mirrorless-cameras": {
+                "ar": "إطار مقصوص",
+                "en": "APS-C mirrorless cameras",
+                "query": "aps-c mirrorless cameras"
+              },
+              "micro-four-thirds-cameras": {
+                "ar": "مايكرو فور ثيردز",
+                "en": "Micro Four Thirds cameras",
+                "query": "micro four thirds cameras"
+              }
+            }
+          },
+          "dslr-cameras": {
+            "ar": "كاميرات DSLR",
+            "en": "DSLR cameras",
+            "query": "dslr cameras"
+          },
+          "compact-cameras": {
+            "ar": "كاميرات مدمجة",
+            "en": "Compact cameras",
+            "query": "compact cameras"
+          },
+          "bridge-cameras": {
+            "ar": "كاميرات بريدج",
+            "en": "Bridge cameras",
+            "query": "bridge cameras"
+          },
+          "underwater-cameras": {
+            "ar": "كاميرات تحت الماء",
+            "en": "Underwater cameras",
+            "query": "underwater cameras"
+          }
+        }
+      },
+      "camera-lenses": {
+        "ar": "عدسات",
+        "en": "Camera lenses",
+        "query": "camera lenses",
+        "children": {
+          "prime-lenses": {
+            "ar": "عدسات ثابتة",
+            "en": "Prime lenses",
+            "query": "prime lenses"
+          },
+          "zoom-lenses": {
+            "ar": "عدسات تقريب",
+            "en": "Zoom lenses",
+            "query": "zoom lenses"
+          },
+          "macro-lenses": {
+            "ar": "عدسات ماكرو",
+            "en": "Macro lenses",
+            "query": "macro lenses"
+          },
+          "wide-angle-lenses": {
+            "ar": "عدسات واسعة",
+            "en": "Wide angle lenses",
+            "query": "wide angle lenses"
+          },
+          "telephoto-lenses": {
+            "ar": "عدسات بعيدة",
+            "en": "Telephoto lenses",
+            "query": "telephoto lenses"
+          }
+        }
+      },
+      "video-cameras": {
+        "ar": "كاميرات فيديو",
+        "en": "Video cameras",
+        "query": "video cameras",
+        "children": {
+          "action-cameras": {
+            "ar": "كاميرات رياضية",
+            "en": "Action cameras",
+            "query": "action cameras"
+          },
+          "camcorders": {
+            "ar": "كاميرات تصوير فيديو",
+            "en": "Camcorders",
+            "query": "camcorders"
+          },
+          "vlogging-cameras": {
+            "ar": "كاميرات فلوقات",
+            "en": "Vlogging cameras",
+            "query": "vlogging cameras"
+          },
+          "cinema-cameras": {
+            "ar": "كاميرات سينمائية",
+            "en": "Cinema cameras",
+            "query": "cinema cameras"
+          }
+        }
+      },
+      "film-cameras": {
+        "ar": "كاميرات فيلم",
+        "en": "Film cameras",
+        "query": "film cameras",
+        "children": {
+          "instant-cameras": {
+            "ar": "كاميرات فورية",
+            "en": "Instant cameras",
+            "query": "instant cameras"
+          },
+          "35mm-cameras": {
+            "ar": "كاميرات ٣٥ مم",
+            "en": "35mm cameras",
+            "query": "35mm cameras"
+          },
+          "camera-film": {
+            "ar": "أفلام تصوير",
+            "en": "Camera film",
+            "query": "camera film"
+          },
+          "instant-film": {
+            "ar": "أفلام فورية",
+            "en": "Instant film",
+            "query": "instant film"
+          }
+        }
+      },
+      "studio-lighting": {
+        "ar": "إضاءة التصوير",
+        "en": "Studio lighting",
+        "query": "studio lighting",
+        "children": {
+          "camera-flashes": {
+            "ar": "فلاشات",
+            "en": "Camera flashes",
+            "query": "camera flashes"
+          },
+          "ring-lights": {
+            "ar": "إضاءة حلقية",
+            "en": "Ring lights",
+            "query": "ring lights"
+          },
+          "softboxes": {
+            "ar": "صناديق إضاءة",
+            "en": "Softboxes",
+            "query": "softboxes"
+          },
+          "photo-backdrops": {
+            "ar": "خلفيات تصوير",
+            "en": "Photo backdrops",
+            "query": "photo backdrops"
+          },
+          "light-stands": {
+            "ar": "حوامل إضاءة",
+            "en": "Light stands",
+            "query": "light stands"
+          }
+        }
+      },
+      "tripods-supports": {
+        "ar": "حوامل ومثبتات",
+        "en": "Tripods & supports",
+        "query": "tripods & supports",
+        "children": {
+          "camera-tripods": {
+            "ar": "حوامل ثلاثية",
+            "en": "Camera tripods",
+            "query": "camera tripods"
+          },
+          "monopods": {
+            "ar": "حوامل أحادية",
+            "en": "Monopods",
+            "query": "monopods"
+          },
+          "camera-gimbals": {
+            "ar": "مثبتات حركة",
+            "en": "Camera gimbals",
+            "query": "camera gimbals"
+          },
+          "tripod-heads": {
+            "ar": "رؤوس الحوامل",
+            "en": "Tripod heads",
+            "query": "tripod heads"
+          }
+        }
+      },
+      "camera-accessories": {
+        "ar": "ملحقات التصوير",
+        "en": "Camera accessories",
+        "query": "camera accessories",
+        "children": {
+          "lens-filters": {
+            "ar": "فلاتر عدسات",
+            "en": "Lens filters",
+            "query": "lens filters"
+          },
+          "camera-bags": {
+            "ar": "حقائب تصوير",
+            "en": "Camera bags",
+            "query": "camera bags"
+          },
+          "camera-batteries": {
+            "ar": "بطاريات كاميرا",
+            "en": "Camera batteries",
+            "query": "camera batteries"
+          },
+          "camera-straps": {
+            "ar": "أحزمة كاميرا",
+            "en": "Camera straps",
+            "query": "camera straps"
+          },
+          "sd-cards": {
+            "ar": "بطاقات ذاكرة",
+            "en": "SD cards",
+            "query": "sd cards"
+          },
+          "lens-cleaning-kits": {
+            "ar": "أطقم تنظيف العدسات",
+            "en": "Lens cleaning kits",
+            "query": "lens cleaning kits"
+          }
+        }
+      },
+      "optics": {
+        "ar": "مناظير",
+        "en": "Optics",
+        "query": "optics",
+        "children": {
+          "binoculars": {
+            "ar": "مناظير ثنائية",
+            "en": "Binoculars",
+            "query": "binoculars"
+          },
+          "telescopes": {
+            "ar": "تلسكوبات",
+            "en": "Telescopes",
+            "query": "telescopes"
+          },
+          "monoculars": {
+            "ar": "مناظير أحادية",
+            "en": "Monoculars",
+            "query": "monoculars"
+          },
+          "spotting-scopes": {
+            "ar": "مناظير مراقبة الطبيعة",
+            "en": "Spotting scopes",
+            "query": "spotting scopes"
+          }
+        }
+      }
+    }
+  },
+  "home": {
+    "ar": "المنزل",
+    "en": "Home",
+    "query": "home essentials",
+    "children": {
+      "bedding": {
+        "ar": "مفروشات السرير",
+        "en": "Bedding",
+        "query": "bedding",
+        "children": {
+          "bed-sheets": {
+            "ar": "شراشف",
+            "en": "Bed sheets",
+            "query": "bed sheets",
+            "children": {
+              "fitted-sheets": {
+                "ar": "بمطاط",
+                "en": "Fitted sheets",
+                "query": "fitted sheets"
+              },
+              "flat-sheets": {
+                "ar": "بدون مطاط",
+                "en": "Flat sheets",
+                "query": "flat sheets"
+              },
+              "sheet-sets": {
+                "ar": "أطقم شراشف",
+                "en": "Sheet sets",
+                "query": "sheet sets"
+              }
+            }
+          },
+          "duvet-covers": {
+            "ar": "أغطية لحاف",
+            "en": "Duvet covers",
+            "query": "duvet covers"
+          },
+          "comforters": {
+            "ar": "لحف",
+            "en": "Comforters",
+            "query": "comforters"
+          },
+          "bed-pillows": {
+            "ar": "وسائد",
+            "en": "Bed pillows",
+            "query": "bed pillows"
+          },
+          "mattress-toppers": {
+            "ar": "لبادات المراتب",
+            "en": "Mattress toppers",
+            "query": "mattress toppers"
+          },
+          "weighted-blankets": {
+            "ar": "بطانيات ثقيلة",
+            "en": "Weighted blankets",
+            "query": "weighted blankets"
+          }
+        }
+      },
+      "bath": {
+        "ar": "الحمام",
+        "en": "Bath",
+        "query": "bath",
+        "children": {
+          "bath-towels": {
+            "ar": "مناشف",
+            "en": "Bath towels",
+            "query": "bath towels"
+          },
+          "bath-mats": {
+            "ar": "دواسات",
+            "en": "Bath mats",
+            "query": "bath mats"
+          },
+          "shower-curtains": {
+            "ar": "ستائر دش",
+            "en": "Shower curtains",
+            "query": "shower curtains"
+          },
+          "soap-dispensers": {
+            "ar": "عبوات صابون",
+            "en": "Soap dispensers",
+            "query": "soap dispensers"
+          },
+          "shower-caddies": {
+            "ar": "رفوف الدش",
+            "en": "Shower caddies",
+            "query": "shower caddies"
+          }
+        }
+      },
+      "storage-organization": {
+        "ar": "تخزين وتنظيم",
+        "en": "Storage & organization",
+        "query": "storage & organization",
+        "children": {
+          "closet-organizers": {
+            "ar": "منظمات خزائن",
+            "en": "Closet organizers",
+            "query": "closet organizers"
+          },
+          "storage-bins": {
+            "ar": "صناديق تخزين",
+            "en": "Storage bins",
+            "query": "storage bins"
+          },
+          "shoe-racks": {
+            "ar": "رفوف أحذية",
+            "en": "Shoe racks",
+            "query": "shoe racks"
+          },
+          "laundry-baskets": {
+            "ar": "سلال غسيل",
+            "en": "Laundry baskets",
+            "query": "laundry baskets"
+          },
+          "clothes-hangers": {
+            "ar": "علاقات ملابس",
+            "en": "Clothes hangers",
+            "query": "clothes hangers"
+          },
+          "drawer-organizers": {
+            "ar": "منظمات أدراج",
+            "en": "Drawer organizers",
+            "query": "drawer organizers"
+          }
+        }
+      },
+      "window-treatments": {
+        "ar": "ستائر النوافذ",
+        "en": "Window treatments",
+        "query": "window treatments",
+        "children": {
+          "blackout-curtains": {
+            "ar": "ستائر معتمة",
+            "en": "Blackout curtains",
+            "query": "blackout curtains"
+          },
+          "sheer-curtains": {
+            "ar": "ستائر شفافة",
+            "en": "Sheer curtains",
+            "query": "sheer curtains"
+          },
+          "window-blinds": {
+            "ar": "ستائر شرائح",
+            "en": "Window blinds",
+            "query": "window blinds"
+          },
+          "curtain-rods": {
+            "ar": "قضبان ستائر",
+            "en": "Curtain rods",
+            "query": "curtain rods"
+          }
+        }
+      },
+      "rugs": {
+        "ar": "السجاد",
+        "en": "Rugs",
+        "query": "rugs",
+        "children": {
+          "area-rugs": {
+            "ar": "سجاد غرف",
+            "en": "Area rugs",
+            "query": "area rugs"
+          },
+          "runner-rugs": {
+            "ar": "سجاد ممرات",
+            "en": "Runner rugs",
+            "query": "runner rugs"
+          },
+          "doormats": {
+            "ar": "دواسات الأبواب",
+            "en": "Doormats",
+            "query": "doormats"
+          },
+          "rug-pads": {
+            "ar": "بطانات السجاد",
+            "en": "Rug pads",
+            "query": "rug pads"
+          }
+        }
+      },
+      "laundry-care": {
+        "ar": "العناية بالملابس",
+        "en": "Laundry care",
+        "query": "laundry care",
+        "children": {
+          "drying-racks": {
+            "ar": "مناشر",
+            "en": "Drying racks",
+            "query": "drying racks"
+          },
+          "ironing-boards": {
+            "ar": "طاولات كي",
+            "en": "Ironing boards",
+            "query": "ironing boards"
+          },
+          "garment-steamers": {
+            "ar": "مكاوي بخار",
+            "en": "Garment steamers",
+            "query": "garment steamers"
+          },
+          "lint-rollers": {
+            "ar": "مزيلات الوبر",
+            "en": "Lint rollers",
+            "query": "lint rollers"
+          }
+        }
+      },
+      "seasonal-decor": {
+        "ar": "زينة المواسم",
+        "en": "Seasonal decor",
+        "query": "seasonal decor",
+        "children": {
+          "ramadan-lanterns": {
+            "ar": "فوانيس رمضان",
+            "en": "Ramadan lanterns",
+            "query": "ramadan lanterns"
+          },
+          "eid-decorations": {
+            "ar": "زينة العيد",
+            "en": "Eid decorations",
+            "query": "eid decorations"
+          },
+          "holiday-lights": {
+            "ar": "إضاءات المناسبات",
+            "en": "Holiday lights",
+            "query": "holiday lights"
+          },
+          "decorative-wreaths": {
+            "ar": "أكاليل الزينة",
+            "en": "Decorative wreaths",
+            "query": "decorative wreaths"
+          }
+        }
+      }
+    }
+  },
+  "garden": {
+    "ar": "الحديقة",
+    "en": "Garden & Patio",
+    "query": "patio lawn garden supplies",
+    "children": {
+      "patio-furniture": {
+        "ar": "أثاث الحديقة",
+        "en": "Patio furniture",
+        "query": "patio furniture",
+        "children": {
+          "patio-sets": {
+            "ar": "جلسات حديقة",
+            "en": "Patio sets",
+            "query": "patio sets"
+          },
+          "sun-loungers": {
+            "ar": "كراسي استرخاء",
+            "en": "Sun loungers",
+            "query": "sun loungers"
+          },
+          "patio-umbrellas": {
+            "ar": "مظلات",
+            "en": "Patio umbrellas",
+            "query": "patio umbrellas"
+          },
+          "porch-swings": {
+            "ar": "أراجيح",
+            "en": "Porch swings",
+            "query": "porch swings"
+          },
+          "outdoor-cushions": {
+            "ar": "وسائد خارجية",
+            "en": "Outdoor cushions",
+            "query": "outdoor cushions"
+          }
+        }
+      },
+      "gardening-tools": {
+        "ar": "أدوات البستنة",
+        "en": "Gardening tools",
+        "query": "gardening tools",
+        "children": {
+          "garden-shovels": {
+            "ar": "مجارف",
+            "en": "Garden shovels",
+            "query": "garden shovels"
+          },
+          "pruning-shears": {
+            "ar": "مقصات تقليم",
+            "en": "Pruning shears",
+            "query": "pruning shears"
+          },
+          "rakes": {
+            "ar": "أمشاط زراعية",
+            "en": "Rakes",
+            "query": "rakes"
+          },
+          "gardening-gloves": {
+            "ar": "قفازات زراعة",
+            "en": "Gardening gloves",
+            "query": "gardening gloves"
+          }
+        }
+      },
+      "planting": {
+        "ar": "الزراعة",
+        "en": "Planting",
+        "query": "planting",
+        "children": {
+          "plant-pots": {
+            "ar": "أحواض زراعة",
+            "en": "Plant pots",
+            "query": "plant pots"
+          },
+          "raised-garden-beds": {
+            "ar": "أسرّة زراعية",
+            "en": "Raised garden beds",
+            "query": "raised garden beds"
+          },
+          "potting-soil": {
+            "ar": "تربة زراعية",
+            "en": "Potting soil",
+            "query": "potting soil"
+          },
+          "vegetable-seeds": {
+            "ar": "بذور خضار",
+            "en": "Vegetable seeds",
+            "query": "vegetable seeds"
+          },
+          "greenhouses": {
+            "ar": "بيوت محمية",
+            "en": "Greenhouses",
+            "query": "greenhouses"
+          }
+        }
+      },
+      "watering": {
+        "ar": "الري",
+        "en": "Watering",
+        "query": "watering",
+        "children": {
+          "garden-hoses": {
+            "ar": "خراطيم",
+            "en": "Garden hoses",
+            "query": "garden hoses"
+          },
+          "sprinklers": {
+            "ar": "رشاشات",
+            "en": "Sprinklers",
+            "query": "sprinklers"
+          },
+          "drip-irrigation-kits": {
+            "ar": "ري بالتنقيط",
+            "en": "Drip irrigation kits",
+            "query": "drip irrigation kits"
+          },
+          "hose-reels": {
+            "ar": "بكرات خراطيم",
+            "en": "Hose reels",
+            "query": "hose reels"
+          },
+          "watering-cans": {
+            "ar": "مرشات يدوية",
+            "en": "Watering cans",
+            "query": "watering cans"
+          }
+        }
+      },
+      "lawn-equipment": {
+        "ar": "العناية بالعشب",
+        "en": "Lawn equipment",
+        "query": "lawn equipment",
+        "children": {
+          "lawn-mowers": {
+            "ar": "جزازات",
+            "en": "Lawn mowers",
+            "query": "lawn mowers"
+          },
+          "leaf-blowers": {
+            "ar": "منافخ أوراق",
+            "en": "Leaf blowers",
+            "query": "leaf blowers"
+          },
+          "hedge-trimmers": {
+            "ar": "مقصات سياج",
+            "en": "Hedge trimmers",
+            "query": "hedge trimmers"
+          },
+          "string-trimmers": {
+            "ar": "قصافات حشائش",
+            "en": "String trimmers",
+            "query": "string trimmers"
+          }
+        }
+      },
+      "pools-spas": {
+        "ar": "المسابح",
+        "en": "Pools & spas",
+        "query": "pools & spas",
+        "children": {
+          "above-ground-pools": {
+            "ar": "مسابح جاهزة",
+            "en": "Above ground pools",
+            "query": "above ground pools"
+          },
+          "pool-covers": {
+            "ar": "أغطية مسابح",
+            "en": "Pool covers",
+            "query": "pool covers"
+          },
+          "pool-pumps": {
+            "ar": "مضخات مسابح",
+            "en": "Pool pumps",
+            "query": "pool pumps"
+          },
+          "pool-cleaners": {
+            "ar": "منظفات مسابح",
+            "en": "Pool cleaners",
+            "query": "pool cleaners"
+          },
+          "hot-tubs": {
+            "ar": "جاكوزي",
+            "en": "Hot tubs",
+            "query": "hot tubs"
+          }
+        }
+      },
+      "outdoor-living": {
+        "ar": "جلسات خارجية",
+        "en": "Outdoor living",
+        "query": "outdoor living",
+        "children": {
+          "gazebos": {
+            "ar": "مظلات جلسات",
+            "en": "Gazebos",
+            "query": "gazebos"
+          },
+          "shade-sails": {
+            "ar": "أشرعة تظليل",
+            "en": "Shade sails",
+            "query": "shade sails"
+          },
+          "outdoor-heaters": {
+            "ar": "دفايات خارجية",
+            "en": "Outdoor heaters",
+            "query": "outdoor heaters"
+          },
+          "outdoor-fountains": {
+            "ar": "نوافير",
+            "en": "Outdoor fountains",
+            "query": "outdoor fountains"
+          }
+        }
+      }
+    }
+  },
+  "tools": {
+    "ar": "العدد والأدوات",
+    "en": "Tools & DIY",
+    "query": "tools home improvement",
+    "children": {
+      "power-tools": {
+        "ar": "عدد كهربائية",
+        "en": "Power tools",
+        "query": "power tools",
+        "children": {
+          "drills": {
+            "ar": "مثاقب",
+            "en": "Drills",
+            "query": "drills",
+            "children": {
+              "cordless-drills": {
+                "ar": "بدون سلك",
+                "en": "Cordless drills",
+                "query": "cordless drills",
+                "children": {
+                  "cordless-drill-driver-kits": {
+                    "ar": "أطقم مع بطارية",
+                    "en": "Cordless drill driver kits",
+                    "query": "cordless drill driver kits"
+                  },
+                  "cordless-drills-bare-tool": {
+                    "ar": "الجهاز فقط",
+                    "en": "Cordless drills bare tool",
+                    "query": "cordless drills bare tool"
+                  }
+                }
+              },
+              "hammer-drills": {
+                "ar": "شاكوش",
+                "en": "Hammer drills",
+                "query": "hammer drills"
+              },
+              "drill-presses": {
+                "ar": "ثابتة",
+                "en": "Drill presses",
+                "query": "drill presses"
+              },
+              "right-angle-drills": {
+                "ar": "زاوية",
+                "en": "Right angle drills",
+                "query": "right angle drills"
+              }
+            }
+          },
+          "power-saws": {
+            "ar": "مناشير كهربائية",
+            "en": "Power saws",
+            "query": "power saws"
+          },
+          "power-sanders": {
+            "ar": "أجهزة صنفرة",
+            "en": "Power sanders",
+            "query": "power sanders"
+          },
+          "impact-drivers": {
+            "ar": "مفكات صدمية",
+            "en": "Impact drivers",
+            "query": "impact drivers"
+          },
+          "angle-grinders": {
+            "ar": "جلاخات",
+            "en": "Angle grinders",
+            "query": "angle grinders"
+          },
+          "rotary-tools": {
+            "ar": "أدوات دوارة",
+            "en": "Rotary tools",
+            "query": "rotary tools"
+          }
+        }
+      },
+      "hand-tools": {
+        "ar": "عدد يدوية",
+        "en": "Hand tools",
+        "query": "hand tools",
+        "children": {
+          "screwdrivers": {
+            "ar": "مفكات",
+            "en": "Screwdrivers",
+            "query": "screwdrivers"
+          },
+          "pliers": {
+            "ar": "كماشات",
+            "en": "Pliers",
+            "query": "pliers"
+          },
+          "hammers": {
+            "ar": "مطارق",
+            "en": "Hammers",
+            "query": "hammers"
+          },
+          "wrenches": {
+            "ar": "مفاتيح ربط",
+            "en": "Wrenches",
+            "query": "wrenches"
+          },
+          "socket-sets": {
+            "ar": "أطقم لقم",
+            "en": "Socket sets",
+            "query": "socket sets"
+          },
+          "hand-saws": {
+            "ar": "مناشير يدوية",
+            "en": "Hand saws",
+            "query": "hand saws"
+          }
+        }
+      },
+      "measurement": {
+        "ar": "أدوات القياس",
+        "en": "Measurement",
+        "query": "measurement",
+        "children": {
+          "tape-measures": {
+            "ar": "أشرطة قياس",
+            "en": "Tape measures",
+            "query": "tape measures"
+          },
+          "laser-levels": {
+            "ar": "موازين ليزر",
+            "en": "Laser levels",
+            "query": "laser levels"
+          },
+          "laser-distance-meters": {
+            "ar": "مقاييس مسافة",
+            "en": "Laser distance meters",
+            "query": "laser distance meters"
+          },
+          "stud-finders": {
+            "ar": "كاشفات الجدران",
+            "en": "Stud finders",
+            "query": "stud finders"
+          },
+          "calipers": {
+            "ar": "قدم قياس",
+            "en": "Calipers",
+            "query": "calipers"
+          }
+        }
+      },
+      "hardware": {
+        "ar": "لوازم التركيب",
+        "en": "Hardware",
+        "query": "hardware",
+        "children": {
+          "screws": {
+            "ar": "براغي",
+            "en": "Screws",
+            "query": "screws"
+          },
+          "door-hinges": {
+            "ar": "مفصلات",
+            "en": "Door hinges",
+            "query": "door hinges"
+          },
+          "door-handles": {
+            "ar": "مقابض الأبواب",
+            "en": "Door handles",
+            "query": "door handles"
+          },
+          "wall-anchors": {
+            "ar": "مثبتات حائط",
+            "en": "Wall anchors",
+            "query": "wall anchors"
+          },
+          "padlocks": {
+            "ar": "أقفال",
+            "en": "Padlocks",
+            "query": "padlocks"
+          }
+        }
+      },
+      "plumbing": {
+        "ar": "سباكة",
+        "en": "Plumbing",
+        "query": "plumbing",
+        "children": {
+          "faucets": {
+            "ar": "خلاطات",
+            "en": "Faucets",
+            "query": "faucets"
+          },
+          "shower-heads": {
+            "ar": "رؤوس دش",
+            "en": "Shower heads",
+            "query": "shower heads"
+          },
+          "pipe-fittings": {
+            "ar": "وصلات أنابيب",
+            "en": "Pipe fittings",
+            "query": "pipe fittings"
+          },
+          "kitchen-sinks": {
+            "ar": "أحواض مطبخ",
+            "en": "Kitchen sinks",
+            "query": "kitchen sinks"
+          },
+          "drain-covers": {
+            "ar": "أغطية صرف",
+            "en": "Drain covers",
+            "query": "drain covers"
+          }
+        }
+      },
+      "electrical": {
+        "ar": "كهرباء",
+        "en": "Electrical",
+        "query": "electrical",
+        "children": {
+          "electrical-outlets": {
+            "ar": "مقابس",
+            "en": "Electrical outlets",
+            "query": "electrical outlets"
+          },
+          "light-switches": {
+            "ar": "مفاتيح إنارة",
+            "en": "Light switches",
+            "query": "light switches"
+          },
+          "extension-cords": {
+            "ar": "وصلات كهربائية",
+            "en": "Extension cords",
+            "query": "extension cords"
+          },
+          "multimeters": {
+            "ar": "ملتيميتر",
+            "en": "Multimeters",
+            "query": "multimeters"
+          },
+          "circuit-breakers": {
+            "ar": "قواطع",
+            "en": "Circuit breakers",
+            "query": "circuit breakers"
+          }
+        }
+      },
+      "painting": {
+        "ar": "دهان",
+        "en": "Painting",
+        "query": "painting",
+        "children": {
+          "paint-brushes": {
+            "ar": "فرش دهان",
+            "en": "Paint brushes",
+            "query": "paint brushes"
+          },
+          "paint-rollers": {
+            "ar": "رولات دهان",
+            "en": "Paint rollers",
+            "query": "paint rollers"
+          },
+          "paint-sprayers": {
+            "ar": "رشاشات دهان",
+            "en": "Paint sprayers",
+            "query": "paint sprayers"
+          },
+          "masking-tape": {
+            "ar": "أشرطة لاصقة",
+            "en": "Masking tape",
+            "query": "masking tape"
+          },
+          "wallpaper": {
+            "ar": "ورق جدران",
+            "en": "Wallpaper",
+            "query": "wallpaper"
+          }
+        }
+      },
+      "workshop": {
+        "ar": "الورشة",
+        "en": "Workshop",
+        "query": "workshop",
+        "children": {
+          "tool-boxes": {
+            "ar": "صناديق عدة",
+            "en": "Tool boxes",
+            "query": "tool boxes"
+          },
+          "workbenches": {
+            "ar": "طاولات عمل",
+            "en": "Workbenches",
+            "query": "workbenches"
+          },
+          "tool-belts": {
+            "ar": "أحزمة عدة",
+            "en": "Tool belts",
+            "query": "tool belts"
+          },
+          "clamps": {
+            "ar": "مشابك تثبيت",
+            "en": "Clamps",
+            "query": "clamps"
+          },
+          "ladders": {
+            "ar": "سلالم",
+            "en": "Ladders",
+            "query": "ladders"
+          }
+        }
+      }
+    }
+  },
+  "books": {
+    "ar": "كتب",
+    "en": "Books",
+    "query": "books",
+    "children": {
+      "fiction": {
+        "ar": "روايات",
+        "en": "Fiction",
+        "query": "fiction",
+        "children": {
+          "mystery-novels": {
+            "ar": "غموض",
+            "en": "Mystery novels",
+            "query": "mystery novels"
+          },
+          "fantasy-novels": {
+            "ar": "فانتازيا",
+            "en": "Fantasy novels",
+            "query": "fantasy novels"
+          },
+          "science-fiction-books": {
+            "ar": "خيال علمي",
+            "en": "Science fiction books",
+            "query": "science fiction books"
+          },
+          "historical-novels": {
+            "ar": "تاريخية",
+            "en": "Historical novels",
+            "query": "historical novels"
+          },
+          "romance-novels": {
+            "ar": "رومانسية",
+            "en": "Romance novels",
+            "query": "romance novels"
+          },
+          "short-stories": {
+            "ar": "قصص قصيرة",
+            "en": "Short stories",
+            "query": "short stories"
+          }
+        }
+      },
+      "children-s-books": {
+        "ar": "كتب الأطفال",
+        "en": "Children's books",
+        "query": "children's books",
+        "children": {
+          "picture-books": {
+            "ar": "قصص مصورة",
+            "en": "Picture books",
+            "query": "picture books",
+            "children": {
+              "bedtime-stories": {
+                "ar": "قصص النوم",
+                "en": "Bedtime stories",
+                "query": "bedtime stories"
+              },
+              "animal-picture-books": {
+                "ar": "حيوانات",
+                "en": "Animal picture books",
+                "query": "animal picture books"
+              },
+              "counting-books": {
+                "ar": "أرقام",
+                "en": "Counting books",
+                "query": "counting books"
+              },
+              "alphabet-books": {
+                "ar": "حروف",
+                "en": "Alphabet books",
+                "query": "alphabet books"
+              }
+            }
+          },
+          "board-books": {
+            "ar": "كتب كرتونية",
+            "en": "Board books",
+            "query": "board books"
+          },
+          "early-readers": {
+            "ar": "تعليم القراءة",
+            "en": "Early readers",
+            "query": "early readers"
+          },
+          "activity-books": {
+            "ar": "أنشطة",
+            "en": "Activity books",
+            "query": "activity books"
+          },
+          "children-s-encyclopedias": {
+            "ar": "موسوعات أطفال",
+            "en": "Children's encyclopedias",
+            "query": "children's encyclopedias"
+          }
+        }
+      },
+      "nonfiction": {
+        "ar": "كتب معرفية",
+        "en": "Nonfiction",
+        "query": "nonfiction",
+        "children": {
+          "history-books": {
+            "ar": "تاريخ",
+            "en": "History books",
+            "query": "history books"
+          },
+          "biographies": {
+            "ar": "سير ذاتية",
+            "en": "Biographies",
+            "query": "biographies"
+          },
+          "psychology-books": {
+            "ar": "علم النفس",
+            "en": "Psychology books",
+            "query": "psychology books"
+          },
+          "philosophy-books": {
+            "ar": "فلسفة",
+            "en": "Philosophy books",
+            "query": "philosophy books"
+          },
+          "science-books": {
+            "ar": "علوم",
+            "en": "Science books",
+            "query": "science books"
+          }
+        }
+      },
+      "business-books": {
+        "ar": "مال وأعمال",
+        "en": "Business books",
+        "query": "business books",
+        "children": {
+          "management-books": {
+            "ar": "إدارة",
+            "en": "Management books",
+            "query": "management books"
+          },
+          "marketing-books": {
+            "ar": "تسويق",
+            "en": "Marketing books",
+            "query": "marketing books"
+          },
+          "entrepreneurship-books": {
+            "ar": "ريادة الأعمال",
+            "en": "Entrepreneurship books",
+            "query": "entrepreneurship books"
+          },
+          "economics-books": {
+            "ar": "اقتصاد",
+            "en": "Economics books",
+            "query": "economics books"
+          }
+        }
+      },
+      "art-design-books": {
+        "ar": "فنون وتصميم",
+        "en": "Art & design books",
+        "query": "art & design books",
+        "children": {
+          "arabic-calligraphy-books": {
+            "ar": "الخط العربي",
+            "en": "Arabic calligraphy books",
+            "query": "arabic calligraphy books"
+          },
+          "architecture-books": {
+            "ar": "عمارة",
+            "en": "Architecture books",
+            "query": "architecture books"
+          },
+          "photography-books": {
+            "ar": "تصوير",
+            "en": "Photography books",
+            "query": "photography books"
+          },
+          "interior-design-books": {
+            "ar": "تصميم داخلي",
+            "en": "Interior design books",
+            "query": "interior design books"
+          }
+        }
+      },
+      "education": {
+        "ar": "تعليم",
+        "en": "Education",
+        "query": "education",
+        "children": {
+          "language-learning-books": {
+            "ar": "تعلم اللغات",
+            "en": "Language learning books",
+            "query": "language learning books"
+          },
+          "school-textbooks": {
+            "ar": "كتب مدرسية",
+            "en": "School textbooks",
+            "query": "school textbooks"
+          },
+          "university-textbooks": {
+            "ar": "كتب جامعية",
+            "en": "University textbooks",
+            "query": "university textbooks"
+          },
+          "exam-prep-books": {
+            "ar": "استعداد للاختبارات",
+            "en": "Exam prep books",
+            "query": "exam prep books"
+          },
+          "dictionaries": {
+            "ar": "قواميس",
+            "en": "Dictionaries",
+            "query": "dictionaries"
+          }
+        }
+      },
+      "lifestyle-books": {
+        "ar": "هوايات وحياة",
+        "en": "Lifestyle books",
+        "query": "lifestyle books",
+        "children": {
+          "cookbooks": {
+            "ar": "طبخ",
+            "en": "Cookbooks",
+            "query": "cookbooks"
+          },
+          "travel-guides": {
+            "ar": "سفر",
+            "en": "Travel guides",
+            "query": "travel guides"
+          },
+          "sports-books": {
+            "ar": "رياضة",
+            "en": "Sports books",
+            "query": "sports books"
+          },
+          "gardening-books": {
+            "ar": "زراعة",
+            "en": "Gardening books",
+            "query": "gardening books"
+          }
+        }
+      },
+      "comics": {
+        "ar": "قصص مصوّرة",
+        "en": "Comics",
+        "query": "comics",
+        "children": {
+          "manga": {
+            "ar": "مانغا",
+            "en": "Manga",
+            "query": "manga"
+          },
+          "graphic-novels": {
+            "ar": "روايات مصورة",
+            "en": "Graphic novels",
+            "query": "graphic novels"
+          },
+          "superhero-comics": {
+            "ar": "أبطال خارقون",
+            "en": "Superhero comics",
+            "query": "superhero comics"
+          },
+          "comic-collections": {
+            "ar": "مجموعات قصص",
+            "en": "Comic collections",
+            "query": "comic collections"
+          }
+        }
+      }
+    }
+  },
+  "grocery": {
+    "ar": "بقالة",
+    "en": "Groceries",
+    "query": "grocery food",
+    "children": {
+      "beverages": {
+        "ar": "مشروبات",
+        "en": "Beverages",
+        "query": "beverages",
+        "children": {
+          "coffee-beans": {
+            "ar": "بن قهوة",
+            "en": "Coffee beans",
+            "query": "coffee beans",
+            "children": {
+              "arabica-coffee-beans": {
+                "ar": "أرابيكا",
+                "en": "Arabica coffee beans",
+                "query": "arabica coffee beans",
+                "children": {
+                  "ethiopian-coffee-beans": {
+                    "ar": "إثيوبيا",
+                    "en": "Ethiopian coffee beans",
+                    "query": "ethiopian coffee beans"
+                  },
+                  "colombian-coffee-beans": {
+                    "ar": "كولومبيا",
+                    "en": "Colombian coffee beans",
+                    "query": "colombian coffee beans"
+                  },
+                  "brazilian-coffee-beans": {
+                    "ar": "البرازيل",
+                    "en": "Brazilian coffee beans",
+                    "query": "brazilian coffee beans"
+                  },
+                  "yemeni-coffee-beans": {
+                    "ar": "اليمن",
+                    "en": "Yemeni coffee beans",
+                    "query": "yemeni coffee beans"
+                  }
+                }
+              },
+              "robusta-coffee-beans": {
+                "ar": "روبوستا",
+                "en": "Robusta coffee beans",
+                "query": "robusta coffee beans"
+              },
+              "decaf-coffee-beans": {
+                "ar": "منزوع الكافيين",
+                "en": "Decaf coffee beans",
+                "query": "decaf coffee beans"
+              },
+              "espresso-blend-beans": {
+                "ar": "خلطات إسبريسو",
+                "en": "Espresso blend beans",
+                "query": "espresso blend beans"
+              }
+            }
+          },
+          "tea-bags": {
+            "ar": "شاي",
+            "en": "Tea bags",
+            "query": "tea bags"
+          },
+          "juice": {
+            "ar": "عصائر",
+            "en": "Juice",
+            "query": "juice"
+          },
+          "mineral-water": {
+            "ar": "مياه معدنية",
+            "en": "Mineral water",
+            "query": "mineral water"
+          },
+          "hot-chocolate": {
+            "ar": "شوكولاتة ساخنة",
+            "en": "Hot chocolate",
+            "query": "hot chocolate"
+          },
+          "plant-milk": {
+            "ar": "حليب نباتي",
+            "en": "Plant milk",
+            "query": "plant milk"
+          }
+        }
+      },
+      "snacks": {
+        "ar": "وجبات خفيفة",
+        "en": "Snacks",
+        "query": "snacks",
+        "children": {
+          "potato-chips": {
+            "ar": "شيبس",
+            "en": "Potato chips",
+            "query": "potato chips"
+          },
+          "crackers": {
+            "ar": "بسكويت مالح",
+            "en": "Crackers",
+            "query": "crackers"
+          },
+          "popcorn": {
+            "ar": "فشار",
+            "en": "Popcorn",
+            "query": "popcorn"
+          },
+          "nuts": {
+            "ar": "مكسرات",
+            "en": "Nuts",
+            "query": "nuts"
+          },
+          "dried-fruit": {
+            "ar": "فواكه مجففة",
+            "en": "Dried fruit",
+            "query": "dried fruit"
+          },
+          "dates": {
+            "ar": "تمور",
+            "en": "Dates",
+            "query": "dates"
+          }
+        }
+      },
+      "pantry": {
+        "ar": "المؤن",
+        "en": "Pantry",
+        "query": "pantry",
+        "children": {
+          "rice": {
+            "ar": "أرز",
+            "en": "Rice",
+            "query": "rice"
+          },
+          "pasta": {
+            "ar": "معكرونة",
+            "en": "Pasta",
+            "query": "pasta"
+          },
+          "olive-oil": {
+            "ar": "زيت زيتون",
+            "en": "Olive oil",
+            "query": "olive oil"
+          },
+          "spices": {
+            "ar": "بهارات",
+            "en": "Spices",
+            "query": "spices"
+          },
+          "canned-beans": {
+            "ar": "بقوليات معلبة",
+            "en": "Canned beans",
+            "query": "canned beans"
+          },
+          "sauces": {
+            "ar": "صلصات",
+            "en": "Sauces",
+            "query": "sauces"
+          }
+        }
+      },
+      "breakfast": {
+        "ar": "الفطور",
+        "en": "Breakfast",
+        "query": "breakfast",
+        "children": {
+          "breakfast-cereal": {
+            "ar": "حبوب الإفطار",
+            "en": "Breakfast cereal",
+            "query": "breakfast cereal"
+          },
+          "oats": {
+            "ar": "شوفان",
+            "en": "Oats",
+            "query": "oats"
+          },
+          "granola": {
+            "ar": "جرانولا",
+            "en": "Granola",
+            "query": "granola"
+          },
+          "honey": {
+            "ar": "عسل",
+            "en": "Honey",
+            "query": "honey"
+          },
+          "peanut-butter": {
+            "ar": "زبدة الفول السوداني",
+            "en": "Peanut butter",
+            "query": "peanut butter"
+          },
+          "jam": {
+            "ar": "مربى",
+            "en": "Jam",
+            "query": "jam"
+          }
+        }
+      },
+      "baking-ingredients": {
+        "ar": "مكونات الخبز",
+        "en": "Baking ingredients",
+        "query": "baking ingredients",
+        "children": {
+          "flour": {
+            "ar": "طحين",
+            "en": "Flour",
+            "query": "flour"
+          },
+          "baking-chocolate": {
+            "ar": "شوكولاتة للخبز",
+            "en": "Baking chocolate",
+            "query": "baking chocolate"
+          },
+          "baking-powder": {
+            "ar": "بيكنج باودر",
+            "en": "Baking powder",
+            "query": "baking powder"
+          },
+          "sugar": {
+            "ar": "سكر",
+            "en": "Sugar",
+            "query": "sugar"
+          },
+          "cake-mixes": {
+            "ar": "خلطات الكيك",
+            "en": "Cake mixes",
+            "query": "cake mixes"
+          }
+        }
+      },
+      "sweets": {
+        "ar": "حلويات",
+        "en": "Sweets",
+        "query": "sweets",
+        "children": {
+          "chocolate-bars": {
+            "ar": "ألواح شوكولاتة",
+            "en": "Chocolate bars",
+            "query": "chocolate bars"
+          },
+          "cookies": {
+            "ar": "كوكيز",
+            "en": "Cookies",
+            "query": "cookies"
+          },
+          "wafer-biscuits": {
+            "ar": "ويفر",
+            "en": "Wafer biscuits",
+            "query": "wafer biscuits"
+          },
+          "candy": {
+            "ar": "حلوى",
+            "en": "Candy",
+            "query": "candy"
+          },
+          "gift-chocolates": {
+            "ar": "شوكولاتة هدايا",
+            "en": "Gift chocolates",
+            "query": "gift chocolates"
+          }
+        }
+      },
+      "fresh-chilled": {
+        "ar": "طازج ومبرّد",
+        "en": "Fresh & chilled",
+        "query": "fresh & chilled",
+        "children": {
+          "fresh-vegetables": {
+            "ar": "خضار",
+            "en": "Fresh vegetables",
+            "query": "fresh vegetables"
+          },
+          "fresh-fruit": {
+            "ar": "فواكه",
+            "en": "Fresh fruit",
+            "query": "fresh fruit"
+          },
+          "cheese": {
+            "ar": "أجبان",
+            "en": "Cheese",
+            "query": "cheese"
+          },
+          "yogurt": {
+            "ar": "زبادي",
+            "en": "Yogurt",
+            "query": "yogurt"
+          },
+          "fresh-milk": {
+            "ar": "حليب",
+            "en": "Fresh milk",
+            "query": "fresh milk"
+          },
+          "fresh-meat": {
+            "ar": "لحوم طازجة",
+            "en": "Fresh meat",
+            "query": "fresh meat"
+          }
+        }
+      },
+      "frozen-food": {
+        "ar": "مجمدات",
+        "en": "Frozen food",
+        "query": "frozen food",
+        "children": {
+          "frozen-burgers": {
+            "ar": "برجر مجمد",
+            "en": "Frozen burgers",
+            "query": "frozen burgers",
+            "children": {
+              "frozen-beef-burger-patties": {
+                "ar": "لحم بقري",
+                "en": "Frozen beef burger patties",
+                "query": "frozen beef burger patties",
+                "children": {
+                  "angus-beef-burgers": {
+                    "ar": "أنجوس",
+                    "en": "Angus beef burgers",
+                    "query": "angus beef burgers"
+                  },
+                  "wagyu-beef-burgers": {
+                    "ar": "واغيو",
+                    "en": "Wagyu beef burgers",
+                    "query": "wagyu beef burgers"
+                  },
+                  "smash-burger-patties": {
+                    "ar": "سماش",
+                    "en": "Smash burger patties",
+                    "query": "smash burger patties"
+                  }
+                }
+              },
+              "frozen-chicken-burger-patties": {
+                "ar": "دجاج",
+                "en": "Frozen chicken burger patties",
+                "query": "frozen chicken burger patties"
+              },
+              "frozen-veggie-burgers": {
+                "ar": "نباتي",
+                "en": "Frozen veggie burgers",
+                "query": "frozen veggie burgers"
+              }
+            }
+          },
+          "frozen-chicken": {
+            "ar": "دجاج مجمد",
+            "en": "Frozen chicken",
+            "query": "frozen chicken"
+          },
+          "frozen-vegetables": {
+            "ar": "خضار مجمدة",
+            "en": "Frozen vegetables",
+            "query": "frozen vegetables"
+          },
+          "frozen-seafood": {
+            "ar": "مأكولات بحرية",
+            "en": "Frozen seafood",
+            "query": "frozen seafood"
+          },
+          "ice-cream": {
+            "ar": "آيس كريم",
+            "en": "Ice cream",
+            "query": "ice cream"
+          }
+        }
+      }
+    }
+  },
+  "pets": {
+    "ar": "حيوانات أليفة",
+    "en": "Pet supplies",
+    "query": "pet supplies",
+    "children": {
+      "dogs": {
+        "ar": "كلاب",
+        "en": "Dogs",
+        "query": "dogs",
+        "children": {
+          "dog-food": {
+            "ar": "طعام كلاب",
+            "en": "Dog food",
+            "query": "dog food",
+            "children": {
+              "dry-dog-food": {
+                "ar": "طعام جاف",
+                "en": "Dry dog food",
+                "query": "dry dog food"
+              },
+              "wet-dog-food": {
+                "ar": "طعام رطب",
+                "en": "Wet dog food",
+                "query": "wet dog food"
+              },
+              "dog-treats": {
+                "ar": "مكافآت",
+                "en": "Dog treats",
+                "query": "dog treats"
+              }
+            }
+          },
+          "dog-beds": {
+            "ar": "أسرّة",
+            "en": "Dog beds",
+            "query": "dog beds"
+          },
+          "dog-leashes": {
+            "ar": "مقاود",
+            "en": "Dog leashes",
+            "query": "dog leashes"
+          },
+          "dog-toys": {
+            "ar": "ألعاب",
+            "en": "Dog toys",
+            "query": "dog toys"
+          },
+          "dog-grooming": {
+            "ar": "عناية",
+            "en": "Dog grooming",
+            "query": "dog grooming"
+          },
+          "dog-carriers": {
+            "ar": "حقائب نقل",
+            "en": "Dog carriers",
+            "query": "dog carriers"
+          }
+        }
+      },
+      "cats": {
+        "ar": "قطط",
+        "en": "Cats",
+        "query": "cats",
+        "children": {
+          "cat-food": {
+            "ar": "طعام قطط",
+            "en": "Cat food",
+            "query": "cat food",
+            "children": {
+              "dry-cat-food": {
+                "ar": "طعام جاف",
+                "en": "Dry cat food",
+                "query": "dry cat food"
+              },
+              "wet-cat-food": {
+                "ar": "طعام رطب",
+                "en": "Wet cat food",
+                "query": "wet cat food"
+              },
+              "cat-treats": {
+                "ar": "مكافآت",
+                "en": "Cat treats",
+                "query": "cat treats"
+              }
+            }
+          },
+          "cat-litter": {
+            "ar": "رمل",
+            "en": "Cat litter",
+            "query": "cat litter"
+          },
+          "cat-trees": {
+            "ar": "أشجار قطط",
+            "en": "Cat trees",
+            "query": "cat trees"
+          },
+          "cat-toys": {
+            "ar": "ألعاب",
+            "en": "Cat toys",
+            "query": "cat toys"
+          },
+          "cat-carriers": {
+            "ar": "حقائب نقل",
+            "en": "Cat carriers",
+            "query": "cat carriers"
+          },
+          "cat-fountains": {
+            "ar": "نوافير شرب",
+            "en": "Cat fountains",
+            "query": "cat fountains"
+          }
+        }
+      },
+      "fish": {
+        "ar": "أسماك",
+        "en": "Fish",
+        "query": "fish",
+        "children": {
+          "fish-tanks": {
+            "ar": "أحواض أسماك",
+            "en": "Fish tanks",
+            "query": "fish tanks"
+          },
+          "aquarium-filters": {
+            "ar": "فلاتر أحواض",
+            "en": "Aquarium filters",
+            "query": "aquarium filters"
+          },
+          "fish-food": {
+            "ar": "طعام أسماك",
+            "en": "Fish food",
+            "query": "fish food"
+          },
+          "aquarium-lights": {
+            "ar": "إضاءة أحواض",
+            "en": "Aquarium lights",
+            "query": "aquarium lights"
+          },
+          "aquarium-decor": {
+            "ar": "زينة أحواض",
+            "en": "Aquarium decor",
+            "query": "aquarium decor"
+          }
+        }
+      },
+      "birds": {
+        "ar": "طيور",
+        "en": "Birds",
+        "query": "birds",
+        "children": {
+          "bird-cages": {
+            "ar": "أقفاص",
+            "en": "Bird cages",
+            "query": "bird cages"
+          },
+          "bird-food": {
+            "ar": "طعام طيور",
+            "en": "Bird food",
+            "query": "bird food"
+          },
+          "bird-toys": {
+            "ar": "ألعاب",
+            "en": "Bird toys",
+            "query": "bird toys"
+          },
+          "bird-perches": {
+            "ar": "مجاثم",
+            "en": "Bird perches",
+            "query": "bird perches"
+          }
+        }
+      },
+      "small-pets": {
+        "ar": "حيوانات صغيرة",
+        "en": "Small pets",
+        "query": "small pets",
+        "children": {
+          "hamster-cages": {
+            "ar": "أقفاص هامستر",
+            "en": "Hamster cages",
+            "query": "hamster cages"
+          },
+          "rabbit-food": {
+            "ar": "طعام أرانب",
+            "en": "Rabbit food",
+            "query": "rabbit food"
+          },
+          "pet-bedding": {
+            "ar": "فرش أقفاص",
+            "en": "Pet bedding",
+            "query": "pet bedding"
+          },
+          "hamster-wheels": {
+            "ar": "عجلات هامستر",
+            "en": "Hamster wheels",
+            "query": "hamster wheels"
+          }
+        }
+      },
+      "reptiles": {
+        "ar": "زواحف",
+        "en": "Reptiles",
+        "query": "reptiles",
+        "children": {
+          "terrariums": {
+            "ar": "أحواض زواحف",
+            "en": "Terrariums",
+            "query": "terrariums"
+          },
+          "reptile-lighting": {
+            "ar": "إضاءة",
+            "en": "Reptile lighting",
+            "query": "reptile lighting"
+          },
+          "reptile-food": {
+            "ar": "طعام زواحف",
+            "en": "Reptile food",
+            "query": "reptile food"
+          },
+          "reptile-hides": {
+            "ar": "مخابئ زواحف",
+            "en": "Reptile hides",
+            "query": "reptile hides"
+          }
+        }
+      },
+      "pet-essentials": {
+        "ar": "مستلزمات عامة",
+        "en": "Pet essentials",
+        "query": "pet essentials",
+        "children": {
+          "automatic-pet-feeders": {
+            "ar": "موزعات طعام",
+            "en": "Automatic pet feeders",
+            "query": "automatic pet feeders"
+          },
+          "pet-bowls": {
+            "ar": "أوعية",
+            "en": "Pet bowls",
+            "query": "pet bowls"
+          },
+          "pet-gates": {
+            "ar": "حواجز",
+            "en": "Pet gates",
+            "query": "pet gates"
+          },
+          "pet-brushes": {
+            "ar": "فرش",
+            "en": "Pet brushes",
+            "query": "pet brushes"
+          }
+        }
+      }
+    }
+  },
+  "office": {
+    "ar": "قرطاسية",
+    "en": "Office",
+    "query": "office products",
+    "children": {
+      "writing-supplies": {
+        "ar": "أدوات كتابة",
+        "en": "Writing supplies",
+        "query": "writing supplies",
+        "children": {
+          "ballpoint-pens": {
+            "ar": "أقلام حبر",
+            "en": "Ballpoint pens",
+            "query": "ballpoint pens"
+          },
+          "pencils": {
+            "ar": "أقلام رصاص",
+            "en": "Pencils",
+            "query": "pencils"
+          },
+          "markers": {
+            "ar": "أقلام تحديد",
+            "en": "Markers",
+            "query": "markers"
+          },
+          "highlighters": {
+            "ar": "أقلام تظليل",
+            "en": "Highlighters",
+            "query": "highlighters"
+          },
+          "fountain-pens": {
+            "ar": "أقلام حبر سائل",
+            "en": "Fountain pens",
+            "query": "fountain pens",
+            "children": {
+              "fine-nib-fountain-pens": {
+                "ar": "سن رفيع",
+                "en": "Fine nib fountain pens",
+                "query": "fine nib fountain pens"
+              },
+              "medium-nib-fountain-pens": {
+                "ar": "سن متوسط",
+                "en": "Medium nib fountain pens",
+                "query": "medium nib fountain pens"
+              },
+              "broad-nib-fountain-pens": {
+                "ar": "سن عريض",
+                "en": "Broad nib fountain pens",
+                "query": "broad nib fountain pens"
+              }
+            }
+          }
+        }
+      },
+      "paper": {
+        "ar": "ورق",
+        "en": "Paper",
+        "query": "paper",
+        "children": {
+          "printer-paper": {
+            "ar": "ورق طباعة",
+            "en": "Printer paper",
+            "query": "printer paper"
+          },
+          "notebooks": {
+            "ar": "دفاتر",
+            "en": "Notebooks",
+            "query": "notebooks"
+          },
+          "sticky-notes": {
+            "ar": "أوراق ملاحظات",
+            "en": "Sticky notes",
+            "query": "sticky notes"
+          },
+          "index-cards": {
+            "ar": "بطاقات فهرسة",
+            "en": "Index cards",
+            "query": "index cards"
+          },
+          "envelopes": {
+            "ar": "أظرف",
+            "en": "Envelopes",
+            "query": "envelopes"
+          }
+        }
+      },
+      "desk-accessories": {
+        "ar": "تنظيم المكتب",
+        "en": "Desk accessories",
+        "query": "desk accessories",
+        "children": {
+          "desk-organizers": {
+            "ar": "منظمات مكتب",
+            "en": "Desk organizers",
+            "query": "desk organizers"
+          },
+          "pen-holders": {
+            "ar": "حوامل أقلام",
+            "en": "Pen holders",
+            "query": "pen holders"
+          },
+          "desk-mats": {
+            "ar": "مفارش مكتب",
+            "en": "Desk mats",
+            "query": "desk mats"
+          },
+          "document-trays": {
+            "ar": "صواني ملفات",
+            "en": "Document trays",
+            "query": "document trays"
+          }
+        }
+      },
+      "filing": {
+        "ar": "حفظ الملفات",
+        "en": "Filing",
+        "query": "filing",
+        "children": {
+          "ring-binders": {
+            "ar": "ملفات حلقية",
+            "en": "Ring binders",
+            "query": "ring binders"
+          },
+          "file-folders": {
+            "ar": "مجلدات",
+            "en": "File folders",
+            "query": "file folders"
+          },
+          "sheet-protectors": {
+            "ar": "حافظات أوراق",
+            "en": "Sheet protectors",
+            "query": "sheet protectors"
+          },
+          "file-boxes": {
+            "ar": "صناديق ملفات",
+            "en": "File boxes",
+            "query": "file boxes"
+          }
+        }
+      },
+      "office-equipment": {
+        "ar": "أجهزة مكتبية",
+        "en": "Office equipment",
+        "query": "office equipment",
+        "children": {
+          "calculators": {
+            "ar": "آلات حاسبة",
+            "en": "Calculators",
+            "query": "calculators"
+          },
+          "paper-shredders": {
+            "ar": "فرامات ورق",
+            "en": "Paper shredders",
+            "query": "paper shredders"
+          },
+          "laminators": {
+            "ar": "أجهزة تغليف",
+            "en": "Laminators",
+            "query": "laminators"
+          },
+          "label-makers": {
+            "ar": "طابعات ملصقات",
+            "en": "Label makers",
+            "query": "label makers"
+          },
+          "document-scanners": {
+            "ar": "ماسحات ضوئية",
+            "en": "Document scanners",
+            "query": "document scanners"
+          }
+        }
+      },
+      "school-supplies": {
+        "ar": "لوازم مدرسية",
+        "en": "School supplies",
+        "query": "school supplies",
+        "children": {
+          "pencil-cases": {
+            "ar": "مقالم",
+            "en": "Pencil cases",
+            "query": "pencil cases"
+          },
+          "geometry-sets": {
+            "ar": "أدوات هندسة",
+            "en": "Geometry sets",
+            "query": "geometry sets"
+          },
+          "erasers": {
+            "ar": "محايات",
+            "en": "Erasers",
+            "query": "erasers"
+          },
+          "pencil-sharpeners": {
+            "ar": "برايات",
+            "en": "Pencil sharpeners",
+            "query": "pencil sharpeners"
+          },
+          "school-glue": {
+            "ar": "غراء مدرسي",
+            "en": "School glue",
+            "query": "school glue"
+          }
+        }
+      },
+      "planning": {
+        "ar": "تخطيط",
+        "en": "Planning",
+        "query": "planning",
+        "children": {
+          "whiteboards": {
+            "ar": "سبورات بيضاء",
+            "en": "Whiteboards",
+            "query": "whiteboards"
+          },
+          "planners": {
+            "ar": "منظمات مواعيد",
+            "en": "Planners",
+            "query": "planners"
+          },
+          "calendars": {
+            "ar": "تقاويم",
+            "en": "Calendars",
+            "query": "calendars"
+          },
+          "cork-boards": {
+            "ar": "لوحات فلين",
+            "en": "Cork boards",
+            "query": "cork boards"
+          }
+        }
+      },
+      "shipping": {
+        "ar": "تغليف وشحن",
+        "en": "Shipping",
+        "query": "shipping",
+        "children": {
+          "shipping-boxes": {
+            "ar": "صناديق شحن",
+            "en": "Shipping boxes",
+            "query": "shipping boxes"
+          },
+          "mailing-bags": {
+            "ar": "أكياس بريد",
+            "en": "Mailing bags",
+            "query": "mailing bags"
+          },
+          "shipping-labels": {
+            "ar": "ملصقات شحن",
+            "en": "Shipping labels",
+            "query": "shipping labels"
+          },
+          "packing-tape": {
+            "ar": "أشرطة تغليف",
+            "en": "Packing tape",
+            "query": "packing tape"
+          }
+        }
+      }
+    }
+  },
+  "crafts": {
+    "ar": "فنون وحرف",
+    "en": "Arts & Crafts",
+    "query": "arts crafts sewing supplies",
+    "children": {
+      "painting-supplies": {
+        "ar": "الرسم بالألوان",
+        "en": "Painting supplies",
+        "query": "painting supplies",
+        "children": {
+          "watercolor-paints": {
+            "ar": "ألوان مائية",
+            "en": "Watercolor paints",
+            "query": "watercolor paints"
+          },
+          "acrylic-paints": {
+            "ar": "ألوان أكريليك",
+            "en": "Acrylic paints",
+            "query": "acrylic paints"
+          },
+          "oil-paints": {
+            "ar": "ألوان زيتية",
+            "en": "Oil paints",
+            "query": "oil paints"
+          },
+          "art-brushes": {
+            "ar": "فرش فنية",
+            "en": "Art brushes",
+            "query": "art brushes"
+          },
+          "canvas-panels": {
+            "ar": "لوحات كانفاس",
+            "en": "Canvas panels",
+            "query": "canvas panels"
+          },
+          "art-easels": {
+            "ar": "حوامل لوحات",
+            "en": "Art easels",
+            "query": "art easels"
+          }
+        }
+      },
+      "drawing": {
+        "ar": "الرسم اليدوي",
+        "en": "Drawing",
+        "query": "drawing",
+        "children": {
+          "sketchbooks": {
+            "ar": "دفاتر رسم",
+            "en": "Sketchbooks",
+            "query": "sketchbooks"
+          },
+          "drawing-pencils": {
+            "ar": "أقلام رسم",
+            "en": "Drawing pencils",
+            "query": "drawing pencils"
+          },
+          "charcoal-pencils": {
+            "ar": "أقلام فحم",
+            "en": "Charcoal pencils",
+            "query": "charcoal pencils"
+          },
+          "art-markers": {
+            "ar": "ماركر فني",
+            "en": "Art markers",
+            "query": "art markers"
+          },
+          "pastels": {
+            "ar": "باستيل",
+            "en": "Pastels",
+            "query": "pastels"
+          }
+        }
+      },
+      "calligraphy": {
+        "ar": "الخط العربي",
+        "en": "Calligraphy",
+        "query": "calligraphy",
+        "children": {
+          "reed-pens": {
+            "ar": "أقلام قصب",
+            "en": "Reed pens",
+            "query": "reed pens"
+          },
+          "calligraphy-nibs": {
+            "ar": "سنون الخط",
+            "en": "Calligraphy nibs",
+            "query": "calligraphy nibs"
+          },
+          "calligraphy-ink": {
+            "ar": "أحبار الخط",
+            "en": "Calligraphy ink",
+            "query": "calligraphy ink"
+          },
+          "calligraphy-paper": {
+            "ar": "ورق الخط",
+            "en": "Calligraphy paper",
+            "query": "calligraphy paper",
+            "children": {
+              "ahar-paper": {
+                "ar": "ورق مقهر",
+                "en": "Ahar paper",
+                "query": "ahar paper"
+              },
+              "calligraphy-practice-sheets": {
+                "ar": "كراسات تدريب",
+                "en": "Calligraphy practice sheets",
+                "query": "calligraphy practice sheets"
+              },
+              "handmade-calligraphy-paper": {
+                "ar": "ورق يدوي",
+                "en": "Handmade calligraphy paper",
+                "query": "handmade calligraphy paper"
+              }
+            }
+          },
+          "ink-pots": {
+            "ar": "محابر",
+            "en": "Ink pots",
+            "query": "ink pots"
+          }
+        }
+      },
+      "sewing": {
+        "ar": "الخياطة",
+        "en": "Sewing",
+        "query": "sewing",
+        "children": {
+          "sewing-machines": {
+            "ar": "مكائن خياطة",
+            "en": "Sewing machines",
+            "query": "sewing machines"
+          },
+          "sewing-thread": {
+            "ar": "خيوط",
+            "en": "Sewing thread",
+            "query": "sewing thread"
+          },
+          "fabric-scissors": {
+            "ar": "مقصات قماش",
+            "en": "Fabric scissors",
+            "query": "fabric scissors"
+          },
+          "embroidery-kits": {
+            "ar": "أطقم تطريز",
+            "en": "Embroidery kits",
+            "query": "embroidery kits"
+          },
+          "sewing-needles": {
+            "ar": "إبر",
+            "en": "Sewing needles",
+            "query": "sewing needles"
+          }
+        }
+      },
+      "knitting-crochet": {
+        "ar": "حياكة وكروشيه",
+        "en": "Knitting & crochet",
+        "query": "knitting & crochet",
+        "children": {
+          "knitting-yarn": {
+            "ar": "خيوط حياكة",
+            "en": "Knitting yarn",
+            "query": "knitting yarn"
+          },
+          "crochet-hooks": {
+            "ar": "سنارات",
+            "en": "Crochet hooks",
+            "query": "crochet hooks"
+          },
+          "knitting-needles": {
+            "ar": "إبر حياكة",
+            "en": "Knitting needles",
+            "query": "knitting needles"
+          },
+          "knitting-kits": {
+            "ar": "أطقم حياكة",
+            "en": "Knitting kits",
+            "query": "knitting kits"
+          }
+        }
+      },
+      "paper-crafts": {
+        "ar": "أشغال ورقية",
+        "en": "Paper crafts",
+        "query": "paper crafts",
+        "children": {
+          "origami-paper": {
+            "ar": "أوراق أوريغامي",
+            "en": "Origami paper",
+            "query": "origami paper"
+          },
+          "scrapbooking-supplies": {
+            "ar": "مستلزمات ألبومات",
+            "en": "Scrapbooking supplies",
+            "query": "scrapbooking supplies"
+          },
+          "paper-punches": {
+            "ar": "خرامات",
+            "en": "Paper punches",
+            "query": "paper punches"
+          },
+          "decorative-stickers": {
+            "ar": "ملصقات",
+            "en": "Decorative stickers",
+            "query": "decorative stickers"
+          }
+        }
+      },
+      "jewelry-making": {
+        "ar": "صنع الحلي",
+        "en": "Jewelry making",
+        "query": "jewelry making",
+        "children": {
+          "beads": {
+            "ar": "خرز",
+            "en": "Beads",
+            "query": "beads"
+          },
+          "jewelry-wire": {
+            "ar": "أسلاك",
+            "en": "Jewelry wire",
+            "query": "jewelry wire"
+          },
+          "jewelry-clasps": {
+            "ar": "أقفال حلي",
+            "en": "Jewelry clasps",
+            "query": "jewelry clasps"
+          },
+          "bracelet-making-kits": {
+            "ar": "أطقم أساور",
+            "en": "Bracelet making kits",
+            "query": "bracelet making kits"
+          }
+        }
+      },
+      "pottery": {
+        "ar": "فخار وخزف",
+        "en": "Pottery",
+        "query": "pottery",
+        "children": {
+          "pottery-clay": {
+            "ar": "طين",
+            "en": "Pottery clay",
+            "query": "pottery clay"
+          },
+          "pottery-wheels": {
+            "ar": "عجلات فخار",
+            "en": "Pottery wheels",
+            "query": "pottery wheels"
+          },
+          "sculpting-tools": {
+            "ar": "أدوات نحت",
+            "en": "Sculpting tools",
+            "query": "sculpting tools"
+          },
+          "pottery-molds": {
+            "ar": "قوالب فخار",
+            "en": "Pottery molds",
+            "query": "pottery molds"
+          }
+        }
+      }
+    }
+  },
+  "instruments": {
+    "ar": "آلات موسيقية",
+    "en": "Instruments",
+    "query": "musical instruments",
+    "children": {
+      "guitars": {
+        "ar": "جيتارات",
+        "en": "Guitars",
+        "query": "guitars",
+        "children": {
+          "acoustic-guitars": {
+            "ar": "أكوستيك",
+            "en": "Acoustic guitars",
+            "query": "acoustic guitars"
+          },
+          "electric-guitars": {
+            "ar": "كهربائي",
+            "en": "Electric guitars",
+            "query": "electric guitars"
+          },
+          "bass-guitars": {
+            "ar": "بيس",
+            "en": "Bass guitars",
+            "query": "bass guitars"
+          },
+          "classical-guitars": {
+            "ar": "كلاسيكي",
+            "en": "Classical guitars",
+            "query": "classical guitars"
+          },
+          "ukuleles": {
+            "ar": "يوكوليلي",
+            "en": "Ukuleles",
+            "query": "ukuleles"
+          }
+        }
+      },
+      "piano-keyboards": {
+        "ar": "بيانو وأورغ",
+        "en": "Piano & keyboards",
+        "query": "piano & keyboards",
+        "children": {
+          "digital-pianos": {
+            "ar": "بيانو رقمي",
+            "en": "Digital pianos",
+            "query": "digital pianos"
+          },
+          "keyboard-instruments": {
+            "ar": "أورغ",
+            "en": "Keyboard instruments",
+            "query": "keyboard instruments"
+          },
+          "synthesizers": {
+            "ar": "سينثسايزر",
+            "en": "Synthesizers",
+            "query": "synthesizers"
+          },
+          "midi-controllers": {
+            "ar": "متحكمات ميدي",
+            "en": "MIDI controllers",
+            "query": "midi controllers"
+          }
+        }
+      },
+      "drums-percussion": {
+        "ar": "طبول وإيقاع",
+        "en": "Drums & percussion",
+        "query": "drums & percussion",
+        "children": {
+          "drum-sets": {
+            "ar": "أطقم طبول",
+            "en": "Drum sets",
+            "query": "drum sets"
+          },
+          "electronic-drums": {
+            "ar": "طبول إلكترونية",
+            "en": "Electronic drums",
+            "query": "electronic drums"
+          },
+          "darbuka": {
+            "ar": "دربوكة",
+            "en": "Darbuka",
+            "query": "darbuka"
+          },
+          "tambourines": {
+            "ar": "دفوف",
+            "en": "Tambourines",
+            "query": "tambourines"
+          },
+          "cymbals": {
+            "ar": "صنوج",
+            "en": "Cymbals",
+            "query": "cymbals"
+          }
+        }
+      },
+      "strings": {
+        "ar": "آلات وترية",
+        "en": "Strings",
+        "query": "strings",
+        "children": {
+          "violins": {
+            "ar": "كمان",
+            "en": "Violins",
+            "query": "violins"
+          },
+          "cellos": {
+            "ar": "تشيلو",
+            "en": "Cellos",
+            "query": "cellos"
+          },
+          "oud-instrument": {
+            "ar": "عود",
+            "en": "Oud instrument",
+            "query": "oud instrument"
+          },
+          "violas": {
+            "ar": "فيولا",
+            "en": "Violas",
+            "query": "violas"
+          },
+          "harps": {
+            "ar": "هارب",
+            "en": "Harps",
+            "query": "harps"
+          }
+        }
+      },
+      "wind-instruments": {
+        "ar": "آلات النفخ",
+        "en": "Wind instruments",
+        "query": "wind instruments",
+        "children": {
+          "flutes": {
+            "ar": "فلوت",
+            "en": "Flutes",
+            "query": "flutes"
+          },
+          "saxophones": {
+            "ar": "ساكسفون",
+            "en": "Saxophones",
+            "query": "saxophones"
+          },
+          "trumpets": {
+            "ar": "ترومبيت",
+            "en": "Trumpets",
+            "query": "trumpets"
+          },
+          "clarinets": {
+            "ar": "كلارينيت",
+            "en": "Clarinets",
+            "query": "clarinets"
+          },
+          "harmonicas": {
+            "ar": "هارمونيكا",
+            "en": "Harmonicas",
+            "query": "harmonicas"
+          }
+        }
+      },
+      "recording": {
+        "ar": "تسجيل صوتي",
+        "en": "Recording",
+        "query": "recording",
+        "children": {
+          "studio-microphones": {
+            "ar": "ميكروفونات",
+            "en": "Studio microphones",
+            "query": "studio microphones"
+          },
+          "audio-interfaces": {
+            "ar": "واجهات صوتية",
+            "en": "Audio interfaces",
+            "query": "audio interfaces"
+          },
+          "audio-mixers": {
+            "ar": "ميكسرات",
+            "en": "Audio mixers",
+            "query": "audio mixers"
+          },
+          "studio-monitors": {
+            "ar": "سماعات استوديو",
+            "en": "Studio monitors",
+            "query": "studio monitors"
+          },
+          "microphone-stands": {
+            "ar": "حوامل ميكروفون",
+            "en": "Microphone stands",
+            "query": "microphone stands"
+          }
+        }
+      },
+      "instrument-accessories": {
+        "ar": "ملحقات موسيقية",
+        "en": "Instrument accessories",
+        "query": "instrument accessories",
+        "children": {
+          "guitar-strings": {
+            "ar": "أوتار جيتار",
+            "en": "Guitar strings",
+            "query": "guitar strings"
+          },
+          "tuners": {
+            "ar": "أجهزة ضبط",
+            "en": "Tuners",
+            "query": "tuners"
+          },
+          "music-stands": {
+            "ar": "حوامل نوتة",
+            "en": "Music stands",
+            "query": "music stands"
+          },
+          "metronomes": {
+            "ar": "أجهزة إيقاع",
+            "en": "Metronomes",
+            "query": "metronomes"
+          },
+          "instrument-cases": {
+            "ar": "حقائب آلات",
+            "en": "Instrument cases",
+            "query": "instrument cases"
+          }
+        }
+      }
+    }
+  },
+  "wellness": {
+    "ar": "صحة ونظافة",
+    "en": "Health & Home",
+    "query": "health and household supplies",
+    "children": {
+      "oral-care": {
+        "ar": "العناية بالفم",
+        "en": "Oral care",
+        "query": "oral care",
+        "children": {
+          "electric-toothbrushes": {
+            "ar": "فرش كهربائية",
+            "en": "Electric toothbrushes",
+            "query": "electric toothbrushes"
+          },
+          "toothpaste": {
+            "ar": "معجون أسنان",
+            "en": "Toothpaste",
+            "query": "toothpaste"
+          },
+          "dental-floss": {
+            "ar": "خيط أسنان",
+            "en": "Dental floss",
+            "query": "dental floss"
+          },
+          "water-flossers": {
+            "ar": "أجهزة تنظيف مائي",
+            "en": "Water flossers",
+            "query": "water flossers"
+          },
+          "mouthwash": {
+            "ar": "غسول فم",
+            "en": "Mouthwash",
+            "query": "mouthwash"
+          }
+        }
+      },
+      "personal-hygiene": {
+        "ar": "نظافة شخصية",
+        "en": "Personal hygiene",
+        "query": "personal hygiene",
+        "children": {
+          "hand-soap": {
+            "ar": "صابون يدين",
+            "en": "Hand soap",
+            "query": "hand soap"
+          },
+          "deodorants": {
+            "ar": "مزيلات عرق",
+            "en": "Deodorants",
+            "query": "deodorants"
+          },
+          "body-wash": {
+            "ar": "غسول جسم",
+            "en": "Body wash",
+            "query": "body wash"
+          },
+          "cotton-pads": {
+            "ar": "قطع قطن",
+            "en": "Cotton pads",
+            "query": "cotton pads"
+          }
+        }
+      },
+      "household-cleaning": {
+        "ar": "تنظيف المنزل",
+        "en": "Household cleaning",
+        "query": "household cleaning",
+        "children": {
+          "mops": {
+            "ar": "مماسح",
+            "en": "Mops",
+            "query": "mops"
+          },
+          "brooms": {
+            "ar": "مكانس",
+            "en": "Brooms",
+            "query": "brooms"
+          },
+          "cleaning-brushes": {
+            "ar": "فرش تنظيف",
+            "en": "Cleaning brushes",
+            "query": "cleaning brushes"
+          },
+          "microfiber-cloths": {
+            "ar": "أقمشة مايكروفايبر",
+            "en": "Microfiber cloths",
+            "query": "microfiber cloths"
+          },
+          "cleaning-gloves": {
+            "ar": "قفازات تنظيف",
+            "en": "Cleaning gloves",
+            "query": "cleaning gloves"
+          }
+        }
+      },
+      "household-supplies": {
+        "ar": "مستهلكات منزلية",
+        "en": "Household supplies",
+        "query": "household supplies",
+        "children": {
+          "paper-towels": {
+            "ar": "مناديل مطبخ",
+            "en": "Paper towels",
+            "query": "paper towels"
+          },
+          "tissues": {
+            "ar": "مناديل",
+            "en": "Tissues",
+            "query": "tissues"
+          },
+          "trash-bags": {
+            "ar": "أكياس نفايات",
+            "en": "Trash bags",
+            "query": "trash bags"
+          },
+          "dish-soap": {
+            "ar": "صابون أطباق",
+            "en": "Dish soap",
+            "query": "dish soap"
+          },
+          "laundry-detergent": {
+            "ar": "منظفات غسيل",
+            "en": "Laundry detergent",
+            "query": "laundry detergent"
+          }
+        }
+      },
+      "home-monitoring": {
+        "ar": "أجهزة قياس",
+        "en": "Home monitoring",
+        "query": "home monitoring",
+        "children": {
+          "bathroom-scales": {
+            "ar": "موازين وزن",
+            "en": "Bathroom scales",
+            "query": "bathroom scales"
+          },
+          "digital-thermometers": {
+            "ar": "مقاييس حرارة رقمية",
+            "en": "Digital thermometers",
+            "query": "digital thermometers"
+          },
+          "blood-pressure-monitors": {
+            "ar": "أجهزة قياس الضغط",
+            "en": "Blood pressure monitors",
+            "query": "blood pressure monitors"
+          },
+          "body-composition-scales": {
+            "ar": "موازين تركيب الجسم",
+            "en": "Body composition scales",
+            "query": "body composition scales"
+          }
+        }
+      },
+      "mobility-aids": {
+        "ar": "وسائل الحركة",
+        "en": "Mobility aids",
+        "query": "mobility aids",
+        "children": {
+          "walking-canes": {
+            "ar": "عصي مشي",
+            "en": "Walking canes",
+            "query": "walking canes"
+          },
+          "walkers": {
+            "ar": "مشايات",
+            "en": "Walkers",
+            "query": "walkers"
+          },
+          "wheelchairs": {
+            "ar": "كراسي متحركة",
+            "en": "Wheelchairs",
+            "query": "wheelchairs"
+          },
+          "shower-chairs": {
+            "ar": "كراسي استحمام",
+            "en": "Shower chairs",
+            "query": "shower chairs"
+          }
+        }
+      },
+      "wellness": {
+        "ar": "الاسترخاء",
+        "en": "Wellness",
+        "query": "wellness",
+        "children": {
+          "massage-cushions": {
+            "ar": "وسائد مساج",
+            "en": "Massage cushions",
+            "query": "massage cushions"
+          },
+          "foot-massagers": {
+            "ar": "أجهزة مساج القدم",
+            "en": "Foot massagers",
+            "query": "foot massagers"
+          },
+          "sleep-masks": {
+            "ar": "أقنعة نوم",
+            "en": "Sleep masks",
+            "query": "sleep masks"
+          },
+          "white-noise-machines": {
+            "ar": "أجهزة ضوضاء بيضاء",
+            "en": "White noise machines",
+            "query": "white noise machines"
+          }
+        }
+      }
+    }
+  },
+  "industrial": {
+    "ar": "صناعات",
+    "en": "Industrial",
+    "query": "industrial scientific supplies",
+    "children": {
+      "material-handling": {
+        "ar": "مناولة المواد",
+        "en": "Material handling",
+        "query": "material handling",
+        "children": {
+          "hand-trucks": {
+            "ar": "عربات نقل",
+            "en": "Hand trucks",
+            "query": "hand trucks"
+          },
+          "pallet-jacks": {
+            "ar": "رافعات منصات",
+            "en": "Pallet jacks",
+            "query": "pallet jacks"
+          },
+          "utility-carts": {
+            "ar": "عربات خدمة",
+            "en": "Utility carts",
+            "query": "utility carts"
+          },
+          "storage-pallets": {
+            "ar": "منصات تخزين",
+            "en": "Storage pallets",
+            "query": "storage pallets"
+          }
+        }
+      },
+      "food-service": {
+        "ar": "معدات المطاعم",
+        "en": "Food service",
+        "query": "food service",
+        "children": {
+          "commercial-mixers": {
+            "ar": "خلاطات تجارية",
+            "en": "Commercial mixers",
+            "query": "commercial mixers"
+          },
+          "food-warmers": {
+            "ar": "سخانات طعام",
+            "en": "Food warmers",
+            "query": "food warmers"
+          },
+          "commercial-refrigerators": {
+            "ar": "ثلاجات تجارية",
+            "en": "Commercial refrigerators",
+            "query": "commercial refrigerators"
+          },
+          "stainless-steel-worktables": {
+            "ar": "طاولات ستانلس",
+            "en": "Stainless steel worktables",
+            "query": "stainless steel worktables"
+          },
+          "commercial-food-processors": {
+            "ar": "محضرات طعام",
+            "en": "Commercial food processors",
+            "query": "commercial food processors"
+          }
+        }
+      },
+      "measuring-tools": {
+        "ar": "أجهزة القياس",
+        "en": "Measuring tools",
+        "query": "measuring tools",
+        "children": {
+          "digital-scales": {
+            "ar": "موازين رقمية",
+            "en": "Digital scales",
+            "query": "digital scales",
+            "children": {
+              "bench-scales": {
+                "ar": "موازين طاولة",
+                "en": "Bench scales",
+                "query": "bench scales"
+              },
+              "platform-scales": {
+                "ar": "موازين أرضية",
+                "en": "Platform scales",
+                "query": "platform scales"
+              },
+              "precision-scales": {
+                "ar": "موازين دقيقة",
+                "en": "Precision scales",
+                "query": "precision scales"
+              }
+            }
+          },
+          "micrometers": {
+            "ar": "ميكرومتر",
+            "en": "Micrometers",
+            "query": "micrometers"
+          },
+          "pressure-gauges": {
+            "ar": "مقاييس ضغط",
+            "en": "Pressure gauges",
+            "query": "pressure gauges"
+          },
+          "measuring-wheels": {
+            "ar": "عجلات قياس",
+            "en": "Measuring wheels",
+            "query": "measuring wheels"
+          }
+        }
+      },
+      "lab-supplies": {
+        "ar": "معدات مختبر",
+        "en": "Lab supplies",
+        "query": "lab supplies",
+        "children": {
+          "microscopes": {
+            "ar": "مجاهر",
+            "en": "Microscopes",
+            "query": "microscopes"
+          },
+          "lab-glassware": {
+            "ar": "زجاجيات",
+            "en": "Lab glassware",
+            "query": "lab glassware"
+          },
+          "lab-stands": {
+            "ar": "حوامل مختبر",
+            "en": "Lab stands",
+            "query": "lab stands"
+          },
+          "lab-notebooks": {
+            "ar": "دفاتر مختبر",
+            "en": "Lab notebooks",
+            "query": "lab notebooks"
+          }
+        }
+      },
+      "work-safety": {
+        "ar": "سلامة العمل",
+        "en": "Work safety",
+        "query": "work safety",
+        "children": {
+          "safety-glasses": {
+            "ar": "نظارات حماية",
+            "en": "Safety glasses",
+            "query": "safety glasses"
+          },
+          "hard-hats": {
+            "ar": "خوذ عمل",
+            "en": "Hard hats",
+            "query": "hard hats"
+          },
+          "work-gloves": {
+            "ar": "قفازات",
+            "en": "Work gloves",
+            "query": "work gloves"
+          },
+          "reflective-vests": {
+            "ar": "سترات عاكسة",
+            "en": "Reflective vests",
+            "query": "reflective vests"
+          },
+          "ear-protection": {
+            "ar": "واقيات أذن",
+            "en": "Ear protection",
+            "query": "ear protection"
+          }
+        }
+      },
+      "3d-printing": {
+        "ar": "طباعة ثلاثية الأبعاد",
+        "en": "3D printing",
+        "query": "3d printing",
+        "children": {
+          "3d-printers": {
+            "ar": "طابعات",
+            "en": "3D printers",
+            "query": "3d printers"
+          },
+          "printer-filament": {
+            "ar": "خيوط طباعة",
+            "en": "Printer filament",
+            "query": "printer filament"
+          },
+          "3d-printer-nozzles": {
+            "ar": "فوهات",
+            "en": "3D printer nozzles",
+            "query": "3d printer nozzles"
+          },
+          "3d-printer-beds": {
+            "ar": "أسطح طباعة",
+            "en": "3D printer beds",
+            "query": "3d printer beds"
+          }
+        }
+      },
+      "packaging": {
+        "ar": "تعبئة وتغليف",
+        "en": "Packaging",
+        "query": "packaging",
+        "children": {
+          "vacuum-sealers": {
+            "ar": "أجهزة تفريغ الهواء",
+            "en": "Vacuum sealers",
+            "query": "vacuum sealers"
+          },
+          "heat-sealers": {
+            "ar": "أجهزة لحام أكياس",
+            "en": "Heat sealers",
+            "query": "heat sealers"
+          },
+          "food-packaging-trays": {
+            "ar": "أطباق تغليف",
+            "en": "Food packaging trays",
+            "query": "food packaging trays"
+          },
+          "stretch-film": {
+            "ar": "رولات تغليف",
+            "en": "Stretch film",
+            "query": "stretch film"
+          }
+        }
+      }
+    }
+  },
+  "handmade": {
+    "ar": "أعمال يدوية",
+    "en": "Handmade",
+    "query": "handmade gifts",
+    "children": {
+      "handmade-jewelry": {
+        "ar": "حلي يدوية",
+        "en": "Handmade jewelry",
+        "query": "handmade jewelry",
+        "children": {
+          "handmade-rings": {
+            "ar": "خواتم",
+            "en": "Handmade rings",
+            "query": "handmade rings"
+          },
+          "handmade-earrings": {
+            "ar": "أقراط",
+            "en": "Handmade earrings",
+            "query": "handmade earrings"
+          },
+          "handmade-necklaces": {
+            "ar": "قلائد",
+            "en": "Handmade necklaces",
+            "query": "handmade necklaces"
+          },
+          "handmade-bracelets": {
+            "ar": "أساور",
+            "en": "Handmade bracelets",
+            "query": "handmade bracelets"
+          }
+        }
+      },
+      "personalized-gifts": {
+        "ar": "هدايا مخصصة",
+        "en": "Personalized gifts",
+        "query": "personalized gifts",
+        "children": {
+          "personalized-mugs": {
+            "ar": "أكواب",
+            "en": "Personalized mugs",
+            "query": "personalized mugs"
+          },
+          "custom-keychains": {
+            "ar": "ميداليات",
+            "en": "Custom keychains",
+            "query": "custom keychains"
+          },
+          "engraved-gifts": {
+            "ar": "هدايا محفورة",
+            "en": "Engraved gifts",
+            "query": "engraved gifts"
+          },
+          "custom-name-signs": {
+            "ar": "لوحات أسماء",
+            "en": "Custom name signs",
+            "query": "custom name signs"
+          }
+        }
+      },
+      "handmade-decor": {
+        "ar": "ديكور يدوي",
+        "en": "Handmade decor",
+        "query": "handmade decor",
+        "children": {
+          "macrame": {
+            "ar": "مكرمية",
+            "en": "Macrame",
+            "query": "macrame"
+          },
+          "handmade-candles": {
+            "ar": "شموع",
+            "en": "Handmade candles",
+            "query": "handmade candles"
+          },
+          "handmade-baskets": {
+            "ar": "سلال",
+            "en": "Handmade baskets",
+            "query": "handmade baskets"
+          },
+          "wood-carvings": {
+            "ar": "منحوتات خشب",
+            "en": "Wood carvings",
+            "query": "wood carvings"
+          }
+        }
+      },
+      "handmade-ceramics": {
+        "ar": "خزف يدوي",
+        "en": "Handmade ceramics",
+        "query": "handmade ceramics",
+        "children": {
+          "handmade-pottery-cups": {
+            "ar": "أكواب",
+            "en": "Handmade pottery cups",
+            "query": "handmade pottery cups"
+          },
+          "handmade-pottery-bowls": {
+            "ar": "أوعية",
+            "en": "Handmade pottery bowls",
+            "query": "handmade pottery bowls"
+          },
+          "handmade-ceramic-vases": {
+            "ar": "مزهريات",
+            "en": "Handmade ceramic vases",
+            "query": "handmade ceramic vases"
+          },
+          "handmade-ceramic-plates": {
+            "ar": "صحون",
+            "en": "Handmade ceramic plates",
+            "query": "handmade ceramic plates"
+          }
+        }
+      },
+      "handmade-stationery": {
+        "ar": "قرطاسية يدوية",
+        "en": "Handmade stationery",
+        "query": "handmade stationery",
+        "children": {
+          "handmade-cards": {
+            "ar": "بطاقات",
+            "en": "Handmade cards",
+            "query": "handmade cards"
+          },
+          "handmade-journals": {
+            "ar": "دفاتر",
+            "en": "Handmade journals",
+            "query": "handmade journals"
+          },
+          "handmade-bookmarks": {
+            "ar": "فواصل كتب",
+            "en": "Handmade bookmarks",
+            "query": "handmade bookmarks"
+          },
+          "custom-invitations": {
+            "ar": "دعوات",
+            "en": "Custom invitations",
+            "query": "custom invitations"
+          }
+        }
+      },
+      "leather-crafts": {
+        "ar": "جلديات يدوية",
+        "en": "Leather crafts",
+        "query": "leather crafts",
+        "children": {
+          "handmade-leather-wallets": {
+            "ar": "محافظ",
+            "en": "Handmade leather wallets",
+            "query": "handmade leather wallets"
+          },
+          "handmade-leather-belts": {
+            "ar": "أحزمة",
+            "en": "Handmade leather belts",
+            "query": "handmade leather belts"
+          },
+          "handmade-leather-bags": {
+            "ar": "حقائب",
+            "en": "Handmade leather bags",
+            "query": "handmade leather bags"
+          },
+          "leather-journal-covers": {
+            "ar": "أغلفة دفاتر",
+            "en": "Leather journal covers",
+            "query": "leather journal covers"
+          }
+        }
+      }
+    }
+  },
+  "collectibles": {
+    "ar": "مقتنيات",
+    "en": "Collectibles",
+    "query": "collectibles fine art",
+    "children": {
+      "fine-art": {
+        "ar": "فنون جميلة",
+        "en": "Fine art",
+        "query": "fine art",
+        "children": {
+          "original-paintings": {
+            "ar": "لوحات أصلية",
+            "en": "Original paintings",
+            "query": "original paintings"
+          },
+          "art-prints": {
+            "ar": "مطبوعات",
+            "en": "Art prints",
+            "query": "art prints"
+          },
+          "art-sculptures": {
+            "ar": "منحوتات",
+            "en": "Art sculptures",
+            "query": "art sculptures"
+          },
+          "calligraphy-artwork": {
+            "ar": "لوحات خط",
+            "en": "Calligraphy artwork",
+            "query": "calligraphy artwork"
+          }
+        }
+      },
+      "sports-memorabilia": {
+        "ar": "تذكارات رياضية",
+        "en": "Sports memorabilia",
+        "query": "sports memorabilia",
+        "children": {
+          "signed-jerseys": {
+            "ar": "قمصان موقعة",
+            "en": "Signed jerseys",
+            "query": "signed jerseys"
+          },
+          "signed-balls": {
+            "ar": "كرات موقعة",
+            "en": "Signed balls",
+            "query": "signed balls"
+          },
+          "football-trading-cards": {
+            "ar": "بطاقات كرة قدم",
+            "en": "Football trading cards",
+            "query": "football trading cards"
+          },
+          "basketball-trading-cards": {
+            "ar": "بطاقات كرة سلة",
+            "en": "Basketball trading cards",
+            "query": "basketball trading cards"
+          }
+        }
+      },
+      "collectible-toys": {
+        "ar": "ألعاب لهواة الجمع",
+        "en": "Collectible toys",
+        "query": "collectible toys",
+        "children": {
+          "action-figures": {
+            "ar": "مجسمات شخصيات",
+            "en": "Action figures",
+            "query": "action figures"
+          },
+          "diecast-cars": {
+            "ar": "سيارات معدنية",
+            "en": "Diecast cars",
+            "query": "diecast cars"
+          },
+          "model-trains": {
+            "ar": "قطارات مصغرة",
+            "en": "Model trains",
+            "query": "model trains"
+          },
+          "model-aircraft": {
+            "ar": "طائرات مصغرة",
+            "en": "Model aircraft",
+            "query": "model aircraft"
+          }
+        }
+      },
+      "trading-cards": {
+        "ar": "بطاقات الهواة",
+        "en": "Trading cards",
+        "query": "trading cards",
+        "children": {
+          "card-albums": {
+            "ar": "ألبومات",
+            "en": "Card albums",
+            "query": "card albums"
+          },
+          "card-sleeves": {
+            "ar": "أغلفة",
+            "en": "Card sleeves",
+            "query": "card sleeves"
+          },
+          "card-storage-boxes": {
+            "ar": "صناديق",
+            "en": "Card storage boxes",
+            "query": "card storage boxes"
+          },
+          "trading-card-sets": {
+            "ar": "مجموعات بطاقات",
+            "en": "Trading card sets",
+            "query": "trading card sets"
+          }
+        }
+      },
+      "stamp-collecting": {
+        "ar": "الطوابع",
+        "en": "Stamp collecting",
+        "query": "stamp collecting",
+        "children": {
+          "postage-stamps": {
+            "ar": "طوابع بريد",
+            "en": "Postage stamps",
+            "query": "postage stamps"
+          },
+          "stamp-albums": {
+            "ar": "ألبومات طوابع",
+            "en": "Stamp albums",
+            "query": "stamp albums"
+          },
+          "stamp-magnifiers": {
+            "ar": "عدسات مكبرة",
+            "en": "Stamp magnifiers",
+            "query": "stamp magnifiers"
+          },
+          "stamp-tongs": {
+            "ar": "ملاقط",
+            "en": "Stamp tongs",
+            "query": "stamp tongs"
+          }
+        }
+      },
+      "coin-collecting": {
+        "ar": "المسكوكات",
+        "en": "Coin collecting",
+        "query": "coin collecting",
+        "children": {
+          "collectible-coins": {
+            "ar": "عملات تذكارية",
+            "en": "Collectible coins",
+            "query": "collectible coins"
+          },
+          "coin-albums": {
+            "ar": "ألبومات عملات",
+            "en": "Coin albums",
+            "query": "coin albums"
+          },
+          "coin-capsules": {
+            "ar": "حافظات عملات",
+            "en": "Coin capsules",
+            "query": "coin capsules"
+          },
+          "coin-display-cases": {
+            "ar": "صناديق عرض",
+            "en": "Coin display cases",
+            "query": "coin display cases"
+          }
+        }
+      }
+    }
+  },
+  "software": {
+    "ar": "برامج",
+    "en": "Software",
+    "query": "computer software",
+    "children": {
+      "productivity": {
+        "ar": "برامج مكتبية",
+        "en": "Productivity",
+        "query": "productivity",
+        "children": {
+          "office-suites": {
+            "ar": "حزم مكتبية",
+            "en": "Office suites",
+            "query": "office suites"
+          },
+          "pdf-software": {
+            "ar": "تحرير مستندات PDF",
+            "en": "PDF software",
+            "query": "pdf software"
+          },
+          "project-management-software": {
+            "ar": "إدارة مشاريع",
+            "en": "Project management software",
+            "query": "project management software"
+          },
+          "accounting-software": {
+            "ar": "محاسبة",
+            "en": "Accounting software",
+            "query": "accounting software"
+          }
+        }
+      },
+      "creative-software": {
+        "ar": "إبداع وتصميم",
+        "en": "Creative software",
+        "query": "creative software",
+        "children": {
+          "photo-editing-software": {
+            "ar": "تحرير صور",
+            "en": "Photo editing software",
+            "query": "photo editing software"
+          },
+          "video-editing-software": {
+            "ar": "مونتاج",
+            "en": "Video editing software",
+            "query": "video editing software"
+          },
+          "music-production-software": {
+            "ar": "إنتاج موسيقي",
+            "en": "Music production software",
+            "query": "music production software"
+          },
+          "animation-software": {
+            "ar": "رسوم متحركة",
+            "en": "Animation software",
+            "query": "animation software"
+          }
+        }
+      },
+      "design-software": {
+        "ar": "تصميم هندسي",
+        "en": "Design software",
+        "query": "design software",
+        "children": {
+          "cad-software": {
+            "ar": "رسم هندسي",
+            "en": "CAD software",
+            "query": "cad software"
+          },
+          "3d-modeling-software": {
+            "ar": "نمذجة ثلاثية",
+            "en": "3D modeling software",
+            "query": "3d modeling software"
+          },
+          "interior-design-software": {
+            "ar": "تصميم داخلي",
+            "en": "Interior design software",
+            "query": "interior design software"
+          },
+          "landscape-design-software": {
+            "ar": "تصميم حدائق",
+            "en": "Landscape design software",
+            "query": "landscape design software"
+          }
+        }
+      },
+      "education-software": {
+        "ar": "تعليم",
+        "en": "Education software",
+        "query": "education software",
+        "children": {
+          "language-learning-software": {
+            "ar": "تعلم اللغات",
+            "en": "Language learning software",
+            "query": "language learning software"
+          },
+          "typing-tutor-software": {
+            "ar": "تعليم الطباعة",
+            "en": "Typing tutor software",
+            "query": "typing tutor software"
+          },
+          "math-software": {
+            "ar": "رياضيات",
+            "en": "Math software",
+            "query": "math software"
+          },
+          "music-learning-software": {
+            "ar": "تعلم الموسيقى",
+            "en": "Music learning software",
+            "query": "music learning software"
+          }
+        }
+      },
+      "system-software": {
+        "ar": "أنظمة وتشغيل",
+        "en": "System software",
+        "query": "system software",
+        "children": {
+          "operating-systems": {
+            "ar": "أنظمة تشغيل",
+            "en": "Operating systems",
+            "query": "operating systems"
+          },
+          "backup-software": {
+            "ar": "نسخ احتياطي",
+            "en": "Backup software",
+            "query": "backup software"
+          },
+          "virtualization-software": {
+            "ar": "أنظمة افتراضية",
+            "en": "Virtualization software",
+            "query": "virtualization software"
+          },
+          "file-management-software": {
+            "ar": "إدارة ملفات",
+            "en": "File management software",
+            "query": "file management software"
+          }
+        }
+      },
+      "security-software": {
+        "ar": "حماية",
+        "en": "Security software",
+        "query": "security software",
+        "children": {
+          "antivirus-software": {
+            "ar": "مكافحة الفيروسات",
+            "en": "Antivirus software",
+            "query": "antivirus software"
+          },
+          "parental-control-software": {
+            "ar": "رقابة أبوية",
+            "en": "Parental control software",
+            "query": "parental control software"
+          },
+          "password-managers": {
+            "ar": "إدارة كلمات المرور",
+            "en": "Password managers",
+            "query": "password managers"
+          },
+          "internet-security-software": {
+            "ar": "أمن الإنترنت",
+            "en": "Internet security software",
+            "query": "internet security software"
+          }
+        }
+      }
+    }
+  },
+  "media": {
+    "ar": "أفلام وتلفزيون",
+    "en": "Movies & TV",
+    "query": "movies TV discs",
+    "children": {
+      "action-movies": {
+        "ar": "أكشن",
+        "en": "Action movies",
+        "query": "action movies",
+        "children": {
+          "action-adventure-movies": {
+            "ar": "مغامرات",
+            "en": "Action adventure movies",
+            "query": "action adventure movies"
+          },
+          "superhero-movies": {
+            "ar": "أبطال خارقون",
+            "en": "Superhero movies",
+            "query": "superhero movies"
+          },
+          "martial-arts-movies": {
+            "ar": "فنون قتالية",
+            "en": "Martial arts movies",
+            "query": "martial arts movies"
+          },
+          "spy-films": {
+            "ar": "تجسس",
+            "en": "Spy films",
+            "query": "spy films"
+          }
+        }
+      },
+      "family-movies": {
+        "ar": "عائلي",
+        "en": "Family movies",
+        "query": "family movies",
+        "children": {
+          "animated-movies": {
+            "ar": "رسوم متحركة",
+            "en": "Animated movies",
+            "query": "animated movies"
+          },
+          "family-comedy-movies": {
+            "ar": "كوميديا عائلية",
+            "en": "Family comedy movies",
+            "query": "family comedy movies"
+          },
+          "children-s-movies": {
+            "ar": "أفلام أطفال",
+            "en": "Children's movies",
+            "query": "children's movies"
+          },
+          "family-musicals": {
+            "ar": "موسيقى عائلية",
+            "en": "Family musicals",
+            "query": "family musicals"
+          }
+        }
+      },
+      "drama-movies": {
+        "ar": "دراما",
+        "en": "Drama movies",
+        "query": "drama movies",
+        "children": {
+          "historical-drama-movies": {
+            "ar": "تاريخية",
+            "en": "Historical drama movies",
+            "query": "historical drama movies"
+          },
+          "biographical-films": {
+            "ar": "سير ذاتية",
+            "en": "Biographical films",
+            "query": "biographical films"
+          },
+          "romance-movies": {
+            "ar": "رومانسية",
+            "en": "Romance movies",
+            "query": "romance movies"
+          },
+          "sports-drama-movies": {
+            "ar": "رياضية",
+            "en": "Sports drama movies",
+            "query": "sports drama movies"
+          }
+        }
+      },
+      "tv-shows": {
+        "ar": "مسلسلات",
+        "en": "TV shows",
+        "query": "tv shows",
+        "children": {
+          "tv-box-sets": {
+            "ar": "مجموعات كاملة",
+            "en": "TV box sets",
+            "query": "tv box sets"
+          },
+          "tv-comedies": {
+            "ar": "كوميديا",
+            "en": "TV comedies",
+            "query": "tv comedies"
+          },
+          "tv-dramas": {
+            "ar": "دراما",
+            "en": "TV dramas",
+            "query": "tv dramas"
+          },
+          "tv-miniseries": {
+            "ar": "مسلسلات قصيرة",
+            "en": "TV miniseries",
+            "query": "tv miniseries"
+          }
+        }
+      },
+      "documentaries": {
+        "ar": "وثائقي",
+        "en": "Documentaries",
+        "query": "documentaries",
+        "children": {
+          "nature-documentaries": {
+            "ar": "طبيعة",
+            "en": "Nature documentaries",
+            "query": "nature documentaries"
+          },
+          "science-documentaries": {
+            "ar": "علوم",
+            "en": "Science documentaries",
+            "query": "science documentaries"
+          },
+          "history-documentaries": {
+            "ar": "تاريخ",
+            "en": "History documentaries",
+            "query": "history documentaries"
+          },
+          "sports-documentaries": {
+            "ar": "رياضة",
+            "en": "Sports documentaries",
+            "query": "sports documentaries"
+          }
+        }
+      },
+      "fantasy-movies": {
+        "ar": "خيال",
+        "en": "Fantasy movies",
+        "query": "fantasy movies",
+        "children": {
+          "science-fiction-movies": {
+            "ar": "خيال علمي",
+            "en": "Science fiction movies",
+            "query": "science fiction movies"
+          },
+          "fantasy-adventures": {
+            "ar": "مغامرات خيالية",
+            "en": "Fantasy adventures",
+            "query": "fantasy adventures"
+          },
+          "space-movies": {
+            "ar": "فضاء",
+            "en": "Space movies",
+            "query": "space movies"
+          },
+          "time-travel-movies": {
+            "ar": "سفر عبر الزمن",
+            "en": "Time travel movies",
+            "query": "time travel movies"
+          }
+        }
+      }
+    }
+  },
+  "music": {
+    "ar": "موسيقى",
+    "en": "CDs & Vinyl",
+    "query": "music albums",
+    "children": {
+      "pop-music": {
+        "ar": "بوب",
+        "en": "Pop music",
+        "query": "pop music",
+        "children": {
+          "pop-vinyl": {
+            "ar": "أسطوانات بوب",
+            "en": "Pop vinyl",
+            "query": "pop vinyl"
+          },
+          "pop-cds": {
+            "ar": "أقراص بوب",
+            "en": "Pop CDs",
+            "query": "pop cds"
+          },
+          "pop-compilations": {
+            "ar": "مختارات بوب",
+            "en": "Pop compilations",
+            "query": "pop compilations"
+          },
+          "pop-concert-albums": {
+            "ar": "حفلات بوب",
+            "en": "Pop concert albums",
+            "query": "pop concert albums"
+          }
+        }
+      },
+      "rock-music": {
+        "ar": "روك",
+        "en": "Rock music",
+        "query": "rock music",
+        "children": {
+          "classic-rock-albums": {
+            "ar": "روك كلاسيكي",
+            "en": "Classic rock albums",
+            "query": "classic rock albums"
+          },
+          "alternative-rock-albums": {
+            "ar": "روك بديل",
+            "en": "Alternative rock albums",
+            "query": "alternative rock albums"
+          },
+          "indie-rock-albums": {
+            "ar": "روك مستقل",
+            "en": "Indie rock albums",
+            "query": "indie rock albums"
+          },
+          "progressive-rock-albums": {
+            "ar": "روك تقدمي",
+            "en": "Progressive rock albums",
+            "query": "progressive rock albums"
+          }
+        }
+      },
+      "jazz": {
+        "ar": "جاز",
+        "en": "Jazz",
+        "query": "jazz",
+        "children": {
+          "smooth-jazz-albums": {
+            "ar": "جاز هادئ",
+            "en": "Smooth jazz albums",
+            "query": "smooth jazz albums"
+          },
+          "swing-jazz-albums": {
+            "ar": "سوينغ",
+            "en": "Swing jazz albums",
+            "query": "swing jazz albums"
+          },
+          "jazz-fusion-albums": {
+            "ar": "جاز فيوجن",
+            "en": "Jazz fusion albums",
+            "query": "jazz fusion albums"
+          },
+          "classic-jazz-albums": {
+            "ar": "جاز كلاسيكي",
+            "en": "Classic jazz albums",
+            "query": "classic jazz albums"
+          }
+        }
+      },
+      "classical-music": {
+        "ar": "كلاسيك",
+        "en": "Classical music",
+        "query": "classical music",
+        "children": {
+          "symphonies": {
+            "ar": "سيمفونيات",
+            "en": "Symphonies",
+            "query": "symphonies"
+          },
+          "piano-concertos": {
+            "ar": "بيانو",
+            "en": "Piano concertos",
+            "query": "piano concertos"
+          },
+          "opera-albums": {
+            "ar": "أوبرا",
+            "en": "Opera albums",
+            "query": "opera albums"
+          },
+          "chamber-music": {
+            "ar": "موسيقى الحجرة",
+            "en": "Chamber music",
+            "query": "chamber music"
+          }
+        }
+      },
+      "world-music": {
+        "ar": "موسيقى عالمية",
+        "en": "World music",
+        "query": "world music",
+        "children": {
+          "arabic-music-albums": {
+            "ar": "موسيقى عربية",
+            "en": "Arabic music albums",
+            "query": "arabic music albums"
+          },
+          "latin-music-albums": {
+            "ar": "موسيقى لاتينية",
+            "en": "Latin music albums",
+            "query": "latin music albums"
+          },
+          "indian-music-albums": {
+            "ar": "موسيقى هندية",
+            "en": "Indian music albums",
+            "query": "indian music albums"
+          },
+          "african-music-albums": {
+            "ar": "موسيقى أفريقية",
+            "en": "African music albums",
+            "query": "african music albums"
+          }
+        }
+      },
+      "soundtracks": {
+        "ar": "موسيقى تصويرية",
+        "en": "Soundtracks",
+        "query": "soundtracks",
+        "children": {
+          "film-soundtracks": {
+            "ar": "أفلام",
+            "en": "Film soundtracks",
+            "query": "film soundtracks"
+          },
+          "tv-soundtracks": {
+            "ar": "مسلسلات",
+            "en": "TV soundtracks",
+            "query": "tv soundtracks"
+          },
+          "video-game-soundtracks": {
+            "ar": "ألعاب",
+            "en": "Video game soundtracks",
+            "query": "video game soundtracks"
+          },
+          "musical-theater-albums": {
+            "ar": "مسرحيات",
+            "en": "Musical theater albums",
+            "query": "musical theater albums"
           }
         }
       }

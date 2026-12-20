@@ -2,6 +2,24 @@
 'use strict';
 const api='https://api.findzia.com/api/listings';
 const icons={
+ electronics:['M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 14-2 3m12-3 2 3','m10 8 5 3-5 3z'],
+ camera:['M4 7h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Zm12 6a4 4 0 1 1-8 0 4 4 0 1 1 8 0','M18 10h.6M10.4 13q0-1.6 1.6-1.6'],
+ home:['M2 11 12 3l10 8M5 9v12h14V9','M10 21v-7h4v7'],
+ garden:['M5 13h14l-2 8H7zM12 13V9Q12 2 21 2q0 8-9 7M12 11Q4 12 3 5q8 0 9 6','M8 16h8'],
+ tools:['M9 7 4 12l-3-3 7-7h5l4 4-4 4zM12 10l10 9-3 3L9 12','M4 20 9 15m-6 3 3 3'],
+ books:['M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15','M5 8l4 1m-4 3 4 1m6-4 4-1'],
+ grocery:['M2 9h20l-3 11H5zM6 9l4-6m8 6-4-6','M8 13l.5 3m3.5-3v3m4-3-.5 3'],
+ pets:['M6 13q6-8 12 0c5 6 1 9-3 7q-3-1.5-6 0c-4 2-8-1-3-7ZM6 9a1.7 2.3 0 1 1-3.4 0 1.7 2.3 0 1 1 3.4 0Zm15.4 0a1.7 2.3 0 1 1-3.4 0 1.7 2.3 0 1 1 3.4 0Z','M10.5 5a1.7 2.5 0 1 1-3.4 0 1.7 2.5 0 1 1 3.4 0Zm6.4 0a1.7 2.5 0 1 1-3.4 0 1.7 2.5 0 1 1 3.4 0Z'],
+ office:['M6 3h11v18H6q-2 0-2-2V5q0-2 2-2ZM2 7h4m-4 5h4m-4 5h4M21 6v11l-.5 2L20 17V6Z','M9 7h5m-5 4h3'],
+ crafts:['M12 2a10 10 0 1 0 0 20c4 0 1-3 1-5 0-4 9 1 9-6 0-5-5-9-10-9Z','M7 8v.5m5-3V6m5 2v.5m-11 5v.5'],
+ instruments:['M9 17V5l12-3v13M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0Zm12-2a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0Z','m9 9 12-3'],
+ wellness:['M12 21 4 13C-2 7 6-1 12 6c6-7 14 1 8 7Z','M5 12h4l2-3 2 6 2-3h4'],
+ industrial:['M3 21V10l7-4v5l6-4v5h5v9ZM17 11l1-8h2l1 9','M7 16v1m5-1v1m5-1v1'],
+ handmade:['M2 14h5v7H2zM7 15l4-2 5 1v2l-5 1m5-1 5-3 1 2-8 6-7-1','M13 10 9 6a2.5 2.5 0 0 1 4-3 2.5 2.5 0 0 1 4 3z'],
+ collectibles:['M5 4h14v16H5zM2 7v10M22 7v10','m12 7 1.4 3 3.1.5-2.3 2.3.5 3.2-2.7-1.6L9.3 16l.5-3.2-2.3-2.3 3.1-.5Z'],
+ software:['M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM2 9h20','m9 12-3 2.5L9 17m6-5 3 2.5-3 2.5M6 6.5h.1'],
+ media:['M3 10h18v11H3zM3 10 2 6l18-4 1 4zM6 5l3 3m3-4 3 3','m10 13 5 2.5-5 2.5z'],
+ music:['M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z','M6 11a6 6 0 0 1 5-5m7 7a6 6 0 0 1-5 5'],
  audio:['M3 15v-3a9 9 0 0 1 18 0v3M6 12h1v8H6a3 3 0 0 1-3-3v-2a3 3 0 0 1 3-3Zm12 0h-1v8h1a3 3 0 0 0 3-3v-2a3 3 0 0 0-3-3Z','M7.7 8a5.7 5.7 0 0 1 8.6 0'],
  watch:['M8 5.5 9 2h6l1 3.5m-8 13L9 22h6l1-3.5M9 5.5h6a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5H9A3.5 3.5 0 0 1 5.5 15V9A3.5 3.5 0 0 1 9 5.5Z','M12 9v3l2.6 1.6'],
  perfume:['M9 3h6v3H9zM10.5 6v3h3V6M8 9h8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z','M9.5 13h5v4h-5zM17.5 4.5h.1M20 3h.1m-.1 3h.1'],
@@ -198,7 +216,9 @@ function show(lang,country,currency,prefill){
  const input=$('market-query');
  let currentPath=[],order=new Map(),term='',scope='all';
  const prompt=()=>{
-  const place=currentPath.slice(-2).map(name).join(' · ');
+  const last=currentPath.at(-1);
+  const pair=currentPath.slice(-2).map(name).join(' · ');
+  const place=pair.length<=20?pair:last&&name(last).length<=20?name(last):'';
   const hint=place?(ar?'ابحث في ':'Search in ')+place:(ar?'ابحث في السوق':'Search Marketplace');
   input.placeholder=hint;input.setAttribute('aria-label',hint);
  };
@@ -235,13 +255,29 @@ function show(lang,country,currency,prefill){
   const current=path.at(-1);
   trail.replaceChildren();groups.replaceChildren();fields.replaceChildren();chosen.replaceChildren();
   let route=[],prefix='';
+  const collapse=path.length>3;
+  const middle=[];
   path.forEach((entry,i)=>{
    prefix+=(i?'.':'')+entry.id;
    if(routes[prefix])route=routes[prefix];
-   if(i)trail.append(node('span',ar?'‹':'›','discover-sep'));
+   if(collapse&&i===1){
+    const more=button('…','discover-ancestors',()=>{
+     for(const el of middle)el.hidden=false;
+     more.remove();
+     middle.find(el=>el.tagName==='BUTTON').focus({preventScroll:true});
+    });
+    more.setAttribute('aria-label',ar?'عرض المسار الكامل':'Show full category path');
+    trail.append(more);
+   }
+   const hidden=collapse&&i>0&&i<path.length-2;
+   function crumb(el){
+    if(hidden){el.hidden=true;middle.push(el)}
+    trail.append(el);
+   }
+   if(i)crumb(node('span',ar?'‹':'›','discover-sep'));
    if(i===path.length-1){
     const label=node('strong',name(entry));label.setAttribute('aria-current','page');trail.append(label);
-   }else trail.append(button(name(entry),'',()=>select(path.slice(0,i+1))));
+   }else crumb(button(name(entry),'',()=>select(path.slice(0,i+1))));
   });
   if(current.children){
    const entries=Object.entries(current.children);
@@ -297,7 +333,7 @@ function show(lang,country,currency,prefill){
   const current=path.at(-1);
   const topic=path.map(entry=>entry.id).join('.');
   const filters=Array.from(picks,([key,id])=>key+':'+id).join(',');
-  const label=[ar?path.map(name).join(' '):current?.query,...Array.from(picks,([key,id])=>name(facets[key].values[id])),term].filter(Boolean).join(' ');
+  const label=[ar?path.slice(-2).map(name).join(' '):current?.query,...Array.from(picks,([key,id])=>name(facets[key].values[id])),term].filter(Boolean).join(' ');
   const active=!!(current||term);
   prompt();
   area.toggleAttribute('data-refining',active);
@@ -332,7 +368,8 @@ function show(lang,country,currency,prefill){
    select(currentPath,true,fields.querySelector('[aria-pressed=true]')?.dataset.field,true);
   },
   suggest(text){
-   const norm=v=>v.toLowerCase().replace(/[أإآ]/g,'ا').replace(/[ً-ْـ]/g,'');
+   const norm=v=>v.toLowerCase().replace(/[أإآ]/g,'ا').replace(/[ً-ْـ]/g,'').replace(/ة/g,'ه')
+    .replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632));
    const word=norm(text),matches=[];
    if(word.length<2)return matches;
    function visit(children,path){
@@ -348,7 +385,7 @@ function show(lang,country,currency,prefill){
    const children=currentPath.at(-1)?.children;
    if(!currentPath.length||children)visit(children||topics,currentPath);
    return matches.sort((a,b)=>a.score-b.score||a.path.length-b.path.length).slice(0,4).map(({path})=>({
-    text:path.map(name).join(ar?' ‹ ':' › '),open(){term='';select(path)}
+    text:(path.length>4?[name(path[0]),'…',...path.slice(-2).map(name)]:path.map(name)).join(ar?' ‹ ':' › '),open(){term='';select(path)}
    }));
   },
   order(keys){

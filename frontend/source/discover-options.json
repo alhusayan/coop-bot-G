@@ -500,6 +500,132 @@
       "color",
       "kind",
       "volume"
+    ],
+    "electronics": [
+      "condition",
+      "link",
+      "color",
+      "quality"
+    ],
+    "camera": [
+      "cameraBrand",
+      "condition",
+      "color",
+      "quality"
+    ],
+    "home": [
+      "room",
+      "decor",
+      "color",
+      "fabric"
+    ],
+    "garden": [
+      "outdoor",
+      "color",
+      "surface",
+      "volume"
+    ],
+    "tools": [
+      "toolBrand",
+      "use",
+      "quality",
+      "kind"
+    ],
+    "books": [
+      "bookLanguage",
+      "bookFormat",
+      "age",
+      "condition"
+    ],
+    "grocery": [
+      "foodType",
+      "pack",
+      "weight",
+      "origin"
+    ],
+    "pets": [
+      "petAge",
+      "volume",
+      "kind",
+      "quality"
+    ],
+    "office": [
+      "color",
+      "kind",
+      "volume",
+      "use"
+    ],
+    "crafts": [
+      "level",
+      "color",
+      "surface",
+      "kind"
+    ],
+    "instruments": [
+      "level",
+      "condition",
+      "color",
+      "quality"
+    ],
+    "wellness": [
+      "pack",
+      "volume",
+      "use",
+      "kind"
+    ],
+    "industrial": [
+      "use",
+      "quality",
+      "kind",
+      "surface"
+    ],
+    "handmade": [
+      "surface",
+      "color",
+      "decor",
+      "pack"
+    ],
+    "collectibles": [
+      "condition",
+      "origin",
+      "kind",
+      "quality"
+    ],
+    "software": [
+      "platform",
+      "license",
+      "bookLanguage",
+      "edition"
+    ],
+    "media": [
+      "discFormat",
+      "bookLanguage",
+      "edition",
+      "condition"
+    ],
+    "music": [
+      "audioFormat",
+      "edition",
+      "condition",
+      "origin"
+    ],
+    "electronics.tv-video.televisions": [
+      "screenBrand",
+      "refreshRate",
+      "tvSystem",
+      "condition"
+    ],
+    "bag.travel.travel-luggage.checked-luggage.hardside-checked-luggage": [
+      "gear",
+      "luggageShell",
+      "luggageFeature",
+      "color"
+    ],
+    "sports.fitness.strength-training-equipment.free-weights": [
+      "liftWeight",
+      "kind",
+      "color",
+      "condition"
     ]
   },
   "facets": {
@@ -2118,6 +2244,452 @@
         "bulk": {
           "ar": "عبوة تدريب",
           "en": "Training bucket"
+        }
+      }
+    },
+    "cameraBrand": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "canon": {
+          "ar": "كانون",
+          "en": "Canon"
+        },
+        "nikon": {
+          "ar": "نيكون",
+          "en": "Nikon"
+        },
+        "sony": {
+          "ar": "سوني",
+          "en": "Sony"
+        },
+        "fujifilm": {
+          "ar": "فوجي فيلم",
+          "en": "Fujifilm"
+        },
+        "panasonic": {
+          "ar": "باناسونيك",
+          "en": "Panasonic"
+        },
+        "dji": {
+          "ar": "دي جي آي",
+          "en": "DJI"
+        }
+      }
+    },
+    "toolBrand": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "bosch": {
+          "ar": "بوش",
+          "en": "Bosch"
+        },
+        "makita": {
+          "ar": "ماكيتا",
+          "en": "Makita"
+        },
+        "dewalt": {
+          "ar": "ديوالت",
+          "en": "DeWalt"
+        },
+        "milwaukee": {
+          "ar": "ميلووكي",
+          "en": "Milwaukee"
+        },
+        "stanley": {
+          "ar": "ستانلي",
+          "en": "Stanley"
+        }
+      }
+    },
+    "bookLanguage": {
+      "ar": "اللغة",
+      "en": "Language",
+      "values": {
+        "arabic": {
+          "ar": "العربية",
+          "en": "Arabic"
+        },
+        "english": {
+          "ar": "الإنجليزية",
+          "en": "English"
+        },
+        "french": {
+          "ar": "الفرنسية",
+          "en": "French"
+        },
+        "spanish": {
+          "ar": "الإسبانية",
+          "en": "Spanish"
+        },
+        "german": {
+          "ar": "الألمانية",
+          "en": "German"
+        }
+      }
+    },
+    "bookFormat": {
+      "ar": "النسخة",
+      "en": "Format",
+      "values": {
+        "paperback": {
+          "ar": "غلاف ورقي",
+          "en": "Paperback"
+        },
+        "hardcover": {
+          "ar": "غلاف مقوى",
+          "en": "Hardcover"
+        },
+        "audiobook": {
+          "ar": "صوتي",
+          "en": "Audiobook"
+        },
+        "ebook": {
+          "ar": "إلكتروني",
+          "en": "Ebook"
+        }
+      }
+    },
+    "foodType": {
+      "ar": "النوع",
+      "en": "Preference",
+      "values": {
+        "organic": {
+          "ar": "عضوي",
+          "en": "Organic"
+        },
+        "gluten-free": {
+          "ar": "بدون غلوتين",
+          "en": "Gluten free"
+        },
+        "sugar-free": {
+          "ar": "بدون سكر",
+          "en": "Sugar free"
+        },
+        "vegan": {
+          "ar": "نباتي",
+          "en": "Vegan"
+        }
+      }
+    },
+    "weight": {
+      "ar": "الوزن",
+      "en": "Weight",
+      "values": {
+        "100g": {
+          "ar": "١٠٠ غرام",
+          "en": "100g"
+        },
+        "250g": {
+          "ar": "٢٥٠ غرام",
+          "en": "250g"
+        },
+        "500g": {
+          "ar": "٥٠٠ غرام",
+          "en": "500g"
+        },
+        "1kg": {
+          "ar": "١ كجم",
+          "en": "1kg"
+        },
+        "2kg": {
+          "ar": "٢ كجم",
+          "en": "2kg"
+        }
+      }
+    },
+    "origin": {
+      "ar": "المنشأ",
+      "en": "Origin",
+      "values": {
+        "kuwait": {
+          "ar": "الكويت",
+          "en": "Kuwait"
+        },
+        "saudi-arabia": {
+          "ar": "السعودية",
+          "en": "Saudi Arabia"
+        },
+        "uae": {
+          "ar": "الإمارات",
+          "en": "UAE"
+        },
+        "usa": {
+          "ar": "أمريكا",
+          "en": "USA"
+        },
+        "uk": {
+          "ar": "بريطانيا",
+          "en": "UK"
+        },
+        "italy": {
+          "ar": "إيطاليا",
+          "en": "Italy"
+        },
+        "japan": {
+          "ar": "اليابان",
+          "en": "Japan"
+        }
+      }
+    },
+    "petAge": {
+      "ar": "العمر",
+      "en": "Life stage",
+      "values": {
+        "junior": {
+          "ar": "صغير",
+          "en": "Junior"
+        },
+        "adult": {
+          "ar": "بالغ",
+          "en": "Adult"
+        },
+        "senior": {
+          "ar": "كبير السن",
+          "en": "Senior"
+        }
+      }
+    },
+    "platform": {
+      "ar": "النظام",
+      "en": "Platform",
+      "values": {
+        "windows": {
+          "ar": "ويندوز",
+          "en": "Windows"
+        },
+        "macos": {
+          "ar": "ماك",
+          "en": "macOS"
+        },
+        "linux": {
+          "ar": "لينكس",
+          "en": "Linux"
+        },
+        "android": {
+          "ar": "أندرويد",
+          "en": "Android"
+        },
+        "ios": {
+          "ar": "آيفون",
+          "en": "iOS"
+        }
+      }
+    },
+    "license": {
+      "ar": "الترخيص",
+      "en": "License",
+      "values": {
+        "personal": {
+          "ar": "شخصي",
+          "en": "Personal"
+        },
+        "business": {
+          "ar": "أعمال",
+          "en": "Business"
+        },
+        "student": {
+          "ar": "طالب",
+          "en": "Student"
+        },
+        "family": {
+          "ar": "عائلي",
+          "en": "Family"
+        }
+      }
+    },
+    "edition": {
+      "ar": "الإصدار",
+      "en": "Edition",
+      "values": {
+        "standard": {
+          "ar": "عادي",
+          "en": "Standard"
+        },
+        "deluxe": {
+          "ar": "فاخر",
+          "en": "Deluxe"
+        },
+        "limited-edition": {
+          "ar": "محدود",
+          "en": "Limited edition"
+        },
+        "special-edition": {
+          "ar": "خاص",
+          "en": "Special edition"
+        }
+      }
+    },
+    "discFormat": {
+      "ar": "الصيغة",
+      "en": "Format",
+      "values": {
+        "dvd": {
+          "ar": "دي في دي",
+          "en": "DVD"
+        },
+        "blu-ray": {
+          "ar": "بلو راي",
+          "en": "Blu-ray"
+        },
+        "4k-uhd": {
+          "ar": "فائق الدقة",
+          "en": "4K UHD"
+        }
+      }
+    },
+    "audioFormat": {
+      "ar": "الصيغة",
+      "en": "Format",
+      "values": {
+        "cd": {
+          "ar": "قرص مدمج",
+          "en": "CD"
+        },
+        "vinyl": {
+          "ar": "فينيل",
+          "en": "Vinyl"
+        },
+        "cassette": {
+          "ar": "كاسيت",
+          "en": "Cassette"
+        }
+      }
+    },
+    "screenBrand": {
+      "ar": "الماركة",
+      "en": "Brand",
+      "values": {
+        "lg": {
+          "ar": "إل جي",
+          "en": "LG"
+        },
+        "samsung": {
+          "ar": "سامسونج",
+          "en": "Samsung"
+        },
+        "sony": {
+          "ar": "سوني",
+          "en": "Sony"
+        },
+        "tcl": {
+          "ar": "تي سي إل",
+          "en": "TCL"
+        },
+        "hisense": {
+          "ar": "هايسنس",
+          "en": "Hisense"
+        }
+      }
+    },
+    "refreshRate": {
+      "ar": "معدل التحديث",
+      "en": "Refresh rate",
+      "values": {
+        "60hz": {
+          "ar": "٦٠ هرتز",
+          "en": "60Hz"
+        },
+        "120hz": {
+          "ar": "١٢٠ هرتز",
+          "en": "120Hz"
+        },
+        "144hz": {
+          "ar": "١٤٤ هرتز",
+          "en": "144Hz"
+        }
+      }
+    },
+    "tvSystem": {
+      "ar": "النظام",
+      "en": "System",
+      "values": {
+        "google-tv": {
+          "ar": "جوجل تي في",
+          "en": "Google TV"
+        },
+        "android-tv": {
+          "ar": "أندرويد تي في",
+          "en": "Android TV"
+        },
+        "webos": {
+          "ar": "ويب أو إس",
+          "en": "webOS"
+        },
+        "tizen": {
+          "ar": "تايزن",
+          "en": "Tizen"
+        }
+      }
+    },
+    "luggageShell": {
+      "ar": "الخامة",
+      "en": "Material",
+      "values": {
+        "polycarbonate": {
+          "ar": "بولي كربونات",
+          "en": "Polycarbonate"
+        },
+        "aluminum": {
+          "ar": "ألمنيوم",
+          "en": "Aluminum"
+        },
+        "abs": {
+          "ar": "إيه بي إس",
+          "en": "ABS"
+        },
+        "polypropylene": {
+          "ar": "بولي بروبيلين",
+          "en": "Polypropylene"
+        }
+      }
+    },
+    "luggageFeature": {
+      "ar": "المميزات",
+      "en": "Features",
+      "values": {
+        "expandable": {
+          "ar": "قابلة للتوسيع",
+          "en": "Expandable"
+        },
+        "lightweight": {
+          "ar": "خفيفة",
+          "en": "Lightweight"
+        },
+        "tsa-lock": {
+          "ar": "قفل TSA",
+          "en": "TSA lock"
+        }
+      }
+    },
+    "liftWeight": {
+      "ar": "الوزن",
+      "en": "Weight",
+      "values": {
+        "5kg": {
+          "ar": "٥ كجم",
+          "en": "5kg"
+        },
+        "10kg": {
+          "ar": "١٠ كجم",
+          "en": "10kg"
+        },
+        "15kg": {
+          "ar": "١٥ كجم",
+          "en": "15kg"
+        },
+        "20kg": {
+          "ar": "٢٠ كجم",
+          "en": "20kg"
+        },
+        "25kg": {
+          "ar": "٢٥ كجم",
+          "en": "25kg"
+        },
+        "32kg": {
+          "ar": "٣٢ كجم",
+          "en": "32kg"
         }
       }
     }
