@@ -27,7 +27,7 @@ function startBulk(){
  const body=$('ad-details');
  if(!token()){
   body.hidden=true;
-  $('form-top').append(el('p',say('سجّل الدخول لإضافة حتى ١٠٠ منتج خلال ٢٤ ساعة من الصور أو ملف Excel أو CSV.','Sign in to add up to 100 products in 24 hours from photos or an Excel or CSV file.'),'bulk-intro'));
+  $('form-top').append(el('p',say('سجّل الدخول لإضافة حتى ١٠٠ منتج خلال ٢٤ ساعة من الصور أو ملف Excel أو CSV أو إنستغرام.','Sign in to add up to 100 products in 24 hours from photos, Excel, CSV or Instagram.'),'bulk-intro'));
   const sign=button('sign',()=>root.fzAccount?.open('signin'),'primary');
   if(!root.fzAccount){sign.disabled=true;message('unavailable');}
   form.prepend(sign);return;
@@ -59,7 +59,7 @@ function startBulk(){
  const limit=el('p',say('حتى ١٠٠ منتج خلال ٢٤ ساعة.','Up to 100 products in 24 hours.'),'inline-note');
  const notice=el('p','','notice');notice.hidden=true;notice.setAttribute('role','alert');
  const warn=text=>{notice.textContent=text;notice.hidden=!text;};
- const sources=[say('صور','Photos'),'Excel / CSV'];
+ const sources=[say('صور','Photos'),'Excel / CSV',say('إنستغرام','Instagram')];
  const file=input('file',sources[0]), sheet=input('file',sources[1]);
  file.accept='image/*';file.multiple=true;sheet.accept='.xlsx,.csv';
  const template=el('a',say('تنزيل نموذج CSV','Download CSV template'),'text-btn');
@@ -74,6 +74,9 @@ function startBulk(){
    say('ضع السعر ورابط صورة HTTPS لكل منتج في أول ورقة. صيغة التاريخ YYYY-MM-DD.','Use the first sheet with a price and HTTPS image link per row. Use YYYY-MM-DD for dates.'),
   ];
   warn('');
+  if(i===2){source.replaceChildren(ig);igControls();checkInstagram();return;}
+  rights.hidden=false;
+  prepare.hidden=rows.size>=100;
   source.replaceChildren(el('p',help[i],'inline-note'));
   const picker=el('label','','source-pick'),field=i===0?file:sheet;
   const caption=el('span','');
@@ -87,15 +90,138 @@ function startBulk(){
   if(i===1)source.append(template);
  }
  sources.forEach((name,i)=>tabs.append(make('button',name,()=>pick(i))));
- pick(0);
  const prepare=make('button',say('تجهيز المنتجات','Prepare products'),loadBatch,'primary');
  box.append(limit,tabs,source,rights,notice,prepare,resume);
  const rows=new Set();
  const accepted=new Map();
+ const ig=el('div','','ig-panel'), connect=make('button',say('ربط حساب إنستغرام','Connect Instagram'),connectInstagram);
+ const igNote=el('p','','inline-note'),igGrid=el('div','','ig-grid'),igTools=el('div','','ig-tools');
+ igNote.setAttribute('role','status');
+ const count=el('strong',''), selectAll=make('button','',()=>{selectPosts();},'text-btn');
+ igTools.append(count,selectAll);
+ const zipPicker=el('label','','source-pick'),zip=input('file',say('اختر ملف إنستغرام','Choose Instagram ZIP'));
+ zip.accept='.zip,application/zip';
+ zipPicker.append(el('b','＋'),el('span',say('اختر ملف إنستغرام ZIP','Choose Instagram ZIP')),zip);
+ const help=el('details','','ig-help');
+ help.append(el('summary',say('شلون أحصل على الملف؟','How do I get this file?')),
+  el('p',say('من مركز الحسابات في إنستغرام، اختر معلوماتك وأذوناتك ثم تصدير معلوماتك. اختر التصدير إلى جهازك وحدّد المنشورات بصيغة JSON. اختر ملف ZIP هنا بدون فك الضغط.','In Instagram Accounts Center, open Your information and permissions, then Export your information. Export posts to your device in JSON format. Choose the ZIP here without unpacking it.'),'inline-note'));
+ let cancelConnect;
+ const cancel=make('button',say('إلغاء الربط','Cancel connection'),()=>cancelConnect?.(),'text-btn');
+ const reset=make('button',say('تغيير المصدر','Change source'),()=>{showInstagram([]);igNote.textContent=hint();},'text-btn');
+ const privateNote=el('small',say('الملف يبقى على جهازك. نرفع الصور اللي تختارها عند التجهيز.','The ZIP stays on your device. Only selected photos are uploaded for preparation.'));
+ ig.append(connect,igNote,cancel,zipPicker,privateNote,help,igTools,igGrid,reset);
+ let igReady=false,igBusy=false,igChecked=false,igItems=[];
+ const hint=()=>igReady?say('اربط حساب أعمال أو منشئ محتوى، أو اختر ملف إنستغرام.','Connect a business or creator account, or choose an Instagram export.'):
+  say('الربط المباشر غير متاح حالياً. تقدر تضيف صور منشوراتك من ملف إنستغرام.','Direct connection is unavailable. You can import post photos from your Instagram export.');
+ const chosen=new Set();
+ function igControls(){
+  const loaded=!!igItems.length;
+  cancel.hidden=!cancelConnect;
+  connect.hidden=loaded||!igReady;
+  connect.disabled=zip.disabled=igBusy;
+  zipPicker.hidden=privateNote.hidden=help.hidden=loaded||igBusy;
+  igTools.hidden=igGrid.hidden=reset.hidden=!loaded;
+  prepare.hidden=rows.size>=100||(mode===2&&(!loaded||igBusy));
+  rights.hidden=mode===2&&!loaded;
+  if(!loaded)return;
+  count.textContent=say('المحدد · ','Selected · ')+flowCount(chosen.size);
+  selectAll.textContent=chosen.size?say('إلغاء التحديد','Clear selection'):say('تحديد الكل','Select all');
+  for(const b of igGrid.children)b.setAttribute('aria-pressed',String(chosen.has(b.dataset.key)));
+ }
+ async function checkInstagram(){
+  if(igChecked||igBusy||igItems.length)return;
+  igChecked=true;
+  igNote.textContent=t('loading');
+  try{igReady=(await post('/bulk/instagram',{action:'status'})).available===true;}catch{igChecked=false;}
+  if(!igBusy&&!igItems.length){igNote.textContent=hint();igControls();}
+ }
+ function selectPosts(){
+  warn('');
+  if(chosen.size)chosen.clear();
+  else for(const p of igItems){if(p.failed)continue;if(chosen.size+rows.size>=100)break;chosen.add(p.ig_key);}
+  igControls();
+ }
+ function showInstagram(items,name=''){
+  const seen=new Set([...rows].map(r=>r.product.ig_key));
+  igItems=items.filter(p=>{
+   if(!p.ig_key||seen.has(p.ig_key))return false;
+   seen.add(p.ig_key);return true;
+  });
+  chosen.clear();igGrid.replaceChildren();
+  igNote.textContent=igItems.length?(name?'@'+name+' · ':'')+say('اختَر صور المنتجات. نعرض صورة لكل منشور، حتى ١٠٠ منشور.','Choose product photos. One photo per post from up to 100 posts.'):
+   say('ما لقينا صور منشورات جديدة.','No new post photos found.');
+  for(const [index,p] of igItems.entries()){
+   const b=make('button','',()=>{
+    warn('');
+    if(!chosen.delete(p.ig_key)){
+     if(chosen.size+rows.size>=100){warn(errors.batch_limit);return;}
+     chosen.add(p.ig_key);
+    }
+    igControls();
+   },'ig-tile');
+   b.dataset.key=p.ig_key;
+   const img=el('img','');img.alt=say('منشور ','Post ')+flowCount(index+1);img.referrerPolicy='no-referrer';
+   img.loading='lazy';img.onerror=()=>{if(!igGrid.contains(b))return;chosen.delete(p.ig_key);b.disabled=true;b.hidden=true;p.failed=true;
+    if(igItems.every(x=>x.failed)){showInstagram([]);igNote.textContent=say('تعذّر عرض الصور. جرّب مرة ثانية.','Could not display photos. Please try again.');}
+    else igControls();};
+   img.src=p.thumbnail||p.image;b.append(img);igGrid.append(b);
+  }
+  igControls();
+ }
+ async function connectInstagram(){
+  if(igBusy||!igReady)return;
+  warn('');
+  const popup=window.open('about:blank','_blank');
+  if(!popup){warn(say('اسمح بفتح نافذة إنستغرام ثم جرّب مرة ثانية.','Allow pop-ups and try again.'));return;}
+  popup.opener=null;
+  let channel,timeout;
+  igBusy=true;igControls();
+  igNote.textContent=say('كمّل الربط في نافذة إنستغرام.','Continue in the Instagram window.');
+  try{
+   const {state,url}=await post('/bulk/instagram',{...contact(),action:'start'});
+   if(new URL(url).origin!=='https://www.instagram.com')throw Error();
+   channel=new BroadcastChannel('fz-ig-'+state);
+   const code=await new Promise((ok,bad)=>{
+    channel.onmessage=({data})=>{if(data?.state===state)ok(data.code);};
+    cancelConnect=()=>bad(Error());igControls();
+    timeout=setTimeout(()=>bad(Error()),600000);
+    popup.location.replace(url);
+   });
+   cancelConnect=null;igControls();
+   if(!code)throw Error();
+   igNote.textContent=t('loading');
+   const feed=await post('/bulk/instagram',{...contact(),action:'finish',state,code});
+   showInstagram(feed.items,feed.username);
+  }catch(e){
+   igNote.textContent=e.code==='ig_pilot'?say('هذا الحساب غير مشمول بالتجربة.','This account is outside the pilot.'):say('ما اكتمل الربط. جرّب مرة ثانية أو اختر ملف إنستغرام.','Connection incomplete. Try again or choose an Instagram export.');
+   if(e.code==='verify_phone'){resetPhone();goStep(1);message('verify_phone');}
+  }finally{
+   cancelConnect=null;clearTimeout(timeout);channel?.close();try{popup.close();}catch{}
+   igBusy=false;igControls();
+  }
+ }
+ zip.onchange=async()=>{
+  const file=zip.files[0];zip.value='';
+  if(!file||igBusy)return;
+  warn('');igBusy=true;igControls();igNote.textContent=say('نجهّز المعاينة على جهازك…','Preparing previews on your device…');
+  try{showInstagram(await instagramExport(file));}
+  catch{igNote.textContent=say('تعذّر قراءة الصور. اختر ملف ZIP لمنشورات إنستغرام أو استخدم «صور».','No readable photos. Choose an Instagram posts ZIP or use Photos.');}
+  finally{igBusy=false;igControls();}
+ };
+ function instagramProduct(p){
+  const currency=markets[fields.country.value];
+  const text=(p.caption||'').replace(/[٠-٩]/g,x=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(x))).replace(/٫/g,'.');
+  const unit=currency==='KWD'?'(?:KWD|KD|د[.]?\\s?ك[.]?)':currency;
+  const num='([0-9]{1,8}(?:[.][0-9]{1,3})?)';
+  const candidates=[...text.matchAll(new RegExp('(?:^|\\s)(?:'+unit+'\\s*'+num+'|'+num+'\\s*'+unit+')(?=\\s|$)','gi'))];
+  const price=candidates.length===1?candidates[0][1]||candidates[0][2]:'';
+  return {...p,price};
+ }
+ pick(0);
  function sync(){
   submitButton.textContent=t('submit')+' ('+flowCount(rows.size)+')';
   fields.country.disabled=!!rows.size;
-  prepare.hidden=rows.size>=100;add.hidden=prepare.hidden;
+  add.hidden=rows.size>=100;igControls();
   resume.hidden=!rows.size;
   resume.textContent=say('العودة للمنتجات','Back to products')+' ('+flowCount(rows.size)+')';
   reviewCount.textContent=say('عدد المنتجات · ','Products · ')+flowCount(rows.size);
@@ -168,6 +294,7 @@ function startBulk(){
   const priceLabel=el('label',''), titleLabel=el('label','');
   priceLabel.append(el('span',t('price')),amount);titleLabel.append(el('span',t('nameProduct')),title);
   inputs.append(titleLabel,priceLabel);
+  if(product.ig_key&&price.value)inputs.append(el('small',say('سعر مقترح من المنشور. تأكّد منه.','Suggested from the post. Check the price.')));
   if(changed)inputs.append(el('small',say('أدخل السعر بالعملة المحلية','Enter a price in local currency')));
   const row={card,product,pic,title,desc,price,until,keywords:'',photo:'',note};
   const remove=make('button','×',()=>{drop(row);sync();if(!rows.size)goStep(2);},'batch-remove');
@@ -175,6 +302,7 @@ function startBulk(){
   replace.onchange=async()=>{
    if(!replace.files.length||sending)return;
    const replacement=replace.files[0];replace.value='';
+   if(row.product.ig_key)price.value='';
    row.product={file:replacement};row.photo='';row.keywords='';pic.hidden=true;pic.removeAttribute('src');
    title.value=desc.value='';fields.consent.checked=false;
    await run([row],populate,t('loading'));
@@ -224,13 +352,15 @@ function startBulk(){
    warn(skipped.textContent||say('لا توجد منتجات بصور متاحة.','No products with usable photos.'));
    return;
   }
+  if(mode===2)showInstagram(igItems);
   file.value=sheet.value='';fields.consent.checked=false;pick(mode);
   goStep(3);
  }
  async function loadBatch(){
   if(sending||!phoneVerified)return;
   warn('');
-  if(!(mode===0?file:sheet).files.length){
+  if(mode===2&&!chosen.size){warn(say('اختر صور المنتجات أولاً.','Select product photos first.'));return;}
+  if(mode!==2&&!(mode===0?file:sheet).files.length){
    warn(mode===0?say('اختر صور المنتجات أولاً.','Choose product photos first.'):say('اختر ملف Excel أو CSV أولاً.','Choose an Excel or CSV file first.'));return;
   }
   if(!check.checked){check.focus();warn(say('أكّد إذن الاستيراد أولاً.','Confirm permission to import first.'));return;}
@@ -244,6 +374,7 @@ function startBulk(){
     const data=await new Promise((ok,bad)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.onerror=bad;f.readAsDataURL(sheet.files[0]);});
     items=(await read({source:'file',file:data})).items;
    }
+   if(mode===2)items=igItems.filter(p=>chosen.has(p.ig_key)&&!p.failed).map(instagramProduct);
    await prepareRows(items);
   }catch(e){
    if(e.code==='verify_phone'){resetPhone();goStep(1);message('verify_phone');}
@@ -251,6 +382,7 @@ function startBulk(){
   }finally{busy(false);}
  }
  function finish(){
+  showInstagram([]);
   const total=accepted.size, pending=[...accepted.values()].filter(state=>state==='queued').length;
   const live=total-pending;
   const title=say('تم استلام إعلاناتك بنجاح','Listings received');
@@ -277,7 +409,7 @@ function startBulk(){
   await run([...rows],async r=>{
    try{
     if(verify)return;
-    const ad=await post('/bulk/submit',{...common,kind:'product',title:r.title.value.trim(),price:r.price.value.trim(),
+    const ad=await post('/bulk/submit',{...common,kind:'product',ig_key:r.product.ig_key,title:r.title.value.trim(),price:r.price.value.trim(),
      description:r.desc.value.trim(),keywords:r.keywords,offer_until:r.until.value||common.offer_until,photo:r.photo});
     if(!['approved','queued'].includes(ad.state)){r.note.textContent=t(ad.state);return;}
     accepted.set(ad.id,ad.state);drop(r);
@@ -291,4 +423,93 @@ function startBulk(){
   if(verify){resetPhone();goStep(1);message('verify_phone');}
   else goStep(3);
  };
+}
+
+// Read only post images and the matching post index from a local Instagram export.
+// No paths are written to disk. All compressed and expanded reads have size limits.
+async function instagramExport(zip){
+ const invalid=()=>{throw new Error('export')};
+ const view=async (offset,size)=>{
+  if(offset<0||offset+size>zip.size)invalid();
+  return new DataView(await zip.slice(offset,offset+size).arrayBuffer());
+ };
+ const tail=await view(Math.max(0,zip.size-65557),Math.min(zip.size,65557));
+ let end=tail.byteLength-22;
+ while(end>=0&&tail.getUint32(end,true)!==0x06054b50)end--;
+ if(end<0||tail.getUint16(end+4,true)||tail.getUint32(end+12,true)>12000000)invalid();
+ const directory=await view(tail.getUint32(end+16,true),tail.getUint32(end+12,true));
+ const decoder=new TextDecoder();
+ const images=new Map(),indexes=[];
+ for(let i=0;i<directory.byteLength;){
+  if(directory.getUint32(i,true)!==0x02014b50)invalid();
+  const len=directory.getUint16(i+28,true);
+  const path=decoder.decode(new Uint8Array(directory.buffer,i+46,len)).replace(/^instagram-[^/]+\//i,'');
+  const entry={path,offset:directory.getUint32(i+42,true),method:directory.getUint16(i+10,true),
+   compressed:directory.getUint32(i+20,true),size:directory.getUint32(i+24,true)};
+  i+=46+len+directory.getUint16(i+30,true)+directory.getUint16(i+32,true);
+  if(/^media\/posts\/(?:[\w-]+\/)*[\w. -]+\.(jpe?g|png|webp)$/i.test(path))images.set(path,entry);
+  if(/^(?:your_instagram_activity\/)?(?:content\/|media\/)?posts(_\d+)?\.json$/i.test(path))indexes.push(entry);
+ }
+ async function read(e,limit){
+  if(!e.size||e.size>limit||e.compressed>limit||![0,8].includes(e.method))invalid();
+  const h=await view(e.offset,30);
+  if(h.getUint32(0,true)!==0x04034b50||h.getUint16(6,true)&1)invalid();
+  const start=e.offset+30+h.getUint16(26,true)+h.getUint16(28,true);
+  if(start+e.compressed>zip.size)invalid();
+  let stream=zip.slice(start,start+e.compressed).stream();
+  if(e.method===8)stream=stream.pipeThrough(new DecompressionStream('deflate-raw'));
+  const reader=stream.getReader(),chunks=[];
+  let n=0;
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   n+=value.length;
+   if(n>e.size){await reader.cancel();invalid();}
+   chunks.push(value);
+  }
+  if(n!==e.size)invalid();
+  return new Blob(chunks);
+ }
+ const posts=[],used=new Set();
+ function add(uri,caption){
+  const entry=images.get(uri);
+  if(!entry||used.has(uri)||posts.length>=100)return;
+  used.add(uri);
+  posts.push({caption:typeof caption==='string'?caption.slice(0,1500):'',entry});
+ }
+ for(const index of indexes.slice(0,3)){
+  if(posts.length>=100)break;
+  let data;
+  try{data=JSON.parse(await (await read(index,8000000)).text());}catch{continue;}
+  for(const p of Array.isArray(data)?data:Array.isArray(data?.ig_media)?data.ig_media:[]){
+   if(!p)continue;
+   const photo=(Array.isArray(p.media)?p.media:[p]).find(m=>m&&images.has(m.uri));
+   if(photo)add(photo.uri,p.title||photo.title);
+  }
+ }
+ if(!posts.length)for(const uri of images.keys())add(uri,'');
+ if(!posts.length)invalid();
+ let budget=150000000;
+ const results=[];
+ for(const {entry,caption} of posts){
+  if(entry.size>budget||entry.size>20000000)continue;
+  budget-=entry.size;
+  try{
+   const blob=await read(entry,20000000);
+   const img=new Image(),url=URL.createObjectURL(blob);
+   try{
+    img.src=url;await img.decode();
+    if(img.naturalWidth*img.naturalHeight>30000000)continue;
+    const thumb=document.createElement('canvas');thumb.width=thumb.height=180;
+    const scale=180/Math.max(img.naturalWidth,img.naturalHeight);
+    const w=scale*img.naturalWidth,h=scale*img.naturalHeight;
+    thumb.getContext('2d').drawImage(img,(180-w)/2,(180-h)/2,w,h);
+    const hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
+    const ig_key=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+    results.push({ig_key,caption,file:blob,thumbnail:thumb.toDataURL('image/jpeg',.8)});
+   }finally{URL.revokeObjectURL(url);}
+  }catch{/* Skip unreadable photos. */}
+ }
+ if(!results.length)invalid();
+ return results;
 }

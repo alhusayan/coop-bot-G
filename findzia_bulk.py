@@ -5,6 +5,9 @@ import csv
 import hashlib
 import io
 import ipaddress
+import json
+import os
+import secrets
 import re
 import socket
 import time
@@ -12,7 +15,7 @@ import zipfile
 from collections import OrderedDict
 from contextlib import closing
 from datetime import date, datetime, timedelta
-from urllib.parse import urlsplit, quote
+from urllib.parse import urlsplit, quote, urlencode
 from zoneinfo import ZoneInfo
 
 import urllib3
@@ -172,6 +175,65 @@ def spreadsheet(encoded):
     return items
 
 
+# One-time, read-only Instagram Login. Never store access tokens or return them to the browser.
+def ig_settings(origin):
+    client=os.getenv('FINDZIA_INSTAGRAM_APP_ID','').strip()
+    secret=os.getenv('FINDZIA_INSTAGRAM_APP_SECRET','').strip()
+    if origin not in ('https://findzia.com','https://www.findzia.com') or not client.isdigit() or not secret:
+        return None
+    return dict(client_id=client,client_secret=secret,redirect_uri=origin+'/instagram/callback')
+
+
+def ig_request(url, *, fields=None, token=None):
+    headers={'Accept':'application/json'}
+    if token:
+        headers['Authorization']='Bearer '+token
+    with urllib3.PoolManager(cert_reqs='CERT_REQUIRED') as pool:
+        response=pool.request('POST' if fields else 'GET',url,fields=fields,headers=headers,
+                              retries=False,redirect=False,timeout=urllib3.Timeout(connect=3,read=6))
+        if response.status!=200 or len(response.data)>3_000_000:
+            raise ValueError()
+        return json.loads(response.data)
+
+
+def instagram_media(settings,code):
+    auth=ig_request('https://api.instagram.com/oauth/access_token',
+                    fields={**settings,'grant_type':'authorization_code','code':code})
+    if 'data' in auth:
+        auth=auth['data'][0]
+    token=auth['access_token']
+    uid=str(auth['user_id'])
+    if not uid.isdigit() or not token:
+        raise ValueError()
+    base='https://graph.instagram.com/v24.0/'+uid
+    profile=ig_request(base+'?fields=username',token=token)
+    name=profile['username']
+    pilot=os.getenv('FINDZIA_INSTAGRAM_TEST_USERNAME','').strip().lstrip('@').lower()
+    if pilot and name.lower()!=pilot:
+        raise HTTPException(403,'ig_pilot')
+    fields='id,media_type,media_url,children{media_type,media_url}'
+    items={}
+    for caption in (True,False):
+        try:
+            feed=ig_request(base+'/media?'+urlencode(dict(limit=100,fields=fields+(',caption' if caption else ''))),token=token)
+            break
+        except ValueError:
+            if not caption:
+                raise
+    for post in feed['data'][:100]:
+        images=post.get('children',{}).get('data',[]) if post.get('media_type')=='CAROUSEL_ALBUM' else [post]
+        image=next((m['media_url'] for m in images if m.get('media_type')=='IMAGE' and m.get('media_url')),None)
+        if not image or not str(post.get('id','')).isdigit():
+            continue
+        try:
+            external(image)
+        except ValueError:
+            continue
+        key=hashlib.sha256(('media:'+str(post['id'])).encode()).hexdigest()
+        items[key]=dict(ig_key=key,image=image,caption=str(post.get('caption') or '')[:1500])
+    return dict(username=name,items=list(items.values()))
+
+
 def install(app,store,account,read_body,phone_input,reply):
     slots=asyncio.Semaphore(6)
     # Keep only processed previews, scoped to a verified account, in bounded memory.
@@ -215,6 +277,57 @@ def install(app,store,account,read_body,phone_input,reply):
                 if count>=15:
                     raise HTTPException(429,'slow_down')
             db.execute('INSERT INTO listing_import_usage VALUES(?,?,?)',(owner,action,now))
+
+    @app.post('/api/listings/bulk/instagram')
+    async def instagram(request: Request):
+        member=await account(request,True)
+        data=await read_body(request)
+        origin=request.headers.get('origin')
+        settings=ig_settings(origin)
+        action=data.get('action')
+        if action=='status':
+            return reply(dict(available=bool(settings)))
+        if not settings:
+            raise HTTPException(503,'ig_setup')
+        phone=phone_input(data)
+        owner=member['id']
+        if action=='start':
+            await asyncio.to_thread(admit,owner,phone,'instagram')
+            state=secrets.token_urlsafe(32)
+            await asyncio.to_thread(ig_state,owner,phone,origin,state,True)
+            params=dict(client_id=settings['client_id'],redirect_uri=settings['redirect_uri'],
+                        scope='instagram_business_basic',response_type='code',state=state,
+                        enable_fb_login='0',force_authentication='1')
+            return reply(dict(state=state,url='https://www.instagram.com/oauth/authorize?'+urlencode(params)))
+        code=data.get('code')
+        state=data.get('state')
+        if (action!='finish' or not isinstance(code,str) or not 1<=len(code)<=4096
+            or not isinstance(state,str) or not re.fullmatch('[A-Za-z0-9_-]{43}',state)):
+            raise HTTPException(422,'invalid')
+        await asyncio.to_thread(ig_state,owner,phone,origin,state,False)
+        async with slots:
+            try:
+                result=await asyncio.to_thread(instagram_media,settings,code)
+            except HTTPException:
+                raise
+            except Exception:
+                raise HTTPException(502,'ig_connect') from None
+        return reply(result)
+
+    def ig_state(owner,phone,origin,state,create):
+        # Bind each launch to the signed-in merchant, phone and site, including across workers.
+        tag='ig:'+hashlib.sha256((origin+'|'+phone+'|'+state).encode()).hexdigest()
+        key=hashlib.sha256(owner.encode()).hexdigest()
+        with closing(store.connect()) as db,db:
+            db.execute('BEGIN IMMEDIATE')
+            now=int(time.time())
+            if not verified(db,owner,phone,now):
+                raise HTTPException(403,'verify_phone')
+            if create:
+                db.execute('INSERT INTO listing_import_usage VALUES(?,?,?)',(key,tag,now))
+            elif db.execute('DELETE FROM listing_import_usage WHERE owner=? AND action=? AND created>?',
+                            (key,tag,now-600)).rowcount!=1:
+                raise HTTPException(403,'ig_expired')
 
     @app.post('/api/listings/bulk/import')
     async def read_import(request: Request):
