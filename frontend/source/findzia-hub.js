@@ -53,8 +53,7 @@ const t=key=>window.FindziaHomeCopy?.get(lang,key)||(labels[lang][keys.indexOf(k
 function send(data){frame?.contentWindow?.postMessage({findziaHub:true,...data},location.origin)}
 const ui={ar:{night:'الوضع الليلي',myListings:'إعلاناتي',addListing:'أضف إعلانك',typeQuery:'اكتب اسم الخدمة أولاً',menu:'القائمة',home:'الرئيسية',preferences:'الدولة واللغة والمظهر',country:'الدولة',auto:'تلقائي',light:'فاتح',dark:'داكن',photo:'أضف صورة',takePhoto:'التقط صورة',photos:'اختر من الصور',sectionOptions:'خيارات القسم',search:'بحث',addRoom:'أضف صورة مساحتك من العدسة',loading:'لحظة، جاري تجهيز القسم…',unavailable:'تعذّر تنفيذ الطلب. حاول مرة ثانية.',shop:'ابحث عن منتج…',one:'شنو المنتج اللي تبيه؟',space:'صف مساحتك أو الستايل اللي تبيه…',services:'شنو الخدمة اللي تحتاجها؟'},en:{night:'Dark mode',myListings:'My listings',addListing:'Add a listing',typeQuery:'Enter a service first',menu:'Menu',home:'Home',preferences:'Country, language & appearance',country:'Country',auto:'Automatic',light:'Light',dark:'Dark',photo:'Add a photo',takePhoto:'Take a photo',photos:'Choose from photos',sectionOptions:'Section options',search:'Search',addRoom:'Add your room with the camera above',loading:'Getting this section ready…',unavailable:'Could not complete this action. Please try again.',shop:'Search for a product…',one:'Which product are you looking for?',space:'Describe your space or style…',services:'What service do you need?'}};
 const copy=key=>(ui[lang]||ui.en)[key]||ui.en[key]||key;
-const marketCurrencies=/* FINDZIA_MARKETS */ {};
-const defaultCountries=Object.keys(marketCurrencies);
+const defaultCountries=Object.keys(/* FINDZIA_MARKETS */ {});
 let currentCountry=read('findzia-market-country-v1')||'KW',marketOptions=defaultCountries;
 const flag=code=>/^[A-Z]{2}$/.test(code)?String.fromCodePoint(...[...code].map(c=>c.charCodeAt(0)+127397)):'🌐';
 function notice(key,message){const node=$('#header-notice');node.textContent=message||copy(key);node.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>node.hidden=true,message?9000:4200)}
@@ -213,11 +212,11 @@ const isDesignPath=()=>location.pathname.replace(/\/$/,'')==='/design';
 const isMarketPath=()=>location.pathname.replace(/\/$/,'')==='/marketplace';
 function marketplace(){
  marketView??=window.FindziaMarket.mount({
-  currencies:marketCurrencies,
+  countries:defaultCountries,
   initialCountry:currentCountry,
   onCountry:(code,openListings)=>{
    marketCountry=code;$('#market-flag').textContent=flag(code);
-   return window.FindziaDiscover.show(lang,code,marketCurrencies[code],openListings,term=>{
+   return window.FindziaDiscover.show(lang,code,openListings,term=>{
     // Open a draft only. The shopper decides whether to submit a full search.
     openProject('shop',{reset:true});
     queueMicrotask(()=>{
@@ -351,7 +350,7 @@ function openProject(key,{push=true,hash='',prefill=null,carryQuery=false,reset=
  for(const session of sessions.values())session.frame.hidden=true;frame=null;clearTimeout(loadTimer);isReady=false;query.value='';pendingQuery=prefill;active=key;overlayOpen=false;sectionResults=false;spaceScene=key==='space';sectionLanding=key!=='account';render();headerState({});if(!layer.open)layer.show();
  // Market is a native tab. Its filters stay on its own history entry.
  if(key==='market'){
-  if(push)history.pushState({findziaHub:true},'',marketView?.path(read('findzia_manual_market_v1')||currentCountry)||'/marketplace');
+  if(push)history.pushState({findziaHub:true},'',marketView?.path()||'/marketplace');
   showMarket();
   return;
  }

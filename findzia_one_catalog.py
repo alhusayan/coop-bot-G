@@ -10,7 +10,6 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from experiment.findzia_shopify_catalog import ShopifyCatalog, normalize_products, plain, url_key
 from experiment.findzia_market_evidence import MerchantMarkets
-from findzia_merchant_catalog import MARKETS
 
 
 def one_products(products, country, visual=False, origin_country=''):
@@ -72,21 +71,14 @@ class OneCatalog(ShopifyCatalog):
         self.signer = signer
 
     async def discover(self, query, country, lang, *, cursor=''):
-        # Marketplace categories are local only. Require the same origin and
-        # destination on every page. The separate Products search stays global.
-        country = country.upper()
-        result = await self._search(query, country, lang, origin_country=country, discovery=True, cursor=cursor)
+        # Discovery displays stores by name. Only mark origin when proven, but
+        # an unknown origin can still have a verified price and destination.
+        result = await self._search(query, country, lang, discovery=True, cursor=cursor)
         seen, items = set(), []
         for row in result['items']:
-            if (row.get('shipping_evidence') != 'catalog_filter' or row.get('destination_country') != country
-                    or row.get('currency') != MARKETS.get(country) or not row.get('in_stock')):
-                continue
-            classified = self.markets.classify(row, country)
-            if classified['market_scope'] != 'local' or classified['merchant_country'] != country:
-                continue
             key = row.get('product_id') or url_key(row['url'])
-            if key not in seen:
-                items.append(classified)
+            if key not in seen and row.get('shipping_evidence') == 'catalog_filter':
+                items.append(self.markets.classify(row, country))
                 seen.add(key)
         print('DISCOVER CATALOG', result['status'], len(items), flush=True)
         return dict(items=items[:24], cursor=result.get('cursor', ''), status=result['status'])
