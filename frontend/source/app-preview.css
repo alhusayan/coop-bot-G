@@ -345,10 +345,46 @@ html[data-active-project=space] .space-identity{
 #discover .discover-original{font-size:13px;font-weight:500;color:var(--muted)}
 #discover .discover-state:empty{display:none}
 @media(max-width:609px){
- #discover[data-refining] .discover-cards a:only-child{
+ #discover[data-refining] .discover-cards > .market-offer:only-child{grid-column:1/-1}
+ #discover .market-offer:only-child .store-info{margin-inline-start:calc(31% + 14px)}
+ #discover[data-refining] .discover-cards > a:only-child, #discover[data-refining] .discover-cards > .market-offer:only-child a{
   grid-column:1/-1;grid-template-columns:31% minmax(0,1fr);column-gap:14px;align-content:center
  }
- #discover .discover-cards a:only-child img{grid-column:1;grid-row:1/5;align-self:center;margin:0}
- #discover .discover-cards a:only-child :is(.discover-price,strong,small){grid-column:2}
- #discover .discover-cards a:only-child .discover-price{align-self:end}
+ #discover .discover-cards :is(a:only-child,.market-offer:only-child a) img{grid-column:1;grid-row:1/5;align-self:center;margin:0}
+ #discover .discover-cards :is(a:only-child,.market-offer:only-child a) :is(.discover-price,strong,small){grid-column:2}
+ #discover .discover-cards :is(a:only-child,.market-offer:only-child a) .discover-price{align-self:end}
 }
+
+/* The merchant button sits outside the external link so reporting never opens the shop. */
+#discover .market-offer{min-width:0;display:flex;flex-direction:column;align-items:stretch}
+#discover .store-info{
+ display:flex;align-items:center;gap:5px;align-self:flex-start;padding:3px 0;min-height:38px;
+ font:inherit;font-size:13px;font-weight:550;line-height:1.35;text-align:start;color:var(--muted);border:0;background:none
+}
+#discover .store-info svg{flex:none;width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#discover .store-info[data-state=reviewed]{color:var(--fz-ui-action);font-weight:700}
+#discover .store-info[data-state=price] svg{color:var(--fz-ui-copper)}
+#discover .store-info:hover span{text-decoration:underline}
+.store-review{
+ box-sizing:border-box;width:min(410px,calc(100vw - 32px));max-height:86dvh;margin:auto;padding:18px 20px;
+ background:var(--fz-ui-panel);color:var(--fz-ui-text);border:1px solid var(--fz-ui-line);border-radius:24px;
+ font:inherit;font-size:15px;line-height:1.55;text-align:start;overflow:auto;overscroll-behavior:contain
+}
+.store-review::backdrop{background:#0e1a15a6}
+.store-review [hidden],.store-review p:empty{display:none!important}
+.store-review .review-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.store-review h2{font:inherit;font-size:21px;font-weight:700;margin:0}
+.store-review button,.store-review select{font:inherit;min-height:44px;cursor:pointer;border:none;background:none;color:inherit;padding:0}
+.store-review .store-close{background:var(--fz-ui-soft);width:44px;border-radius:50%;font:24px/1 system-ui}
+.store-review bdi{display:table;margin-inline:0;max-width:100%;overflow-wrap:anywhere;color:var(--fz-ui-action);font-weight:650}
+.store-review p{margin:12px 0}
+.store-review .review-links{display:flex;flex-wrap:wrap;gap:6px 8px}
+.store-review .review-links a{display:inline-flex;align-items:center;padding:6px 12px;min-height:40px;line-height:1.4;border-radius:16px;background:var(--fz-ui-soft);font-size:14px;text-decoration:none;color:var(--fz-ui-action);font-weight:600}
+.store-review .review-price{border-inline-start:3px solid var(--fz-ui-copper);padding-inline-start:10px}
+.store-review .review-sources,.store-review small{font-size:13px;color:var(--fz-ui-secondary)}
+.store-review .review-note{font-size:14px;margin-bottom:4px;padding-block-start:12px;border-top:1px solid var(--fz-ui-line)}
+.store-review .report-toggle{color:var(--fz-ui-action);font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.store-review .store-report{display:grid;gap:10px;margin-top:8px}
+.store-review select{background:var(--fz-ui-panel);border:1px solid var(--fz-ui-line);padding:6px 10px;border-radius:12px;min-width:0;font-size:16px}
+.store-review .store-report button{border-radius:22px;font-weight:650;background:var(--fz-ui-action);color:var(--fz-ui-on-action)}
+.store-review[dir=rtl] bdi{margin-left:auto;text-align:right}
