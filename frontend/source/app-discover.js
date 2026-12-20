@@ -414,7 +414,7 @@ function show(lang,country,currency,openListings,prefill){
     if(picks.size)notice.append(button(ar?'وسّع البحث':'Broaden search','',()=>{
      picks.delete(Array.from(picks.keys()).pop());select(currentPath,true);
     }));
-    const text=picks.size?(ar?'انتقل لبحث المنتجات':'Open product search'):ar?'ابحث عن «'+label+'» في المنتجات':'Open product search for '+label;
+    const text=picks.size?(ar?'انتقل للتسوق الذكي':'Open Smart Shopping'):ar?'ابحث عن «'+label+'» في التسوق الذكي':'Search Smart Shopping for '+label;
     notice.append(button(text,'',()=>prefill(label)));
    }
   }

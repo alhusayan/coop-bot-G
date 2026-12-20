@@ -153,7 +153,7 @@
    if(!clock.has(lang))clock.set(lang,new Intl.DateTimeFormat(lang,{hour:'numeric',minute:'2-digit'}));
    return clock.get(lang).format(ms);
   };
-  const label=key=>({shop:tr('Products','المنتجات'),services:tr('Services','الخدمات'),space:tr('Design','التصميم')})[key];
+  const label=key=>({shop:window.FindziaHomeCopy.get(html.lang,'shop'),services:tr('Services','الخدمات'),space:tr('Design','التصميم')})[key];
   const node=(tag,cls,copy)=>{
    const el=document.createElement(tag);el.className=cls;
    if(tag==='button')el.type='button';
