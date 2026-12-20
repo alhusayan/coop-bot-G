@@ -115,7 +115,10 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   if(panel.hidden)return;
   const version=++revision,query=filterParams();
   lastPath='/marketplace?'+query;
-  history.replaceState(history.state,'',lastPath);
+  // Keep the homepage and campaign parameters intact until a search or filter is applied.
+  const atRoot=location.pathname==='/'&&!new URLSearchParams(location.search).has('project')&&isHome()&&!search.value.trim();
+  if(atRoot)lastPath=location.pathname+location.search;
+  else history.replaceState(history.state,'',lastPath);
   if(append)query.set('cursor',cursor);
   else{
    const home=isHome();
@@ -221,6 +224,11 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  }
  return {
   home,
+  canReset(){
+   const committed=new URLSearchParams(location.search).get('q')||'';
+   if(!suggestions.hidden||search.value.trim()!==committed)return false;
+   return !isHome()||discover.hasAttribute('data-refining')||panel.scrollTop>0;
+  },
   show(lang,preferred){
    hideSuggestions();
    const path=location.pathname+location.search;
@@ -245,7 +253,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    if(delay){clearTimeout(delay);delay=null;lastPath=''}
    document.title='Findzia';
   },
-  path:()=>delay?'/marketplace?'+filterParams():lastPath||'/marketplace'
+  path:()=>delay||!lastPath.startsWith('/marketplace')?'/marketplace?'+filterParams():lastPath
  };
 }};
 })();

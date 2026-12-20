@@ -91,8 +91,8 @@ html:not([data-active-project=services]) .app-trades{display:none}
  padding:5px;border:1px solid color-mix(in srgb,var(--edge) 38%,transparent);
  box-shadow:0 5px 26px #172a2110,0 1px 4px #182b2108;flex:none
 }
-#experience-nav.app-tabs:lang(ar){grid-template-columns:1.23fr .82fr 1.08fr .87fr}
-#experience-nav.app-tabs:lang(en){grid-template-columns:1.28fr 1.04fr .9fr .78fr}
+#experience-nav.app-tabs:lang(ar){grid-template-columns:1.08fr .82fr 1.23fr .87fr}
+#experience-nav.app-tabs:lang(en){grid-template-columns:.9fr 1.04fr 1.28fr .78fr}
 /* Keep a common icon row and text baseline even when a translation wraps. */
 #experience-nav.app-tabs button{
  appearance:none;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:24px auto;
@@ -189,11 +189,11 @@ html[data-active-project=market] #project-content{display:none}
 .listings-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px}
 .listings-heading h2{margin:0;line-height:1.4;font-size:clamp(19px,4vw,22px);font-weight:700}
 #market-filter{border:1px solid var(--line);background:var(--surface);border-radius:14px;max-width:100%;padding:0 14px;margin-bottom:12px}
-#market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,177px),1fr));gap:23px 13px}
+#market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(157px,45%),1fr));gap:20px 13px}
 .market-card{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
 .card-photo{aspect-ratio:1;background:var(--ink-soft);border-radius:17px;overflow:hidden;display:grid;place-items:center;margin-bottom:6px}
 .card-photo .icon{width:30%;height:30%;color:var(--accent)}
-.card-photo img{width:100%;height:100%;object-fit:cover;min-height:0}
+.card-photo img{width:100%;height:100%;object-fit:contain;background:white;min-height:0}
 .market-card bdi{font-size:1.07rem;color:var(--accent);font-weight:750}
 .market-card strong{font-weight:550;line-height:1.35;font-size:.95rem}
 .market-card small,#market-state{color:var(--muted)}
@@ -274,7 +274,7 @@ html[data-active-project=space] .space-identity{
 #discover .discover-cards:empty{display:none}
 #discover .discover-cards{padding-top:16px;gap:13px}
 .discover-cards a{width:clamp(146px,38vw,184px);display:grid;gap:4px;align-content:start;line-height:1.4}
-.discover-cards img{width:100%;aspect-ratio:1;object-fit:contain;background:white;border-radius:17px;margin-bottom:4px}
+.discover-cards img{width:100%;height:auto;aspect-ratio:1;object-fit:contain;background:white;border-radius:17px;margin-bottom:4px}
 .discover-cards :is(strong,small){text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .discover-cards strong{font-size:15px;font-weight:550}
 .discover-cards bdi{font-weight:750;color:var(--accent)}
@@ -344,17 +344,6 @@ html[data-active-project=space] .space-identity{
 #discover .discover-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;overflow-wrap:anywhere}
 #discover .discover-original{font-size:13px;font-weight:500;color:var(--muted)}
 #discover .discover-state:empty{display:none}
-@media(max-width:609px){
- #discover[data-refining] .discover-cards > .market-offer:only-child{grid-column:1/-1}
- #discover .market-offer:only-child .store-info{margin-inline-start:calc(31% + 14px)}
- #discover[data-refining] .discover-cards > a:only-child, #discover[data-refining] .discover-cards > .market-offer:only-child a{
-  grid-column:1/-1;grid-template-columns:31% minmax(0,1fr);column-gap:14px;align-content:center
- }
- #discover .discover-cards :is(a:only-child,.market-offer:only-child a) img{grid-column:1;grid-row:1/5;align-self:center;margin:0}
- #discover .discover-cards :is(a:only-child,.market-offer:only-child a) :is(.discover-price,strong,small){grid-column:2}
- #discover .discover-cards :is(a:only-child,.market-offer:only-child a) .discover-price{align-self:end}
-}
-
 /* The merchant button sits outside the external link so reporting never opens the shop. */
 #discover .market-offer{min-width:0;display:flex;flex-direction:column;align-items:stretch}
 #discover .store-info{
