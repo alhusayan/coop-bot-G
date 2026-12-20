@@ -7,9 +7,12 @@ function startBulk(){
   bulk_store:say('تعذّر فتح الكتالوج. جرّب رابط المتجر المباشر أو ارفع ملفاً.','Cannot open the catalog. Try the direct store URL or upload a file.'),
   bulk_file:say('راجع نموذج الملف وحجم الملف (حتى ١٫٤ ميغابايت).','Check the file against the template (up to 1.4 MB).'),
   bulk_image:say('أضف صورة من جهازك.','Choose a photo from your device.'),
+  bulk_image_limit:say('وصلت إلى حدّ استيراد الصور. حاول لاحقاً.','Image import limit reached. Try again later.'),
+  bulk_busy:say('خدمة الاستيراد مشغولة. حاول بعد قليل.','Import is busy. Try again shortly.'),
   duplicate:say('هذا الإعلان موجود مسبقاً.','This listing already exists.')
  };
  const failure=e=>errors[e.code]||t(errorText(e));
+ let draftLimited=false;
  const make=(type,label,fn,cls='secondary')=>{
   const b=el('button',label,cls);b.type=type;b.onclick=fn;return b;
  };
@@ -47,7 +50,9 @@ function startBulk(){
  const add=stepAction(say('إضافة منتجات أخرى','Add more products'),()=>goStep(2));
  const resume=stepAction('',()=>goStep(3));
  const reviewCount=el('p','','review-count');
- review.append(result,reviewCount,options,list,add);
+ const skipped=el('p','','inline-note');
+ skipped.setAttribute('role','status');
+ review.append(result,reviewCount,skipped,options,list,add);
  const aside=el('div','','batch-progress');aside.setAttribute('role','status');
  const meter=el('progress','');aside.append(progress,meter);aside.hidden=true;
  $('step-summary').before(box,review);
@@ -187,17 +192,45 @@ function startBulk(){
  async function populate(r){
   r.note.textContent='';
   const p=r.product;
-  try{r.photo=p.file?await shrink(p.file):p.image?(await read({source:'image',url:p.image})).photo:'';}
-  catch(e){r.note.textContent=errors.bulk_image;return;}
+  if(p.file){
+   try{r.photo=await shrink(p.file);}catch{r.note.textContent=errors.bulk_image;return;}
+  }else r.photo=(await read({source:'image',url:p.image})).photo;
   if(!r.photo){r.note.textContent=errors.bulk_image;return;}
   r.pic.src=dataUrl(r.photo);r.pic.hidden=false;
-  if(!r.title.value||!r.desc.value){
+  if(!draftLimited&&(!r.title.value||!r.desc.value)){
    try{
     const {suggestion:s}=await post('/product-draft',{...contact(),language,photo:r.photo,bulk:true});
     if(s){r.title.value||=s.title;r.desc.value||=s.description;r.keywords=s.keywords||'';}
-   }catch{}
-   if(!r.title.value)r.note.textContent=say('أدخل اسم المنتج.','Enter a product name.');
+   }catch(e){if(e.code==='draft_limit')draftLimited=true;}
   }
+  if(!r.title.value)r.note.textContent=say('أدخل اسم المنتج.','Enter a product name.');
+ }
+ async function prepareRows(items){
+  const usable=items.filter(p=>p.file||p.image?.trim());
+  if(usable.length+rows.size>100)throw {code:'batch_limit'};
+  let stopped=null,failed=0;
+  const missing=items.length-usable.length;
+  const batch=usable.map(makeRow);
+  if(batch.length)await run(batch,async r=>{
+   try{
+    if(!stopped)await populate(r);
+   }catch(e){
+    if(e.status===401||e.status===429||e.code==='verify_phone')stopped=e;
+   }
+   if(!r.photo){failed++;drop(r);}
+  },say('جارٍ تجهيز المنتجات','Preparing products'));
+  const notices=[];
+  if(missing)notices.push(say('تخطّينا منتجات بدون صورة · ','Skipped without a photo · ')+flowCount(missing));
+  if(failed)notices.push(say('تخطّينا منتجات تعذّر تحميل صورها · ','Skipped because photos could not load · ')+flowCount(failed));
+  if(stopped)notices.push(failure(stopped));
+  skipped.textContent=notices.join(' — ');
+  if(stopped?.code==='verify_phone'){resetPhone();goStep(1);message('verify_phone');return;}
+  if(!rows.size){
+   warn(skipped.textContent||say('لا توجد منتجات بصور متاحة.','No products with usable photos.'));
+   return;
+  }
+  file.value=sheet.value=url.value='';fields.consent.checked=false;pick(mode);
+  goStep(3);
  }
  async function loadBatch(){
   if(sending||!phoneVerified)return;
@@ -221,11 +254,7 @@ function startBulk(){
     items=(await read({source:'file',file:data})).items;
    }
    if(mode===2)items=(await read({source:'store',url:url.value.trim()})).items;
-   if(items.length+rows.size>100)throw {code:'batch_limit'};
-   file.value=sheet.value=url.value='';fields.consent.checked=false;pick(mode);
-   const batch=items.map(makeRow);
-   await run(batch,populate,say('جارٍ تجهيز المنتجات','Preparing products'));
-   goStep(3);
+   await prepareRows(items);
   }catch(e){
    if(e.code==='verify_phone'){resetPhone();goStep(1);message('verify_phone');}
    else warn(failure(e));
