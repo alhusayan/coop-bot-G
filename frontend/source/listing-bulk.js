@@ -4,7 +4,10 @@ function startBulk(){
  const errors={
   batch_limit:say('الحد ١٠٠ منتج في الدفعة.','Choose up to 100 products.'),
   bulk_daily:say('وصلت لحد ١٠٠ إعلان خلال ٢٤ ساعة.','Limit of 100 listings in 24 hours reached.'),
-  bulk_store:say('تعذّر فتح الكتالوج. جرّب رابط المتجر المباشر أو ارفع ملفاً.','Cannot open the catalog. Try the direct store URL or upload a file.'),
+  bulk_url:say('أدخل رابط صفحة المتجر العامّة.','Enter a public store page URL.'),
+  bulk_blocked:say('الموقع قيّد الوصول للصفحة. جرّب رفع صور المنتجات أو ملف Excel أو CSV.','This site restricted access. Upload photos or an Excel or CSV file instead.'),
+  bulk_empty:say('ما لقينا منتجات ظاهرة بهالصفحة. جرّب رابط قسم أو منتج، أو ارفع ملفاً أو صوراً.','No readable products on this page. Try a category or product link, or upload a file or photos.'),
+  bulk_store:say('تعذّر فتح الصفحة. تأكّد من الرابط أو ارفع صور المنتجات أو ملفاً.','Could not open this page. Check the link or upload photos or a file.'),
   bulk_file:say('راجع نموذج الملف وحجم الملف (حتى ١٫٤ ميغابايت).','Check the file against the template (up to 1.4 MB).'),
   bulk_image:say('أضف صورة من جهازك.','Choose a photo from your device.'),
   bulk_image_limit:say('وصلت إلى حدّ استيراد الصور. حاول لاحقاً.','Image import limit reached. Try again later.'),
@@ -73,7 +76,7 @@ function startBulk(){
   const help=[
    say('اختر صور المنتجات من ألبومك. كل صورة إعلان مستقل.','Select photos from your album. Each photo creates one listing.'),
    say('ضع السعر ورابط صورة HTTPS لكل منتج في أول ورقة. صيغة التاريخ YYYY-MM-DD.','Use the first sheet with a price and HTTPS image link per row. Use YYYY-MM-DD for dates.'),
-   say('استيراد لمرة واحدة لأول ١٠٠ منتج من كتالوج Shopify أو WooCommerce العام.','One-time import of the first 100 products from a public Shopify or WooCommerce catalog.')
+   say('أدخل رابط متجرك أو صفحة قسم أو منتج. نستورد حتى ١٠٠ منتج من البيانات المتاحة للعامة.','Paste your store, category or product link. Import up to 100 products from publicly available pages.')
   ];
   warn('');
   source.replaceChildren(el('p',help[i],'inline-note'));
@@ -239,7 +242,11 @@ function startBulk(){
    warn(say('اختر الصور أو الملف أو أدخل رابط المتجر أولاً.','Choose photos, a file or enter a store link.'));return;
   }
   if(mode===2){
-   if(!/^https?:\/\//i.test(url.value))url.value='https://'+url.value.trim();
+   url.value=url.value.trim().replace(/^http:/i,'https:');
+   if(!/^https:\/\//i.test(url.value)){
+    if(/^[a-z][a-z0-9+.-]*:/i.test(url.value)){warn(errors.bulk_url);return;}
+    url.value='https://'+url.value.replace(/^\/\//,'');
+   }
    if(!url.reportValidity())return;
   }
   if(!check.checked){check.focus();warn(say('أكّد إذن الاستيراد أولاً.','Confirm permission to import first.'));return;}
