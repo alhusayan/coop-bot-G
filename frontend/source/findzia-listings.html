@@ -36,6 +36,10 @@
 <a href="/marketplace" class="text-btn market-link" data-t="browse"></a>
 </section>
 <section id="compose" class="panel" hidden>
+<div id="stepbar" hidden>
+ <div class="step-heading"><button type="button" id="step-back" class="text-btn"></button><span id="step-label"></span><span id="step-count"></span></div>
+ <div id="step-track" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+</div>
 <div id="photo-start" hidden>
 <svg class="capture-mark" viewBox="0 0 90 62" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
  <g fill="var(--accent)">
@@ -89,6 +93,7 @@
 <div class="pair"><label class="secondary"><input type="file" id="replace-file" accept="image/*"><span data-t="replace"></span></label><button type="button" id="delete-photo" class="secondary" data-t="removePhoto"></button></div>
 </dialog>
 <fieldset id="ad-details">
+<div id="single-fields" class="step-fields">
 <div id="draft-assist" hidden><button type="button" class="secondary" id="write-draft" hidden data-t="writeDraft">إعادة المحاولة</button><p id="draft-feedback" class="inline-note" role="status" hidden></p></div>
 <details id="copy-details"><summary><strong id="copy-title" dir="auto"></strong><span id="copy-edit" data-t="editDetails">تعديل التفاصيل</span></summary>
 <div class="edit-fields" id="copy-inputs">
@@ -100,19 +105,27 @@
 <div class="pair" id="service-fields" hidden></div>
 <label id="price-wrap"><span data-t="price">السعر</span><span class="amount"><input name="price" type="text" inputmode="decimal" maxlength="15" dir="ltr"><bdi id="currency"></bdi></span></label>
 <label id="offer-field"><span data-t="offerUntil"></span><input type="date" name="offer_until"></label>
+</div>
+<div id="contact-fields" class="step-fields">
+<div id="phone-fields" class="step-fields">
 <label><span data-t="phone">رقم التواصل للإعلان</span><span class="phone-number" dir="ltr"><bdi id="dial-prefix" hidden></bdi><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></span></label>
 <details id="listing-options"><summary data-t="options">خيارات الإعلان</summary><div class="edit-fields">
 <div class="pair" id="market-fields"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
 <label id="area-field"><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
 <div id="seller-options" hidden><div id="seller-choices" class="edit-fields"></div></div>
 </div></details>
+<label class="check" id="whatsapp-choice"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span><svg class="icon" aria-hidden="true"><use href="#contact-wa"/></svg></label>
+</div>
+<p id="contact-heading" hidden></p>
+<button type="button" id="edit-number" class="text-btn" hidden></button>
 <div class="phone-check">
 <p id="sms-notice" class="inline-note"><span data-t="smsNotice">التحقق عبر Vonage. قد تُطبّق رسوم.</span> <a class="sms-link" href="/policies/terms-of-service#listing-sms" target="_blank" rel="noopener" data-t="smsTerms">الشروط</a> · <a class="sms-link" href="/policies/privacy-policy#listing-sms" target="_blank" rel="noopener" data-t="smsPrivacy">الخصوصية</a></p>
 <button type="button" id="request-code" aria-describedby="sms-notice" class="primary" data-t="sendCode">أرسل الرمز</button>
 <div id="code-entry" hidden><label><span data-t="codeLabel">رمز التأكيد</span><input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="••••••"></label>
 <button type="button" class="primary" id="confirm-code" data-t="confirmCode">تأكيد الرقم</button></div>
 <p id="phone-feedback" class="inline-note" role="status" hidden></p></div>
-<label class="check" id="whatsapp-choice"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span><svg class="icon" aria-hidden="true"><use href="#contact-wa"/></svg></label>
+</div>
+<div id="step-summary" hidden></div>
 <div id="publish" hidden>
 <label class="check"><input type="checkbox" required name="consent"><span data-t="consent">أملك حق نشر الإعلان وأوافق على إظهار الرقم للتواصل.</span></label>
 <details><summary data-t="rulesTitle">ما شروط النشر؟</summary><p data-t="rules"></p></details>
@@ -120,10 +133,12 @@
 </div>
 </fieldset>
 <p class="notice" id="form-message" role="status" hidden></p>
+<button type="button" id="step-next" class="primary" hidden></button>
 <button type="button" id="change-kind" class="text-btn" data-t="changeKind">تغيير نوع الإعلان</button>
 </form>
 </section>
 <section id="receipt" class="panel" hidden>
+<div class="receipt-tick" aria-hidden="true"><svg viewBox="0 0 64 64" class="icon"><circle cx="32" cy="32" r="26"/><path d="m19 32 9 9 17-18"/></svg></div>
 <h1 id="receipt-title" tabindex="-1"></h1><p id="receipt-detail" role="status" aria-live="polite"></p>
 <div id="receipt-actions" class="actions"></div>
 </section>

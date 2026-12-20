@@ -286,13 +286,14 @@ function renderPhone(){
  $('sms-notice').hidden=!!challenge;
  $('confirm-code').disabled=phoneBusy;
  $('phone-feedback').parentElement.dataset.verified=String(phoneVerified);
+ stepButtons();
  if(seconds)resendTimer=setTimeout(renderPhone,1000);
 }
 let verificationOnly=false;
 async function phoneAction(confirming=false){
  if(paused&&!verificationOnly)return;
  if(phoneBusy||preparing||drafting)return;
- if(!fields.country.value){if(!verificationOnly)$('listing-options').open=true;fields.country.reportValidity();return;}
+ if(!fields.country.value){fields.country.reportValidity();return;}
  if(!fields.phone.reportValidity())return;
  if(verificationOnly)message('');
  if(!token()&&verificationOnly){message(root.fzAccount?'signNote':'unavailable');root.fzAccount?.open('signin');return;}
@@ -309,8 +310,10 @@ async function phoneAction(confirming=false){
   phoneVerified=result.verified===true;challenge=phoneVerified?'':result.challenge;
   resendAt=phoneVerified?0:Date.now()+result.retry_after*1000;
   if(phoneVerified){
+   countryTouched=true;
    note('phone-feedback',confirming?'otpVerified':'otpAlreadyVerified');
    $('phone-code').value='';message('');
+   if(!verificationOnly&&view==='compose'&&step===contactStep())goStep(step+1);
   }else{
    $('phone-code').value='';
    note('phone-feedback','otpSent');
@@ -392,7 +395,10 @@ function configure(nextKind, focus=true, skipPhoto=false) {
  $('copy-edit').hidden=!product;
  $('keywords-field').hidden=!product;
  fields.keywords.placeholder=t('keywordEg');
- $('listing-options').open=!fields.country.value;
+ $('listing-options').open=false;
+ $('phone-fields').prepend(fields.country.closest('label'));
+ $('market-fields').hidden=!product;
+ $('listing-options').hidden=!product&&$('seller-options').hidden;
  previewCopy();
  $('form-title').textContent=t(product?'productTitle':'serviceTitle');
  $('title-label').textContent=t(product?'nameProduct':'nameService');
@@ -406,7 +412,7 @@ function configure(nextKind, focus=true, skipPhoto=false) {
  $('draft-assist').hidden=!photo;
  renderPhone();
  show('compose');
- if(focus){const heading=$(first?'photo-heading':'form-title');heading.tabIndex=-1;heading.focus({preventScroll:true});}
+ goStep(first?1:2);
 }
 function clearForm() {
  form.reset(); extras=[];uploadRevision++;note('photo-feedback','');photo=''; photoVersion++; preparing=false; sending=false;
@@ -469,9 +475,10 @@ function updatePhotos(list){
   for(const key of generatedFields())fields[key].value='';
   lastSuggestion={};previewCopy();
   $('submit-listing').disabled=preparing;
-  if(kind==='product')$('copy-details').open=false;
+  $('copy-details').open=true;
  }
  if(first||!photo)configure(kind,false,true);else renderPhotos();
+ $('draft-assist').hidden=!photo;
  if(changed&&photo&&suggestedFields().some(key=>!fields[key].value.trim()))void writeDraft();
  else renderPhone();
  if(first&&photo){$('form-title').tabIndex=-1;$('form-title').focus({preventScroll:true});}
@@ -539,7 +546,10 @@ function profileChoices(box,selected={}){
   const caption=el('span',t(label)+' · ');caption.append(el('bdi',value));
   const row=el('label','','check');row.append(check,caption);box.append(row);
  }
- if(box.id==='seller-choices')$('seller-options').hidden=!box.childElementCount;
+ if(box.id==='seller-choices'){
+  $('seller-options').hidden=!box.childElementCount;
+  $('listing-options').hidden=kind==='service'&&!box.childElementCount;
+ }
 }
 function selectedContacts(form){
  const selected=key=>form.elements[key]?.checked?form.elements[key].value:'';
@@ -571,20 +581,28 @@ async function submit() {
  if(!form.reportValidity())return;
  if(kind==='product'&&!photo){message('photo');$('take-photo').focus();return;}
  if(!token()){await signForDraft();return;}
- sending=true;$('submit-listing').disabled=true;$('change-kind').disabled=true;message('checking');
+ sending=true;stepButtons();$('ad-details').inert=true;$('submit-listing').disabled=true;$('change-kind').disabled=true;message('checking');
  try{
   const data=await request(extras.length?'/gallery':'',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload())},true);
   try{sessionStorage.removeItem(draftKey);}catch{}
   history.replaceState(null,'','/sell?id='+encodeURIComponent(data.id));
   showReceipt(data);
  }catch(e){
+  $('ad-details').inert=false;
   if(e.status===401){root.fzAccount.expire();await signForDraft();}
-  else if(e.code==='verify_phone'){phoneVerified=false;renderPhone();saveDraft();message('verify_phone');$('request-code').focus();}
-  else{message(errorText(e));if(['price','phone',...copyFields,'area'].includes(e.code)){const field=fields[e.code],panel=field.closest('details');if(panel)panel.open=true;field.focus();}}
- }finally{sending=false;$('submit-listing').disabled=false;$('change-kind').disabled=false;}
+  else if(e.code==='verify_phone'){resetPhone();goStep(3);saveDraft();message('verify_phone');$('request-code').focus();}
+  else{
+   const name=e.code==='offer_date'?'offer_until':e.code;
+   if(['price','phone',...copyFields,'area','offer_until'].includes(name)){
+    goStep(name==='phone'||(name==='area'&&kind==='product')?3:2);
+    const field=fields[name],panel=field.closest('details');if(panel)panel.open=true;field.focus();
+   }
+   message(errorText(e));
+  }
+ }finally{sending=false;$('ad-details').inert=false;stepButtons();$('submit-listing').disabled=false;$('change-kind').disabled=false;}
 }
 form.addEventListener('change',e=>{if(e.target!==$('phone-code')&&e.target.type!=='file'&&view==='compose')saveDraft();});
-form.onsubmit=e=>{e.preventDefault();void submit();};
+form.onsubmit=e=>{e.preventDefault();if(step!==4){stepForward();return;}void submit();};
 async function revise(id) {
  try{
   const ad=await request('/'+id+'/draft',{},true);
@@ -603,13 +621,18 @@ function reviewReason(ad) {
 function showReceipt(ad, initial=true) {
  const id=ad.id;activeId=id;
  if(initial){show('receipt');$('receipt-title').focus({preventScroll:true});}
+ $('receipt').dataset.success=String(['approved','queued'].includes(ad.state));
+ if(ad.state==='queued'){
+  if(initial)successReceipt(sayFlow('تم استلام إعلانك بنجاح','Listing received'),sayFlow('إعلانك قيد المراجعة. تقدر تتابع حالته من «إعلاناتي».','Your listing is under review. Track its status in My listings.'));
+  timer=setTimeout(()=>poll(id),4000);return;
+ }
  $('receipt-title').textContent=t(ad.state);
  $('receipt-detail').textContent=ad.reason?reviewReason(ad):t(({queued:'queuedNote',approved:'approvedNote'})[ad.state]);
  const actions=$('receipt-actions');actions.replaceChildren();
  if(ad.state==='approved')actions.append(link('publicLink','/listing?id='+id,'primary'));
  if(!paused&&['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>revise(id),'primary'));
  actions.append(link('mine','/sell?view=mine'));
- if(ad.state==='queued')timer=setTimeout(()=>poll(id),4000);
+
 }
 async function poll(id) {
  if(view!=='receipt'||activeId!==id)return;
@@ -818,9 +841,150 @@ async function start() {
  }
  if(!paused&&draft&&callback&&token()){
   if(intent!=='describe'&&kind==='product'&&photo&&!fields.title.value.trim())void writeDraft();
-  if(intent==='verify-sms')await phoneAction();
+  if(intent==='verify-sms'){goStep(3);await phoneAction();}
   else if(intent==='describe')await writeDraft();
-  else if(intent==='submit'){message('verify_phone');$('request-code').focus();}
+  else if(intent==='submit'){goStep(3);message('verify_phone');$('request-code').focus();}
  }
 }
+// A single navigation model for individual ads, services and merchant batches.
+const sayFlow=(ar,en)=>language==='ar'?ar:en;
+const flowCount=n=>n.toLocaleString(language==='ar'?'ar-KW':'en');
+let step=0, batchFlow=null;
+const contactStep=()=>kind==='bulk'?1:3;
+function stepAction(label,fn){
+ const btn=el('button',label,'text-btn');
+ btn.type='button';btn.onclick=fn;return btn;
+}
+function stepButtons(){
+ if(!step||verificationOnly)return;
+ const contact=step===contactStep(), bulk=kind==='bulk';
+ $('step-next').hidden=step===4||(contact&&!phoneVerified)||(bulk&&step===2)||(!bulk&&step===1&&!photo);
+ $('step-next').disabled=sending||preparing||drafting||phoneBusy;
+ $('step-back').disabled=sending||phoneBusy||preparing;
+ $('step-next').textContent=step===3?sayFlow('مراجعة الإعلان','Review listing'):sayFlow('التالي','Continue');
+ if(bulk&&step===3)$('step-next').textContent=sayFlow('مراجعة الإعلانات','Review listings');
+ $('publish').hidden=step!==4||!phoneVerified;
+ $('phone-fields').hidden=!!challenge;
+ $('edit-number').hidden=!challenge;
+ $('contact-heading').hidden=!challenge;
+ if(challenge){
+  const number=el('bdi',displayNumber());number.dir='ltr';
+  $('contact-heading').replaceChildren(sayFlow('أدخل الرمز المرسل إلى ','Enter the code sent to '),number);
+ }
+}
+function goStep(target){
+ const bulk=kind==='bulk', contact=contactStep();
+ if(target>contact&&!phoneVerified)target=contact;
+ if(target===4&&bulk&&!batchFlow?.count())target=2;
+ const first=!bulk&&target===1&&!photo;
+ step=target;
+ const heading=first?$('photo-heading'):$('form-title');
+ const wrap=$('compose');
+ wrap.dataset.stage=first?'photo':kind;
+ wrap.dataset.step=String(step);
+ $('stepbar').hidden=false;
+ $('step-count').textContent=sayFlow('الخطوة '+flowCount(step)+' من ٤','Step '+step+' of 4');
+ $('step-label').textContent=t(bulk?'bulk':kind);
+ [...$('step-track').children].forEach((segment,i)=>segment.classList.toggle('done',i<step));
+ $('step-back').hidden=step===1;
+ $('change-kind').hidden=step!==1;
+ $('form-top').hidden=first;
+ $('photo-start').hidden=!first;
+ $('photo-field').hidden=bulk||first||step>2;
+ $('ad-details').hidden=first;
+ $('ad-details').disabled=first;
+ $('single-fields').hidden=bulk||step!==2;
+ $('contact-fields').hidden=step!==contact;
+ $('step-summary').hidden=step!==4;
+ if(bulk){
+  batchFlow.display(step);
+ }else{
+  $('copy-details').open=true;
+  $('copy-edit').hidden=true;
+ }
+ const final=sayFlow('تأكّد قبل الإرسال','Check before sending');
+ if(!first)$('form-title').textContent=step===contact?sayFlow('كيف يتواصل معك المشتري؟','How can buyers reach you?'):
+  step===4?final:bulk?(step===2?sayFlow('أضف منتجاتك','Add your products'):sayFlow('راجع المنتجات والأسعار','Check products and prices')):
+  step===1?t('photos'):t(kind==='product'?'productTitle':'serviceTitle');
+ if(step===4)renderSummary();
+ stepButtons();message('');
+ heading.tabIndex=-1;heading.focus({preventScroll:true});
+ window.scrollTo(0,0);
+}
+function renderSummary(){
+ const box=$('step-summary'), bulk=kind==='bulk';
+ box.replaceChildren();
+ const group=(title,target)=>{
+  const panel=el('section','','summary-panel'),head=el('div','','summary-head');
+  head.append(el('strong',title),stepAction(t('editDetails'),()=>{if(!sending)goStep(target);}));
+  panel.append(head);box.append(panel);return panel;
+ };
+ const items=bulk?batchFlow.items():[{photo,title:fields.title.value,price:kind==='product'?fields.price.value:'',until:''}];
+ const info=group(bulk?sayFlow('عدد المنتجات ','Products · ')+flowCount(items.length):t(kind==='product'?'productTitle':'serviceTitle'),bulk?3:2);
+ const rows=el('div','','summary-items');
+ for(const item of items){
+  const row=el('div','','summary-item');
+  if(item.photo){const img=new Image();img.alt='';img.loading='lazy';img.src=dataUrl(item.photo);row.append(img);}
+  const copy=el('div',''),title=el('strong',item.title);title.dir='auto';copy.append(title);
+  if(item.price)copy.append(el('bdi',markets[fields.country.value]+' '+item.price));
+  if(!bulk&&fields.description.value){const desc=el('p',fields.description.value);desc.dir='auto';copy.append(desc);}
+  const end=item.until||fields.offer_until.value;
+  if(end)copy.append(el('small',listingDates({offer_until:end},language)));
+  row.append(copy);rows.append(row);
+ }
+ info.append(rows);
+ const contact=group(t('phone'),contactStep());
+ const number=el('bdi',displayNumber());number.dir='ltr';
+ contact.append(number);
+ if(fields.whatsapp.checked)contact.append(el('span',' · '+sayFlow('واتساب','WhatsApp')));
+ const details=[fields.country.selectedOptions[0]?.textContent,fields.area.value,...Object.values(selectedContacts(form))].filter(Boolean);
+ contact.append(el('small',details.join(' · ')));
+ fields.consent.checked=false;
+}
+function displayNumber(){
+ return ($('dial-prefix').hidden?'':$('dial-prefix').textContent+' ')+typedPhone();
+}
+function validPrice(input){
+ const value=input.value.trim().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/[٫,]/,'.');
+ if(!/^\d{1,10}(?:\.\d{1,3})?$/.test(value)||Number(value)<=0)return false;
+ const currency=markets[fields.country.value];
+ const places=currency?new Intl.NumberFormat('en',{style:'currency',currency}).resolvedOptions().maximumFractionDigits:3;
+ return !/[1-9]/.test((value.split('.')[1]||'').slice(places));
+}
+function validInputs(container){
+ for(const input of container.querySelectorAll('input,textarea,select')){
+  if(!input.checkValidity()){input.reportValidity();return false;}
+ }
+ return true;
+}
+function stepForward(){
+ if(sending||preparing||drafting||phoneBusy)return;
+ if(step===contactStep()){
+  if(!phoneVerified){void phoneAction(!!challenge);return;}
+  if(!validInputs($('contact-fields')))return;
+ }else if(kind==='bulk'){
+  if(step===2){batchFlow.prepare();return;}
+  if(step===3&&!batchFlow.validate())return;
+ }else if(step===2){
+  if(kind==='product'&&!photo){goStep(1);return;}
+  if(!fields.title.value.trim()||fields.title.value.trim().length<2){message('invalid');fields.title.focus();return;}
+  if(!validInputs($('single-fields')))return;
+  if(kind==='product'&&!validPrice(fields.price)){message('priceError');fields.price.focus();return;}
+ }
+ if(step<4)goStep(step+1);
+}
+$('step-back').textContent=sayFlow('رجوع','Back');
+$('step-back').onclick=()=>{if(!sending&&!phoneBusy&&step>1)goStep(step-1);};
+$('step-next').onclick=stepForward;
+$('edit-number').textContent=sayFlow('تغيير الرقم','Change number');
+$('edit-number').onclick=()=>{if(!phoneBusy){resetPhone();fields.phone.focus();}};
+form.noValidate=true;
+function successReceipt(title,note){
+ const receipt=$('receipt');
+ receipt.dataset.success='true';
+ $('receipt-title').textContent=title;
+ $('receipt-detail').textContent=note;
+ $('receipt-actions').replaceChildren(link('mine','/sell?view=mine','primary'),link('browse','/marketplace'),link('again','/sell','text-btn'));
+}
+
 void start();

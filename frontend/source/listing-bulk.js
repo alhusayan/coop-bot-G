@@ -22,18 +22,17 @@ function startBulk(){
  for(const name of [...copyFields,'price'])fields[name].disabled=true;
  $('change-kind').onclick=()=>location.assign('/sell');
  form.onsubmit=e=>e.preventDefault();
- const intro=el('p',say('حتى ١٠٠ منتج خلال ٢٤ ساعة. اختر صوراً من ألبومك، أو ملف Excel أو CSV، أو رابط متجرك. راجع الأسعار والصور قبل الإرسال.','Up to 100 products in 24 hours. Choose photos, an Excel or CSV file, or your store link. Review photos and prices before submitting.'),'bulk-intro');
- $('form-top').append(intro);
  const body=$('ad-details');
  if(!token()){
   body.hidden=true;
+  $('form-top').append(el('p',say('سجّل الدخول لإضافة حتى ١٠٠ منتج خلال ٢٤ ساعة من الصور أو ملف أو رابط متجرك.','Sign in to add up to 100 products in 24 hours from photos, a file or your store link.'),'bulk-intro'));
   const sign=button('sign',()=>root.fzAccount?.open('signin'),'primary');
   if(!root.fzAccount){sign.disabled=true;message('unavailable');}
   form.prepend(sign);return;
  }
  $('area-label').textContent=t('areaOpt');
  profileChoices($('seller-choices'));
- body.prepend(fields.country.closest('label'));
+ $('phone-fields').prepend(fields.country.closest('label'));
  renderPhone();
  const box=el('section','','batch'), tabs=el('div','','batch-tabs'), source=el('div','','batch-source');
  const rights=el('label','','check'), check=input('checkbox',t('consent'));
@@ -41,15 +40,21 @@ function startBulk(){
  const progress=el('p','','inline-note'), result=el('p','','inline-note');
  progress.setAttribute('role','status');result.setAttribute('role','status');
  const list=el('div','','batch-list'), review=el('section','','batch');
- const submitButton=$('submit-listing'), consent=fields.consent.closest('label');
- const end=$('offer-field');
- end.firstElementChild.textContent=say('انتهاء العرض للدفعة (اختياري)','Batch end date (optional)');
- review.append(end,el('small',say('ينتهي العرض بنهاية اليوم المحدد بتوقيت بلد الإعلان. يمكنك اختيار تاريخ مختلف لكل منتج.','Offers end at the close of that day in the listing market. Each product can have a different date.')),list);
- const publish=$('publish');
- const terms=[consent,publish.querySelector('details'),submitButton];
- const mine=link('mine','/sell?view=mine','text-btn');mine.hidden=true;
- publish.prepend(box,review);publish.append(result,mine);
- check.required=true;
+ const submitButton=$('submit-listing'), end=$('offer-field');
+ const options=el('details','','batch-options');
+ options.append(el('summary',say('تحديد تاريخ انتهاء للدفعة (اختياري)','Set a batch end date (optional)')),end,
+  el('small',say('ينتهي العرض بنهاية اليوم في بلد الإعلان. يمكنك اختيار تاريخ مختلف لكل منتج.','Offers end at the close of the day in the listing country. Individual dates take priority.')));
+ const add=stepAction(say('إضافة منتجات أخرى','Add more products'),()=>goStep(2));
+ const resume=stepAction('',()=>goStep(3));
+ const reviewCount=el('p','','review-count');
+ review.append(result,reviewCount,options,list,add);
+ const aside=el('div','','batch-progress');aside.setAttribute('role','status');
+ const meter=el('progress','');aside.append(progress,meter);aside.hidden=true;
+ $('step-summary').before(box,review);
+ form.prepend(aside);
+ const limit=el('p',say('حتى ١٠٠ منتج خلال ٢٤ ساعة.','Up to 100 products in 24 hours.'),'inline-note');
+ const notice=el('p','','notice');notice.hidden=true;notice.setAttribute('role','alert');
+ const warn=text=>{notice.textContent=text;notice.hidden=!text;};
  const sources=[say('صور','Photos'),'Excel / CSV',say('رابط متجر','Store link')];
  const file=input('file',sources[0]), sheet=input('file',sources[1]), url=input('url','https://shop.example');
  file.accept='image/*';file.multiple=true;sheet.accept='.xlsx,.csv';url.dir='ltr';
@@ -65,30 +70,69 @@ function startBulk(){
    say('ضع السعر ورابط صورة HTTPS لكل منتج في أول ورقة. صيغة التاريخ YYYY-MM-DD.','Use the first sheet with a price and HTTPS image link per row. Use YYYY-MM-DD for dates.'),
    say('استيراد لمرة واحدة لأول ١٠٠ منتج من كتالوج Shopify أو WooCommerce العام.','One-time import of the first 100 products from a public Shopify or WooCommerce catalog.')
   ];
-  source.replaceChildren(el('small',help[i]),[file,sheet,url][i]);
+  warn('');
+  source.replaceChildren(el('p',help[i],'inline-note'));
+  if(i===2)source.append(url);
+  else{
+   const picker=el('label','','source-pick'),field=i===0?file:sheet;
+   const caption=el('span','');
+   const update=()=>{
+    caption.textContent=field.files.length?(i?field.files[0].name:say('الصور المحددة · ','Selected photos · ')+flowCount(field.files.length)):
+     (i?say('اختر ملفاً','Choose a file'):say('اختر صور المنتجات','Choose product photos'));
+    picker.classList.toggle('picked',!!field.files.length);
+   };
+   field.onchange=()=>{warn('');update();};update();
+   picker.append(el('b','＋'),caption,field);source.append(picker);
+  }
   if(i===1)source.append(template);
  }
  sources.forEach((name,i)=>tabs.append(make('button',name,()=>pick(i))));
  pick(0);
  const prepare=make('button',say('تجهيز المنتجات','Prepare products'),loadBatch,'primary');
- box.append(tabs,source,rights,prepare,progress);
+ box.append(limit,tabs,source,rights,notice,prepare,resume);
  const rows=new Set();
+ const accepted=new Map();
  function sync(){
-  review.hidden=!rows.size;
-  for(const term of terms)term.hidden=!rows.size;
-  fields.consent.required=!!rows.size;
-  submitButton.textContent=t('submit')+' ('+rows.size+')';
+  submitButton.textContent=t('submit')+' ('+flowCount(rows.size)+')';
   fields.country.disabled=!!rows.size;
-  prepare.hidden=rows.size>=100;
+  prepare.hidden=rows.size>=100;add.hidden=prepare.hidden;
+  resume.hidden=!rows.size;
+  resume.textContent=say('العودة للمنتجات','Back to products')+' ('+flowCount(rows.size)+')';
+  reviewCount.textContent=say('عدد المنتجات · ','Products · ')+flowCount(rows.size);
+  result.hidden=!result.textContent;
+  stepButtons();
  }
- sync();
+ batchFlow={
+  count:()=>rows.size,
+  display:n=>{box.hidden=n!==2;review.hidden=n!==3;sync();},
+  prepare:loadBatch,
+  items:()=>[...rows].map(r=>({title:r.title.value,price:r.price.value,photo:r.photo,until:r.until.value})),
+  validate(){
+   if(!rows.size){goStep(2);return false;}
+   if(!validInputs(review))return false;
+   for(const r of rows){
+    const err=!r.photo?errors.bulk_image:r.title.value.trim().length<2?t('nameProduct'):!validPrice(r.price)?t('priceError'):'';
+    if(err){r.note.textContent=err;if(r.photo)(r.title.value.trim().length<2?r.title:r.price).focus();r.card.scrollIntoView({block:'center'});return false;}
+   }
+   return true;
+  }
+ };
+ goStep(1);
+ function busy(on){
+  sending=on;body.inert=on;body.hidden=on;aside.hidden=!on;$('form-top').hidden=on;
+  $('change-kind').disabled=on;sync();
+  if(on){progress.textContent=t('loading');meter.removeAttribute('value');window.scrollTo(0,0);}
+ }
  window.addEventListener('beforeunload',e=>{if(rows.size||sending){e.preventDefault();e.returnValue='';}});
  const contact=()=>({country:fields.country.value,phone:typedPhone()});
  const read=data=>post('/bulk/import',{...contact(),rights:check.checked,...data});
  async function run(tasks,work,caption){
-  sending=true;body.inert=true;$('change-kind').disabled=true;
+  busy(true);
   let next=0,done=0;
-  const report=()=>progress.textContent=caption+' '+done+' / '+tasks.length;
+  const report=()=>{
+   progress.textContent=caption+' '+flowCount(done)+' / '+flowCount(tasks.length);
+   meter.max=tasks.length;meter.value=done;meter.setAttribute('aria-label',caption);
+  };
   async function worker(){
    while(next<tasks.length){
     const row=tasks[next++];
@@ -97,12 +141,13 @@ function startBulk(){
    }
   }
   try{report();await Promise.all([worker(),worker()]);}
-  finally{sending=false;body.inert=false;$('change-kind').disabled=false;sync();}
+  finally{busy(false);}
  }
  function makeRow(product){
   const currency=markets[fields.country.value];
   const card=el('article','','batch-card'), note=el('p','','inline-note');
-  const title=input('text',t('nameProduct')),price=input('text',t('price')+' · '+currency);
+  const title=input('text',t('nameProduct')),price=input('text','0');
+  price.setAttribute('aria-label',t('price')+' · '+currency);
   title.required=price.required=true;title.maxLength=90;title.minLength=2;title.dir='auto';price.dir='ltr';price.inputMode='decimal';price.maxLength=15;
   title.value=(product.title||'').slice(0,90);
   const changed=product.currency&&product.currency.toUpperCase()!==currency;
@@ -119,10 +164,13 @@ function startBulk(){
   const replace=input('file',t('replace'));replace.accept='image/*';
   const picker=el('label','','batch-photo');picker.append(pic,el('span',say('صورة','Photo')),replace);
   const inputs=el('div','','batch-fields'), amount=el('span','','amount');
-  amount.append(price,el('bdi',currency));inputs.append(title,amount);
+  amount.append(price,el('bdi',currency));
+  const priceLabel=el('label',''), titleLabel=el('label','');
+  priceLabel.append(el('span',t('price')),amount);titleLabel.append(el('span',t('nameProduct')),title);
+  inputs.append(titleLabel,priceLabel);
   if(changed)inputs.append(el('small',say('أدخل السعر بالعملة المحلية','Enter a price in local currency')));
   const row={card,product,pic,title,desc,price,until,keywords:'',photo:'',note};
-  const remove=make('button','×',()=>{drop(row);sync();},'batch-remove');
+  const remove=make('button','×',()=>{drop(row);sync();if(!rows.size)goStep(2);},'batch-remove');
   remove.setAttribute('aria-label',say('حذف المنتج','Remove product'));
   replace.onchange=async()=>{
    if(!replace.files.length||sending)return;
@@ -131,7 +179,9 @@ function startBulk(){
    title.value=desc.value='';fields.consent.checked=false;
    await run([row],populate,t('loading'));
   };
-  card.append(picker,inputs,remove,note,more);list.append(card);rows.add(row);return row;
+  card.append(picker,inputs,remove,note,more);list.append(card);rows.add(row);
+  card.addEventListener('input',()=>{note.textContent='';fields.consent.checked=false;});
+  return row;
  }
  function drop(row){row.card.remove();rows.delete(row);}
  async function populate(r){
@@ -151,17 +201,17 @@ function startBulk(){
  }
  async function loadBatch(){
   if(sending||!phoneVerified)return;
-  result.textContent='';
-  if(!check.checked){check.focus();progress.textContent=say('أكّد إذن الاستيراد أولاً.','Confirm permission to import first.');return;}
+  warn('');
   if(![file.files.length,sheet.files.length,url.value.trim()][mode]){
-   progress.textContent=say('اختر المصدر وأضف منتجاتك أولاً.','Select your photos, file or store URL first.');return;
+   warn(say('اختر الصور أو الملف أو أدخل رابط المتجر أولاً.','Choose photos, a file or enter a store link.'));return;
   }
   if(mode===2){
    if(!/^https?:\/\//i.test(url.value))url.value='https://'+url.value.trim();
    if(!url.reportValidity())return;
   }
+  if(!check.checked){check.focus();warn(say('أكّد إذن الاستيراد أولاً.','Confirm permission to import first.'));return;}
   countryTouched=true;
-  sending=true;body.inert=true;$('change-kind').disabled=true;progress.textContent=t('loading');
+  busy(true);
   try{
    let items;
    if(mode===0)items=Array.from(file.files,file=>({file}));
@@ -172,21 +222,38 @@ function startBulk(){
    }
    if(mode===2)items=(await read({source:'store',url:url.value.trim()})).items;
    if(items.length+rows.size>100)throw {code:'batch_limit'};
-   file.value=sheet.value=url.value='';fields.consent.checked=false;
+   file.value=sheet.value=url.value='';fields.consent.checked=false;pick(mode);
    const batch=items.map(makeRow);
-   sync();await run(batch,populate,say('تم التجهيز','Processed'));
-   batch[0]?.card.scrollIntoView({block:'center'});
-  }catch(e){progress.textContent=failure(e);if(e.code==='verify_phone'){resetPhone();message('verify_phone');}}
-  finally{sending=false;body.inert=false;$('change-kind').disabled=false;}
+   await run(batch,populate,say('جارٍ تجهيز المنتجات','Preparing products'));
+   goStep(3);
+  }catch(e){
+   if(e.code==='verify_phone'){resetPhone();goStep(1);message('verify_phone');}
+   else warn(failure(e));
+  }finally{busy(false);}
+ }
+ function finish(){
+  const total=accepted.size, pending=[...accepted.values()].filter(state=>state==='queued').length;
+  const live=total-pending;
+  const title=say('تم استلام إعلاناتك بنجاح','Listings received');
+  const note=say('نراجع الإعلانات قبل نشرها. تابع حالتها من «إعلاناتي».','Your listings are under review. Track their status in My listings.');
+  successReceipt(total===1?say('تم استلام إعلانك بنجاح','Listing received'):title,
+    pending?note:say('تقدر تشوف إعلاناتك المنشورة في السوق.','You can view your live listings in the marketplace.'));
+  const tally=el('div','','receipt-tally');
+  for(const [n,label] of [[pending,say('قيد المراجعة','Under review')],[live,say('منشور','Live')]]){
+   if(n){const badge=el('div','');badge.append(el('strong',flowCount(n)),el('span',label));tally.append(badge);}
+  }
+  $('receipt-title').after(tally);
+  history.replaceState(null,'','/sell?view=mine');
+  show('receipt');$('receipt-title').focus({preventScroll:true});
  }
  form.onsubmit=async e=>{
   e.preventDefault();
-  if(sending||!phoneVerified||!rows.size||!form.reportValidity())return;
-  if(!check.checked){check.focus();return;}
-  const missing=[...rows].find(r=>!r.photo);
-  if(missing){missing.note.textContent=errors.bulk_image;missing.card.scrollIntoView({block:'center'});return;}
+  if(sending)return;
+  if(step!==4){stepForward();return;}
+  if(!phoneVerified){goStep(1);return;}
+  if(!rows.size||!fields.consent.reportValidity())return;
   const common=payload();
-  let ok=0,verify=false;
+  let verify=false;
   result.textContent='';
   await run([...rows],async r=>{
    try{
@@ -194,12 +261,15 @@ function startBulk(){
     const ad=await post('/bulk/submit',{...common,kind:'product',title:r.title.value.trim(),price:r.price.value.trim(),
      description:r.desc.value.trim(),keywords:r.keywords,offer_until:r.until.value||common.offer_until,photo:r.photo});
     if(!['approved','queued'].includes(ad.state)){r.note.textContent=t(ad.state);return;}
-    ok++;drop(r);
-   }catch(e){if(e.code==='verify_phone')verify=true;throw e;}
-  },say('تمت معالجة','Processed'));
-  mine.hidden=false;fields.consent.checked=false;
-  result.textContent=say('تم استلام ','Received ')+ok+(rows.size?say(' · راجع المنتجات المتبقية ',' · Check remaining items ')+rows.size:'');
-  if(verify){resetPhone();message('verify_phone');}
-  else (list.firstElementChild||result).scrollIntoView({block:'center'});
+    accepted.set(ad.id,ad.state);drop(r);
+   }catch(e){if(e.code==='verify_phone')verify=true;if(e.code==='offer_date'){r.until.closest('details').open=true;options.open=true;}throw e;}
+  },say('جارٍ إرسال الإعلانات','Sending listings'));
+  fields.consent.checked=false;
+  if(!rows.size){finish();return;}
+  const count=flowCount(rows.size);
+  result.textContent=(accepted.size?say('تم استلام ','Received ')+flowCount(accepted.size)+' · ':'')+
+   say('لم يتم إرسال ','Not submitted ')+count+say('. راجع المنتجات أدناه وأعد إرسالها فقط.','. Check the products below and retry only these items.');
+  if(verify){resetPhone();goStep(1);message('verify_phone');}
+  else goStep(3);
  };
 }
