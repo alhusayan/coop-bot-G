@@ -61,7 +61,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  function openListings(){allAds=true;search.value='';load()}
  function setMarket(code){
   country=code;
-  const view=onCountry(country,openListings);
+  const view=onCountry(country);
   discovery=view;
   // Rank the icons by market demand without running any topic searches.
   request('/discover?'+new URLSearchParams({country,lang:language})).then(data=>{
@@ -164,7 +164,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  function home(){
   hideSuggestions();discovery.close();allAds=false;section=category=search.value='';load();
  }
- back.onclick=()=>{home();discover.querySelector('h2').focus({preventScroll:true})};
+ back.onclick=()=>{home();$('market-title').focus({preventScroll:true})};
  panel.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&(!isHome()||discover.hasAttribute('data-refining'))){
    e.preventDefault();home();search.focus({preventScroll:true});
@@ -176,7 +176,15 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  function submit(){
   hideSuggestions();search.blur();load();
  }
- search.form.onsubmit=e=>{e.preventDefault();submit()};
+ search.form.onsubmit=e=>{
+  e.preventDefault();
+  // A deliberate empty search from the grid opens the latest local listings.
+  // Category reset also submits the form, but without a submit button.
+  if(e.submitter===$('market-submit')&&isHome()&&!discover.hasAttribute('data-refining')&&!search.value.trim()){
+   hideSuggestions();search.blur();openListings();return;
+  }
+  submit();
+ };
  search.oninput=()=>{
   clearTimeout(delay);delay=null;hideSuggestions();
   if(!isHome()){
@@ -221,7 +229,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    if(language!==lang)translate(lang);
    $('market-title').textContent=t('market');
    document.title=t('market')+' · Findzia';
-   if(same){discovery=onCountry(country,openListings);return}
+   if(same){discovery=onCountry(country);return}
    const chosen=[params.get('country'),preferred].find(code=>markets.includes(code));
    setMarket(chosen||(markets.includes(initialCountry)?initialCountry:'KW'));
    search.value=(params.get('q')||'').slice(0,100);

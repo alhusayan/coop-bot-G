@@ -166,13 +166,12 @@ html[data-active-project=market] #project-layer[open]{
 html[data-active-project=market] #project-content{display:none}
 #market{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin-bottom:8px;line-height:1.5}
 .market-inner{max-width:1020px;margin:auto;padding:8px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
-.market-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.market-heading h1{font-size:clamp(1.55rem,5vw,2rem);margin:0;line-height:1.3}
-.market-heading a{font-size:.94rem;color:var(--accent);font-weight:650;padding-block:8px}
+#market-title{font-size:clamp(1.55rem,5vw,2rem);margin:0;line-height:1.4;text-align:start}
 #market-query{width:100%;min-width:0;min-height:46px;font:inherit;font-size:1rem;color:inherit}
 #market .secondary{background:var(--surface);border:1px solid var(--line);padding:10px 18px;border-radius:24px}
 #market .market-card strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.market-tools{margin:10px 0 8px}
+.market-tools{margin:12px 0 8px}
+#discover:not([data-refining]) .discover-topics{padding-block-start:8px}
 .market-search{display:flex;align-items:center;gap:4px;border-radius:24px;background:var(--surface);border:1px solid var(--line);padding-inline:2px 8px;margin:0}
 #market-submit{display:grid;place-items:center;flex:0 0 44px;height:44px;cursor:pointer;color:var(--fz-ui-action);border:none;background:transparent;border-radius:50%}
 #market-submit svg{width:20px}
@@ -184,14 +183,11 @@ html[data-active-project=market] #project-content{display:none}
 #market-query{border:none;background:none;padding-inline:0 7px;outline:none}
 .market-search:focus-within{outline:2px solid var(--accent)}
 #market-query:placeholder-shown{direction:inherit}
-.listings-heading button,#market-filter,#discover .all-listings{
+.listings-heading button,#market-filter{
  cursor:pointer;color:var(--fz-ui-action);font:inherit;font-size:.91rem;font-weight:650;background:none;border:none;min-height:42px;padding:0;
 }
 .listings-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px}
 .listings-heading h2{margin:0;line-height:1.4;font-size:clamp(19px,4vw,22px);font-weight:700}
-#discover .all-listings{display:flex;align-items:center;gap:7px}
-#discover .all-listings::after{content:"";width:7px;height:7px;border-block-start:1.8px solid;border-inline-end:1.8px solid;transform:rotate(45deg);margin-inline-end:3px}
-html[dir=rtl] #discover .all-listings::after{transform:rotate(-45deg)}
 #market-filter{border:1px solid var(--line);background:var(--surface);border-radius:14px;max-width:100%;padding:0 14px;margin-bottom:12px}
 #market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(44%,177px),1fr));gap:23px 13px}
 .market-card{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
@@ -246,8 +242,8 @@ html[data-active-project=space] .space-identity{
 #discover .discover-cards{display:flex;gap:9px;overflow:auto;scrollbar-width:none;scroll-snap-type:x proximity;padding-block:2px}
 #discover :is(button,a){flex:none;scroll-snap-align:start}
 #discover .discover-topics{
- --columns:3;--tile-height:clamp(90px,24vw,108px);
- display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));grid-auto-rows:1fr;gap:clamp(8px,2vw,13px)
+ --columns:3;--tile-height:clamp(88px,23vw,104px);
+ display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));grid-auto-rows:1fr;gap:clamp(8px,2.4vw,14px)
 }
 .discover-topics button{
  display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:center;gap:7px;min-width:0;min-height:var(--tile-height);overflow-wrap:anywhere;
@@ -263,16 +259,14 @@ html[data-active-project=space] .space-identity{
 .discover-topics button:active{background:var(--fz-ui-soft);border-color:var(--accent)}
 @media(hover:hover){
  .discover-topics button:hover{border-color:var(--accent);background:var(--fz-ui-soft)}
- #discover .all-listings:hover{text-decoration:underline;text-underline-offset:4px}
 }
 @media(max-width:510px),(min-width:610px) and (max-width:755px){
  .discover-topics .coffee-suffix{display:none}
 }
 @media(max-height:742px) and (max-width:609px){
- .market-inner{padding-block:3px}
- .market-tools{margin-block:5px 3px}
+ .market-inner{padding-block:5px 8px}
+ .market-tools{margin-block:10px 6px}
  #market .discover-heading{margin-bottom:2px}
- #discover .discover-topics{gap:7px}
 }
 @media(max-width:355px),(min-width:610px) and (max-width:725px){.discover-topics button{font-size:12px}.discover-topics button:lang(ar){font-size:13px}}
 @media(min-width:610px){#discover .discover-topics{--columns:6;--tile-height:96px}}

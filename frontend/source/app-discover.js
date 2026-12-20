@@ -184,7 +184,7 @@ function storeDetails(host,review,lowPrice,checks,lang){
 }
 
 let context,view,version=0,requestTimer,controller;
-function show(lang,country,currency,openListings,prefill){
+function show(lang,country,currency,prefill){
  const area=$('discover');
  if(context===lang+country)return view;
  context=lang+country;
@@ -193,7 +193,7 @@ function show(lang,country,currency,openListings,prefill){
   const b=node('button',text,css);b.type='button';b.onclick=fn;return b;
  };
  const head=node('div','','discover-heading');
- const heading=node('h2',ar?'الأقسام':'Categories');
+ const heading=node('h2',ar?'نتائج البحث':'Search results');
  heading.tabIndex=-1;
  const input=$('market-query');
  let currentPath=[],order=new Map(),term='',scope='all';
@@ -205,10 +205,11 @@ function show(lang,country,currency,openListings,prefill){
  const picks=new Map();
  const rank=key=>order.get(key)??Infinity;
  const reset=button(ar?'كل الأقسام':'All categories','discover-reset',()=>{input.value='';term='';select([]);input.form.requestSubmit()});
- const allListings=button(ar?'كل الإعلانات':'All listings','all-listings',openListings);
  const widen=button(ar?'ابحث في كل السوق':'Search all Marketplace','discover-wide',()=>select([]));
- head.append(heading,reset,widen,allListings);
+ head.append(heading,reset,widen);
  const rail=node('div','','discover-topics'),cards=node('div','','discover-results');
+ rail.setAttribute('role','group');
+ rail.setAttribute('aria-label',ar?'الأقسام':'Categories');
  const panel=node('div','','discover-panel'),trail=node('nav','','discover-trail'),groups=node('div','','discover-branches');
  const chosen=node('div','','discover-picked'),fields=node('div','','discover-fields');
  trail.setAttribute('aria-label',ar?'مسار التصنيف':'Category path');
@@ -216,8 +217,6 @@ function show(lang,country,currency,openListings,prefill){
  area.replaceChildren(head,rail,panel,cards);
  const roots=Object.entries(topics).map(([id,entry])=>({...entry,id}));
  function drawRoots(){
-  heading.textContent=ar?'الأقسام':'Categories';
-  heading.hidden=false;reset.hidden=true;allListings.hidden=false;
   rail.replaceChildren();
   const sorted=[...roots].sort((a,b)=>rank(a.id)-rank(b.id));
   for(const root of sorted){
@@ -233,7 +232,6 @@ function show(lang,country,currency,openListings,prefill){
   }
  }
  function branch(path,activeField){
-  heading.hidden=true;reset.hidden=false;allListings.hidden=true;
   const current=path.at(-1);
   trail.replaceChildren();groups.replaceChildren();fields.replaceChildren();chosen.replaceChildren();
   let route=[],prefix='';
@@ -304,14 +302,13 @@ function show(lang,country,currency,openListings,prefill){
   prompt();
   area.toggleAttribute('data-refining',active);
   rail.hidden=active;panel.hidden=!current;widen.hidden=!(term&&current);
+  head.hidden=!active;
+  heading.hidden=!!current;
   if(current)branch(path,field);
-  else if(term){
-   heading.textContent=ar?'نتائج البحث':'Search results';
-   heading.hidden=false;reset.hidden=false;allListings.hidden=true;
-  }else drawRoots();
+  else if(!term)drawRoots();
   cards.replaceChildren();
   if(!initial&&!submitted){
-   const focus=current?trail.lastElementChild:heading;
+   const focus=current?trail.lastElementChild:term?heading:$('market-title');
    focus.tabIndex=-1;focus.focus({preventScroll:true});
    if(current)head.scrollIntoView({block:'start'});
    else $('market').scrollTop=0;
