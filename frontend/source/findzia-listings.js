@@ -584,6 +584,7 @@ async function submit() {
  sending=true;stepButtons();$('ad-details').inert=true;$('submit-listing').disabled=true;$('change-kind').disabled=true;message('checking');
  try{
   const data=await request(extras.length?'/gallery':'',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload())},true);
+  sellerStats.received(data,kind);
   try{sessionStorage.removeItem(draftKey);}catch{}
   history.replaceState(null,'','/sell?id='+encodeURIComponent(data.id));
   showReceipt(data);
@@ -820,6 +821,7 @@ async function start() {
  root.fzRefineBridge={api,context:()=>({country:fields.country.value}),accountSaved:()=>[],newSearch:()=>location.assign('/?project=shop')};
  if(!paused&&params.get('kind')==='bulk')$('choose').hidden=true;
  const account=import(root.dataset.accountSrc).then(async()=>{await root.fzAccount?.ready;}).catch(()=>{});
+ account.then(sellerStats.resume).catch(()=>{});
  if(!paused&&params.get('kind')==='bulk'&&!params.has('view')){
   await account;if(callback&&token())root.fzAccount.close();startBulk();return;
  }
@@ -1005,4 +1007,90 @@ function successReceipt(title,note){
  $('receipt-actions').replaceChildren(link('mine','/sell?view=mine','primary'),link('browse','/marketplace'),link('again','/sell','text-btn'));
 }
 
+// The seller flow shares the site's GA4 property, without the shopping Ads tag.
+// Keep all form values, listing IDs, click IDs and OAuth data out of event payloads.
+function sellerAnalytics(){
+ const noop={received(){},resume(){}};
+ try{
+  if(paused||!/^\/sell\/?$/.test(location.pathname)||params.has('view')||params.has('id'))return noop;
+  const test=params.get('fz_test');
+  if(test==='1'||test==='0')localStorage.setItem('findzia-internal-traffic',test);
+  if(localStorage.getItem('findzia-internal-traffic')==='1'||window.FindziaTraffic?.internal)return noop;
+  const back=new URLSearchParams(location.hash.slice(1));
+  const returning=back.has('findzia-login')||back.has('findzia-auth-error');
+  const kinds=['bulk','product','service'];
+  const entry=kinds.includes(params.get('kind'))?params.get('kind'):'choose';
+  const previous=(()=>{try{return new URL(document.referrer);}catch{return null;}})();
+  const host=previous?.hostname||'';
+  const continuing=previous?.origin===location.origin&&/^\/sell\/?$/.test(previous.pathname);
+  const source=(params.get('utm_source')||'').toLowerCase();
+  const medium=(params.get('utm_medium')||'').toLowerCase();
+  const channel=['instagram','ig'].includes(source)?'instagram':['facebook','fb'].includes(source)?'facebook':source==='meta'?'meta':'';
+  const paid=channel&&['paid_social','paid-social','cpc','paid'].includes(medium);
+  const social=channel||(/(^|\.)instagram\.com$/.test(host)||(!host&&/\bInstagram\b/i.test(navigator.userAgent))?'instagram':
+    /(^|\.)facebook\.com$/.test(host)?'facebook':params.has('fbclid')?'meta':'');
+  // A Meta click or an in-app visit alone is not proof of a paid impression.
+  const channels=['instagram','facebook','meta'];
+  let attribution=paid?channel+'_paid':social||'other';
+  const key='fz-seller-source-v1';
+  try{
+   const saved=JSON.parse(sessionStorage.getItem(key)||'null');
+   if(!channel&&(returning||continuing)&&saved?.until>Date.now()&&
+      channels.some(c=>saved.value===c||saved.value===c+'_paid'))attribution=saved.value;
+   if(attribution==='other')sessionStorage.removeItem(key);
+   else if(!returning&&!continuing||channel)sessionStorage.setItem(key,JSON.stringify({value:attribution,until:Date.now()+1800000}));
+  }catch{}
+  const url=new URL('/sell',location.origin);
+  if(entry!=='choose')url.searchParams.set('kind',entry);
+  const common={page_title:'Add listing · Findzia',page_location:url.href,page_referrer:'',
+   listing_type:entry,visit_source:attribution,ui_language:language,traffic_type:'external'};
+  if(attribution!=='other'){
+   common.campaign_source=attribution.split('_')[0];
+   common.campaign_medium=attribution.endsWith('_paid')?'paid_social':'social';
+   if(paid&&params.get('utm_campaign')==='findzia_sellers_gcc')common.campaign_name='findzia_sellers_gcc';
+  }
+  let started=false,bulkSubmitted=false;
+  const seen=new Set();
+  const tag=(...args)=>{try{window.gtag(...args);}catch{}};
+  const emit=(name,type=entry)=>tag('event',name,{...common,listing_type:type,send_to:measurement});
+  let measurement='',pending=[];
+  function resume(){
+   if(started||location.hash)return;
+   started=true;
+   fetch('/analytics-config.json',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(4000)})
+    .then(r=>r.ok?r.json():null).then(config=>{
+     if(!/^G-[A-Z0-9]{5,20}$/.test(config?.measurement_id||''))return;
+     measurement=config.measurement_id;
+     window.dataLayer=window.dataLayer||[];
+     window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};
+     tag('js',new Date());
+     tag('config',measurement,{...common,send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});
+     if(!returning){
+      emit('page_view');
+      if(!continuing&&performance.getEntriesByType('navigation')[0]?.type!=='reload')emit('fz_seller_visit');
+     }
+     for(const [name,type] of pending)emit(name,type);
+     pending=[];
+     const script=document.createElement('script');
+     script.async=true;script.referrerPolicy='no-referrer';
+     script.src='https://www.googletagmanager.com/gtag/js?id='+measurement;
+     document.head.appendChild(script);
+    }).catch(()=>{});
+  }
+  function record(name,type){
+   if(measurement)emit(name,type);
+   else if(pending.length<110)pending.push([name,type]);
+  }
+  function received(ad,type){
+   if(!kinds.includes(type)||ad?.is_new!==true||!ad.id||seen.has(ad.id)||!['queued','approved'].includes(ad.state))return;
+   seen.add(ad.id);
+   if(type!=='bulk'||!bulkSubmitted)record('fz_listing_submit',type);
+   if(type==='bulk')bulkSubmitted=true;
+   record(type==='service'?'fz_service_received':'fz_product_received',type);
+  }
+  if(!returning)resume();
+  return {received,resume};
+ }catch{return noop;}
+}
+const sellerStats=sellerAnalytics();
 void start();

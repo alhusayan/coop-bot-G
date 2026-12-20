@@ -412,6 +412,7 @@ function startBulk(){
     const ad=await post('/bulk/submit',{...common,kind:'product',ig_key:r.product.ig_key,title:r.title.value.trim(),price:r.price.value.trim(),
      description:r.desc.value.trim(),keywords:r.keywords,offer_until:r.until.value||common.offer_until,photo:r.photo});
     if(!['approved','queued'].includes(ad.state)){r.note.textContent=t(ad.state);return;}
+    sellerStats.received(ad,'bulk');
     accepted.set(ad.id,ad.state);drop(r);
    }catch(e){if(e.code==='verify_phone')verify=true;if(e.code==='offer_date'){r.until.closest('details').open=true;options.open=true;}throw e;}
   },say('جارٍ إرسال الإعلانات','Sending listings'));

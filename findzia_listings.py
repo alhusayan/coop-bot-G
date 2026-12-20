@@ -267,7 +267,10 @@ class Listings:
             if existing:
                 if existing['owner'] != owner:
                     raise HTTPException(409, 'duplicate')
-                return {k: existing[k] for k in existing.keys() if k != 'owner'}
+                result = dict(existing)
+                del result['owner']
+                result['is_new'] = False
+                return result
             if ig_key and db.execute("""SELECT 1 FROM listing_instagram i JOIN listings l ON l.id=i.listing
                     WHERE l.owner=? AND i.source_hash=? AND l.state IN ('queued','approved') LIMIT 1""",
                     (owner,ig_key)).fetchone():
@@ -304,7 +307,7 @@ class Listings:
                 db.execute('INSERT INTO listing_instagram VALUES(?,?)',(key,ig_key))
             db.executemany("INSERT INTO listing_photos VALUES(?,?,?)",
                            ((key, i, image) for i, image in enumerate(extras, 1)))
-            return dict(db.execute(f'SELECT {OWNER_FIELDS} FROM listings WHERE id=?', (key,)).fetchone())
+            return dict(db.execute(f'SELECT {OWNER_FIELDS} FROM listings WHERE id=?', (key,)).fetchone(), is_new=True)
 
     def mine(self, owner):
         with closing(self.connect()) as db:
