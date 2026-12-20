@@ -31,28 +31,59 @@ const $=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
 const topics=/* FINDZIA_DISCOVER_TOPICS */ {};
 const {facets,routes}=/* FINDZIA_DISCOVER_OPTIONS */ {};
-function offerCard(item,lang,seen){
-   const ar=lang==='ar';
-   const price=Number(item.price);
+let ratesRequest,refreshAt=0;
+function displayRates(){
+ if(!ratesRequest||Date.now()>=refreshAt){
+  refreshAt=Date.now()+300000;
+  ratesRequest=fetch(api+'/discover/rates',{credentials:'omit',signal:AbortSignal.timeout(6500)})
+   .then(async r=>{
+    const data=r.ok?await r.json():null;
+    if(!data?.rates?.USD)return {};
+    refreshAt=Date.now()+3600000;
+    return data.rates;
+   }).catch(()=>({}));
+ }
+ return ratesRequest;
+}
+function offerCard(item,lang,seen,currency,listing=false){
+   const ar=lang==='ar',price=Number(item.price);
    if(!/^https:\/\//i.test(item.url)||!/^https:\/\//i.test(item.image)||!(price>0)||!Number.isFinite(price)||!/^[A-Z]{3}$/.test(item.currency))return null;
    let key;
    try{
     const url=new URL(item.url);
     // Deduplicate tracking links without changing the actual merchant URLs.
-    key=url.origin+url.pathname+(url.pathname.includes('/products/')?'':url.search);
+    for(const k of [...url.searchParams.keys()])if(/^(utm_|_gsid$|fbclid$|gclid$|srsltid$)/i.test(k))url.searchParams.delete(k);
+    url.searchParams.sort();
+    key=url.origin+url.pathname+url.search;
    }catch{return null}
    if(seen.has(key))return null;
    seen.add(key);
-   const a=node('a','');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';
+   const a=node('a','');a.href=item.url;if(!listing){a.target='_blank';a.rel='noopener noreferrer'}
    const image=new Image();image.loading='lazy';image.alt='';image.referrerPolicy='no-referrer';image.src=item.image;
    const title=node('strong',item.title);title.dir='auto';
-   const scope=item.scope==='global'?(ar?'عالمي':'International'):item.scope==='local'?(ar?'محلي':'Local'):'';
-   const shop=node('small',item.merchant+(scope?' · '+scope:'')+' ↗︎');shop.dir='auto';
-   const money=new Intl.NumberFormat(lang,{style:'currency',currency:item.currency,minimumFractionDigits:0}).format(price);
-   a.append(image,node('bdi',money),title,shop);return a;
+   const shop=node('small',item.merchant+(listing?'':' ↗︎'));shop.dir='auto';
+   const money=(amount,code)=>new Intl.NumberFormat(lang,{style:'currency',currency:code,minimumFractionDigits:0}).format(amount);
+   const original=node('bdi',money(price,item.currency));
+   const prices=node('div','','discover-price');prices.append(original);
+   a.append(image,prices,title);
+   if(listing&&item.english?.title){
+    const en=node('small',item.english.title);en.lang='en';en.dir='ltr';a.append(en);
+   }
+   a.append(shop);
+   if(currency&&item.currency!==currency){
+    displayRates().then(rates=>{
+     const value=price*rates[currency]/rates[item.currency];
+     if(!(value>0)||!Number.isFinite(value)||!a.isConnected)return;
+     const estimate=node('bdi','≈ '+money(value,currency));
+     estimate.setAttribute('aria-label',(ar?'تقريباً ':'Approximately ')+money(value,currency));
+     original.className='discover-original';
+     prices.prepend(estimate);
+    });
+   }
+   return a;
 }
 let context,view,version=0,requestTimer,controller;
-function show(lang,country,openListings,prefill){
+function show(lang,country,currency,openListings,prefill){
  const area=$('discover');
  if(context===lang+country)return view;
  context=lang+country;
@@ -69,13 +100,12 @@ function show(lang,country,openListings,prefill){
  const reset=button(ar?'كل الأقسام':'All categories','discover-reset',()=>select([]));
  const allListings=button(ar?'كل الإعلانات':'All listings','all-listings',openListings);
  head.append(heading,reset,allListings);
- const rail=node('div','','discover-topics'),cards=node('div','','discover-cards'),state=node('div','','discover-state');
+ const rail=node('div','','discover-topics'),cards=node('div','','discover-results');
  const panel=node('div','','discover-panel'),trail=node('nav','','discover-trail'),groups=node('div','','discover-branches');
  const chosen=node('div','','discover-picked'),fields=node('div','','discover-fields');
- const more=button(ar?'عرض المزيد':'Show more','discover-more');
  trail.setAttribute('aria-label',ar?'مسار التصنيف':'Category path');
- panel.append(trail,chosen,fields,groups);state.setAttribute('role','status');
- area.replaceChildren(head,rail,panel,state,cards,more);
+ panel.append(trail,chosen,fields,groups);
+ area.replaceChildren(head,rail,panel,cards);
  const roots=Object.entries(topics).map(([id,entry])=>({...entry,id}));
  function drawRoots(){
   heading.hidden=false;reset.hidden=true;allListings.hidden=false;
@@ -152,9 +182,9 @@ function show(lang,country,openListings,prefill){
   const filters=Array.from(picks,([key,id])=>key+':'+id).join(',');
   const label=[ar?path.map(name).join(' '):current?.query,...Array.from(picks,([key,id])=>name(facets[key].values[id]))].join(' ');
   area.toggleAttribute('data-refining',!!current);
-  rail.hidden=!!current;panel.hidden=!current;more.hidden=true;more.disabled=false;more.textContent=ar?'عرض المزيد':'Show more';
+  rail.hidden=!!current;panel.hidden=!current;
   if(current)branch(path,field);else drawRoots();
-  cards.replaceChildren();state.replaceChildren();
+  cards.replaceChildren();
   if(!initial){
    const focus=current?trail.lastElementChild:heading;
    focus.tabIndex=-1;focus.focus({preventScroll:true});
@@ -162,13 +192,14 @@ function show(lang,country,openListings,prefill){
    else $('market').scrollTop=0;
   }
   if(current){
-   state.textContent=ar?'نبحث في المتاجر…':'Checking stores…';
-   requestTimer=setTimeout(()=>load(seq,topic,label,filters),current.children?650:360);
+   controller=new AbortController();
+   const query=[current.query,...Array.from(picks,([key,id])=>facets[key].values[id].en)].join(' ');
+   cards.append(node('div',ar?'جاري البحث…':'Searching…','discover-state'));
+   requestTimer=setTimeout(()=>results(seq,topic,label,filters,query),current.children?650:360);
   }
  }
  let initial=true;
  select([]);initial=false;
- const seen=new Set();
  view={
   order(keys){
    order=new Map(keys.map((key,i)=>[key,i]));
@@ -178,63 +209,154 @@ function show(lang,country,openListings,prefill){
    if(currentPath.length){initial=true;select([]);initial=false;}
   }
  };
- function render(items,append,next){
-  const previous=cards.childElementCount;
-  if(!append){cards.replaceChildren();state.replaceChildren();seen.clear()}
-  for(const item of items){
-   const a=offerCard(item,lang,seen);
-   if(a)cards.append(a);
+ // Each request gets its own results, pager and selection. A tab switch only
+ // changes visibility, never the set of offers or the provider query.
+ function results(seq,topic,label,filters,query){
+  const signal=controller.signal,seen=new Set();
+  const tabs=node('div','','discover-scopes');
+  tabs.setAttribute('role','group');
+  tabs.setAttribute('aria-label',ar?'مصدر العروض':'Offer source');
+  const status=node('div','','discover-state');
+  status.setAttribute('role','status');
+  const notice=node('div','','discover-state');
+  let selected='all';
+  function section(title,scope,description=''){
+   const wrap=node('section','','discover-section'),grid=node('div','','discover-cards');
+   const h=node('h3',title);
+   wrap.append(h);
+   if(description)wrap.append(node('p',description));
+   wrap.hidden=true;wrap.append(grid);
+   return {wrap,grid,scope};
   }
-  if(!append)cards.scrollLeft=0;
-  const children=Array.from(cards.children);
-  let shown=previous+12;
-  more.textContent=ar?'عرض المزيد':'Show more';
-  more.disabled=false;
-  const update=()=>{
-   children.forEach((card,i)=>card.hidden=i>=shown);
-   more.hidden=shown>=children.length&&(!next||!children.length);
-  };
-  more.onclick=()=>{
-   if(shown>=children.length){
-    more.disabled=true;more.textContent=ar?'جاري التحميل…':'Loading…';
-    next();return;
+  const ads=section(ar?'إعلانات فايندزيا':'Findzia listings','local');
+  const local=section(ar?'متاجر محلية':'Local stores','local');
+  const global=section(ar?'من حول العالم':'International stores','global');
+  const other=section(ar?'متاجر أخرى':'Other stores','unknown',
+   ar?'ما تأكدنا من بلد هالمتاجر.':'Store location unconfirmed.');
+  const sections=[ads,local,global,other];
+  const pager=()=>button(ar?'عرض المزيد':'Show more','discover-more');
+  const adsMore=pager(),more=pager();
+  ads.wrap.append(adsMore);
+  const adError=node('div','','discover-state'),shopError=node('div','','discover-state');
+  let loadingAds=true,loadingShops=true,hasMore=false;
+  function update(){
+   let total=0,visible=0;
+   for(const {wrap,grid,scope} of sections){
+    total+=grid.childElementCount;
+    wrap.hidden=!grid.childElementCount||(selected!=='all'&&scope!==selected);
+    if(!wrap.hidden)visible+=grid.childElementCount;
    }
-   const first=children[shown];shown+=12;update();
-   first?.focus({preventScroll:true});first?.scrollIntoView({block:'nearest'});
-  };
-  update();
-  if(append&&children[previous]){
-   children[previous].focus({preventScroll:true});
-   children[previous].scrollIntoView({block:'nearest'});
-  }
- }
- async function load(seq,topic,label,filters,cursor=''){
-  if(seq!==version)return;
-  const ctl=new AbortController();controller=ctl;
-  const timeout=setTimeout(()=>ctl.abort(),12000);
-  try{
-   const response=await fetch(api+'/discover?'+new URLSearchParams({country,lang,topic,filters,cursor}),{cache:'no-store',credentials:'omit',signal:ctl.signal});
-   if(!response.ok)throw Error();
-   const data=await response.json();
-   if(seq!==version)return;
-   if(cursor&&data.retry)throw Error();
-   const next=data.cursor&&data.cursor!==cursor?()=>load(seq,topic,label,filters,data.cursor):null;
-   render(data.items,!!cursor,next);
-  }catch{
-   if(seq!==version)return;
-   if(cursor){more.disabled=false;more.textContent=ar?'حاول مرة ثانية':'Try again';return}
-   render([],false,null);
-  }
-  finally{clearTimeout(timeout)}
-  if(topic&&!cards.childElementCount){
-   if(picks.size){
-    state.append(button(ar?'وسّع البحث':'Broaden search','',()=>{
+   adError.hidden=selected==='global';
+   tabs.hidden=!total;
+   more.hidden=!hasMore;
+   status.replaceChildren();notice.replaceChildren();
+   const pending=loadingShops||(loadingAds&&selected!=='global');
+   if(visible)return;
+   if(pending){status.textContent=ar?'جاري البحث…':'Searching…';return}
+   if(total){
+    status.textContent=selected==='local'?(ar?'ما لقينا عروض محلية ضمن هالنتائج.':'No local offers in these results.'):
+     (ar?'ما لقينا عروض عالمية مؤكدة ضمن هالنتائج.':'No confirmed international offers in these results.');
+    notice.append(button(ar?'عرض كل النتائج':'Show all results','',()=>choose('all',true)));
+   }else if(!shopError.childElementCount&&!hasMore){
+    if(picks.size)notice.append(button(ar?'وسّع البحث':'Broaden search','',()=>{
      picks.delete(Array.from(picks.keys()).pop());select(currentPath,true);
     }));
+    const text=picks.size?(ar?'انتقل لبحث المنتجات':'Open product search'):ar?'ابحث عن «'+label+'» في المنتجات':'Open product search for '+label;
+    notice.append(button(text,'',()=>prefill(label)));
    }
-   const text=picks.size?(ar?'انتقل لبحث المنتجات':'Open product search'):ar?'ابحث عن «'+label+'» في المنتجات':'Open product search for '+label;
-   state.append(button(text,'',()=>prefill(label)));
   }
+  function choose(scope,focus=false){
+   selected=scope;
+   for(const b of tabs.children){
+    b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
+    if(focus&&b.dataset.scope===scope)b.focus();
+   }
+   update();
+  }
+  for(const [id,text] of [['all',ar?'الكل':'All'],['local',ar?'محلي':'Local'],['global',ar?'عالمي':'Global']]){
+   const b=button(text,'',()=>choose(id));b.dataset.scope=id;tabs.append(b);
+  }
+  cards.replaceChildren(tabs,status,notice,adError,...sections.map(s=>s.wrap),shopError,more);
+  adsMore.hidden=true;
+  choose('all');
+  function retry(box,fn,message){
+   box.replaceChildren(node('span',message),button(ar?'حاول مرة ثانية':'Try again','',fn));
+  }
+  async function request(path,params){
+   const ctl=new AbortController(),cancel=()=>ctl.abort();
+   signal.addEventListener('abort',cancel,{once:true});
+   const timeout=setTimeout(cancel,12000);
+   try{
+    const response=await fetch(api+path+'?'+new URLSearchParams(params),{
+     cache:'no-store',credentials:'omit',signal:ctl.signal
+    });
+    if(!response.ok)throw Error('market');
+    const data=await response.json();
+    if(data.retry||!Array.isArray(data.items))throw Error('market');
+    return data;
+   }finally{
+    signal.removeEventListener('abort',cancel);
+    clearTimeout(timeout);
+   }
+  }
+  function reveal(first){
+   if(!first||!first.getClientRects().length)return;
+   first.focus({preventScroll:true});first.scrollIntoView({block:'nearest'});
+  }
+  async function listings(cursor=''){
+   loadingAds=true;adError.replaceChildren();adsMore.disabled=true;
+   try{
+    const data=await request('/browse',{country,lang,q:query,photo_products:true,cursor});
+    if(seq!==version)return;
+    let first;
+    for(const ad of data.items){
+     if(ad.kind!=='product'||!ad.has_photo)continue;
+     const id=encodeURIComponent(ad.id);
+     const a=offerCard({...ad,merchant:ad.area||'Findzia',url:'https://findzia.com/listing?from=market&id='+id,
+      image:api+'/'+id+'/photo?small=true'},lang,seen,currency,true);
+     if(a){ads.grid.append(a);first??=a}
+    }
+    adsMore.hidden=!data.next||cursor===data.next;
+    adsMore.textContent=ar?'المزيد من الإعلانات':'More listings';
+    adsMore.onclick=()=>listings(data.next);
+    if(cursor)reveal(first);
+   }catch{
+    if(seq!==version)return;
+    adsMore.hidden=true;
+    retry(adError,()=>listings(cursor),ar?'تعذّر تحميل إعلانات فايندزيا.':'Could not load Findzia listings.');
+   }finally{
+    if(seq===version){loadingAds=false;adsMore.disabled=false;update()}
+   }
+  }
+  async function stores(cursor=''){
+   loadingShops=true;shopError.replaceChildren();more.disabled=true;
+   more.textContent=ar?'جاري التحميل…':'Loading…';
+   try{
+    const data=await request('/discover',{country,lang,topic,filters,cursor});
+    if(seq!==version)return;
+    let first;
+    for(const item of data.items){
+     const group=item.scope==='local'?local:item.scope==='global'?global:other;
+     const a=offerCard(item,lang,seen,currency);
+     if(a){
+      group.grid.append(a);
+      if(selected==='all'||group.scope===selected)first??=a;
+     }
+    }
+    hasMore=!!data.cursor&&data.cursor!==cursor;
+    more.textContent=ar?'عرض المزيد':'Show more';
+    more.onclick=()=>stores(data.cursor);
+    loadingShops=false;update();
+    if(cursor)reveal(first);
+   }catch{
+    if(seq!==version)return;
+    hasMore=false;loadingShops=false;
+    retry(shopError,()=>stores(cursor),ar?'تعذّر تحميل عروض المتاجر.':'Could not load store offers.');
+    update();
+   }finally{more.disabled=false}
+  }
+  void listings();
+  void stores();
  }
  return view;
 }

@@ -1,14 +1,19 @@
 """Browse current merchant offers only. No access to personal search histories."""
 import asyncio
 from contextlib import closing
+from datetime import date, datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import sqlite3
 import time
+from urllib.parse import urlsplit
 
+import httpx
 from fastapi import HTTPException
-from findzia_merchant_catalog import https_url, search
+from experiment.findzia_market_evidence import MerchantMarkets
+from findzia_merchant_catalog import MARKETS, https_url, search
 from findzia_discover_rank import Demand
 
 
@@ -25,6 +30,66 @@ TREE = json.loads((SOURCE / 'discover-topics.json').read_text(encoding='utf8'))
 OPTIONS = json.loads((SOURCE / 'discover-options.json').read_text(encoding='utf8'))
 TOPICS = dict(_topics(TREE))
 demand = Demand(TREE, OPTIONS['facets'])
+
+# Additional storefronts for the Marketplace display only. Verified 2026-12-20:
+# atlbrick.com/pages/contact-us, barnesandnoble.com/terms/about-barnesandnoble,
+# empire.co.tz/collections/building-blocks. Match exact hosts, never merchant text.
+STOREFRONTS = {'atlbrick.com': 'US', 'shop.barnesandnoble.com': 'US',
+               'barnesandnoble.com': 'US', 'empire.co.tz': 'TZ'}
+
+
+def display_scope(row, market):
+    if row.get('scope') in ('local', 'global'):
+        return row['scope']
+    host = urlsplit(row['url']).hostname.lower().removeprefix('www.')
+    country = STOREFRONTS.get(host)
+    if not country:
+        return 'unknown'
+    return 'local' if country == market else 'global'
+
+
+class DisplayRates:
+    """Public USD cross rates only. No shopper, product or price data leaves Findzia."""
+    sources = (
+        'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json',
+        'https://latest.currency-api.pages.dev/v1/currencies/usd.min.json',
+    )
+
+    def __init__(self):
+        self.lock = asyncio.Lock()
+        self.refresh = 0
+        self.as_of = date.min
+        self.rates = {}
+
+    @staticmethod
+    def fresh(day):
+        return 0 <= (datetime.now(timezone.utc).date() - day).days <= 4
+
+    async def read(self):
+        async with self.lock:
+            if time.monotonic() >= self.refresh:
+                self.refresh = time.monotonic() + 300
+                async with httpx.AsyncClient(timeout=2) as client:
+                    for url in self.sources:
+                        try:
+                            async with asyncio.timeout(2.5):
+                                response = await client.get(url)
+                                response.raise_for_status()
+                                data = response.json()
+                            day = date.fromisoformat(data['date'])
+                            rates = {key.upper(): val for key, val in data['usd'].items()
+                                     if len(key) == 3 and key.isascii() and key.isalpha()
+                                     and type(val) in (int, float) and math.isfinite(val) and val > 0}
+                            if not self.fresh(day) or day < self.as_of or rates.get('USD') != 1:
+                                continue
+                            self.as_of, self.rates = day, rates
+                            self.refresh = time.monotonic() + 6 * 3600
+                            break
+                        except (httpx.HTTPError, TimeoutError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                            continue
+        if not self.fresh(self.as_of):
+            return {'rates': {}}
+        return {'rates': self.rates, 'date': self.as_of.isoformat()}
 
 
 def refine(topic, filters):
@@ -74,6 +139,12 @@ def install(app, store, currencies, reply, catalog):
     path=os.getenv('FINDZIA_MERCHANT_CATALOG_DB') or str(Path(store.path).parent/'findzia-merchant-catalog.sqlite3')
     slots=asyncio.Semaphore(2)
     last_call={}
+    evidence = getattr(catalog, 'markets', None) or MerchantMarkets(MARKETS)
+    display_rates = DisplayRates()
+
+    @app.get('/api/listings/discover/rates')
+    async def rates():
+        return reply(await display_rates.read())
 
     @app.get('/api/listings/discover')
     async def discover(country:str,topic:str='',lang:str='en',filters:str='',cursor:str=''):
@@ -91,6 +162,9 @@ def install(app, store, currencies, reply, catalog):
         else:
             rows, counts = await asyncio.gather(asyncio.to_thread(offers,path,market,query),
                                                 asyncio.to_thread(demand.read,store,market))
+            for row in rows:
+                # A feed's destination and its price currency do not prove the seller's country.
+                row['scope'] = evidence.classify(row, market)['market_scope']
         next_page = ''
         busy = bool(cursor)
         enabled=bool(catalog and catalog.enabled())
@@ -111,22 +185,25 @@ def install(app, store, currencies, reply, catalog):
                             **({'cursor': cursor} if cursor else {})),9)
                         busy = result.get('status', 'ok') not in ('ok', 'empty')
                         next_page = result.get('cursor', '')
-                        for item in result['items']:
+                        for item in result['items'][:24]:
                             if not item.get('in_stock') or item.get('destination_country')!=market:
                                 continue
                             rows.append(dict(title=item['title'],merchant=item['store'],url=item['url'],
                                 image=item['image'],price=item['price_amount'],currency=item['currency'],
-                                scope=item['market_scope']))
+                                scope=item.get('market_scope', 'unknown')))
                     except (TimeoutError,KeyError,ValueError,TypeError,OSError):
                         pass
         items,seen=[],set()
         for row in rows:
             if row['url'] in seen or not https_url(row['url']) or not https_url(row['image']):
                 continue
+            row['scope'] = display_scope(row, market)
             seen.add(row['url'])
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope') if k in row})
         demand.rank(items, counts)
-        payload = dict(items=items[:24], browse=enabled or bool(rows))
+        # Do not let feed offers displace results from a live page and skip them on the next cursor.
+        items.sort(key=lambda row: {'local': 0, 'global': 1}.get(row['scope'], 2))
+        payload = dict(items=items, browse=enabled or bool(rows))
         if next_page:
             payload['cursor'] = next_page
         if cursor and busy:
