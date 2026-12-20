@@ -30,6 +30,7 @@
 <h1 data-t="choose">ماذا تريد أن تضيف؟</h1>
 <div class="choices">
 <button type="button" data-kind="product"><span class="choice-icon"><svg class="icon" aria-hidden="true"><use href="#box"/></svg></span><span><strong data-t="product">منتج للبيع</strong></span></button>
+<button type="button" id="bulk-choice"><span class="choice-icon"><svg class="icon" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></span><span><strong data-t="bulk"></strong><small data-t="bulkHint"></small></span></button>
 <button type="button" data-kind="service"><span class="choice-icon"><svg class="icon" aria-hidden="true"><use href="#tool"/></svg></span><span><strong data-t="service">خدماتي كفنّي</strong></span></button>
 </div>
 <a href="/marketplace" class="text-btn market-link" data-t="browse"></a>
@@ -98,6 +99,7 @@
 <p id="description-preview" dir="auto" hidden></p>
 <div class="pair" id="service-fields" hidden></div>
 <label id="price-wrap"><span data-t="price">السعر</span><span class="amount"><input name="price" type="text" inputmode="decimal" maxlength="15" dir="ltr"><bdi id="currency"></bdi></span></label>
+<label id="offer-field"><span data-t="offerUntil"></span><input type="date" name="offer_until"></label>
 <label><span data-t="phone">رقم التواصل للإعلان</span><span class="phone-number" dir="ltr"><bdi id="dial-prefix" hidden></bdi><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></span></label>
 <details id="listing-options"><summary data-t="options">خيارات الإعلان</summary><div class="edit-fields">
 <div class="pair" id="market-fields"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
@@ -134,7 +136,7 @@
 <button class="primary" type="submit" data-t="saveContacts">حفظ</button><button type="button" class="text-btn" id="cancel-contacts" data-t="cancel">إلغاء</button></form>
 </section>
 <section id="detail" class="panel" hidden><p id="detail-status" role="status"></p><article id="public-ad" hidden>
-<div id="gallery" dir="ltr" hidden><img id="detail-photo" alt="" hidden></div><div id="gallery-dots" dir="ltr" hidden></div><h1 id="ad-title" dir="auto"></h1><p id="ad-price"></p><p id="ad-description" dir="auto"></p><div id="ad-english" lang="en" dir="ltr" hidden>
+<div id="gallery" dir="ltr" hidden><img id="detail-photo" alt="" hidden></div><div id="gallery-dots" dir="ltr" hidden></div><h1 id="ad-title" dir="auto"></h1><p id="ad-price"></p><small id="ad-dates" hidden></small><p id="ad-description" dir="auto"></p><div id="ad-english" lang="en" dir="ltr" hidden>
 <h2 id="english-title"></h2><p id="english-description"></p>
 </div>
 <p id="ad-seller" hidden><span data-t="sellerLabel">المعلن</span> · <bdi></bdi></p><p id="ad-area"></p><div id="contacts" class="actions"></div>

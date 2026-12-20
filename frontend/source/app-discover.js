@@ -150,6 +150,7 @@ function offerCard(item,lang,seen,currency,listing=false){
     const en=node('small',item.english.title);en.lang='en';en.dir='ltr';a.append(en);
    }
    a.append(shop);
+   if(listing&&(item.published||item.offer_until))a.append(node('small',listingDates(item,lang,true)));
    if(currency&&item.currency!==currency){
     displayRates().then(rates=>{
      const value=price*rates[currency]/rates[item.currency];

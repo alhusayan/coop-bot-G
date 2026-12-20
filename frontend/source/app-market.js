@@ -86,6 +86,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   english.hidden=!english.textContent;
   const area=el('small',ad.area);area.dir='auto';area.hidden=!ad.area;
   item.append(english,area);
+  if(ad.published||ad.offer_until)item.append(el('small',listingDates(ad,language,true)));
   item.updateCopy=fresh=>{
    title.textContent=fresh.title;
    english.textContent=fresh.english?.title||'';english.hidden=!english.textContent;

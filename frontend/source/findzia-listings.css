@@ -218,3 +218,28 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 #english-title{font-size:1.14rem;line-height:1.35;font-weight:650}
 #english-title:not([hidden])+#english-description{margin-top:6px}
 #public-ad .text-btn{justify-self:start}
+
+/* Merchant batch review */
+#offer-field input{appearance:none;display:block;max-width:100%}
+#ad-dates,.mine-row small,.batch small{color:var(--muted);line-height:1.55}
+.bulk-intro{margin:0 0 18px}
+.batch,.batch-source,.batch-list,.batch-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.batch{padding-block:16px;border-top:1px solid var(--line)}
+.batch-tabs{display:flex;gap:4px;background:var(--tint);border-radius:16px;padding:4px}
+.batch-tabs button{flex:1 1 auto;padding:6px 4px;min-height:44px;font-size:.9rem;border:0;border-radius:13px}
+.batch-tabs [aria-pressed=true]{color:var(--on-accent);background:var(--accent)}
+.batch-source input{max-width:100%;min-width:0}
+.batch-source input::file-selector-button{background:var(--surface);border:1px solid var(--line);color:var(--accent);border-radius:12px;min-height:44px;padding:8px}
+.batch-card{display:grid;align-items:start;grid-template-columns:clamp(62px,17vw,88px) minmax(0,1fr) 34px;gap:8px;border:1px solid var(--line);border-radius:18px;padding:12px;background:var(--surface);scroll-margin:80px}
+.batch-photo{position:relative;border-radius:12px;overflow:hidden;background:var(--tint);aspect-ratio:1;display:grid;place-items:center;color:var(--accent);cursor:pointer}
+.batch-photo img,.batch-photo input{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--surface)}
+.batch-photo input{opacity:0;cursor:pointer}
+.batch-photo:focus-within{outline:2px solid var(--accent)}
+.batch-remove{border-radius:50%;height:34px;background:var(--tint);color:var(--ink);font-size:1.3rem}
+.batch-card details,.batch-card p{grid-column:1/-1;min-width:0}
+.batch .inline-note:empty{display:none}
+.batch-card .inline-note{border-inline-start:3px solid var(--orange);padding-inline-start:8px}
+.batch-card input,.batch-card textarea{max-width:100%}
+.batch-fields .amount bdi{padding-inline:10px}
+.batch-remove{border:1px solid var(--line)}
+.batch-card input[type=date]{appearance:none;display:block;min-width:0}
