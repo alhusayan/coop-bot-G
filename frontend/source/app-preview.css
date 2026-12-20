@@ -313,3 +313,34 @@ html[data-active-project=space] .space-identity{
 #discover .discover-more{background:none;font:inherit;display:block;min-height:46px;margin:20px auto 0;padding:8px 28px;border:1px solid var(--line);border-radius:24px;color:var(--fz-ui-action);font-weight:650}
 @media(max-width:365px){#discover .discover-reset{font-size:12px}#discover h2{font-size:16px}.discover-fields:not(:empty){gap:0 8px}#discover .discover-fields button{font-size:13px}}
 #discover .discover-state button{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:start}
+
+/* Offer source is independent of the category refinements. */
+#discover .discover-scopes{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
+ background:var(--fz-ui-soft);padding:4px;margin-top:18px;border-radius:24px
+}
+#discover .discover-scopes button{
+ min-height:42px;font:inherit;font-size:15px;font-weight:600;color:var(--muted);
+ border:none;background:none;border-radius:21px;padding:4px
+}
+#discover .discover-scopes button[aria-pressed=true]{
+ color:var(--fz-ui-on-action);background:var(--fz-ui-action);font-weight:700
+}
+#discover .discover-section{margin-block-start:20px}
+#discover .discover-section h3{
+ display:flex;gap:12px;align-items:center;margin:0;font-size:18px;line-height:1.5;font-weight:700
+}
+#discover .discover-section h3::after{content:"";height:1px;flex:1;background:var(--line)}
+#discover .discover-section p{color:var(--muted);font-size:14px;margin:3px 0 0}
+#discover .discover-section .discover-cards{padding-block-start:12px}
+#discover .discover-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;overflow-wrap:anywhere}
+#discover .discover-original{font-size:13px;font-weight:500;color:var(--muted)}
+#discover .discover-state:empty{display:none}
+@media(max-width:609px){
+ #discover[data-refining] .discover-cards a:only-child{
+  grid-column:1/-1;grid-template-columns:31% minmax(0,1fr);column-gap:14px;align-content:center
+ }
+ #discover .discover-cards a:only-child img{grid-column:1;grid-row:1/5;align-self:center;margin:0}
+ #discover .discover-cards a:only-child :is(.discover-price,strong,small){grid-column:2}
+ #discover .discover-cards a:only-child .discover-price{align-self:end}
+}

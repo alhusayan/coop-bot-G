@@ -161,3 +161,64 @@ class CatalogLimitTest(unittest.IsolatedAsyncioTestCase):
         result = await client.discover('sneakers', 'KW', 'ar', cursor=result['cursor'])
         self.assertFalse(result['cursor'])
         self.assertEqual(sent, [{'limit':24}, {'limit':24, 'cursor':token}])
+
+
+class MarketplaceDisplayTest(unittest.TestCase):
+    def test_local_first_without_displacing_other_offers(self):
+        async def lookup(query, market, lang, *, cursor=''):
+            def product(i):
+                return dict(title='Set', store='Example', in_stock=True, destination_country=market,
+                            url=f'https://shop.example/products/{i}', image='https://shop.example/a.jpg',
+                            price_amount=27, currency='SAR', market_scope='unknown')
+            if cursor:
+                return {'items': [product(45), dict(product(46), market_scope='local')]}
+            items = [product(i) for i in range(24)]
+            items[-1].update(url='https://shop.barnesandnoble.com/products/abc')
+            return {'items': items, 'cursor': 'next'}
+
+        feed = dict(title='LEGO set', merchant='Shop', price=27, currency='SAR',
+                    url='https://store.sa/toy', image='https://store.sa/photo.png')
+        with tempfile.TemporaryDirectory() as folder:
+            app = FastAPI()
+            discover.install(app, SimpleNamespace(path=Path(folder)/'store.db'), {'sa':'SAR'}, lambda x:x,
+                             SimpleNamespace(enabled=lambda:True, discover=lookup))
+            with TestClient(app) as client, patch.object(discover, 'offers', return_value=[feed]):
+                url = '/api/listings/discover?country=SA&topic=toys.building.lego'
+                page = client.get(url).json()
+                self.assertEqual(len(page['items']), 25)
+                self.assertEqual([row['scope'] for row in page['items']], ['local','global']+['unknown']*23)
+                self.assertEqual(page['items'][0]['merchant'], 'Shop')
+                self.assertEqual(page['cursor'], 'next')
+                page = client.get(url+'&cursor=next').json()
+                self.assertEqual([row['scope'] for row in page['items']], ['local','unknown'])
+
+    def test_origin_not_inferred_from_price_or_similar_domains(self):
+        for host, market, scope in [('atlbrick.com','US','local'), ('www.atlbrick.com','SA','global'),
+                                    ('empire.co.tz','KW','global'), ('atlbrick.com.example.org','SA','unknown')]:
+            self.assertEqual(discover.display_scope({'url':'https://'+host, 'currency':'SAR'}, market), scope)
+
+
+class RatesTest(unittest.IsolatedAsyncioTestCase):
+    async def test_rate_fallback_and_reuse_without_price_data(self):
+        import httpx
+        from datetime import datetime, timezone
+        from unittest.mock import AsyncMock
+        quotes = discover.DisplayRates()
+        today = datetime.now(timezone.utc).date().isoformat()
+        response = httpx.Response(200, request=httpx.Request('GET', quotes.sources[-1]),
+                                  json={'date':today, 'usd':{'usd':1,'sar':3.75,'bad':-1,'xyz':'abc'}})
+        get = AsyncMock(side_effect=[httpx.ConnectTimeout('timeout'), response])
+        with patch.object(httpx.AsyncClient, 'get', get):
+            result = await quotes.read()
+            self.assertEqual(result['rates'], {'USD':1, 'SAR':3.75})
+            self.assertEqual(await quotes.read(), result)
+            self.assertEqual([c.args[0] for c in get.await_args_list], list(quotes.sources))
+
+    async def test_no_conversion_if_rates_expired(self):
+        import httpx
+        from unittest.mock import AsyncMock
+        quotes = discover.DisplayRates()
+        old = httpx.Response(200, request=httpx.Request('GET', quotes.sources[0]),
+                             json={'date':'2001-01-01','usd':{'usd':1,'sar':3.75}})
+        with patch.object(httpx.AsyncClient, 'get', AsyncMock(return_value=old)):
+            self.assertEqual((await quotes.read())['rates'], {})
