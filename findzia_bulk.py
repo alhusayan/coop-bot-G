@@ -10,10 +10,11 @@ import re
 import socket
 import time
 import zipfile
+import zlib
 from collections import OrderedDict
 from contextlib import closing
 from datetime import date, datetime, timedelta
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urljoin, quote
 from zoneinfo import ZoneInfo
 
 import urllib3
@@ -22,6 +23,7 @@ from lxml import etree
 from PIL import Image, ImageOps
 
 from findzia_listing_phone import verified
+from findzia_catalog_pages import parse_page, StoreBlocked
 
 ZONES = dict(kw='Asia/Kuwait', sa='Asia/Riyadh', ae='Asia/Dubai', qa='Asia/Qatar', bh='Asia/Bahrain',
              om='Asia/Muscat', us='America/New_York', gb='Europe/London', de='Europe/Berlin',
@@ -59,33 +61,60 @@ def external(url):
     return host,(u.path or '/')+('?' + u.query if u.query else '')
 
 
-def download(url, image=False):
+def download(url, image=False, *, page=False, redirects=0, until=None):
+    if until is not None and time.monotonic()>=until:
+        raise ValueError()
     host,path=external(url)
     # Resolve once, connect to that exact public IP, verify the original TLS name.
     ips=[r[4][0] for r in socket.getaddrinfo(host,443,socket.AF_INET,socket.SOCK_STREAM)]
     if not ips or not all(ipaddress.ip_address(ip).is_global and not ipaddress.ip_address(ip).is_multicast for ip in ips):
         raise ValueError()
     limit=6_000_000 if image else 4_000_000
+    accept='image/*' if image else 'application/json'
+    if page:
+        accept='text/html,application/xhtml+xml,application/json,application/xml,text/xml,application/rss+xml,application/atom+xml'
+    path=quote(path,safe="/%:;?@!$&'()*+,=-._~[]")
     with urllib3.HTTPSConnectionPool(ips[0],port=443,server_hostname=host,assert_hostname=host,
                                       cert_reqs='CERT_REQUIRED') as pool:
-        r=pool.urlopen('GET',path,headers={'Host':host,'Accept':'image/*' if image else 'application/json',
-                       'Accept-Encoding':'identity','User-Agent':'Findzia-Catalog-Import/1.0'},
+        r=pool.urlopen('GET',path,headers={'Host':host,'Accept':accept,
+                       'Accept-Encoding':'gzip' if page else 'identity','User-Agent':'Findzia-Catalog-Import/1.0'},
                        redirect=False,retries=False,preload_content=False,decode_content=False,
-                       timeout=urllib3.Timeout(connect=4,read=6))
+                       timeout=urllib3.Timeout(connect=3,read=4) if until else urllib3.Timeout(connect=4,read=6))
         try:
             mime=r.headers.get('Content-Type','').lower().split(';')[0].strip()
-            if (r.status!=200 or r.headers.get('Content-Encoding','identity')!='identity'
-                    or not (mime.startswith('image/') if image else mime=='application/json' or mime.endswith('+json'))):
+            if page and r.status in (401,403,429):
+                raise StoreBlocked()
+            if page and r.status in (301,302,303,307,308) and redirects<3 and r.headers.get('Location'):
+                target=urljoin(url,r.headers['Location'])
+                dest,_=external(target)
+                if dest.removeprefix('www.')!=host.removeprefix('www.'):
+                    raise ValueError()
+                r.close()
+                return download(target,page=True,redirects=redirects+1,until=until)
+            allowed=mime.startswith('image/') if image else mime=='application/json' or mime.endswith('+json')
+            if page:
+                allowed=allowed or mime in ('text/html','application/xhtml+xml','text/xml','application/xml',
+                                             'application/atom+xml','application/rss+xml')
+            encoding=r.headers.get('Content-Encoding','identity').lower()
+            if r.status!=200 or not allowed or (encoding!='identity' and not (page and encoding=='gzip')):
                 raise ValueError()
             if int(r.headers.get('Content-Length','0'))>limit:
                 raise ValueError()
             body=bytearray()
-            deadline=time.monotonic()+10
+            deadline=min(time.monotonic()+10,until or float('inf'))
             for piece in r.stream(65536,decode_content=False):
                 body.extend(piece)
                 if len(body)>limit or time.monotonic()>deadline:
                     raise ValueError()
-            return bytes(body)
+            if encoding=='gzip':
+                unpack=zlib.decompressobj(16+zlib.MAX_WBITS)
+                try:
+                    body=unpack.decompress(body,limit+1)
+                except zlib.error:
+                    raise ValueError() from None
+                if len(body)>limit or not unpack.eof:
+                    raise ValueError()
+            return (bytes(body),url) if page else bytes(body)
         finally:
             r.close()
 
@@ -101,15 +130,14 @@ def image_data(url):
         return base64.b64encode(out.getvalue()).decode('ascii')
 
 
-def storefront(url):
-    host,path=external(url)
-    # Support public Shopify and WooCommerce catalogues. Only import one page.
+def platform_catalog(host,path,until):
+    # Prefer the complete structured feed for supported store home pages.
     routes=['/products.json?limit=100','/wp-json/wc/store/v1/products?per_page=100']
     if path.startswith('/wp-json/'):
         routes.reverse()
     for route in routes:
         try:
-            payload=json.loads(download('https://'+host+route))
+            payload=json.loads(download('https://'+host+route,until=until))
             woo=isinstance(payload,list)
             products=payload if woo else payload['products']
             rows=[]
@@ -151,6 +179,56 @@ def storefront(url):
         except (urllib3.exceptions.HTTPError, OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
             continue
     raise ValueError()
+
+
+def storefront(url):
+    try:
+        host,path=external(url)
+    except ValueError:
+        raise HTTPException(422,'bulk_url') from None
+    until=time.monotonic()+26
+    if path.split('?')[0] in ('/','/products.json','/wp-json/wc/store/v1/products'):
+        try:
+            return platform_catalog(host,path,min(until,time.monotonic()+8))
+        except ValueError:
+            pass
+    # Bound the work even if a shop has infinite pagination or many categories.
+    queue=[url.split('#')[0]]
+    visited=set()
+    products={}
+    size=0
+    while queue and len(visited)<12 and len(products)<100 and time.monotonic()<until and size<10_000_000:
+        target=queue.pop(0)
+        if target in visited:
+            continue
+        visited.add(target)
+        try:
+            document,final=download(target,page=True,until=until)
+            size+=len(document)
+            visited.add(final)
+            rows,more,links=parse_page(document,final,external)
+        except StoreBlocked:
+            if target==url.split('#')[0]:
+                raise HTTPException(422,'bulk_blocked') from None
+            continue
+        except (urllib3.exceptions.HTTPError,OSError,ValueError,etree.LxmlError,RecursionError):
+            if target==url.split('#')[0]:
+                raise HTTPException(422,'bulk_store') from None
+            continue
+        for item in rows:
+            key=(item['title'].casefold(),item['image'])
+            if key not in products or (item['price'] and not products[key]['price']):
+                products[key]=item
+            if len(products)>=100:
+                break
+        if not any(row['image'] for row in rows):
+            more=more+links
+        for link in more:
+            if link not in visited and link not in queue and len(queue)<100:
+                queue.append(link)
+    if not products:
+        raise HTTPException(422,'bulk_empty')
+    return list(products.values())
 
 
 def workbook(raw):
