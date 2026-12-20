@@ -309,7 +309,22 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 .summary-panel{background:var(--surface);border:1px solid var(--line);padding:14px 16px 18px;border-radius:20px;overflow-wrap:anywhere}
 .summary-head{margin-bottom:8px}
 .summary-head .text-btn{color:var(--accent);min-height:40px}
-.summary-items{max-height:max(50svh,420px);overflow:auto}
+.batch-preview-open{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;width:100%;background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;text-underline-offset:4px;font-weight:650;font-size:.94rem}
+.batch-preview-open span{display:flex;flex:none}
+.batch-preview-open img{width:42px;height:42px;border-radius:12px;object-fit:cover;border:2px solid var(--surface)}
+.batch-preview-open img+img{margin-inline-start:-10px}
+.batch-preview{width:min(95vw,500px);border:1px solid var(--line);border-radius:20px;padding:10px 16px;background:var(--surface);color:var(--ink)}
+.batch-preview::backdrop{background:#071c15a8}
+.batch-preview .summary-items{max-height:65svh;overflow:auto;overscroll-behavior:contain}
+.batch-preview .summary-head{border-bottom:1px solid var(--line);margin:0;padding-bottom:6px}
+#compose[data-stage=bulk][data-step="4"] :is(#stepbar,#form-title){margin-bottom:14px}
+#compose[data-stage=bulk][data-step="4"] :is(#ad-details,#step-summary){gap:12px}
+#compose[data-stage=bulk] .summary-panel{padding:8px 14px 12px}
+#compose[data-stage=bulk] .summary-panel .summary-head{margin-bottom:0}
+#compose[data-stage=bulk] #publish details{order:1}
+#compose[data-stage=bulk] #publish .check{border-color:var(--edge);font-weight:550}
+#compose[data-stage=bulk] #publish input{width:24px;height:24px}
+#compose[data-stage=bulk] #publish .check:has(input:checked){background:var(--tint);border-color:var(--accent)}
 .summary-item{display:flex;align-items:flex-start;gap:14px;padding-block:10px}
 .summary-item+.summary-item{border-top:1px solid var(--line)}
 .summary-item img{width:70px;height:70px;object-fit:cover;flex:none;border-radius:13px}

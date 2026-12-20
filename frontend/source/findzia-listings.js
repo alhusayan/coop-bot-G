@@ -932,7 +932,25 @@ function renderSummary(){
   if(end)copy.append(el('small',listingDates({offer_until:end},language)));
   row.append(copy);rows.append(row);
  }
- info.append(rows);
+ if(bulk){
+  // Keep the confirmation page the same height for one product or a hundred.
+  const dialog=el('dialog','','batch-preview');
+  const caption=info.querySelector('strong').textContent;
+  dialog.setAttribute('aria-label',caption);
+  const header=el('div','','summary-head');
+  header.append(el('strong',caption),stepAction(t('close'),()=>dialog.close()));
+  rows.tabIndex=0;
+  dialog.append(header,rows);
+  const preview=stepAction(sayFlow('عرض المنتجات','View products'),()=>{
+   dialog.showModal();rows.scrollTop=0;
+  });
+  preview.className='batch-preview-open';
+  preview.setAttribute('aria-haspopup','dialog');
+  const thumbs=el('span','');
+  for(const img of Array.from(rows.querySelectorAll('img')).slice(0,3))thumbs.append(img.cloneNode());
+  preview.prepend(thumbs);
+  info.append(preview,dialog);
+ }else info.append(rows);
  const contact=group(t('phone'),contactStep());
  const number=el('bdi',displayNumber());number.dir='ltr';
  contact.append(number);
