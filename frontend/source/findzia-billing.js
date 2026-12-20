@@ -41,7 +41,7 @@
       return false;
     }finally{
       clearTimeout(timer);
-      if(!allowed&&!launch?.cancelled)try{root.dispatchEvent(new CustomEvent('fz:usage',{bubbles:true,detail:{type:'blocked',method:payload.kind,code:root.fzBilling?.status?.()?.remaining===0?'credits_exhausted':'credits_unavailable'}}));}catch(_){}
+      if(!allowed&&!launch?.cancelled)try{root.dispatchEvent(new CustomEvent('fz:usage',{bubbles:true,detail:{type:'blocked',method:payload.kind,code:root.fzBilling?.searchesLeft?.()===0?'credits_exhausted':'credits_unavailable'}}));}catch(_){}
       if(launch)root.fzRefineBridge?.finishSearchLaunch?.(launch,!!allowed&&!ctl.signal.aborted);
     }
   };
@@ -183,6 +183,9 @@
         }
         if(generation!==revision)return null;
         status=data;stamp=Date.now();error='';
+        if(!data.trial_link_pending)root.dispatchEvent(new CustomEvent('fz:search-access',{detail:{
+          searches:searchesLeft(data),reserved:data.reserved||0,guest:!!data.guest
+        }}));
         if(coversSearch(data,lastRequirement))account.dismissCreditLimit?.();
         clearTimeout(linkTimer);if(data.trial_link_pending)linkTimer=setTimeout(()=>refresh(true),3000);
         return data;
@@ -190,13 +193,19 @@
       finally{if(generation===revision){flight=null;paint();}}})();return flight;
     }
     let lastRequirement={};
+    function searchesLeft(data=status){
+      if(!data||data.trial_link_pending)return null;
+      if(Number.isInteger(data.searches_remaining))return data.searches_remaining;
+      // Older API deployments return the component balances only.
+      if(data.credit_unit==='flexible')return (data.free_searches||0)+Math.floor((data.flexible_remaining||0)/(data.search_cost||2));
+      return Math.floor(data.remaining/(data.search_cost||1));
+    }
     function coversSearch(data,requirement){
       const design=requirement.kind==='design';
-      const needed=design?(requirement.units||1):(data.search_cost||1);
+      if(!design)return searchesLeft(data)>0;
       const available=data.credit_unit==='flexible'
-        ? (data.flexible_remaining||0)+(design?(data.free_designs||0):(data.free_searches||0)*2)
-        : data.remaining;
-      return available>=needed;
+        ? (data.flexible_remaining||0)+(data.free_designs||0) : data.remaining;
+      return available>=(requirement.units||1);
     }
     async function beforeSearch(payload,launch={}){
       // The search endpoint atomically checks/reserves credit. A failed
@@ -205,7 +214,7 @@
       const sessionRevision=revision;
       const requirement={kind:payload?.kind,units:payload?.units};
       lastRequirement=requirement;
-      const data=await refresh(false,true);
+      const data=await refresh(!!status&&!coversSearch(status,requirement),true);
       if(launch.signal?.aborted||sessionRevision!==revision)return false;
       if(!data){
         const transient=!['session_expired','guest_session_expired','sign_in_required','trial_transfer_pending',
@@ -1015,13 +1024,25 @@
         return new Response(stream,{status:response.status,statusText:response.statusText,headers:response.headers});
       }finally{if(charge)setTimeout(()=>refresh(true),300);}
     }
+    function balanceRows(){
+      const n=searchesLeft(),fmt=new Intl.NumberFormat(root.dataset.lang||'en');
+      const rows=[[tr('Searches available','عمليات البحث المتاحة'),n==null?'—':fmt.format(n)]];
+      if(n!=null&&status.credit_unit==='flexible'){
+        rows.push([tr('Flexible credits','رصيد مرن'),fmt.format(status.flexible_remaining||0)],
+          [tr('Free designs','تصاميم مجانية'),fmt.format(status.free_designs||0)]);
+      }
+      return rows;
+    }
     function renderUsage(body){
       
       if(!status&&!account.member()&&!error){body.append(el('p','fza-caption',tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات')),button(tr('Start searching','ابدأ البحث'),()=>account.close()));return;}
       if(!status){body.append(el('p','fza-caption',error?message(error):tr('Loading…','جاري التحميل…')),button(tr('Try again','حاول مجددًا'),()=>refresh(true)));return;}
-      const summary=el('div','fza-usage-summary');summary.append(el('span','',tr('Credits remaining','الرصيد المتبقي')),el('strong','',String(status.remaining)));body.append(summary);
-      const group=el('div','fza-group');for(const [key,en,arabic] of [['subscription','Credits','الرصيد'],['trial','Free trial','التجربة المجانية'],['pack','Top-up credits','رصيد الشحن']]){if(!Number(status.balances?.[key]))continue;const row=el('div','fza-metric');row.append(el('span','',tr(en,arabic)),el('strong','',String(status.balances[key])));group.append(row);}body.append(group);
-      if(status.credit_unit==='flexible'){body.append(el('p','fza-caption',tf('Free designs remaining: {count}',{count:status.free_designs||0},'التصاميم المجانية المتبقية: {count}')),el('p','fza-caption',tf('Free product searches remaining: {count}',{count:status.free_searches||0},'الرصيد المجانية المتبقية: {count}')));}
+      const [primary,...other]=balanceRows();
+      const summary=el('div','fza-usage-summary');summary.append(el('span','',primary[0]),el('strong','',primary[1]));body.append(summary);
+      const group=el('div','fza-group');
+      for(const [label,amount] of other){const row=el('div','fza-metric');row.append(el('span','',label),el('strong','',amount));group.append(row);}
+      if(other.length)body.append(group);
+      if(status.credit_unit==='flexible')body.append(el('p','fza-caption',tf('Free product searches remaining: {count}',{count:status.free_searches||0},'عمليات البحث المجانية المتبقية: {count}')));
       if(status.reserved)body.append(el('p','fza-caption',tf('Reserved for an active search: {count}',{count:status.reserved},'رصيد محجوز لبحث جارٍ: {count}')));
       const details=el('details','fza-faq');details.append(el('summary','',tr('How credits work','كيف يُستخدم الرصيد')),
         el('p','',tr('1 design = 1 credit. 1 product search = 2 credits.','التصميم برصيد واحد. البحث عن منتج برصيدين.')));
@@ -1095,7 +1116,7 @@
       if(view==='checkout')return JSON.stringify([paymentMessage,paymentState,paymentBusy,selectedPlan(),paymentTxn,mfConfig?.enabled]);
       return JSON.stringify([status,error,paddleConfig?.management_available,paddleConfig?.checkout_available]);
     }
-    root.fzBilling={renderStamp,viewPurchases,restorePurchases,fetch:paidFetch,beforeSearch,refresh,renderUsage,renderPlans,renderCreditPacks,renderCheckout,planSummary,selectedPlan,beforeSignIn,handleSearchError,notice,status:()=>status,label:()=>status?tf('Credits remaining: {count}',{count:status.remaining},'الرصيد المتبقي: {count}'):tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات')};
+    root.fzBilling={balanceRows,searchesLeft,renderStamp,viewPurchases,restorePurchases,fetch:paidFetch,beforeSearch,refresh,renderUsage,renderPlans,renderCreditPacks,renderCheckout,planSummary,selectedPlan,beforeSignIn,handleSearchError,notice,status:()=>status,label:()=>status?balanceRows()[0].join(' · '):tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات')};
     root.addEventListener('fz:account-session',event=>{
       clearTimeout(recoveryTimer);clearTimeout(linkTimer);recoveryTimer=null;queuedPlan='';pendingCheckoutIntent='';startingPayment=false;feedbackEpoch++;
       closeMF();closeWallet();const current=++revision;

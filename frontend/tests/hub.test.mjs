@@ -1374,3 +1374,29 @@ test('empty inventory leaves the home categories visible and a filtered miss sti
  assert.equal(node('market-listings').hidden,false);
  assert.equal(typeof node('market-state').children.at(-1).onclick,'function');
 });
+
+test('only a confirmed search shortage gates Smart Shopping and Services, and a refill restores them',()=>{
+ const f=hubFixture('https://findzia.com/?project=shop',{'findzia-lang':'ar'});
+ const source=f.frames.at(-1).contentWindow;
+ const send=(searches,guest=true,reserved=0)=>f.listeners.message({origin:'https://findzia.com',source,
+   data:{findziaHub:true,type:'search-access',searches,reserved,guest}});
+ const [design,shop,services]=f.groups['[data-experience]'];
+ const locked=tab=>Object.hasOwn(tab.attributes,'data-credit-needed');
+ send(0,false);send(null);send(0,true,1);
+ assert.equal(locked(shop),false);
+ send(0);
+ assert.equal(locked(design),false);
+ for(const tab of [shop,services]){
+  assert.equal(locked(tab),true);
+  assert.equal(tab.children.at(-1).textContent,'تحتاج رصيد');
+ }
+ f.node('#menu-home').fire('click');
+ assert.equal(f.html.dataset.activeProject,'market');
+ services.fire('click');
+ assert.equal(f.html.dataset.activeProject,'account');
+ assert.equal(new URL(f.frames.at(-1).src).searchParams.get('account'),'credits');
+ send(1);
+ assert.equal(locked(shop)||locked(services),false);
+ shop.fire('click');
+ assert.equal(f.html.dataset.activeProject,'shop');
+});

@@ -15,7 +15,10 @@
     "Use in my design · 1 credit",
     "2 credits",
     "Free designs remaining: {count}",
-    "Free product searches remaining: {count}"
+    "Free product searches remaining: {count}",
+    "Searches available",
+    "Flexible credits",
+    "Free designs"
   ],
   "ar": [
     "رصيد",
@@ -33,7 +36,10 @@
     "استخدمها في تصميمي · رصيد واحد",
     "رصيدان",
     "التصاميم المجانية المتبقية: {count}",
-    "عمليات البحث المجانية المتبقية: {count}"
+    "عمليات البحث المجانية المتبقية: {count}",
+    "عمليات البحث المتاحة",
+    "رصيد مرن",
+    "تصاميم مجانية"
   ],
   "de": [
     "Credits",
@@ -51,7 +57,10 @@
     "In meinem Design verwenden · 1 Credit",
     "2 Credits",
     "Verbleibende kostenlose Designs: {count}",
-    "Verbleibende kostenlose Produktsuchen: {count}"
+    "Verbleibende kostenlose Produktsuchen: {count}",
+    "Verfügbare Suchen",
+    "Flexibles Guthaben",
+    "Gratis-Designs"
   ],
   "fr": [
     "Crédits",
@@ -69,7 +78,10 @@
     "Utiliser dans ma création · 1 crédit",
     "2 crédits",
     "Créations gratuites restantes : {count}",
-    "Recherches de produits gratuites restantes : {count}"
+    "Recherches de produits gratuites restantes : {count}",
+    "Recherches disponibles",
+    "Crédits flexibles",
+    "Créations gratuites"
   ],
   "it": [
     "Crediti",
@@ -87,7 +99,10 @@
     "Usa nel mio progetto · 1 credito",
     "2 crediti",
     "Progetti gratuiti rimanenti: {count}",
-    "Ricerche di prodotti gratuite rimanenti: {count}"
+    "Ricerche di prodotti gratuite rimanenti: {count}",
+    "Ricerche disponibili",
+    "Crediti flessibili",
+    "Progetti gratuiti"
   ],
   "es": [
     "Créditos",
@@ -105,7 +120,10 @@
     "Usar en mi diseño · 1 crédito",
     "2 créditos",
     "Diseños gratis restantes: {count}",
-    "Búsquedas de productos gratis restantes: {count}"
+    "Búsquedas de productos gratis restantes: {count}",
+    "Búsquedas disponibles",
+    "Créditos flexibles",
+    "Diseños gratis"
   ],
   "pt": [
     "Créditos",
@@ -123,7 +141,10 @@
     "Usar no meu projeto · 1 crédito",
     "2 créditos",
     "Projetos grátis restantes: {count}",
-    "Pesquisas de produtos grátis restantes: {count}"
+    "Pesquisas de produtos grátis restantes: {count}",
+    "Pesquisas disponíveis",
+    "Créditos flexíveis",
+    "Designs gratuitos"
   ],
   "tr": [
     "Kredi",
@@ -141,7 +162,10 @@
     "Tasarımımda kullan · 1 kredi",
     "2 kredi",
     "Kalan ücretsiz tasarımlar: {count}",
-    "Kalan ücretsiz ürün aramaları: {count}"
+    "Kalan ücretsiz ürün aramaları: {count}",
+    "Kalan aramalar",
+    "Esnek krediler",
+    "Ücretsiz tasarımlar"
   ],
   "ru": [
     "Кредиты",
@@ -159,7 +183,10 @@
     "Использовать в дизайне · 1 кредит",
     "2 кредита",
     "Осталось бесплатных дизайнов: {count}",
-    "Осталось бесплатных поисков товаров: {count}"
+    "Осталось бесплатных поисков товаров: {count}",
+    "Доступные поиски",
+    "Универсальные кредиты",
+    "Бесплатные дизайны"
   ],
   "ja": [
     "クレジット",
@@ -177,7 +204,10 @@
     "デザインに使用 · 1クレジット",
     "2クレジット",
     "残りの無料デザイン：{count}",
-    "残りの無料商品検索：{count}"
+    "残りの無料商品検索：{count}",
+    "検索可能回数",
+    "共通クレジット",
+    "無料デザイン"
   ],
   "zh": [
     "积分",
@@ -195,7 +225,10 @@
     "用于我的设计 · 1积分",
     "2积分",
     "剩余免费设计：{count}",
-    "剩余免费商品搜索：{count}"
+    "剩余免费商品搜索：{count}",
+    "可用搜索次数",
+    "通用点数",
+    "免费设计"
   ],
   "ko": [
     "크레딧",
@@ -213,7 +246,10 @@
     "내 디자인에 사용 · 1크레딧",
     "2크레딧",
     "남은 무료 디자인: {count}",
-    "남은 무료 상품 검색: {count}"
+    "남은 무료 상품 검색: {count}",
+    "검색 가능 횟수",
+    "공용 크레딧",
+    "무료 디자인"
   ],
   "hi": [
     "क्रेडिट",
@@ -231,7 +267,10 @@
     "मेरे डिज़ाइन में इस्तेमाल करें · 1 क्रेडिट",
     "2 क्रेडिट",
     "बचे हुए मुफ़्त डिज़ाइन: {count}",
-    "बची हुई मुफ़्त उत्पाद खोज: {count}"
+    "बची हुई मुफ़्त उत्पाद खोज: {count}",
+    "उपलब्ध खोजें",
+    "फ़्लेक्सिबल क्रेडिट",
+    "मुफ़्त डिज़ाइन"
   ],
   "ur": [
     "کریڈٹس",
@@ -249,7 +288,10 @@
     "میرے ڈیزائن میں استعمال کریں · 1 کریڈٹ",
     "2 کریڈٹس",
     "باقی مفت ڈیزائن: {count}",
-    "مصنوعات کی باقی مفت تلاشیں: {count}"
+    "مصنوعات کی باقی مفت تلاشیں: {count}",
+    "دستیاب تلاشیں",
+    "مشترکہ کریڈٹ",
+    "مفت ڈیزائن"
   ],
   "id": [
     "Kredit",
@@ -267,7 +309,10 @@
     "Gunakan dalam desain saya · 1 kredit",
     "2 kredit",
     "Sisa desain gratis: {count}",
-    "Sisa pencarian produk gratis: {count}"
+    "Sisa pencarian produk gratis: {count}",
+    "Pencarian tersedia",
+    "Kredit fleksibel",
+    "Desain gratis"
   ],
   "ms": [
     "Kredit",
@@ -285,7 +330,10 @@
     "Gunakan dalam reka bentuk saya · 1 kredit",
     "2 kredit",
     "Baki reka bentuk percuma: {count}",
-    "Baki carian produk percuma: {count}"
+    "Baki carian produk percuma: {count}",
+    "Carian tersedia",
+    "Kredit fleksibel",
+    "Reka bentuk percuma"
   ],
   "nl": [
     "Credits",
@@ -303,7 +351,10 @@
     "Gebruiken in mijn ontwerp · 1 credit",
     "2 credits",
     "Resterende gratis ontwerpen: {count}",
-    "Resterende gratis productzoekopdrachten: {count}"
+    "Resterende gratis productzoekopdrachten: {count}",
+    "Beschikbare zoekopdrachten",
+    "Flexibele credits",
+    "Gratis ontwerpen"
   ],
   "aliases": {
     "Searches": "Credits",

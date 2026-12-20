@@ -377,3 +377,22 @@ html[data-active-project=space] .space-identity{
 .store-review select{background:var(--fz-ui-panel);border:1px solid var(--fz-ui-line);padding:6px 10px;border-radius:12px;min-width:0;font-size:16px}
 .store-review .store-report button{border-radius:22px;font-weight:650;background:var(--fz-ui-action);color:var(--fz-ui-on-action)}
 .store-review[dir=rtl] bdi{margin-left:auto;text-align:right}
+
+/* Keep the refill action readable even while the paid icons are muted. */
+:is(#experience-nav.app-tabs,#hub-menu) button[data-credit-needed] {
+ color:var(--quiet);background:transparent
+}
+:is(#experience-nav.app-tabs,#hub-menu) button[data-credit-needed] svg{opacity:.46}
+:is(#experience-nav.app-tabs,#hub-menu) .credit-needed{
+ color:var(--active);font-size:10px;line-height:1.25;font-weight:650;text-wrap:balance;overflow-wrap:anywhere
+}
+#experience-nav.app-tabs button[data-credit-needed]{row-gap:2px}
+#experience-nav.app-tabs .credit-needed{grid-column:1/-1;max-width:100%}
+#experience-nav.app-tabs .credit-needed:lang(ar){font-size:11px;line-height:1.45}
+#hub-menu .credit-needed{margin-inline-start:auto;font-size:12px}
+@media(max-height:540px) and (min-width:512px){
+ #experience-nav.app-tabs .credit-needed{grid-column:2}
+}
+#experience-nav.app-tabs:has([data-credit-needed]) button:not([data-credit-needed]){align-content:center}
+#experience-nav.app-tabs:lang(en):has([data-credit-needed]){grid-template-columns:.9fr 1fr 1.26fr .84fr}
+#experience-nav.app-tabs .credit-needed:lang(en){font-size:clamp(9px,2.45vw,10px)}
