@@ -45,8 +45,6 @@ function hubFixture(href='https://findzia.com/',saved={},navigator={},homeProjec
  if(clock.marketView)groups['[data-experience]'].push(new Element({experience:'market'}));
  const html=new Element();html.dataset.homeProject=homeProject;html.lang='ar';html.dataset.theme='light';const location=new URL(href),messages=[],frames=[],listeners={},stored=new Map(Object.entries(saved)),sessions=new Map(),history=[];
  const document={documentElement:html,addEventListener(name,fn){const key='document-'+name,prev=listeners[key];listeners[key]=event=>{prev?.(event);fn(event)}},activeElement:node('#home-link'),querySelector:key=>key.startsWith('dialog[open]')&&!node(key).open?null:node(key),querySelectorAll:key=>groups[key]||[],createElement:tag=>{const el=new Element();el.tagName=tag;if(tag==='iframe'){el.contentWindow={postMessage:(data,origin)=>messages.push({data,origin})};frames.push(el)}return el}};
- node('#iphone-strip').hidden=true;
- groups['.iphone-get,.menu-iphone-link,.iphone-store-link']=['.iphone-get','.menu-iphone-link','.iphone-store-link'].map(node);
  const window={navigator,setInterval:(fn,ms)=>{listeners['tick-'+ms]=fn},innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
  window.FindziaMarket={mount:()=>({home(){},show(){},leave(){},canReset:()=>false,path:()=>'/marketplace',...clock.marketView})};
  const context={window,document,location,URL,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},sessionStorage:{getItem:key=>sessions.get(key)},history:{state:null,pushState:(state,_,url)=>{history.push(url);location.href=new URL(url,location).href},replaceState:(state,_,url)=>{location.href=new URL(url,location).href}},setTimeout:()=>1,clearTimeout(){},...clock};
@@ -54,50 +52,13 @@ function hubFixture(href='https://findzia.com/',saved={},navigator={},homeProjec
  vm.runInNewContext(clock.marketView?source.replace('/* FINDZIA_MARKETS */ {}',read('../source/findzia-markets.json')):source,context);
  return{nodes,node,groups,html,window,document,location,messages,frames,listeners,stored,history};
 }
-test('the iPhone strip stays hidden on Android, desktop and standalone launches',()=>{
- for(const navigator of [{userAgent:'Android Mobile'},{userAgent:'Macintosh'},{userAgent:'iPhone',standalone:true}]){
-  assert.equal(hubFixture(undefined,{},navigator).node('#iphone-strip').hidden,true);
- }
-});
-test('the iPhone strip remembers Get and close, including old dismissals',()=>{
- const ios={userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'};
- const visit=saved=>hubFixture(undefined,saved,ios);
- for(const selector of ['.iphone-get','#dismiss-iphone-strip','.menu-iphone-link','.iphone-store-link']){
-  const page=visit();
-  assert.equal(page.node('#iphone-strip').hidden,false);
-  page.node(selector).fire('click',{preventDefault(){assert.fail('store link must still open')}});
-  assert.equal(page.node('#iphone-strip').hidden,true);
-  assert.equal(visit(Object.fromEntries(page.stored)).node('#iphone-strip').hidden,true);
- }
- assert.equal(visit({'findzia-iphone-promo-dismissed':'1680000000000'}).node('#iphone-strip').hidden,true);
-});
-test('iPhone handoff remembers a touch before click without moving the link under the finger',()=>{
- const ios={userAgent:'iPhone'};
- const f=hubFixture(undefined,{},ios);
- const get=f.node('.iphone-get'),banner=f.node('#iphone-strip');
- get.fire('pointercancel',{isPrimary:true,pointerType:'touch'});
- get.fire('pointerup',{isPrimary:false,pointerType:'touch'});
- get.fire('pointerup',{isPrimary:true,pointerType:'mouse'});
- assert.equal(f.stored.has('findzia-iphone-promo-dismissed'),false);
- get.fire('pointerup',{isPrimary:true,pointerType:'touch',preventDefault(){assert.fail('leave navigation to the store link')}});
- assert.equal(banner.hidden,false);
- assert.equal(f.stored.get('findzia-iphone-promo-dismissed'),'1');
- f.listeners['document-visibilitychange']();
- assert.equal(banner.hidden,true);
- const returnVisit=hubFixture('https://findzia.com/?project=services',Object.fromEntries(f.stored),ios);
- assert.equal(returnVisit.node('#iphone-strip').hidden,true);
-});
-test('iPhone dismissal survives a failed local storage write and an app switch',()=>{
- const ios={userAgent:'iPhone'},storage={getItem:()=>null,setItem(){throw Error('unavailable')}};
- const f=hubFixture(undefined,{},ios,'shop',{localStorage:storage});
- f.node('.iphone-get').fire('click');
- assert.equal(f.node('#iphone-strip').hidden,true);
- const flag=f.document.cookie.split(';')[0];
- assert.equal(flag,'findzia-iphone-promo-dismissed=1');
- const other=hubFixture(undefined,{},ios,'shop',{localStorage:storage});
- other.document.cookie='other=1; '+flag;
- other.listeners['document-visibilitychange']();
- assert.equal(other.node('#iphone-strip').hidden,true);
+test('iPhone opens directly on Marketplace without a promo strip and keeps the menu download link',()=>{
+ const html=read('../source/findzia-hub.html');
+ assert.doesNotMatch(html,/iphone-strip|iphone-get|apple-itunes-app/);
+ assert.match(html,/<a class="menu-iphone-link" href="https:\/\/apps\.apple\.com\/app\/id[0-9]+"/);
+ const page=hubFixture(undefined,{},{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
+ assert.equal(page.html.dataset.activeProject,'market');
+ assert.equal(page.nodes.has('#iphone-strip'),false);
 });
 test('open, close, reopen and browser back preserve a single layer; forged messages ignored',()=>{
  const f=hubFixture();assert.equal(f.html.style['--hub-height'],'560px');f.window.visualViewport.height=488;f.listeners['viewport-resize']();assert.equal(f.html.style['--hub-height'],'560px');

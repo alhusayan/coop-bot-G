@@ -217,7 +217,7 @@ html[data-section-workspace] .back-button .home-label{display:inline}
 :root:lang(ar){font-family:"Cairo",Tahoma,sans-serif}
 
 /* App discovery sits in the header so the search surface stays clear. */
-.iphone-desktop-link,.menu-iphone-link,.iphone-store-link,.iphone-get{
+.iphone-desktop-link,.menu-iphone-link,.iphone-store-link{
  display:inline-flex;align-items:center;justify-content:center;gap:8px;
  min-height:44px;font-size:14px;font-weight:600;
 }
@@ -226,25 +226,8 @@ html[data-section-workspace] .back-button .home-label{display:inline}
 @media(min-width:820px) and (hover:hover) and (pointer:fine){.iphone-desktop-link{display:inline-flex}}
 .iphone-desktop-link:hover,.menu-iphone-link:hover{background:color-mix(in srgb,var(--ink) 6%,var(--bg))}
 .menu-iphone-link{justify-content:flex-start;width:100%;padding:4px 12px;border-radius:12px}
-.iphone-strip{display:flex;direction:ltr;gap:7px;align-items:center;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
-[dir=rtl] .iphone-strip{direction:rtl}
-.iphone-strip img,.iphone-download .sheet-head img{border-radius:22%;box-shadow:0 0 0 1px var(--line)}
-.iphone-strip img{width:26px;height:26px;flex:none}
-.iphone-strip .icon-button{width:44px;height:44px;color:var(--muted)}
-.iphone-strip .icon-button .icon{width:14px;height:14px}
-#iphone-strip-title{flex:1;min-width:0;font-size:13px;line-height:1.45;font-weight:500}
-.iphone-get{
- position:relative;isolation:isolate;min-width:48px;padding-inline:12px;
- font-size:13px;line-height:1.35;color:var(--ink);
-}
-.iphone-get::before{
- content:"";position:absolute;inset:8px 0;z-index:-1;border-radius:999px;
- background:color-mix(in srgb,var(--accent) 19%,var(--bg));
-}
-.iphone-get:active::before{background:color-mix(in srgb,var(--accent) 30%,var(--bg))}
+.iphone-download .sheet-head img{border-radius:22%;box-shadow:0 0 0 1px var(--line)}
 .iphone-store-link{border-radius:24px;background:var(--ink);color:var(--bg);padding:0 18px}
-@media(max-height:520px){.iphone-strip{display:none}}
-html:is([data-section-workspace],[data-project-overlay],[data-active-project=account],[data-text-entry]) .iphone-strip{display:none}
 .iphone-download{width:min(350px,calc(100% - 28px));padding:24px;text-align:center}
 .iphone-download .sheet-head{margin-bottom:12px}
 .iphone-download h2{font-size:24px;line-height:1.4;margin:0}
@@ -252,4 +235,4 @@ html:is([data-section-workspace],[data-project-overlay],[data-active-project=acc
 .iphone-qr{display:block;background:white;margin:0 auto 16px;width:185px;height:185px;border-radius:8px;image-rendering:pixelated}
 .iphone-store-link .icon{width:15px;height:15px}
 
-html[data-iphone-unavailable] :is(.iphone-strip,.iphone-desktop-link,.menu-iphone-link){display:none}
+html[data-iphone-unavailable] :is(.iphone-desktop-link,.menu-iphone-link){display:none}

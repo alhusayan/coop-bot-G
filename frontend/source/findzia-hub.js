@@ -209,7 +209,7 @@ function render(){syncAppMarket();paintAccess();html.lang=lang;html.dir=['ar','u
  html.toggleAttribute('data-section-workspace',workspace);
  html.toggleAttribute('data-search-landing',!!active&&active!=='space'&&active!=='market'&&sectionLanding);
  html.toggleAttribute('data-space-open',active==='space');all('[data-experience]').forEach(el=>el.setAttribute('aria-current',String(el.dataset.experience===(active==='one'?'shop':active))));
- html.toggleAttribute('data-project-overlay',overlayOpen);html.toggleAttribute('data-product-search',['shop','one'].includes(active));$('#close-layer').hidden=!active||active==='market'||(active==='shop'&&sectionLanding&&!overlayOpen);$('#close-layer').setAttribute('aria-label',copy('home'));$('#section-options').hidden=!active||active==='market';$('#projects').inert=!!active;$('#projects').hidden=false;html.toggleAttribute('data-project-open',!!active);html.dataset.activeProject=active||'shop';all('[data-ui]').forEach(el=>el.textContent=copy(el.dataset.ui));all('[data-dismiss], #dismiss-iphone-strip').forEach(el=>el.setAttribute('aria-label',t('close')));$('#open-menu').setAttribute('aria-label',copy('menu'));$('#open-preferences').setAttribute('aria-label',copy('preferences'));$('#market-flag').textContent=flag(active==='market'&&marketCountry||currentCountry);query.placeholder=window.FindziaHomeCopy?.get(lang,active==='space'?'spaceQuery':active==='services'?'servicesQuery':'shopQuery')||copy(active||'shop');html.toggleAttribute('data-product-landing',['shop','one'].includes(active)&&sectionLanding);$('#search-label').textContent=query.placeholder;$('#header-camera').setAttribute('aria-label',copy('photo'));$('#submit-search').setAttribute('aria-label',copy('search'));measureHeader();}
+ html.toggleAttribute('data-project-overlay',overlayOpen);html.toggleAttribute('data-product-search',['shop','one'].includes(active));$('#close-layer').hidden=!active||active==='market'||(active==='shop'&&sectionLanding&&!overlayOpen);$('#close-layer').setAttribute('aria-label',copy('home'));$('#section-options').hidden=!active||active==='market';$('#projects').inert=!!active;$('#projects').hidden=false;html.toggleAttribute('data-project-open',!!active);html.dataset.activeProject=active||'shop';all('[data-ui]').forEach(el=>el.textContent=copy(el.dataset.ui));all('[data-dismiss]').forEach(el=>el.setAttribute('aria-label',t('close')));$('#open-menu').setAttribute('aria-label',copy('menu'));$('#open-preferences').setAttribute('aria-label',copy('preferences'));$('#market-flag').textContent=flag(active==='market'&&marketCountry||currentCountry);query.placeholder=window.FindziaHomeCopy?.get(lang,active==='space'?'spaceQuery':active==='services'?'servicesQuery':'shopQuery')||copy(active||'shop');html.toggleAttribute('data-product-landing',['shop','one'].includes(active)&&sectionLanding);$('#search-label').textContent=query.placeholder;$('#header-camera').setAttribute('aria-label',copy('photo'));$('#submit-search').setAttribute('aria-label',copy('search'));measureHeader();}
 
 function setLanguage(value,notify=true){lang=validLang(value);save('findzia-lang',lang);render();if(active==='market')showMarket();if(notify)send({type:'preferences',language:lang,theme:read('findzia-appearance-v1')||'auto'})}
 function renderThemeControls(){
@@ -441,44 +441,6 @@ appLink?.addEventListener('click',event=>{
  event.preventDefault();
  dialog.showModal();
 });
-const appStrip=$('#iphone-strip');
-const iphoneWeb=/\biPhone\b/i.test(window.navigator?.userAgent||'')&&!window.navigator?.standalone&&!window.matchMedia?.('(display-mode: standalone)').matches;
-if(appStrip&&iphoneWeb){
- // Remember the action even when iOS switches to the store before click.
- // The preference applies to this browser, regardless of language or market.
- const dismissedKey='findzia-iphone-promo-dismissed';
- const cookieValue=dismissedKey+'=1';
- let dismissed=false;
- const wasDismissed=()=>{
-  if(dismissed||read(dismissedKey))return true;
-  try{return (document.cookie||'').split(';').some(item=>item.trim()===cookieValue)}catch{return false}
- };
- const remember=()=>{
-  if(dismissed)return;
-  dismissed=true;
-  save(dismissedKey,'1');
-  try{document.cookie=cookieValue+'; Path=/; Max-Age=31536000; SameSite=Lax; Secure'}catch{}
- };
- const hidePromo=()=>{
-  if(appStrip.hidden)return;
-  appStrip.hidden=true;
-  measureHeader();
- };
- const dismissPromo=()=>{remember();hidePromo()};
- const syncDismissal=()=>{if(!appStrip.hidden&&wasDismissed())hidePromo()};
- appStrip.hidden=wasDismissed();
- $('#dismiss-iphone-strip').addEventListener('click',dismissPromo);
- all('.iphone-get,.menu-iphone-link,.iphone-store-link').forEach(link=>{
-  // Keep the link in place for the browser's normal tap and navigation.
-  link.addEventListener('pointerup',event=>{
-   if(event.isPrimary&&event.pointerType==='touch'&&event.button===0)remember();
-  },{capture:true,passive:true});
-  link.addEventListener('click',dismissPromo,{capture:true});
- });
- window.addEventListener('storage',event=>{if(event.key===dismissedKey&&event.newValue)hidePromo()});
- window.addEventListener('pageshow',syncDismissal);
- document.addEventListener('visibilitychange',syncDismissal);
-}
 const drawer=window.FindziaDrawer?.mount({
  current:()=>active,
  section:key=>sessions.get(key)?.frame,
