@@ -188,7 +188,7 @@ class ShopifyCatalog:
             return {'status': 'unconfigured', 'items': []}
         catalog = {'context': {'address_country': country, 'language': lang},
                    'filters': {'ships_to': {'country': country}, 'available': True},
-                   'pagination': {'limit': 24 if discovery else (6 if origin_country else 12)}}
+                   'pagination': {'limit': 6 if origin_country else (24 if discovery else 12)}}
         if discovery and cursor:
             catalog['pagination']['cursor'] = cursor
         if origin_country:

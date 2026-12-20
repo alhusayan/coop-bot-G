@@ -46,13 +46,13 @@ function offerCard(item,lang,seen){
    const a=node('a','');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';
    const image=new Image();image.loading='lazy';image.alt='';image.referrerPolicy='no-referrer';image.src=item.image;
    const title=node('strong',item.title);title.dir='auto';
-   const scope=ar?'محلي':'Local';
-   const shop=node('small',item.merchant+' · '+scope+' ↗︎');shop.dir='auto';
+   const scope=item.scope==='global'?(ar?'عالمي':'International'):item.scope==='local'?(ar?'محلي':'Local'):'';
+   const shop=node('small',item.merchant+(scope?' · '+scope:'')+' ↗︎');shop.dir='auto';
    const money=new Intl.NumberFormat(lang,{style:'currency',currency:item.currency,minimumFractionDigits:0}).format(price);
    a.append(image,node('bdi',money),title,shop);return a;
 }
 let context,view,version=0,requestTimer,controller;
-function show(lang,country,currency,openListings,prefill){
+function show(lang,country,openListings,prefill){
  const area=$('discover');
  if(context===lang+country)return view;
  context=lang+country;
@@ -182,7 +182,6 @@ function show(lang,country,currency,openListings,prefill){
   const previous=cards.childElementCount;
   if(!append){cards.replaceChildren();state.replaceChildren();seen.clear()}
   for(const item of items){
-   if(item.scope!=='local'||item.country!==country||item.currency!==currency)continue;
    const a=offerCard(item,lang,seen);
    if(a)cards.append(a);
   }
@@ -193,7 +192,7 @@ function show(lang,country,currency,openListings,prefill){
   more.disabled=false;
   const update=()=>{
    children.forEach((card,i)=>card.hidden=i>=shown);
-   more.hidden=shown>=children.length&&!next;
+   more.hidden=shown>=children.length&&(!next||!children.length);
   };
   more.onclick=()=>{
    if(shown>=children.length){
@@ -218,27 +217,16 @@ function show(lang,country,currency,openListings,prefill){
    if(!response.ok)throw Error();
    const data=await response.json();
    if(seq!==version)return;
-   if(data.retry)throw Error();
+   if(cursor&&data.retry)throw Error();
    const next=data.cursor&&data.cursor!==cursor?()=>load(seq,topic,label,filters,data.cursor):null;
-   if(cursor)state.replaceChildren();
    render(data.items,!!cursor,next);
-   if(!cards.childElementCount&&next){
-    state.textContent=ar?'ما في نتائج محلية بهالصفحة.':'No local matches on this page.';
-    return;
-   }
   }catch{
    if(seq!==version)return;
    if(cursor){more.disabled=false;more.textContent=ar?'حاول مرة ثانية':'Try again';return}
    render([],false,null);
-   state.append(node('span',ar?'تعذّر تحميل النتائج المحلية.':'Could not load local results.'),
-    button(ar?'حاول مرة ثانية':'Try again','',()=>select(currentPath,true)));
-   return;
   }
   finally{clearTimeout(timeout)}
   if(topic&&!cards.childElementCount){
-   let region=country;
-   try{region=new Intl.DisplayNames([lang],{type:'region'}).of(country)||country}catch{}
-   state.append(node('span',ar?'ما لقينا نتائج محلية مطابقة في '+region+'.':'No matching local offers in '+region+'.'));
    if(picks.size){
     state.append(button(ar?'وسّع البحث':'Broaden search','',()=>{
      picks.delete(Array.from(picks.keys()).pop());select(currentPath,true);

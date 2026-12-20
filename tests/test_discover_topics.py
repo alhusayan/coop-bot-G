@@ -86,7 +86,7 @@ class DiscoverTopicsTest(unittest.TestCase):
             return {'items': [dict(title='Shoe ' + str(i), store='Example', in_stock=True,
                                    destination_country=country, url='https://example.org/'+str(i),
                                    image='https://example.org/shoe.png', price_amount=10,
-                                   currency='KWD', market_scope='local', merchant_country=country) for i in range(30)]}
+                                   currency='KWD', market_scope='unknown') for i in range(30)]}
         with tempfile.TemporaryDirectory() as folder:
             app = FastAPI()
             store = SimpleNamespace(path=Path(folder) / 'store.db')
@@ -98,38 +98,6 @@ class DiscoverTopicsTest(unittest.TestCase):
                 result = client.get(url + 'shoes:nike,color:black').json()
                 self.assertEqual(len(result['items']), 24)
                 self.assertEqual(calls, ['men sneakers Nike Black'])
-
-    def test_saudi_lego_never_mixes_origins_or_currencies_across_pages(self):
-        async def lookup(query, country, lang, cursor=''):
-            base = dict(title='LEGO set', store='Shop', in_stock=True, destination_country='SA',
-                        image='https://example.org/lego.jpg', price_amount=120, currency='SAR',
-                        url='https://store.sa/set'+cursor, market_scope='local', merchant_country='SA')
-            return dict(items=[
-                dict(base, url='https://us.example.com/1', merchant_country='US', market_scope='global', currency='USD'),
-                dict(base, url='https://shop.co.tz/2', currency='TZS'),
-                dict(base, url='https://shop.co.tz/3'),
-                dict(base, url='https://shop.kw/4'),
-                dict(base, url='https://noon.com/kuwait-en/5'),
-                dict(base, url='https://unknown.com/6', market_scope='unknown', merchant_country=None),
-                dict(base, url='https://store.sa/7', currency='USD'),
-                dict(base, url='https://store.sa/8', merchant_country='KW'),
-                dict(base, url='https://store.sa/9', destination_country='KW'),
-                dict(base, url='https://store.sa/10', in_stock=False),
-                base], cursor='' if cursor else 'next')
-
-        with tempfile.TemporaryDirectory() as folder:
-            app = FastAPI()
-            store = SimpleNamespace(path=Path(folder) / 'store.db')
-            catalog = SimpleNamespace(enabled=lambda:True, discover=lookup)
-            discover.install(app, store, {'sa':'SAR', 'kw':'KWD'}, lambda x:x, catalog)
-            with TestClient(app) as client:
-                path = '/api/listings/discover?country=SA&topic=toys.building.lego'
-                for cursor in ('', 'next'):
-                    data = client.get(path+'&cursor='+cursor).json()
-                    self.assertEqual([r['url'] for r in data['items']], ['https://store.sa/set'+cursor])
-                    self.assertEqual(data['items'][0]['scope'], 'local')
-                    self.assertEqual(data['items'][0]['currency'], 'SAR')
-                    self.assertEqual(data['items'][0]['country'], 'SA')
 
     def test_search_demand_by_market_expiry_and_ties(self):
         from findzia_listing_search import _cards
@@ -158,28 +126,6 @@ class DiscoverTopicsTest(unittest.TestCase):
                 self.assertFalse(discover.demand.read(store, 'KW'))
 
 class CatalogLimitTest(unittest.IsolatedAsyncioTestCase):
-    async def test_discovery_requires_local_physical_origin_and_currency(self):
-        import httpx
-        from findzia_one_catalog import OneCatalog
-
-        def product(key, currency, physical):
-            return dict(id=key, title='LEGO set', url='https://merchant.example/products/'+key,
-                media=[dict(type='image', url='https://cdn.example.org/toy.jpg')],
-                variants=[dict(id='gid://shopify/ProductVariant/123', title='Standard',
-                    price=dict(amount=10000, currency=currency), availability=dict(available=True),
-                    requires=dict(shipping=physical), seller=dict(name='Merchant'))])
-
-        def respond(request):
-            params=json.loads(request.content)['params']['arguments']['catalog']
-            self.assertEqual(params['filters']['ships_from'], [{'country':'SA'}])
-            self.assertEqual(params['filters']['ships_to'], {'country':'SA'})
-            rows=[product('foreign', 'USD', True), product('digital', 'SAR', False), product('toy', 'SAR', True)]
-            return httpx.Response(200, json={'result':{'structuredContent':{'products':rows}}})
-
-        client=OneCatalog(['sa'], lambda x:None, transport=httpx.MockTransport(respond))
-        page=await client.discover('LEGO set', 'SA', 'ar')
-        self.assertEqual([(item['product_id'], item['merchant_country']) for item in page['items']], [('toy', 'SA')])
-
     async def test_larger_page_is_only_for_discovery(self):
         import httpx
         from findzia_one_catalog import OneCatalog
@@ -205,8 +151,6 @@ class CatalogLimitTest(unittest.IsolatedAsyncioTestCase):
 
         def respond(request):
             params = json.loads(request.content)['params']['arguments']['catalog']
-            self.assertEqual(params['filters']['ships_to'], {'country':'KW'})
-            self.assertEqual(params['filters']['ships_from'], [{'country':'KW'}])
             sent.append(params['pagination'])
             page = {'cursor': token, 'has_next_page': len(sent) == 1}
             return httpx.Response(200, json={'result': {'structuredContent': {'products': [], 'pagination': page}}})
