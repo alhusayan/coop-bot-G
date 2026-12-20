@@ -144,6 +144,11 @@ class MarketplaceTests(unittest.TestCase):
         data['rights']=True
         self.assertEqual(client.post(endpoint,json=data).status_code,403)
         self.verify('owner','+96560000007')
+        with patch('findzia_bulk.socket.getaddrinfo') as network:
+            old=client.post(endpoint,json=dict(data,source='store',url='https://shop.example'))
+            self.assertEqual(old.status_code,422)
+            self.assertEqual(old.json()['detail'],'invalid')
+            network.assert_not_called()
         row=client.post(endpoint,json=data).json()['items'][0]
         self.assertEqual((row['title'],row['offer_until']),('كرسي','2099-04-01'))
         draft={**data,'photo':jpeg(),'bulk':True}
@@ -186,99 +191,20 @@ class MarketplaceTests(unittest.TestCase):
             self.assertEqual(over.json()['detail'],'bulk_image_limit')
             self.assertEqual(get.call_count,2)
 
-    def test_catalog_picks_first_usable_photo(self):
+    def test_import_only_downloads_images(self):
         import findzia_bulk as bulk
-        items=[dict(title='A',images=[{},dict(src=''),dict(src='//cdn.example/photo.jpg')]),
-               dict(title='B',images=[dict(src=None),dict(src='/image.png')]),
-               dict(title='C',images=[])]
-        with patch('findzia_bulk.download',return_value=json.dumps(dict(products=items))):
-            self.assertEqual([p['image'] for p in bulk.storefront('https://store.example')],
-                             ['https://cdn.example/photo.jpg','https://store.example/image.png',''])
-
-    def test_general_storefront(self):
-        import findzia_bulk as bulk
-        pages={
-            'https://shop.example/': '<a href="/shop">Products</a><a href="https://other.example/shop">Other</a>',
-            'https://shop.example/shop': '''<script type="application/ld+json">{"@graph":[
-             {"@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"Product",
-             "name":"هدية","image":[{"url":"/one.jpg"}],"offers":{"price":"2.250","priceCurrency":"KWD"}}}]}]}</script>
-             <a rel="next" href="?page=2">Next</a>''',
-            'https://shop.example/shop?page=2': '''<div class="product-card"><img data-src="/one.jpg">
-             <h3>هدية</h3><span class="price">2.250 KWD</span></div>
-             <article class="product-item"><h2>قهوة عربية</h2><img src="//static.example/two.jpg">
-             <span class="price">١٫٥٠٠ د.ك</span></article><a rel="next" href="/shop">Next</a>
-             <a href="/category/unrelated">Other products</a>'''}
-        def fetch(url,**opts):
-            if not opts.get('page'):
-                raise ValueError()
-            return pages[url].encode(),url
-        with patch('findzia_bulk.download',side_effect=fetch):
-            rows=bulk.storefront('https://shop.example/')
-            self.assertEqual([r['title'] for r in rows],['هدية','قهوة عربية'])
-            self.assertEqual([r['price'] for r in rows],['2.250','1.500'])
-            self.assertEqual([r['image'] for r in rows],['https://shop.example/one.jpg','https://static.example/two.jpg'])
-
-    def test_public_product_formats(self):
-        import findzia_bulk as bulk
-        examples=[
-            ('<div itemscope itemtype="https://schema.org/Product"><span itemprop="name">Handbag</span><img src="/bag.png"><meta itemprop="priceCurrency" content="KWD"><meta itemprop="price" content="52.000"></div>','52.000'),
-            ('<meta property="og:title" content="Handbag"><meta property="og:image" content="/bag.png"><meta property="product:price:amount" content="8"><meta property="product:price:currency" content="KWD">','8'),
-            ('<script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"products":[{"title":"Handbag","images":["/bag.png"],"price":5,"currency":"KWD"}]}}}</script>','5'),
-            ('{"items":[{"title":"Handbag","image":"/bag.png","price":"12.5 KWD"}]}','12.5'),
-            ('<rss xmlns:g="http://base.google.com/ns/1.0"><channel><item><title>Handbag</title><g:image_link>/bag.png</g:image_link><g:price>1.25 KWD</g:price></item></channel></rss>','1.25'),
-            ('<div class="product-card"><img alt="Handbag" src="/bag.png"><span class="price">$400</span></div>',''),
-            ('<div class="product-card"><img alt="Handbag" src="/bag.png"><span class="price">5 to 20 KWD</span></div>','')]
-        for page,amount in examples:
-            with self.subTest(page=page),patch('findzia_bulk.download',return_value=(page.encode(),'https://shop.example/bag')):
-                rows=bulk.storefront('https://shop.example/bag')
-                self.assertEqual(len(rows),1)
-                self.assertEqual((rows[0]['image'],rows[0]['title'],rows[0]['price']),('https://shop.example/bag.png','Handbag',amount))
-
-    def test_general_store_limits_and_failures(self):
-        import findzia_bulk as bulk
-        page='https://shop.example/new'
-        products=[dict(name='Product '+str(i),image='/img/'+str(i),price='1 KWD') for i in range(140)]
-        with patch('findzia_bulk.download',return_value=(json.dumps(products).encode(),page)):
-            self.assertEqual(len(bulk.storefront(page)),100)
-        for response,code in [(bulk.StoreBlocked(),'bulk_blocked'),(ValueError(),'bulk_store'),
-                              ((b'<html>Empty page</html>',page),'bulk_empty')]:
-            with patch('findzia_bulk.download',side_effect=[response]),self.assertRaises(HTTPException) as err:
-                bulk.storefront(page)
-            self.assertEqual(err.exception.detail,code)
-        with patch('findzia_bulk.download',side_effect=[
-                (b'<a href="/p/shoe">Shoe</a><a href="https://other.example/p/item">Skip</a>',page),
-                (b'<meta property="og:type" content="product"><meta property="og:title" content="Shoe"><meta property="og:image" content="shoe.jpg">','https://shop.example/p/shoe')]) as get:
-            self.assertEqual(bulk.storefront(page)[0]['image'],'https://shop.example/p/shoe.jpg')
-            self.assertEqual(get.call_count,2)
-
-    def test_general_import_endpoint(self):
-        import gzip
-        app=FastAPI()
-        app.state.findzia_accounts=Accounts()
-        store=install_listings(app,{'kw':'KWD'},{'KWD':3},yes,self.db.path,sender=self.sender)
-        store.initialize()
-        client=TestClient(app,headers={'Origin':'https://findzia.com','Authorization':'Bearer owner'})
-        self.verify('owner','+96560000007')
-        data=dict(phone='60000007',country='KW',source='store',rights=True,url='https://shop.example/new')
-        endpoint='/api/listings/bulk/import'
-        def page(code=200,html='',**headers):
-            response=Mock(status=code,headers={'Content-Type':'text/html',**headers})
-            response.stream.return_value=[gzip.compress(html.encode()) if 'Content-Encoding' in headers else html.encode()]
-            return response
         address=[(None,None,None,None,('8.8.8.8',443))]
         with patch('findzia_bulk.socket.getaddrinfo',return_value=address),patch('findzia_bulk.urllib3.HTTPSConnectionPool') as pool:
             get=pool.return_value.__enter__.return_value.urlopen
-            get.side_effect=[page(302,Location='https://www.shop.example/en/'),
-                             page(html='<div class="product-card"><img alt="Coffee" src="1.png"><div class="price">1.950 KWD</div></div>',**{'Content-Encoding':'gzip'}),
-                             page(403),page(html='<form><input type="password"></form>'),
-                             page(302,Location='https://unrelated.example/')]
-            self.assertEqual(client.post(endpoint,json=dict(data,rights=False)).status_code,422)
-            get.assert_not_called()
-            row=client.post(endpoint,json=data).json()['items'][0]
-            self.assertEqual((row['title'],row['image'],row['price']),('Coffee','https://www.shop.example/en/1.png','1.950'))
-            for err in ['bulk_blocked','bulk_blocked','bulk_store']:
-                self.assertEqual(client.post(endpoint,json=data).json()['detail'],err)
-            self.assertEqual(get.call_count,5)
+            for mime in ('text/html','application/json'):
+                get.return_value=Mock(status=200,headers={'Content-Type':mime})
+                with self.assertRaises(ValueError):
+                    bulk.download_image('https://shop.example/item')
+                get.return_value.stream.assert_not_called()
+            get.return_value=Mock(status=200,headers={'Content-Type':'image/jpeg'})
+            image=base64.b64decode(jpeg())
+            get.return_value.stream.return_value=[image]
+            self.assertEqual(bulk.download_image('https://shop.example/item.jpg'),image)
 
     def test_import_formats(self):
         import findzia_bulk as bulk
@@ -290,14 +216,9 @@ class MarketplaceTests(unittest.TestCase):
              <row><c r="A2"><v>17</v></c><c r="C2" t="inlineStr"><is><t>https://shop.example/item</t></is></c></row>
              </sheetData></worksheet>''')
         self.assertEqual(bulk.spreadsheet(base64.b64encode(buf.getvalue()))[0]['price'],'17')
-        with patch('findzia_bulk.download') as get:
-            get.return_value=json.dumps({'products':[{'title':'Chair','variants':[{'price':'52'},{'price':'31'}]}]})
-            self.assertEqual(bulk.storefront('https://shop.example')[0]['price'],'')
-            get.return_value=json.dumps([{'name':'Table','prices':{'price':'12500','currency_code':'KWD','currency_minor_unit':3}}])
-            self.assertEqual(bulk.storefront('https://shop.example')[0]['price'],'12.5')
         with patch('findzia_bulk.socket.getaddrinfo',return_value=[(None,None,None,None,('127.0.0.1',443))]):
             with self.assertRaises(ValueError):
-                bulk.download('https://shop.example/item.jpg',True)
+                bulk.download_image('https://shop.example/item.jpg')
 
     def test_discovery_without_country_evidence_keeps_store_unlabelled(self):
         from findzia_one_catalog import OneCatalog

@@ -157,8 +157,8 @@ if(actionsByLanguage[language]){
  const [callShort,smsShort,emailShort,report,mine,sellerLabel]=actionsByLanguage[language];
  messages[language]={callShort,smsShort,emailShort,report,mine,sellerLabel,call:callShort,sms:smsShort,emailLabel:emailShort};
 }
-Object.assign(messages.en,{bulk:'Add products in bulk',bulkHint:'Photos, spreadsheet or store link',offerUntil:'Offer ends (optional)',expired:'Expired',offer_date:'Choose today or a future date.'});
-Object.assign(messages.ar,{bulk:'إضافة منتجات بالجملة',bulkHint:'صور، ملف أو رابط متجر',offerUntil:'انتهاء العرض (اختياري)',expired:'انتهى العرض',offer_date:'اختر تاريخ اليوم أو تاريخاً لاحقاً.'});
+Object.assign(messages.en,{bulk:'Add products in bulk',bulkHint:'Photos, Excel or CSV',offerUntil:'Offer ends (optional)',expired:'Expired',offer_date:'Choose today or a future date.'});
+Object.assign(messages.ar,{bulk:'إضافة منتجات بالجملة',bulkHint:'صور أو ملف Excel أو CSV',offerUntil:'انتهاء العرض (اختياري)',expired:'انتهى العرض',offer_date:'اختر تاريخ اليوم أو تاريخاً لاحقاً.'});
 const t = key => messages[language]?.[key] || messages.en[key] || '';
 document.documentElement.lang = language;
 document.documentElement.dir = ['ar','ur'].includes(language) ? 'rtl' : 'ltr';
