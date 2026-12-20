@@ -10,6 +10,7 @@ import re
 import socket
 import time
 import zipfile
+from collections import OrderedDict
 from contextlib import closing
 from datetime import date, datetime, timedelta
 from urllib.parse import urlsplit
@@ -116,7 +117,22 @@ def storefront(url):
                 if not isinstance(item,dict):
                     continue
                 pictures=item.get('images') or []
-                image=pictures[0].get('src','') if pictures and isinstance(pictures[0],dict) else ''
+                image=''
+                for picture in pictures:
+                    src=picture.get('src') if isinstance(picture,dict) else None
+                    if not isinstance(src,str):
+                        continue
+                    src=src.strip()
+                    if src.startswith('//'):
+                        src='https:'+src
+                    elif src.startswith('/'):
+                        src='https://'+host+src
+                    try:
+                        external(src)
+                    except (ValueError,UnicodeError):
+                        continue
+                    image=src
+                    break
                 if woo:
                     prices=item.get('prices') or {}
                     units=int(prices.get('currency_minor_unit',2))
@@ -210,6 +226,22 @@ def spreadsheet(encoded):
 
 def install(app,store,account,read_body,phone_input,reply):
     slots=asyncio.Semaphore(6)
+    # Keep only processed previews, scoped to a verified account, in bounded memory.
+    previews=OrderedDict()
+    preview_bytes=0
+    preview_budget=32*1024*1024
+
+    def remember(key,photo):
+        nonlocal preview_bytes
+        previous=previews.pop(key,None)
+        if previous:
+            preview_bytes-=len(previous[1])
+        now=time.monotonic()
+        while previews and (preview_bytes+len(photo)>preview_budget or next(iter(previews.values()))[0]<=now):
+            preview_bytes-=len(previews.popitem(last=False)[1][1])
+        if len(photo)<=preview_budget:
+            previews[key]=(now+1800,photo)
+            preview_bytes+=len(photo)
 
     def admit(owner,phone,action):
         with closing(store.connect()) as db, db:
@@ -219,10 +251,21 @@ def install(app,store,account,read_body,phone_input,reply):
                 raise HTTPException(403,'verify_phone')
             owner=hashlib.sha256(owner.encode()).hexdigest()
             db.execute('DELETE FROM listing_import_usage WHERE created<=?',(now-86400,))
-            count=db.execute('SELECT count(*) FROM listing_import_usage WHERE owner=? AND action=?',
-                             (owner,action)).fetchone()[0]
-            if count >= (200 if action=='image' else 15):
-                raise HTTPException(429,'slow_down')
+            if action.startswith('img:'):
+                # Legacy "image" rows lack a URL fingerprint. Count them only
+                # against the request ceiling, never as distinct new images.
+                total,distinct,seen=db.execute("""
+                    SELECT count(*),count(DISTINCT CASE WHEN action!='image' THEN action END),
+                           max(action=?) FROM listing_import_usage
+                    WHERE owner=? AND (action='image' OR action GLOB 'img:*')
+                """,(action,owner)).fetchone()
+                if total>=600 or (distinct>=200 and not seen):
+                    raise HTTPException(429,'bulk_image_limit')
+            else:
+                count=db.execute('SELECT count(*) FROM listing_import_usage WHERE owner=? AND action=?',
+                                 (owner,action)).fetchone()[0]
+                if count>=15:
+                    raise HTTPException(429,'slow_down')
             db.execute('INSERT INTO listing_import_usage VALUES(?,?,?)',(owner,action,now))
 
     @app.post('/api/listings/bulk/import')
@@ -234,13 +277,27 @@ def install(app,store,account,read_body,phone_input,reply):
         action=data.get('source')
         if action not in ('image','file','store'):
             raise HTTPException(422,'invalid')
-        await asyncio.to_thread(admit,member['id'],phone_input(data),action)
+        usage=action
+        if action=='image':
+            try:
+                host,path=external(data.get('url'))
+            except ValueError:
+                raise HTTPException(422,'bulk_image') from None
+            usage='img:'+hashlib.sha256((host+path).encode()).hexdigest()
+        await asyncio.to_thread(admit,member['id'],phone_input(data),usage)
+        if action=='image':
+            key=(member['id'],usage)
+            cached=previews.get(key)
+            if cached and cached[0]>time.monotonic():
+                return reply(dict(photo=cached[1]))
         if slots.locked():
-            raise HTTPException(429,'slow_down')
+            raise HTTPException(429,'bulk_busy')
         async with slots:
             try:
                 if action=='image':
-                    return reply(dict(photo=await asyncio.to_thread(image_data,data['url'])))
+                    photo=await asyncio.to_thread(image_data,data['url'])
+                    remember(key,photo)
+                    return reply(dict(photo=photo))
                 rows=await asyncio.to_thread(spreadsheet,data['file']) if action=='file' else await asyncio.to_thread(storefront,data['url'])
                 return reply(dict(items=rows))
             except HTTPException:

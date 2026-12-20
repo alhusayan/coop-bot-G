@@ -154,6 +154,47 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(res.json()['state'],'queued')
         self.assertFalse(store.browse('kw')['items'])
 
+    def test_bulk_image_reimport_and_quota(self):
+        app=FastAPI()
+        app.state.findzia_accounts=Accounts()
+        store=install_listings(app,{'kw':'KWD'},{'KWD':3},yes,self.db.path,sender=self.sender)
+        store.initialize()
+        self.verify('owner','+96560000007')
+        self.verify('second','+96560000008')
+        client=TestClient(app,headers={'Origin':'https://findzia.com','Authorization':'Bearer owner'})
+        endpoint='/api/listings/bulk/import'
+        data=dict(phone='60000007',country='KW',rights=True,source='image',url='https://shop.example/item.jpg?v=1')
+        owner=hashlib.sha256(b'owner').hexdigest()
+        def seed(actions):
+            with closing(store.connect()) as db, db:
+                db.executemany('INSERT INTO listing_import_usage VALUES(?,?,?)',
+                               [(owner,a,int(time.time())) for a in actions])
+        seed(['image']*200)
+        with patch('findzia_bulk.image_data',return_value=jpeg()) as get:
+            self.assertEqual(client.post(endpoint,json=data).status_code,200)
+            self.assertEqual(client.post(endpoint,json=data).status_code,200)
+            self.assertEqual(get.call_count,1)
+            self.assertEqual(client.post(endpoint,json=dict(data,rights=False)).status_code,422)
+            self.assertEqual(client.post(endpoint,json=dict(data,phone='60000009')).status_code,403)
+            self.assertEqual(client.post(endpoint,json=dict(data,phone='60000008'),
+                                         headers={'Authorization':'Bearer second'}).status_code,200)
+            self.assertEqual(get.call_count,2)
+            seed(['img:'+str(i) for i in range(199)])
+            self.assertEqual(client.post(endpoint,json=data).status_code,200)
+            over=client.post(endpoint,json=dict(data,url='https://shop.example/item.jpg?v=2'))
+            self.assertEqual(over.status_code,429)
+            self.assertEqual(over.json()['detail'],'bulk_image_limit')
+            self.assertEqual(get.call_count,2)
+
+    def test_catalog_picks_first_usable_photo(self):
+        import findzia_bulk as bulk
+        items=[dict(title='A',images=[{},dict(src=''),dict(src='//cdn.example/photo.jpg')]),
+               dict(title='B',images=[dict(src=None),dict(src='/image.png')]),
+               dict(title='C',images=[])]
+        with patch('findzia_bulk.download',return_value=json.dumps(dict(products=items))):
+            self.assertEqual([p['image'] for p in bulk.storefront('https://store.example')],
+                             ['https://cdn.example/photo.jpg','https://store.example/image.png',''])
+
     def test_import_formats(self):
         import findzia_bulk as bulk
         import zipfile
