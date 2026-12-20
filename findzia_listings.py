@@ -494,7 +494,8 @@ class Listings:
                 SELECT c.* FROM listing_copy c JOIN listings l ON l.id=c.listing
                 WHERE l.state='approved' AND c.listing IN ({marks}) AND c.lang IN (?, 'en')""", (*ids,lang))}
             missing = [(lang,key) for key in ids if (key,lang) not in copies]
-            if missing:
+            # Browsing the free market only reads existing translations.
+            if missing and not cards:
                 db.executemany("""INSERT OR IGNORE INTO listing_copy(lang,listing)
                     SELECT ?,id FROM listings WHERE id=? AND state='approved'""", missing)
             # A detail page should not have to wait behind a full page of cards.
@@ -516,7 +517,7 @@ class Listings:
                          if english[k] and english[k].casefold()!=ad[k].casefold()}
                 if extra:
                     ad['english'] = extra
-        return pending
+        return pending and not cards
 
     def classify_missing(self, classifier):
         # Claim a small batch, release the transaction before the external call,

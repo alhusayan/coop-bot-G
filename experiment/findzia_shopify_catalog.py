@@ -5,6 +5,8 @@ AI verification and persistent search history. Merchant origin is not inferred
 from the buyer's destination or from a price currency.
 """
 import asyncio
+from email.utils import parsedate_to_datetime
+import math
 from contextlib import suppress
 from decimal import Decimal, InvalidOperation
 import html
@@ -143,6 +145,20 @@ def event_line(event):
     return (json.dumps(event, ensure_ascii=False, separators=(',', ':')) + '\n').encode()
 
 
+def retry_seconds(header, failures):
+    """Respect delta seconds and HTTP dates. Missing guidance gets bounded backoff."""
+    value = (header or '').strip()
+    if value.isascii() and value.isdecimal() and len(value) <= 15:
+        return max(1, int(value))
+    try:
+        stamp = parsedate_to_datetime(value)
+        if stamp.tzinfo is not None:
+            return max(1, math.ceil(stamp.timestamp() - time.time()))
+    except (TypeError, ValueError, OverflowError, OSError):
+        pass
+    return min(60, 2 ** min(6, max(1, failures)))
+
+
 class ShopifyCatalog:
     normalize_products = staticmethod(normalize_products)
 
@@ -152,6 +168,7 @@ class ShopifyCatalog:
         self.markets = markets or MerchantMarkets(countries)
         self.inflight = 0
         self.retry_after = 0.0
+        self.throttles = 0
 
     def enabled(self, preview=False):
         mode = os.environ.get('FINDZIA_SHOPIFY_CATALOG_ENABLED', 'false').lower()
@@ -214,9 +231,14 @@ class ShopifyCatalog:
                     async with client.stream('POST', ENDPOINT, json=payload,
                             headers={'Accept': 'application/json, text/event-stream'}) as response:
                         if response.status_code == 429:
-                            self.retry_after = time.monotonic() + 60
+                            self.throttles += 1
+                            delay = retry_seconds(response.headers.get('Retry-After'), self.throttles)
+                            self.retry_after = max(self.retry_after, time.monotonic() + delay)
+                            print('CATALOG throttled wait_seconds=', delay, flush=True)
                             return {'status': 'rate_limited', 'items': []}
                         response.raise_for_status()
+                        if time.monotonic() >= self.retry_after:
+                            self.throttles = 0
                         body = bytearray()
                         async for chunk in response.aiter_bytes():
                             body.extend(chunk)

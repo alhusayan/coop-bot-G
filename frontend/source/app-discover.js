@@ -282,7 +282,7 @@ function show(lang,country,currency,prefill){
   const last=currentPath.at(-1);
   const pair=currentPath.slice(-2).map(name).join(' · ');
   const place=pair.length<=20?pair:last&&name(last).length<=20?name(last):'';
-  const hint=place?(ar?'ابحث في ':'Search in ')+place:(ar?'ابحث في السوق':'Search Marketplace');
+  const hint=place?(ar?'ابحث في ':'Search in ')+place:(ar?'ابحث مجانًا في السوق':'Search Marketplace for free');
   input.placeholder=hint;input.setAttribute('aria-label',hint);
  };
  const picks=new Map();
@@ -510,11 +510,12 @@ function show(lang,country,currency,prefill){
      (ar?'ما لقينا عروض عالمية مؤكدة ضمن هالنتائج.':'No confirmed international offers in these results.');
     notice.append(button(ar?'عرض كل النتائج':'Show all results','',()=>choose('all',true)));
    }else if(!shopError.childElementCount&&!hasMore){
+    status.textContent=ar?'ما لقينا نتائج مطابقة.':'No matching results.';
     if(picks.size)notice.append(button(ar?'وسّع البحث':'Broaden search','',()=>{
      picks.delete(Array.from(picks.keys()).pop());select(currentPath,true);
     }));
-    const text=picks.size?(ar?'انتقل للتسوق الذكي':'Open Smart Shopping'):ar?'ابحث عن «'+label+'» في التسوق الذكي':'Search Smart Shopping for '+label;
-    notice.append(button(text,'',()=>prefill(label)));
+    else if(term&&currentPath.length)notice.append(button(ar?'ابحث في كل السوق':'Search all Marketplace','',()=>select([])));
+    else notice.append(button(ar?'جرّب بحث ثاني':'Try another search','',()=>{input.focus();input.select()}));
    }
   }
   function choose(value,focus=false){
@@ -544,7 +545,12 @@ function show(lang,country,currency,prefill){
     });
     if(!response.ok)throw Error('market');
     const data=await response.json();
-    if(data.retry||!Array.isArray(data.items))throw Error('market');
+    if(!Array.isArray(data.items))throw Error('market');
+    if(data.retry){
+     const error=Error('market');
+     error.wait=Number(data.retry_after)||0;
+     throw error;
+    }
     return data;
    }finally{
     signal.removeEventListener('abort',cancel);
@@ -580,7 +586,7 @@ function show(lang,country,currency,prefill){
     if(seq===version){loadingAds=false;adsMore.disabled=false;update()}
    }
   }
-  async function stores(cursor=''){
+  async function stores(cursor='',retried=false){
    loadingShops=true;shopError.replaceChildren();more.disabled=true;
    more.textContent=ar?'جاري التحميل…':'Loading…';
    try{
@@ -600,10 +606,24 @@ function show(lang,country,currency,prefill){
     more.onclick=()=>stores(data.cursor);
     loadingShops=false;update();
     if(cursor)reveal(first);
-   }catch{
-    if(seq!==version)return;
+   }catch(error){
+    if(seq!==version||signal.aborted)return;
     hasMore=false;loadingShops=false;
-    retry(shopError,()=>stores(cursor),ar?'تعذّر تحميل عروض المتاجر.':'Could not load store offers.');
+    const wait=error.wait;
+    if(wait>0&&wait<=15&&!retried){
+     shopError.textContent=ar?'بنحدّث عروض المتاجر تلقائيًا خلال '+wait+' ثوانٍ.':'Store offers will refresh automatically in '+wait+'s.';
+     const timer=setTimeout(()=>{
+      if(seq===version&&!signal.aborted)void stores(cursor,true);
+     },wait*1000+200+Math.random()*500);
+     signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+    }else{
+     const message=wait>0?(ar?'عروض المتاجر مشغولة مؤقتًا.':'Store offers are temporarily busy.'):
+      (ar?'تعذّر تحميل عروض المتاجر.':'Could not load store offers.');
+     retry(shopError,()=>stores(cursor),message);
+    }
+    if(picks.size&&!cursor)shopError.append(button(ar?'وسّع البحث':'Broaden search','',()=>{
+     picks.delete(Array.from(picks.keys()).pop());select(currentPath,true);
+    }));
     update();
    }finally{more.disabled=false}
   }

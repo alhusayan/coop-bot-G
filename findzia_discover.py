@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import HTTPException, Request
 from experiment.findzia_market_evidence import MerchantMarkets
-from findzia_merchant_catalog import MARKETS, https_url, search
+from findzia_merchant_catalog import MARKETS, https_url, search, tokens
 from findzia_discover_rank import Demand
 import findzia_store_review
 
@@ -137,9 +137,107 @@ def offers(path, market, query):
         return []
 
 
+class MarketPages:
+    """Share only predefined department pages. No shopper text, photos or disk cache."""
+    lifetime = 240
+    capacity = 96
+
+    def __init__(self, catalog):
+        self.catalog = catalog
+        self.slots = asyncio.Semaphore(2)
+        self.pending = {}
+        self.pages = OrderedDict()
+
+    def put(self, key, page):
+        now = time.monotonic()
+        expires = now + self.lifetime
+        self.pages[key] = (expires, page)
+        asyncio.get_running_loop().call_later(self.lifetime, self.expire, key, expires)
+        self.pages.move_to_end(key)
+        while len(self.pages) > self.capacity:
+            self.pages.popitem(last=False)
+
+    def expire(self, key, expires):
+        if key in self.pages and self.pages[key][0] == expires:
+            self.pages.pop(key)
+
+    def recent(self, key):
+        while self.pages and next(iter(self.pages.values()))[0] <= time.monotonic():
+            self.pages.popitem(last=False)
+        hit = self.pages.get(key)
+        return hit[1] if hit else None
+
+    def narrowed(self, key):
+        # A cached, unfiltered page can supply a subset only with explicit
+        # evidence of every requested feature in the same variant title.
+        if not key or not key[3]:
+            return []
+        market, language, topic, filters = key
+        base = self.recent((market, language, topic, ''))
+        if not base:
+            return []
+        required = set()
+        for pair in filters.split(','):
+            field, value = pair.split(':')
+            words = tokens(OPTIONS['facets'][field]['values'][value]['en'])
+            if not words:
+                return []
+            required.update(words)
+        return [row for row in base['items'] if required <= set(tokens(row['title']))]
+
+    async def fetch(self, query, market, language, cursor):
+        try:
+            await asyncio.wait_for(self.slots.acquire(), timeout=.75)
+        except TimeoutError:
+            return {'status': 'busy', 'items': []}
+        try:
+            page = await asyncio.wait_for(self.catalog.discover(query, market, language,
+                **({'cursor': cursor} if cursor else {})), 8)
+            # Keep only fields used by the marketplace. Recheck store warnings
+            # and apply demand ordering to fresh copies for each viewer.
+            rows = []
+            for item in page['items'][:24]:
+                if not item.get('in_stock') or item.get('destination_country') != market:
+                    continue
+                rows.append(dict(title=item['title'], merchant=item['store'], url=item['url'],
+                    image=item['image'], price=item['price_amount'], currency=item['currency'],
+                    scope=item.get('market_scope', 'unknown')))
+            return dict(items=rows, status=page.get('status', 'ok'), cursor=page.get('cursor', ''))
+        except (TimeoutError, KeyError, ValueError, TypeError, OSError, httpx.HTTPError, AttributeError):
+            return {'status': 'unavailable', 'items': []}
+        finally:
+            self.slots.release()
+
+    async def get(self, query, market, language, topic, filters, typed, cursor):
+        if typed or cursor or not topic:
+            return await self.fetch(query, market, language, cursor)
+        key = market, language, topic, ','.join(sorted(filters.split(',')))
+        recent = self.recent(key)
+        if recent:
+            return recent
+        if key in self.pending:
+            return await asyncio.shield(self.pending[key])
+        if len(self.pending) >= 24:
+            return {'status': 'busy', 'items': self.narrowed(key)}
+
+        async def fill():
+            try:
+                page = await self.fetch(query, market, language, '')
+                if page['status'] == 'ok' and page['items']:
+                    self.put(key, page)
+                elif page['status'] not in ('ok', 'empty') and not page['items']:
+                    page['items'] = self.narrowed(key)
+                return page
+            finally:
+                self.pending.pop(key, None)
+
+        self.pending[key] = asyncio.create_task(fill())
+        return await asyncio.shield(self.pending[key])
+
+
 def install(app, store, currencies, reply, catalog):
     path=os.getenv('FINDZIA_MERCHANT_CATALOG_DB') or str(Path(store.path).parent/'findzia-merchant-catalog.sqlite3')
-    slots=asyncio.Semaphore(2)
+    pages = MarketPages(catalog)
     recent = OrderedDict()
 
     def admit(request):
@@ -194,26 +292,17 @@ def install(app, store, currencies, reply, catalog):
         next_page = ''
         busy = bool(cursor)
         enabled=bool(catalog and catalog.enabled())
-        # Marketplace shares its merchant provider for both categories and submitted text.
-        # Never write live provider responses to disk or charge the search wallet.
-        if query and enabled and len(rows)<24:
-            busy = True
-            if not slots.locked():
-                async with slots:
-                    try:
-                        result=await asyncio.wait_for(catalog.discover(query,market,
-                            lang if lang in ('en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms','nl') else 'en',
-                            **({'cursor': cursor} if cursor else {})),9)
-                        busy = result.get('status', 'ok') not in ('ok', 'empty')
-                        next_page = result.get('cursor', '')
-                        for item in result['items'][:24]:
-                            if not item.get('in_stock') or item.get('destination_country')!=market:
-                                continue
-                            rows.append(dict(title=item['title'],merchant=item['store'],url=item['url'],
-                                image=item['image'],price=item['price_amount'],currency=item['currency'],
-                                scope=item.get('market_scope', 'unknown')))
-                    except (TimeoutError,KeyError,ValueError,TypeError,OSError):
-                        pass
+        # Marketplace uses the existing free catalog, merchant feeds and native
+        # listings only. No paid search provider, wallet or Smart Shopping call.
+        wait = 0
+        if query and enabled and len(rows) < 24:
+            language = lang if lang in ('en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms','nl') else 'en'
+            page = await pages.get(query, market, language, topic, filters, q, cursor)
+            busy = page['status'] not in ('ok', 'empty')
+            next_page = page.get('cursor', '')
+            rows.extend(dict(row) for row in page['items'])
+            if busy:
+                wait = max(0, math.ceil(getattr(catalog, 'retry_after', 0) - time.monotonic()))
         items,seen=[],set()
         for row in rows:
             if row['url'] in seen or not https_url(row['url']) or not https_url(row['image']):
@@ -229,6 +318,8 @@ def install(app, store, currencies, reply, catalog):
             payload['cursor'] = next_page
         if busy and not items:
             payload['retry'] = True
+            if wait:
+                payload['retry_after'] = wait
         if not query:
             payload['order'] = demand.order(counts)
         return reply(payload)
