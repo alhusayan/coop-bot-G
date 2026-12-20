@@ -40,6 +40,31 @@ class DiscoverTopicsTest(unittest.TestCase):
             self.assertIn(path, discover.TOPICS)
         self.assertFalse(set(discover.OPTIONS['routes']) - discover.TOPICS.keys())
 
+    def test_extended_departments_and_deep_paths(self):
+        for path, query in (
+            ('electronics.tv-video.televisions.smart-tvs.oled-tvs.4k-oled-tvs.55-inch-4k-oled-tv',
+             '55 inch 4k oled tv'),
+            ('camera.camera-lenses.macro-lenses', 'macro lenses'),
+            ('grocery.frozen-food.frozen-burgers.frozen-beef-burger-patties.wagyu-beef-burgers',
+             'wagyu beef burgers'),
+            ('sports.fitness.strength-training-equipment.free-weights.dumbbells.adjustable-dumbbells.spinlock-dumbbells',
+             'spinlock dumbbells'),
+            ('crafts.calligraphy.reed-pens', 'reed pens'),
+        ):
+            self.assertEqual(discover.refine(path, ''), query)
+        tv = 'electronics.tv-video.televisions.smart-tvs.oled-tvs.4k-oled-tvs.55-inch-4k-oled-tv'
+        self.assertEqual(discover.refine(tv, 'refreshRate:120hz,screenBrand:lg'),
+                         '55 inch 4k oled tv LG 120Hz')
+        with self.assertRaises(ValueError):
+            discover.refine(tv, 'cameraBrand:canon')
+
+    def test_every_department_has_an_icon_and_localized_labels(self):
+        source = (discover.SOURCE / 'app-discover.js').read_text(encoding='utf8')
+        for name, item in discover.TREE.items():
+            self.assertIn(" " + name + ":['M", source)
+            self.assertIn(name, discover.OPTIONS['routes'])
+            self.assertTrue(item['ar'] and item['en'])
+
     def test_text_with_and_without_context(self):
         calls = []
 

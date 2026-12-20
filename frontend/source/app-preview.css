@@ -270,7 +270,7 @@ html[data-active-project=space] .space-identity{
 }
 @media(max-width:355px),(min-width:610px) and (max-width:725px){.discover-topics button{font-size:12px}.discover-topics button:lang(ar){font-size:13px}}
 @media(min-width:610px){#discover .discover-topics{--columns:6;--tile-height:96px}}
-@media(min-width:960px){#discover .discover-topics{--columns:8;--tile-height:106px}}
+@media(min-width:960px){#discover .discover-topics{--columns:7;--tile-height:106px}}
 #discover .discover-cards:empty{display:none}
 #discover .discover-cards{padding-top:16px;gap:13px}
 .discover-cards a{width:clamp(146px,38vw,184px);display:grid;gap:4px;align-content:start;line-height:1.4}
@@ -293,6 +293,9 @@ html[data-active-project=space] .space-identity{
 .discover-trail{gap:0 9px;margin-bottom:10px;font-size:16px;line-height:1.45;min-height:36px}
 .discover-trail strong{font-size:19px;font-weight:720}
 .discover-trail button{font:inherit}
+.discover-trail :is(strong,button){min-width:0;max-width:100%;overflow-wrap:anywhere;text-align:start}
+#discover .discover-trail .discover-ancestors{min-width:40px;text-align:center;border-radius:50%;background:var(--fz-ui-soft)}
+.discover-branches button{max-width:100%;overflow-wrap:anywhere}
 .discover-trail :is(button,strong):focus,#discover h2:focus{outline:none}
 .discover-trail button:hover,.discover-trail button:focus-visible,.discover-reset:hover{text-decoration:underline;text-underline-offset:4px}
 .discover-sep{direction:ltr;unicode-bidi:isolate;font:21px/1 system-ui;opacity:.75}
