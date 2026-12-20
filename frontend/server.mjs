@@ -58,7 +58,37 @@ function encodingFor(header) {
     .filter(item=>item.q>0).sort((a,b)=>b.q-a.q)[0]?.name;
 }
 
-export function createServer(env=process.env) {
+// The active Gulf Instagram boost uses a locked, untagged seller URL.
+// Expire the fallback at the end of its last day in Kuwait.
+function gulfStoryHome(params, headers, now) {
+  if (now >= Date.parse('2026-12-28T00:00:00+03:00') ||
+      params.get('kind') !== 'product' || params.getAll('kind').length !== 1) return '';
+  const campaign = '120262076940450059', ad = '120262076945370059';
+  const tags = new URLSearchParams();
+  for (const [key, value] of params) {
+    if (key === 'kind') continue;
+    if (!/^(?:utm_[a-z_]+|fbclid|igsh|igshid|campaign_id|ad_id|adset_id)$/.test(key) || tags.has(key)) return '';
+    tags.set(key, value);
+  }
+  const source = (tags.get('utm_source') || '').toLowerCase();
+  if (source && !['ig','instagram','meta','fb','facebook'].includes(source)) return '';
+  for (const key of ['campaign_id','utm_id','utm_campaign']) {
+    if (tags.has(key) && ![campaign,'findzia_sellers_gcc'].includes(tags.get(key))) return '';
+  }
+  if (tags.has('ad_id') && tags.get('ad_id') !== ad) return '';
+  if (/^\d{12,}$/.test(tags.get('utm_content')) && tags.get('utm_content') !== ad) return '';
+  const tagged = tags.has('campaign_id') || tags.has('utm_id') || tags.has('utm_campaign') ||
+    tags.has('ad_id') || tags.get('utm_content') === ad;
+  let ref = '';
+  try { if (headers.referer) ref = new URL(headers.referer).hostname; } catch { return ''; }
+  if (/(^|\.)findzia\.com$/.test(ref) || ['same-origin','same-site'].includes(headers['sec-fetch-site'])) return '';
+  const instagram = /(^|\.)instagram\.com$/.test(ref) || (!ref && /\bInstagram\b/i.test(headers['user-agent'] || ''));
+  const click = tags.get('fbclid') && !ref && !['fb','facebook'].includes(source);
+  if (!(tagged || instagram || ['ig','instagram'].includes(source) || click)) return '';
+  return tags.size ? '/?' + tags.toString() : '/';
+}
+
+export function createServer(env=process.env, now=Date.now) {
   const spaces=env.SPACES_PUBLIC_LAUNCH==='true';
   const provider = String(env.FINDZIA_PAYMENT_PROVIDER ?? 'paddle').trim().toLowerCase();
   if (!applePayFiles.has(provider)) throw Error('FINDZIA_PAYMENT_PROVIDER must be paddle or myfatoorah');
@@ -115,6 +145,14 @@ export function createServer(env=process.env) {
     const path = (req.url || '/').split('?')[0];
     // Existing payment return URLs must still reach the original billing client.
     const returnParams = new URLSearchParams((req.url || '/').split('?').slice(1).join('?'));
+    if (path === '/sell' || path === '/sell/') {
+      const home = gulfStoryHome(returnParams, req.headers, now());
+      if (home) {
+        res.writeHead(302, {...common, Location:home, 'Cache-Control':'private, no-store'});
+        res.end();
+        return;
+      }
+    }
     const paymentReturn = ['/', '/home', '/home/'].includes(path) && (returnParams.has('fz_mf_intent') || returnParams.has('paymentId'));
     const entry = paymentReturn ? (routes.get('/search') || routes.get('/')) : path==='/analytics-config.json' ? analyticsEntry : path===association ? selectedFile : path==='/healthz' ? healthEntry : ['/trial/original','/trial/original/'].includes(path) ? {...(routes.get('/search')||routes.get('/')),preview:true} : routes.get(path);
     if (!entry) {
