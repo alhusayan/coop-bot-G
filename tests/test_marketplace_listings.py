@@ -102,6 +102,77 @@ class MarketplaceTests(unittest.TestCase):
             self.assertEqual(cm.exception.status_code,404)
         self.assertEqual(self.db.find('product','kw','chair'),[])
 
+    def test_merchant_batch_limit_and_expiry(self):
+        import findzia_bulk as bulk
+        from datetime import datetime, timezone
+        self.assertEqual(bulk.expiry('2099-03-01','kw'),int(datetime(2099,3,1,21,tzinfo=timezone.utc).timestamp()))
+        for bad in ['2000-04-02','2099-02-31','2099-3-5','invalid']:
+            with self.assertRaises(HTTPException):
+                local(product(offer_until=bad))
+        ad=local(product(offer_until='2099-03-01'))
+        key=self.db.submit('alice',ad,bulk=True)['id']
+        self.assertEqual(self.db.submit('alice',ad,bulk=True)['id'],key)
+        self.missing(key)
+        self.db.review_one(yes)
+        card=self.db.browse('kw')['items'][0]
+        self.assertEqual(card['offer_until'],'2099-03-01')
+        self.assertTrue(self.db.public(key)['published'])
+        with closing(self.db.connect()) as db, db:
+            db.execute('UPDATE listings SET expires_at=1 WHERE id=?',(key,))
+        self.missing(key)
+        self.assertEqual(self.db.mine('alice')[0]['state'],'expired')
+        self.assertFalse(self.db.find('product','kw','chair'))
+        self.assertEqual(self.db.browse('kw')['items'],[])
+        self.assertEqual(self.db.browse('kw')['groups'],[])
+        for index in range(99):
+            self.db.submit('alice',dict(ad,title='Oak chair '+str(100+index)),bulk=True)
+        with self.assertRaises(HTTPException) as exc:
+            self.db.submit('alice',dict(ad,title='Another chair'),bulk=True)
+        self.assertEqual(exc.exception.detail,'bulk_daily')
+
+    def test_import_requires_owner_phone_and_rights(self):
+        app=FastAPI()
+        app.state.findzia_accounts=Accounts()
+        store=install_listings(app,{'kw':'KWD'},{'KWD':3},yes,self.db.path,sender=self.sender,
+                               writer=lambda image, language:dict(title='Chair',description='Dining chair',keywords=['chair']))
+        store.initialize()
+        client=TestClient(app,headers={'Origin':'https://findzia.com','Authorization':'Bearer owner'})
+        data=dict(phone='60000007',country='KW',source='file',
+                  file=base64.b64encode('اسم المنتج,السعر,رابط الصورة,انتهاء العرض\nكرسي,5,https://shop.example/1.jpg,2099-04-01'.encode()).decode())
+        endpoint='/api/listings/bulk/import'
+        self.assertEqual(client.post(endpoint,json=data).status_code,422)
+        data['rights']=True
+        self.assertEqual(client.post(endpoint,json=data).status_code,403)
+        self.verify('owner','+96560000007')
+        row=client.post(endpoint,json=data).json()['items'][0]
+        self.assertEqual((row['title'],row['offer_until']),('كرسي','2099-04-01'))
+        draft={**data,'photo':jpeg(),'bulk':True}
+        for _ in range(2):
+            self.assertEqual(client.post('/api/listings/product-draft',json=draft).json()['suggestion']['title'],'Chair')
+        res=client.post('/api/listings/bulk/submit',json=product(phone='60000007',offer_until=row['offer_until']))
+        self.assertEqual(res.status_code,202)
+        self.assertEqual(res.json()['state'],'queued')
+        self.assertFalse(store.browse('kw')['items'])
+
+    def test_import_formats(self):
+        import findzia_bulk as bulk
+        import zipfile
+        buf=io.BytesIO()
+        with zipfile.ZipFile(buf,'w') as z:
+            z.writestr('xl/worksheets/sheet1.xml','''<worksheet><sheetData>
+             <row><c r="A1" t="inlineStr"><is><t>price</t></is></c><c r="C1" t="inlineStr"><is><t>image_url</t></is></c></row>
+             <row><c r="A2"><v>17</v></c><c r="C2" t="inlineStr"><is><t>https://shop.example/item</t></is></c></row>
+             </sheetData></worksheet>''')
+        self.assertEqual(bulk.spreadsheet(base64.b64encode(buf.getvalue()))[0]['price'],'17')
+        with patch('findzia_bulk.download') as get:
+            get.return_value=json.dumps({'products':[{'title':'Chair','variants':[{'price':'52'},{'price':'31'}]}]})
+            self.assertEqual(bulk.storefront('https://shop.example')[0]['price'],'')
+            get.return_value=json.dumps([{'name':'Table','prices':{'price':'12500','currency_code':'KWD','currency_minor_unit':3}}])
+            self.assertEqual(bulk.storefront('https://shop.example')[0]['price'],'12.5')
+        with patch('findzia_bulk.socket.getaddrinfo',return_value=[(None,None,None,None,('127.0.0.1',443))]):
+            with self.assertRaises(ValueError):
+                bulk.download('https://shop.example/item.jpg',True)
+
     def test_discovery_without_country_evidence_keeps_store_unlabelled(self):
         from findzia_one_catalog import OneCatalog
         from unittest.mock import AsyncMock

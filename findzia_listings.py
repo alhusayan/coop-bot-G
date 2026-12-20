@@ -18,6 +18,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from PIL import Image, ImageOps, ImageStat
 
+import findzia_bulk
 import findzia_discover
 import findzia_messages
 from findzia_service_photo import normalize_photo
@@ -147,13 +148,15 @@ def prepare(payload, currencies, decimals):
         extras = [base64.b64decode(normalize_photo(item), validate=True) for item in extras]
     except ValueError:
         raise HTTPException(422, 'photo') from None
-    return dict(extra_photos=extras, kind=kind, country=country, title=title, description=description, area=area,
+    until = payload.get('offer_until', '')
+    return dict(offer_until=until, expires_at=findzia_bulk.expiry(until, country),
+                extra_photos=extras, kind=kind, country=country, title=title, description=description, area=area,
                 keywords=search_keywords(payload) if kind == 'product' else '', phone=phone, whatsapp=int(payload.get('whatsapp') is True),
                 price=price, currency=currency, photo=photo)
 
 
-PUBLIC_FIELDS = 'id,kind,country,title,description,area,price,currency,phone,whatsapp,seller_name,seller_email,photo IS NOT NULL AS has_photo'
-OWNER_FIELDS = 'id,kind,title,state,reason,created'
+PUBLIC_FIELDS = 'id,kind,country,coalesce(nullif(published,0),created) AS published,offer_until,expires_at,title,description,area,price,currency,phone,whatsapp,seller_name,seller_email,photo IS NOT NULL AS has_photo'
+OWNER_FIELDS = "id,kind,title,CASE WHEN state IN ('queued','approved') AND expires_at>0 AND expires_at<=unixepoch() THEN 'expired' ELSE state END AS state,reason,created,published,offer_until,expires_at"
 
 
 class Listings:
@@ -200,6 +203,8 @@ class Listings:
                     listing TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
                     PRIMARY KEY(kind,country,term,listing)) WITHOUT ROWID;
                 CREATE INDEX IF NOT EXISTS terms_by_listing ON terms(listing);
+                CREATE TABLE IF NOT EXISTS listing_import_usage(owner TEXT,action TEXT,created INTEGER);
+                CREATE INDEX IF NOT EXISTS import_usage_date ON listing_import_usage(created);
                 CREATE TABLE IF NOT EXISTS listing_erased_owners(owner_hash TEXT PRIMARY KEY,created INTEGER NOT NULL);
             """)
             db.executescript(findzia_messages.SCHEMA)
@@ -216,6 +221,12 @@ class Listings:
                     db.execute("""INSERT OR IGNORE INTO listing_copy(listing,lang)
                         SELECT id,? FROM listings WHERE state='approved'""", (lang,))
                 columns = {row[1] for row in db.execute('PRAGMA table_info(listings)')}
+                for name in ('published', 'expires_at', 'bulk'):
+                    if name not in columns:
+                        db.execute(f'ALTER TABLE listings ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0')
+                if 'offer_until' not in columns:
+                    db.execute("ALTER TABLE listings ADD COLUMN offer_until TEXT NOT NULL DEFAULT ''")
+                db.execute('CREATE INDEX IF NOT EXISTS listing_expiry ON listings(expires_at) WHERE expires_at>0')
                 if 'classification_attempts' not in columns:
                     db.execute('ALTER TABLE listings ADD COLUMN classification_attempts INTEGER NOT NULL DEFAULT 0')
                 if 'card_photo' not in columns:
@@ -226,8 +237,10 @@ class Listings:
             os.chmod(self.path, 0o600)
             self.ready = True
 
-    def submit(self, owner, ad):
-        data = {key: value for key, value in ad.items() if key not in ('photo', 'extra_photos', 'seller_name', 'seller_email') and (key != 'keywords' or value)}
+    def submit(self, owner, ad, *, bulk=False):
+        if bulk and (ad['kind']!='product' or ad.get('extra_photos')):
+            raise HTTPException(422, 'invalid')
+        data = {key: value for key, value in ad.items() if key not in ('photo', 'extra_photos', 'seller_name', 'seller_email', 'expires_at') and (key not in ('keywords','offer_until') or value)}
         digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).casefold().encode())
         digest.update(ad['photo'] or b'')
         extras = ad.get('extra_photos', [])
@@ -240,6 +253,10 @@ class Listings:
                 raise HTTPException(401,'session_expired')
             if not verified(db, owner, ad['phone'], now):
                 raise HTTPException(403, 'verify_phone')
+            if ad.get('expires_at') and ad['expires_at']<=now:
+                raise HTTPException(422, 'offer_date')
+            db.execute("""UPDATE listings SET state='expired',fingerprint=id,lease='' WHERE phone=?
+                AND state IN ('queued','approved') AND expires_at>0 AND expires_at<=?""", (ad['phone'],now))
             existing = db.execute(f"SELECT owner,{OWNER_FIELDS} FROM listings WHERE fingerprint=? AND state!='withdrawn'", (fingerprint,)).fetchone()
             if existing:
                 if existing['owner'] != owner:
@@ -258,15 +275,21 @@ class Listings:
                     raise HTTPException(409, 'duplicate')
             n, recent = db.execute("SELECT count(*),count(CASE WHEN created>? THEN 1 END) FROM listings WHERE owner=? AND created>?",
                                    (now-600, owner, now-DAY)).fetchone()
-            if n >= 20 or recent >= 5:
+            if bulk:
+                by_phone=db.execute('SELECT count(*) FROM listings WHERE phone=? AND created>?',
+                                    (ad['phone'],now-DAY)).fetchone()[0]
+                if max(n,by_phone)>=100:
+                    raise HTTPException(429, 'bulk_daily')
+            elif n >= 20 or recent >= 5:
                 raise HTTPException(429, 'slow_down')
             key = uuid.uuid4().hex
             db.execute("""INSERT INTO listings(id,owner,fingerprint,kind,country,title,description,area,
-                keywords,price,currency,phone,whatsapp,seller_name,seller_email,photo,created,due)
+                keywords,price,currency,phone,whatsapp,seller_name,seller_email,photo,created,due,bulk,offer_until,expires_at)
                 VALUES(:id,:owner,:fingerprint,:kind,:country,:title,:description,:area,
-                :keywords,:price,:currency,:phone,:whatsapp,:seller_name,:seller_email,:photo,:created,:created)""",
+                :keywords,:price,:currency,:phone,:whatsapp,:seller_name,:seller_email,:photo,:created,:created,:bulk,:offer_until,:expires_at)""",
                        dict(ad, keywords=ad.get('keywords', ''), seller_name=ad.get('seller_name', ''),
-                            seller_email=ad.get('seller_email', ''), id=key, owner=owner, fingerprint=fingerprint, created=now))
+                            seller_email=ad.get('seller_email', ''), bulk=int(bulk), offer_until=ad.get('offer_until',''),
+                            expires_at=ad.get('expires_at',0), id=key, owner=owner, fingerprint=fingerprint, created=now))
             db.executemany("INSERT INTO listing_photos VALUES(?,?,?)",
                            ((key, i, image) for i, image in enumerate(extras, 1)))
             return dict(db.execute(f'SELECT {OWNER_FIELDS} FROM listings WHERE id=?', (key,)).fetchone())
@@ -277,7 +300,7 @@ class Listings:
                 f"SELECT {OWNER_FIELDS},whatsapp,seller_name,seller_email FROM listings WHERE owner=? AND state!='withdrawn' ORDER BY created DESC, rowid DESC LIMIT 100", (owner,))]
 
     def owned(self, owner, key, draft=False):
-        fields = 'kind,country,title,description,keywords,area,price,phone,whatsapp,seller_name,seller_email' if draft else OWNER_FIELDS
+        fields = 'kind,country,title,description,keywords,area,price,phone,whatsapp,seller_name,seller_email,offer_until' if draft else OWNER_FIELDS
         with closing(self.connect()) as db:
             row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND owner=? AND state!='withdrawn'",
                              (key, owner)).fetchone()
@@ -313,7 +336,7 @@ class Listings:
             db.execute('DELETE FROM listing_photos WHERE listing=?', (key,))
             db.execute('DELETE FROM listing_copy WHERE listing=?', (key,))
 
-    def use_draft(self, owner):
+    def use_draft(self, owner, batch_phone=None):
         now = int(time.time())
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -327,7 +350,10 @@ class Listings:
                 guest_total = db.execute("SELECT count(*) FROM listing_draft_usage WHERE owner LIKE 'guest-draft:%' AND created>?", (now-3600,)).fetchone()[0]
                 if guest_total >= 100:
                     raise HTTPException(429, 'draft_limit')
-            if count >= (8 if guest else 20) or (latest and now-latest < 5) or total >= 300:
+            if batch_phone and (guest or not verified(db,owner,batch_phone,now)):
+                raise HTTPException(403,'verify_phone')
+            limit = 100 if batch_phone else (8 if guest else 20)
+            if count >= limit or (not batch_phone and latest and now-latest < 5) or total >= 300:
                 raise HTTPException(429, 'draft_limit')
             db.execute('INSERT INTO listing_draft_usage VALUES(?,?)', (owner, now))
 
@@ -335,18 +361,21 @@ class Listings:
         with closing(self.connect()) as db, db:
             now = int(time.time())
             findzia_messages.cleanup(db,now)
+            db.execute('DELETE FROM listing_import_usage WHERE created<=?', (now-DAY,))
+            db.execute("""UPDATE listings SET state='expired',fingerprint=id,lease='' WHERE
+                state IN ('queued','approved') AND expires_at>0 AND expires_at<=?""", (now,))
             db.execute('DELETE FROM listing_sms_consent WHERE agreed_at<=?', (now-365*DAY,))
             db.execute('DELETE FROM listing_phone_checks WHERE created<=?', (now-DAY,))
             db.execute('DELETE FROM listing_verified_phones WHERE expires<=?', (now,))
             db.execute('DELETE FROM listing_draft_usage WHERE created<=?', (now-DAY,))
-            db.execute("DELETE FROM listings WHERE state IN ('withdrawn','changes','rejected') AND created < ?",
+            db.execute("DELETE FROM listings WHERE state IN ('withdrawn','changes','rejected','expired') AND CASE WHEN state='expired' THEN expires_at ELSE created END < ?",
                        (int(time.time()) - 30 * DAY,))
 
     def review_one(self, moderator):
         now = int(time.time())
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            row = db.execute("SELECT * FROM listings WHERE state='queued' AND due<=? ORDER BY due,created LIMIT 1", (now,)).fetchone()
+            row = db.execute("SELECT * FROM listings WHERE state='queued' AND (expires_at=0 OR expires_at>unixepoch()) AND due<=? ORDER BY due,created LIMIT 1", (now,)).fetchone()
             if not row:
                 return False
             key, lease = row['id'], uuid.uuid4().hex
@@ -384,11 +413,11 @@ class Listings:
                            (int(time.time())+delay, key, lease))
             return True
         with closing(self.connect()) as db, db:
-            updated = db.execute("""UPDATE listings SET state=?,reason=?,lease='',signature=?,thumbnail=?,areas=?,
+            updated = db.execute("""UPDATE listings SET published=CASE WHEN ?='approved' THEN unixepoch() ELSE 0 END,state=?,reason=?,lease='',signature=?,thumbnail=?,areas=?,
                     section_en=?,section_ar=?,category_en=?,category_ar=?,card_photo=?,
                     photo=CASE WHEN ?='approved' THEN photo ELSE NULL END
                     WHERE id=? AND state='queued' AND lease=?""",
-                                 (state, reason, signature, thumbnail, '|'.join(areas), *labels, card_photo, state, key, lease))
+                                 (state, state, reason, signature, thumbnail, '|'.join(areas), *labels, card_photo, state, key, lease))
             if updated.rowcount and state != 'approved':
                 db.execute('DELETE FROM listing_photos WHERE listing=?', (key,))
             if updated.rowcount and state == 'approved':
@@ -480,7 +509,7 @@ class Listings:
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             rows = db.execute("""SELECT id,kind,title,description FROM listings
-                WHERE state='approved' AND section_en='' AND classification_attempts<3
+                WHERE state='approved' AND (expires_at=0 OR expires_at>unixepoch()) AND section_en='' AND classification_attempts<3
                 ORDER BY classification_attempts,created DESC LIMIT 8""").fetchall()
             if not rows:
                 return False
@@ -501,7 +530,7 @@ class Listings:
 
     def browse(self, country, query='', section='', category='', cursor='', *, photo_products=False):
         # Public card projection excludes contact data, moderation history and image bytes.
-        where = ["l.country=?", "l.state='approved'"]
+        where = ["l.country=?", "l.state='approved'", "(l.expires_at=0 OR l.expires_at>unixepoch())"]
         args = [country.lower()]
         # Apply the feed restriction before pagination so services cannot bury products.
         if photo_products:
@@ -532,10 +561,11 @@ class Listings:
             db.execute('BEGIN')
             groups = [] if cursor else [dict(r) for r in db.execute(f"""
                 SELECT {columns}, category_en,category_ar,count(*) n FROM listings
-                WHERE country=? AND state='approved'
+                WHERE country=? AND state='approved' AND (expires_at=0 OR expires_at>unixepoch())
                 GROUP BY department COLLATE NOCASE,category_en COLLATE NOCASE
                 ORDER BY n DESC,department,category_en""", (args[0],))]
             rows = db.execute(f"""SELECT l.id,l.kind,l.title,l.price,l.currency,l.area,l.created,
+                      coalesce(nullif(l.published,0),l.created) published,l.offer_until,l.expires_at,
                       photo IS NOT NULL AS has_photo,{columns},category_en,category_ar
                       FROM listings l WHERE {' AND '.join(where)}
                       ORDER BY l.created DESC,l.id DESC LIMIT 25""", args).fetchall()
@@ -546,12 +576,12 @@ class Listings:
         with closing(self.connect()) as db:
             if photo and position:
                 row = db.execute("""SELECT p.photo FROM listing_photos p JOIN listings l ON l.id=p.listing
-                                    WHERE l.id=? AND l.state='approved' AND p.position=?""", (key, position)).fetchone()
+                                    WHERE l.id=? AND l.state='approved' AND (l.expires_at=0 OR l.expires_at>unixepoch()) AND p.position=?""", (key, position)).fetchone()
             else:
                 fields = PUBLIC_FIELDS + ', (SELECT count(*) FROM listing_photos WHERE listing=listings.id) extra_count'
                 if photo:
                     fields = 'coalesce(card_photo,photo) AS photo' if small else 'photo'
-                row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND state='approved'", (key,)).fetchone()
+                row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND state='approved' AND (expires_at=0 OR expires_at>unixepoch())", (key,)).fetchone()
         if not row or photo and not row['photo']:
             raise HTTPException(404, 'missing')
         return row['photo'] if photo else dict(row)
@@ -576,7 +606,7 @@ class Listings:
                 rows = db.execute(f"""SELECT l.id,l.kind,l.country,l.title,l.description,l.area,l.price,l.currency,
                     l.phone,l.whatsapp,l.areas,l.signature,l.thumbnail,count(*) AS hits FROM terms t
                     JOIN listings l ON l.id=t.listing WHERE t.kind=? AND t.country=? AND t.term IN ({marks})
-                    AND l.state='approved' GROUP BY l.id ORDER BY hits DESC,l.created DESC LIMIT 100""",
+                    AND l.state='approved' AND (l.expires_at=0 OR l.expires_at>unixepoch()) GROUP BY l.id ORDER BY hits DESC,l.created DESC LIMIT 100""",
                                   (kind, country.lower(), *terms)).fetchall()
             matches = []
             search_area = set(words(area))
@@ -737,6 +767,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
     findzia_messages.install(app,store,owner,reply)
     findzia_discover.install(app,store,currencies,reply,catalog)
 
+    @app.post('/api/listings/bulk/submit')
     @app.post('/api/listings/gallery')
     @app.post('/api/listings')
     async def submit(request: Request):
@@ -744,7 +775,8 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         data = await read_body(request)
         ad = await asyncio.to_thread(prepare, data, currencies, decimals)
         ad.update(seller_contacts(data, member))
-        result = await asyncio.to_thread(store.submit, member['id'], ad)
+        result = await asyncio.to_thread(store.submit, member['id'], ad,
+                                         bulk=request.url.path.endswith('/bulk/submit'))
         wake.set()
         return reply(result, 202 if result['state'] == 'queued' else 200)
 
@@ -757,6 +789,8 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         if not isinstance(country, str) or country.lower() not in currencies:
             raise HTTPException(422, 'market')
         return contact_number(data.get('phone'), country, markets=currencies)
+
+    findzia_bulk.install(app,store,account,read_body,phone_input,reply)
 
     @app.get('/api/listings/phone/channel')
     async def phone_channel():
@@ -828,7 +862,8 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
                 image = await asyncio.to_thread(normalize_photo, data.get('photo'))
             except ValueError:
                 raise HTTPException(422, 'photo') from None
-            await asyncio.to_thread(store.use_draft, member)
+            batch_phone=phone_input(data) if data.get('bulk') is True and not service else None
+            await asyncio.to_thread(store.use_draft, member, batch_phone)
             try:
                 result = await asyncio.to_thread(suggest, image, language)
                 if not result:

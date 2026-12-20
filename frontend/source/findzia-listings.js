@@ -157,6 +157,8 @@ if(actionsByLanguage[language]){
  const [callShort,smsShort,emailShort,report,mine,sellerLabel]=actionsByLanguage[language];
  messages[language]={callShort,smsShort,emailShort,report,mine,sellerLabel,call:callShort,sms:smsShort,emailLabel:emailShort};
 }
+Object.assign(messages.en,{bulk:'Add products in bulk',bulkHint:'Photos, spreadsheet or store link',offerUntil:'Offer ends (optional)',expired:'Expired',offer_date:'Choose today or a future date.'});
+Object.assign(messages.ar,{bulk:'إضافة منتجات بالجملة',bulkHint:'صور، ملف أو رابط متجر',offerUntil:'انتهاء العرض (اختياري)',expired:'انتهى العرض',offer_date:'اختر تاريخ اليوم أو تاريخاً لاحقاً.'});
 const t = key => messages[language]?.[key] || messages.en[key] || '';
 document.documentElement.lang = language;
 document.documentElement.dir = ['ar','ur'].includes(language) ? 'rtl' : 'ltr';
@@ -229,7 +231,7 @@ function token() { return root.fzAccount?.session()?.access_token || ''; }
 async function request(path, options={}, privateRequest=false) {
  const headers={...options.headers};
  if(privateRequest && token()) headers.Authorization='Bearer '+token();
- const response=await fetch(api+'/api/listings'+path,{...options,headers,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(path.endsWith('-draft')?45000:18000)});
+ const response=await fetch(api+'/api/listings'+path,{...options,headers,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(path.endsWith('-draft')||path==='/bulk/import'?45000:18000)});
  const data=await response.json();
  if(!response.ok){const e=new Error('request failed');e.code=data.detail||data.error;e.status=response.status;e.retryAfter=Number(data.retry_after)||0;throw e;}
  return data;
@@ -260,6 +262,7 @@ function post(path,data){
  return request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)},true);
 }
 function saveDraft(intent='edit', strict=false){
+ if(kind==='bulk')return true;
  try{sessionStorage.setItem(draftKey,JSON.stringify({ad:payload(),generated:generatedFields(),pending:drafting,lastDraftAt,at:Date.now(),intent,marketPreference:manualCountry}));return true;}
  catch{if(strict)message('authStorage');return false;}
 }
@@ -411,6 +414,7 @@ function clearForm() {
  $('submit-listing').disabled=false; $('take-photo').value='';countries(preferredCountry); message('');
 }
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{if(b.dataset.kind!==kind)clearForm();configure(b.dataset.kind);});
+$('bulk-choice').onclick=()=>location.assign('/sell?kind=bulk');
 $('change-kind').onclick=()=>{if(!sending)show('choose');};
 fields.country.onchange=()=>{if(verificationOnly){resetPhone();return;}countryTouched=true;$('currency').textContent=markets[fields.country.value]||'';resetPhone();saveDraft();};
 async function shrink(file) {
@@ -542,13 +546,13 @@ function selectedContacts(form){
  return {seller_name:selected('seller_name'),seller_email:selected('seller_email')};
 }
 function payload() {
- return {kind,country:fields.country.value,title:fields.title.value.trim(),description:fields.description.value.trim(),keywords:kind==='product'?fields.keywords.value.trim():'',
+ return {kind,offer_until:fields.offer_until.value,country:fields.country.value,title:fields.title.value.trim(),description:fields.description.value.trim(),keywords:kind==='product'?fields.keywords.value.trim():'',
          ...(kind==='product'?{price:fields.price.value.trim()}:{}),area:fields.area.value.trim(),phone:typedPhone(),
          whatsapp:fields.whatsapp.checked,...selectedContacts(form),consent:fields.consent.checked,photo,extra_photos:extras};
 }
 function fill(ad,generated=[]) {
  clearForm();const chosen=(ad.country||'').toUpperCase();if(markets[chosen]){countryTouched=true;countries(chosen);}photo=ad.photo||'';extras=photo&&Array.isArray(ad.extra_photos)?ad.extra_photos.slice(0,4):[];
- for(const name of [...copyFields,'price','area','phone'])fields[name].value=ad[name]||'';
+ for(const name of [...copyFields,'price','area','phone','offer_until'])fields[name].value=ad[name]||'';
  profileChoices($('seller-choices'),ad);showDialPrefix();fields.whatsapp.checked=!!ad.whatsapp;fields.consent.checked=!!ad.consent;
  configure(ad.kind,true,true);
  // Earlier browser drafts did not record which product fields came from the cover.
@@ -663,7 +667,8 @@ async function manage() {
    if(['approved','queued'].includes(ad.state))actions.append(button('contactOptions',()=>editContacts(ad)));
    if(!paused&&['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>revise(ad.id)));
    actions.append(button('withdraw',()=>withdraw(ad,actions)));
-   row.append(h,el('p',t(ad.state)+(ad.reason?' · '+reviewReason(ad):'')),actions);box.append(row);
+   row.append(h,el('p',t(ad.state)+(ad.reason?' · '+reviewReason(ad):'')),actions);
+   if(ad.published||ad.offer_until)actions.before(el('small',listingDates(ad,language)));box.append(row);
   }
   if(items.some(x=>x.state==='queued'))timer=setTimeout(manage,7000);
  }catch(e){
@@ -725,6 +730,7 @@ async function detail() {
    }
    else{$('public-ad').hidden=true;status.textContent=t('missing');status.hidden=false;}
   });
+  $('ad-dates').textContent=listingDates(ad,language);$('ad-dates').hidden=!$('ad-dates').textContent;
   $('ad-price').textContent=ad.price?new Intl.NumberFormat(language,{style:'currency',currency:ad.currency}).format(ad.price):'';$('ad-price').hidden=!ad.price;
   if(ad.has_photo)gallery(ad,id);
   $('ad-seller').hidden=!ad.seller_name;
@@ -789,7 +795,11 @@ async function start() {
   if(Number.isFinite(value.lastDraftAt))lastDraftAt=value.lastDraftAt;
   if(draft&&manualCountry&&value.marketPreference!==manualCountry)draft.country=manualCountry;}}catch{}
  root.fzRefineBridge={api,context:()=>({country:fields.country.value}),accountSaved:()=>[],newSearch:()=>location.assign('/?project=shop')};
+ if(!paused&&params.get('kind')==='bulk')$('choose').hidden=true;
  const account=import(root.dataset.accountSrc).then(async()=>{await root.fzAccount?.ready;}).catch(()=>{});
+ if(!paused&&params.get('kind')==='bulk'&&!params.has('view')){
+  await account;if(callback&&token())root.fzAccount.close();startBulk();return;
+ }
  if(params.get('view')==='mine')show('manage');
  else if(!paused&&draft&&!params.get('id')&&(!params.has('kind')||draft.kind===params.get('kind'))){
   fill(draft,generated);

@@ -49,7 +49,8 @@ def own_chat(db, member, key):
 
 
 def ad_info(db, key, lang):
-    row=db.execute("""SELECT l.id,l.owner,l.state,l.seller_name,l.photo IS NOT NULL AS photo,l.price,l.currency,
+    row=db.execute("""SELECT l.id,l.owner,CASE WHEN l.expires_at>0 AND l.expires_at<=unixepoch()
+        THEN 'expired' ELSE l.state END AS state,l.seller_name,l.photo IS NOT NULL AS photo,l.price,l.currency,
         coalesce(nullif(t.title,''),l.title) AS title FROM listings l LEFT JOIN listing_copy t
         ON t.listing=l.id AND t.lang=? WHERE l.id=?""",(lang[:8],check_id(key))).fetchone()
     if not row:
