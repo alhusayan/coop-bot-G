@@ -4,10 +4,6 @@ function startBulk(){
  const errors={
   batch_limit:say('الحد ١٠٠ منتج في الدفعة.','Choose up to 100 products.'),
   bulk_daily:say('وصلت لحد ١٠٠ إعلان خلال ٢٤ ساعة.','Limit of 100 listings in 24 hours reached.'),
-  bulk_url:say('أدخل رابط صفحة المتجر العامّة.','Enter a public store page URL.'),
-  bulk_blocked:say('الموقع قيّد الوصول للصفحة. جرّب رفع صور المنتجات أو ملف Excel أو CSV.','This site restricted access. Upload photos or an Excel or CSV file instead.'),
-  bulk_empty:say('ما لقينا منتجات ظاهرة بهالصفحة. جرّب رابط قسم أو منتج، أو ارفع ملفاً أو صوراً.','No readable products on this page. Try a category or product link, or upload a file or photos.'),
-  bulk_store:say('تعذّر فتح الصفحة. تأكّد من الرابط أو ارفع صور المنتجات أو ملفاً.','Could not open this page. Check the link or upload photos or a file.'),
   bulk_file:say('راجع نموذج الملف وحجم الملف (حتى ١٫٤ ميغابايت).','Check the file against the template (up to 1.4 MB).'),
   bulk_image:say('أضف صورة من جهازك.','Choose a photo from your device.'),
   bulk_image_limit:say('وصلت إلى حدّ استيراد الصور. حاول لاحقاً.','Image import limit reached. Try again later.'),
@@ -31,7 +27,7 @@ function startBulk(){
  const body=$('ad-details');
  if(!token()){
   body.hidden=true;
-  $('form-top').append(el('p',say('سجّل الدخول لإضافة حتى ١٠٠ منتج خلال ٢٤ ساعة من الصور أو ملف أو رابط متجرك.','Sign in to add up to 100 products in 24 hours from photos, a file or your store link.'),'bulk-intro'));
+  $('form-top').append(el('p',say('سجّل الدخول لإضافة حتى ١٠٠ منتج خلال ٢٤ ساعة من الصور أو ملف Excel أو CSV.','Sign in to add up to 100 products in 24 hours from photos or an Excel or CSV file.'),'bulk-intro'));
   const sign=button('sign',()=>root.fzAccount?.open('signin'),'primary');
   if(!root.fzAccount){sign.disabled=true;message('unavailable');}
   form.prepend(sign);return;
@@ -63,9 +59,9 @@ function startBulk(){
  const limit=el('p',say('حتى ١٠٠ منتج خلال ٢٤ ساعة.','Up to 100 products in 24 hours.'),'inline-note');
  const notice=el('p','','notice');notice.hidden=true;notice.setAttribute('role','alert');
  const warn=text=>{notice.textContent=text;notice.hidden=!text;};
- const sources=[say('صور','Photos'),'Excel / CSV',say('رابط متجر','Store link')];
- const file=input('file',sources[0]), sheet=input('file',sources[1]), url=input('url','https://shop.example');
- file.accept='image/*';file.multiple=true;sheet.accept='.xlsx,.csv';url.dir='ltr';
+ const sources=[say('صور','Photos'),'Excel / CSV'];
+ const file=input('file',sources[0]), sheet=input('file',sources[1]);
+ file.accept='image/*';file.multiple=true;sheet.accept='.xlsx,.csv';
  const template=el('a',say('تنزيل نموذج CSV','Download CSV template'),'text-btn');
  template.download='Findzia.csv';
  template.href=URL.createObjectURL(new Blob(['\ufefftitle,price,image_url,description,currency,offer_until\r\n'],{type:'text/csv;charset=utf-8'}));
@@ -76,22 +72,18 @@ function startBulk(){
   const help=[
    say('اختر صور المنتجات من ألبومك. كل صورة إعلان مستقل.','Select photos from your album. Each photo creates one listing.'),
    say('ضع السعر ورابط صورة HTTPS لكل منتج في أول ورقة. صيغة التاريخ YYYY-MM-DD.','Use the first sheet with a price and HTTPS image link per row. Use YYYY-MM-DD for dates.'),
-   say('أدخل رابط متجرك أو صفحة قسم أو منتج. نستورد حتى ١٠٠ منتج من البيانات المتاحة للعامة.','Paste your store, category or product link. Import up to 100 products from publicly available pages.')
   ];
   warn('');
   source.replaceChildren(el('p',help[i],'inline-note'));
-  if(i===2)source.append(url);
-  else{
-   const picker=el('label','','source-pick'),field=i===0?file:sheet;
-   const caption=el('span','');
-   const update=()=>{
-    caption.textContent=field.files.length?(i?field.files[0].name:say('الصور المحددة · ','Selected photos · ')+flowCount(field.files.length)):
-     (i?say('اختر ملفاً','Choose a file'):say('اختر صور المنتجات','Choose product photos'));
-    picker.classList.toggle('picked',!!field.files.length);
-   };
-   field.onchange=()=>{warn('');update();};update();
-   picker.append(el('b','＋'),caption,field);source.append(picker);
-  }
+  const picker=el('label','','source-pick'),field=i===0?file:sheet;
+  const caption=el('span','');
+  const update=()=>{
+   caption.textContent=field.files.length?(i?field.files[0].name:say('الصور المحددة · ','Selected photos · ')+flowCount(field.files.length)):
+    (i?say('اختر ملفاً','Choose a file'):say('اختر صور المنتجات','Choose product photos'));
+   picker.classList.toggle('picked',!!field.files.length);
+  };
+  field.onchange=()=>{warn('');update();};update();
+  picker.append(el('b','＋'),caption,field);source.append(picker);
   if(i===1)source.append(template);
  }
  sources.forEach((name,i)=>tabs.append(make('button',name,()=>pick(i))));
@@ -232,22 +224,14 @@ function startBulk(){
    warn(skipped.textContent||say('لا توجد منتجات بصور متاحة.','No products with usable photos.'));
    return;
   }
-  file.value=sheet.value=url.value='';fields.consent.checked=false;pick(mode);
+  file.value=sheet.value='';fields.consent.checked=false;pick(mode);
   goStep(3);
  }
  async function loadBatch(){
   if(sending||!phoneVerified)return;
   warn('');
-  if(![file.files.length,sheet.files.length,url.value.trim()][mode]){
-   warn(say('اختر الصور أو الملف أو أدخل رابط المتجر أولاً.','Choose photos, a file or enter a store link.'));return;
-  }
-  if(mode===2){
-   url.value=url.value.trim().replace(/^http:/i,'https:');
-   if(!/^https:\/\//i.test(url.value)){
-    if(/^[a-z][a-z0-9+.-]*:/i.test(url.value)){warn(errors.bulk_url);return;}
-    url.value='https://'+url.value.replace(/^\/\//,'');
-   }
-   if(!url.reportValidity())return;
+  if(!(mode===0?file:sheet).files.length){
+   warn(mode===0?say('اختر صور المنتجات أولاً.','Choose product photos first.'):say('اختر ملف Excel أو CSV أولاً.','Choose an Excel or CSV file first.'));return;
   }
   if(!check.checked){check.focus();warn(say('أكّد إذن الاستيراد أولاً.','Confirm permission to import first.'));return;}
   countryTouched=true;
@@ -260,7 +244,6 @@ function startBulk(){
     const data=await new Promise((ok,bad)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.onerror=bad;f.readAsDataURL(sheet.files[0]);});
     items=(await read({source:'file',file:data})).items;
    }
-   if(mode===2)items=(await read({source:'store',url:url.value.trim()})).items;
    await prepareRows(items);
   }catch(e){
    if(e.code==='verify_phone'){resetPhone();goStep(1);message('verify_phone');}

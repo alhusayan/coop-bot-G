@@ -226,7 +226,7 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 .batch,.batch-source,.batch-list,.batch-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
 .batch{padding-block:16px;border-top:1px solid var(--line)}
 .batch-tabs{display:flex;gap:4px;background:var(--tint);border-radius:16px;padding:4px}
-.batch-tabs button{flex:1 1 auto;padding:6px 4px;min-height:44px;font-size:.9rem;border:0;border-radius:13px}
+.batch-tabs button{flex:1 1 0;padding:6px 4px;min-height:44px;font-size:.9rem;border:0;border-radius:13px}
 .batch-tabs [aria-pressed=true]{color:var(--on-accent);background:var(--accent)}
 .batch-source input{max-width:100%;min-width:0}
 .batch-source input::file-selector-button{background:var(--surface);border:1px solid var(--line);color:var(--accent);border-radius:12px;min-height:44px;padding:8px}
