@@ -130,6 +130,53 @@ class MarketplaceTests(unittest.TestCase):
             self.db.submit('alice',dict(ad,title='Another chair'),bulk=True)
         self.assertEqual(exc.exception.detail,'bulk_daily')
 
+    def test_instagram_login_is_read_only_and_single_use(self):
+        from urllib.parse import urlsplit, parse_qs
+        app=FastAPI()
+        app.state.findzia_accounts=Accounts()
+        store=install_listings(app,{'kw':'KWD'},{'KWD':3},yes,self.db.path,sender=self.sender)
+        store.initialize()
+        client=TestClient(app,headers={'Origin':'https://findzia.com','Authorization':'Bearer owner'})
+        data=dict(phone='60000007',country='KW')
+        url='/api/listings/bulk/instagram'
+        with patch.dict(os.environ,{'FINDZIA_INSTAGRAM_APP_ID':'','FINDZIA_INSTAGRAM_APP_SECRET':''}):
+            self.assertFalse(client.post(url,json={'action':'status'}).json()['available'])
+            self.assertEqual(client.post(url,json=dict(data,action='start')).status_code,503)
+        with patch.dict(os.environ,{'FINDZIA_INSTAGRAM_APP_ID':'123','FINDZIA_INSTAGRAM_APP_SECRET':'private',
+                                    'FINDZIA_INSTAGRAM_TEST_USERNAME':'oz_test'}):
+            self.assertEqual(client.post(url,json=dict(data,action='start')).status_code,403)
+            self.verify('owner','+96560000007')
+            start=client.post(url,json=dict(data,action='start')).json()
+            params=parse_qs(urlsplit(start['url']).query)
+            self.assertEqual(params['scope'],['instagram_business_basic'])
+            self.assertEqual(params['redirect_uri'],['https://findzia.com/instagram/callback'])
+            self.assertNotIn('private',str(start))
+            finish=dict(data,action='finish',state=start['state'],code='test-only')
+            with patch('findzia_bulk.ig_request') as fetch:
+                self.assertEqual(client.post(url,json=dict(finish,state='X'*43)).status_code,403)
+                self.assertEqual(client.post(url,json=finish,headers={'Authorization':'Bearer second'}).status_code,403)
+                fetch.assert_not_called()
+                photo=dict(media_type='IMAGE',media_url='https://cdn.example/1.jpg')
+                fetch.side_effect=[dict(access_token='sensitive',user_id='1234'),dict(username='oz_test'),
+                    dict(data=[dict(id='12',media_type='CAROUSEL_ALBUM',children=dict(data=[photo]),caption='3 KWD'),
+                               dict(id='12',**photo),dict(id='13',media_type='VIDEO'),dict(id='14',**photo)])]
+                response=client.post(url,json=finish)
+                self.assertEqual(response.status_code,200)
+                self.assertNotIn('sensitive',response.text)
+                self.assertEqual(len(response.json()['items']),2)
+                self.assertEqual(client.post(url,json=finish).status_code,403)
+                self.assertEqual(fetch.call_count,3)
+                finish['state']=client.post(url,json=dict(data,action='start')).json()['state']
+                fetch.side_effect=[dict(access_token='sensitive',user_id='1234'),dict(username='wrong')]
+                self.assertEqual(client.post(url,json=finish).json()['detail'],'ig_pilot')
+
+    def test_instagram_duplicate_uses_source_even_if_renamed(self):
+        first=self.db.submit('alice',local(product()),bulk=True,ig_key='a'*64)
+        with self.assertRaises(HTTPException) as error:
+            self.db.submit('alice',local(product(title='New title')),bulk=True,ig_key='a'*64)
+        self.assertEqual(error.exception.detail,'duplicate')
+        self.assertNotIn('ig_key',first)
+
     def test_import_requires_owner_phone_and_rights(self):
         app=FastAPI()
         app.state.findzia_accounts=Accounts()

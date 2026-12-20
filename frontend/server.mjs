@@ -78,6 +78,23 @@ export function createServer(env=process.env) {
       res.end();
       return;
     }
+    if (requestPath==='/instagram/callback' && req.method==='GET') {
+      // Keep one-time codes out of the storefront, analytics, referrers and persistent storage.
+      const relay=`const q=new URLSearchParams(location.search);
+        history.replaceState(null,'',location.pathname);
+        const state=q.get('state');
+        if(/^[A-Za-z0-9_-]{43}$/.test(state||'')){
+          const channel=new BroadcastChannel('fz-ig-'+state);
+          channel.postMessage({state,code:q.get('code')||''});
+          channel.close();
+          setTimeout(()=>window.close(),200);
+        }`;
+      const hash=createHash('sha256').update(relay).digest('base64');
+      res.writeHead(200,{...common,'Content-Type':types.html,'Cache-Control':'no-store','Referrer-Policy':'no-referrer',
+        'Content-Security-Policy':"default-src 'none'; script-src 'sha256-"+hash+"'; frame-ancestors 'none'; base-uri 'none'"});
+      res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Findzia</title><p dir="rtl">ارجع إلى نافذة فايندزيا لإكمال الخطوات.</p><p>Return to the Findzia tab to continue.</p><script>'+relay+'</script>');
+      return;
+    }
     if(!routes.has(requestPath)&&isSpacePath(requestPath)){proxySpace(req,res,manifest.hubBridge);return;}
     if(spaces&&(requestPath==='/'||requestPath==='/account'||(!routes.has(requestPath)&&requestPath!=='/trial/original'&&requestPath!=='/trial/original/'&&requestPath!=='/analytics-config.json'))){
       // Fixed owned upstream. Preserve streaming uploads, cookies and origin;

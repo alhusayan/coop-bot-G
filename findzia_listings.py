@@ -191,6 +191,10 @@ class Listings:
                     listing TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
                     position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 4), photo BLOB NOT NULL,
                     PRIMARY KEY(listing,position)) WITHOUT ROWID;
+                CREATE TABLE IF NOT EXISTS listing_instagram(
+                    listing TEXT PRIMARY KEY REFERENCES listings(id) ON DELETE CASCADE,
+                    source_hash TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS listing_instagram_source ON listing_instagram(source_hash);
                 CREATE TABLE IF NOT EXISTS listing_copy(
                     listing TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
                     lang TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
@@ -237,7 +241,9 @@ class Listings:
             os.chmod(self.path, 0o600)
             self.ready = True
 
-    def submit(self, owner, ad, *, bulk=False):
+    def submit(self, owner, ad, *, bulk=False, ig_key=''):
+        if ig_key!='' and (not bulk or not isinstance(ig_key,str) or not re.fullmatch('[a-f0-9]{64}',ig_key)):
+            raise HTTPException(422,'invalid')
         if bulk and (ad['kind']!='product' or ad.get('extra_photos')):
             raise HTTPException(422, 'invalid')
         data = {key: value for key, value in ad.items() if key not in ('photo', 'extra_photos', 'seller_name', 'seller_email', 'expires_at') and (key not in ('keywords','offer_until') or value)}
@@ -262,6 +268,10 @@ class Listings:
                 if existing['owner'] != owner:
                     raise HTTPException(409, 'duplicate')
                 return {k: existing[k] for k in existing.keys() if k != 'owner'}
+            if ig_key and db.execute("""SELECT 1 FROM listing_instagram i JOIN listings l ON l.id=i.listing
+                    WHERE l.owner=? AND i.source_hash=? AND l.state IN ('queued','approved') LIMIT 1""",
+                    (owner,ig_key)).fetchone():
+                raise HTTPException(409,'duplicate')
             # A price or WhatsApp toggle cannot turn the same active advert into a second offer.
             comparable = db.execute("SELECT title,description,area FROM listings WHERE phone=? AND kind=? AND country=? AND state IN ('queued','approved')",
                                     (ad['phone'], ad['kind'], ad['country']))
@@ -290,6 +300,8 @@ class Listings:
                        dict(ad, keywords=ad.get('keywords', ''), seller_name=ad.get('seller_name', ''),
                             seller_email=ad.get('seller_email', ''), bulk=int(bulk), offer_until=ad.get('offer_until',''),
                             expires_at=ad.get('expires_at',0), id=key, owner=owner, fingerprint=fingerprint, created=now))
+            if ig_key:
+                db.execute('INSERT INTO listing_instagram VALUES(?,?)',(key,ig_key))
             db.executemany("INSERT INTO listing_photos VALUES(?,?,?)",
                            ((key, i, image) for i, image in enumerate(extras, 1)))
             return dict(db.execute(f'SELECT {OWNER_FIELDS} FROM listings WHERE id=?', (key,)).fetchone())
@@ -776,7 +788,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         ad = await asyncio.to_thread(prepare, data, currencies, decimals)
         ad.update(seller_contacts(data, member))
         result = await asyncio.to_thread(store.submit, member['id'], ad,
-                                         bulk=request.url.path.endswith('/bulk/submit'))
+                                         bulk=request.url.path.endswith('/bulk/submit'),ig_key=data.get('ig_key',''))
         wake.set()
         return reply(result, 202 if result['state'] == 'queued' else 200)
 
