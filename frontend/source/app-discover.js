@@ -49,6 +49,68 @@ const $=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
 const topics=/* FINDZIA_DISCOVER_TOPICS */ {};
 const {facets,routes}=/* FINDZIA_DISCOVER_OPTIONS */ {};
+// Keep API topic IDs and inherited filters independent of the visible breadcrumbs.
+function buildDepartments(topics,routes){
+ function index(branch,prefix='',inherited=[]){
+  return Object.fromEntries(Object.entries(branch).map(([id,item])=>{
+   const topic=prefix+id,route=routes[topic]||inherited;
+   const entry={...item,topic,route};
+   if(item.children)entry.children=index(item.children,topic+'.',route);
+   return [id,entry];
+  }));
+ }
+ const tree=index(topics);
+ // Keep the more detailed branch when the old shortcut covers the same products.
+ // Catalog IDs remain available for saved searches and direct API clients.
+ delete tree.outdoors.children.gardening; // Garden / Planting, Watering and Gardening tools
+ delete tree.furniture.children.outdoor; // Garden / Patio furniture
+ // Rugs and window treatments already live under Home. Keep cushions directly in Decor.
+ const decor=tree.decor.children;
+ decor.cushions=decor.textiles.children.cushions;
+ delete decor.textiles;
+ delete tree.furniture.children.tables.children.desks;
+ delete tree.furniture.children.chairs.children.office;
+ delete tree.toys.children.play; // Vehicles and Dolls
+ delete tree.coffee.children.filter.children.cold;
+ delete tree.coffee.children.gear.children.grinder;
+ delete tree.audio.children.studio; // Musical instruments / Recording
+ // Portable speakers and soundbars are already listed in the two audio sections.
+ tree.electronics.children['home-audio'].children.speakers={
+  ...tree.audio.children.speakers.children.home,en:'Stereo speakers',ar:'مكبرات صوت منزلية'
+ };
+ delete tree.audio.children.speakers;
+ delete tree.sports.children.fitness.children.weights;
+
+ // Move whole subtrees, including their search ranking signals, exactly once.
+ function group(id,ids,labels={}){
+  const base=tree[id];
+  const children={},members=base?[id]:[];
+  for(const key of ids){
+   children[key]=tree[key];
+   members.push(...(tree[key].members||[key]));
+   delete tree[key];
+  }
+  tree[id]={...base,...labels,members,children:{...children,...base?.children}};
+ }
+ group('computers',['software']);
+ group('electronics',['phones','computers','audio','camera']);
+ group('fashion',['clothing','shoes','bag','watch','jewelry','eyewear'],
+  {ar:'أزياء',en:'Fashion',icon:'clothing',query:'fashion'});
+ group('furniture',['sofa']);
+ group('home',['furniture','decor','lighting']);
+ group('kitchen',['coffee']);
+ group('beauty',['perfume'],{ar:'تجميل وعطور',en:'Beauty'});
+ tree.wellness.en='Health & Care';
+ group('tools',['industrial']);
+ group('crafts',['handmade','collectibles']);
+ group('entertainment',['media','music','instruments'],
+  {ar:'ترفيه',en:'Film & Music',icon:'media',query:'movies and music'});
+ const order=['electronics','fashion','home','beauty','kitchen','appliances',
+  'sports','outdoors','garden','auto','gaming','toys','baby','grocery','wellness',
+  'pets','tools','office','books','crafts','entertainment'];
+ return Object.fromEntries([...new Set([...order,...Object.keys(tree)])].map(id=>[id,tree[id]]));
+}
+const departments=buildDepartments(topics,routes);
 let ratesRequest,refreshAt=0;
 function displayRates(){
  if(!ratesRequest||Date.now()>=refreshAt){
@@ -235,31 +297,25 @@ function show(lang,country,currency,prefill){
  trail.setAttribute('aria-label',ar?'مسار التصنيف':'Category path');
  panel.append(trail,chosen,fields,groups);
  area.replaceChildren(head,rail,panel,cards);
- const roots=Object.entries(topics).map(([id,entry])=>({...entry,id}));
+ const roots=Object.entries(departments).map(([id,entry])=>({...entry,id}));
  function drawRoots(){
   rail.replaceChildren();
-  const sorted=[...roots].sort((a,b)=>rank(a.id)-rank(b.id));
+  const priority=root=>Math.min(...(root.members||[root.id]).map(rank));
+  const sorted=[...roots].sort((a,b)=>priority(a)-priority(b));
   for(const root of sorted){
    const b=button('','',()=>select([root]));
-   const [outline,detail]=icons[root.id];
+   const [outline,detail]=icons[root.icon||root.id];
    b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+outline+'"/><path class="icon-detail" d="'+detail+'"/></svg>';
-   const caption=node('span',name(root));
-   if(!ar&&root.id==='coffee'){
-    b.setAttribute('aria-label',name(root));
-    caption.replaceChildren('Coffee',node('span',' makers','coffee-suffix'));
-   }
-   b.append(caption);rail.append(b);
+   b.append(node('span',name(root)));rail.append(b);
   }
  }
  function branch(path,activeField){
   const current=path.at(-1);
   trail.replaceChildren();groups.replaceChildren();fields.replaceChildren();chosen.replaceChildren();
-  let route=[],prefix='';
+  const route=current.route;
   const collapse=path.length>3;
   const middle=[];
   path.forEach((entry,i)=>{
-   prefix+=(i?'.':'')+entry.id;
-   if(routes[prefix])route=routes[prefix];
    if(collapse&&i===1){
     const more=button('…','discover-ancestors',()=>{
      for(const el of middle)el.hidden=false;
@@ -281,15 +337,16 @@ function show(lang,country,currency,prefill){
   });
   if(current.children){
    const entries=Object.entries(current.children);
-   entries.sort(([a],[b])=>rank(prefix+'.'+a)-rank(prefix+'.'+b));
+   entries.sort(([,a],[,b])=>rank(a.topic)-rank(b.topic));
+   const limit=current.members?12:6;
    for(const [id,item] of entries){
     const b=button(name(item),'',()=>select([...path,{...item,id}]));
     const next=node('span',ar?'‹':'›','discover-sep');next.setAttribute('aria-hidden','true');b.append(next);
-    b.hidden=groups.childElementCount>=6;
+    b.hidden=groups.childElementCount>=limit;
     groups.append(b);
    }
-   if(entries.length>6){
-    const children=[...groups.children].slice(6);
+   if(entries.length>limit){
+    const children=[...groups.children].slice(limit);
     const toggle=button('','discover-expand',()=>expand(toggle.getAttribute('aria-expanded')!=='true'));
     function expand(open){
      for(const child of children)child.hidden=!open;
@@ -331,7 +388,7 @@ function show(lang,country,currency,prefill){
   if(!keep&&(!path.length||path[0]!==currentPath[0]))scope='all';
   currentPath=path;
   const current=path.at(-1);
-  const topic=path.map(entry=>entry.id).join('.');
+  const topic=current?.topic||'';
   const filters=Array.from(picks,([key,id])=>key+':'+id).join(',');
   const label=[ar?path.slice(-2).map(name).join(' '):current?.query,...Array.from(picks,([key,id])=>name(facets[key].values[id])),term].filter(Boolean).join(' ');
   const active=!!(current||term);
@@ -352,7 +409,8 @@ function show(lang,country,currency,prefill){
   if(active){
    controller=new AbortController();
    const query=[term,current?.query,...Array.from(picks,([key,id])=>facets[key].values[id].en)].filter(Boolean).join(' ').slice(0,100);
-   const text=term;
+   // A display-only department uses free-text discovery until a catalog branch is selected.
+   const text=current&&!topic?query:term;
    cards.append(node('div',ar?'جاري البحث…':'Searching…','discover-state'));
    requestTimer=setTimeout(()=>results(seq,topic,label,filters,query,text),submitted?0:current?.children?650:360);
   }
@@ -383,8 +441,14 @@ function show(lang,country,currency,prefill){
     }
    }
    const children=currentPath.at(-1)?.children;
-   if(!currentPath.length||children)visit(children||topics,currentPath);
-   return matches.sort((a,b)=>a.score-b.score||a.path.length-b.path.length).slice(0,4).map(({path})=>({
+   if(!currentPath.length||children)visit(children||departments,currentPath);
+   const unique=new Map();
+   for(const {path} of matches.sort((a,b)=>a.score-b.score||a.path.length-b.path.length)){
+    const key=norm(path.at(-1).query);
+    if(!unique.has(key))unique.set(key,path);
+    if(unique.size===4)break;
+   }
+   return [...unique.values()].map(path=>({
     text:(path.length>4?[name(path[0]),'…',...path.slice(-2).map(name)]:path.map(name)).join(ar?' ‹ ':' › '),open(){term='';select(path)}
    }));
   },
