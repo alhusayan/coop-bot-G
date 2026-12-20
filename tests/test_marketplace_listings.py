@@ -204,6 +204,10 @@ class MarketplaceTests(unittest.TestCase):
         res=client.post('/api/listings/bulk/submit',json=product(phone='60000007',offer_until=row['offer_until']))
         self.assertEqual(res.status_code,202)
         self.assertEqual(res.json()['state'],'queued')
+        self.assertIs(res.json()['is_new'], True)
+        retry=client.post('/api/listings/bulk/submit',json=product(phone='60000007',offer_until=row['offer_until']))
+        self.assertEqual(retry.json()['id'],res.json()['id'])
+        self.assertIs(retry.json()['is_new'], False)
         self.assertFalse(store.browse('kw')['items'])
 
     def test_bulk_image_reimport_and_quota(self):
