@@ -4,7 +4,7 @@
 html[data-app-home],html[data-app-home] .site-header{background:var(--paper)}
 html[data-app-home] .header-row{background:transparent}
 #app-landing{display:none}
-html[data-app-home] :is(#header-search,#close-layer){display:none!important}
+html[data-app-home] #header-search{display:none!important}
 html[data-app-home] #project-layer[open]{
  inset:var(--header-height) 0 auto;width:100%;max-width:none;margin:0;
  height:calc(var(--section-bottom,100dvh) - var(--header-height));

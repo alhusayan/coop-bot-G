@@ -2,43 +2,204 @@
   "version": "156.7.62",
   "topics": [
     {
-      "id": "search",
+      "id": "listing",
       "en": {
-        "question": "How do I search with a photo or text?",
-        "answer": "Tap the camera to take or choose a clear product photo. For a text search, type the product name, brand or model, then tap the magnifying glass or Search on your keyboard. You can add details to a photo search. Try one product at a time with a clear background. Each new product search uses 2 credits."
+        "question": "How do I sell an item from a photo?",
+        "answer": "Choose Add listing, then Sell a product. Take a clear photo or select one from your device. You can add up to five photos. Check the suggested title, description and keywords, enter your price and contact details, then verify your phone if prompted. Review the listing before submitting it."
       },
       "ar": {
-        "question": "شلون أبحث بالصورة أو بالنص؟",
-        "answer": "اضغط الكاميرا وصوّر المنتج أو اختر صورة واضحة له. للبحث بالنص، اكتب اسم المنتج أو الماركة أو الموديل، ثم اضغط العدسة أو زر البحث بالكيبورد. تقدر تضيف تفاصيل للبحث بالصورة. الأفضل يكون منتج واحد وخلفية واضحة. كل بحث جديد بالنص أو الصورة يستهلك وحدتين من الرصيد."
+        "question": "شلون أبيع غرض من صورة؟",
+        "answer": "اضغط «أضف إعلانك» واختر «بيع منتج». صوّر الغرض أو اختر صورة من جهازك، وتقدر تضيف لغاية ٥ صور. راجع الاسم والوصف وكلمات البحث اللي يقترحها لك Findzia، وحط السعر وبيانات التواصل. أكّد رقمك إذا طُلب منك وراجع الإعلان قبل الإرسال."
       },
       "actions": [
-        "new_search"
+        "post",
+        "mine"
+      ]
+    },
+    {
+      "id": "market",
+      "en": {
+        "question": "Marketplace or Smart Shopping?",
+        "answer": "Use Marketplace to browse categories and listings or search by name. Use Smart Shopping to look for an item by photo or description and compare available offers. To sell your own item, choose Add listing."
+      },
+      "ar": {
+        "question": "شنو الفرق بين السوق والتسوق الذكي؟",
+        "answer": "في «السوق» تقدر تتصفح الأقسام والإعلانات وتبحث بالاسم. إذا عندك صورة أو تبي تقارن عروض لمنتج معيّن، افتح «التسوق الذكي» وحط الصورة أو اكتب وصفه. وإذا تبي تبيع غرضك اضغط «أضف إعلانك»."
+      },
+      "actions": [
+        "market",
+        "shop"
+      ]
+    },
+    {
+      "id": "phone",
+      "en": {
+        "question": "Why didn’t my code arrive?",
+        "answer": "Check the selected country code and phone number. If the number is already verified, continue. Otherwise wait for the resend timer, request a new SMS once and enter the latest six-digit code on the verification screen. If it still fails, send support the error message without the code."
+      },
+      "ar": {
+        "question": "ما وصلني رمز التحقق، شسوي؟",
+        "answer": "تأكد من مفتاح الدولة ورقم تلفونك. إذا مكتوب إن الرقم موثّق، كمّل. إذا ما وصلتك الرسالة، انتظر لين يخلص العدّاد واضغط إعادة الإرسال مرة وحدة. اكتب آخر رمز من ٦ أرقام في شاشة التحقق فقط. إذا استمرت المشكلة، دز للدعم نص الخطأ من غير الرمز."
+      },
+      "actions": [
+        "contact"
+      ]
+    },
+    {
+      "id": "messages",
+      "en": {
+        "question": "Where are my listings and messages?",
+        "answer": "Open the menu and choose My activity. Select My listings to check an ad or Messages to open your conversations. Sign in with the same account you used for the listing or chat. When contacting a seller, use the options shown on that listing."
+      },
+      "ar": {
+        "question": "وين ألقى إعلاناتي ورسايلي؟",
+        "answer": "افتح القائمة واختر «نشاطي». اضغط «إعلاناتي» لمتابعة إعلانك أو «الرسائل» عشان تفتح محادثاتك. ادخل بنفس الحساب اللي استخدمته للإعلان أو المراسلة. إذا تبي تكلم بائع، افتح إعلانه وشوف طرق التواصل المتاحة."
+      },
+      "actions": [
+        "mine",
+        "messages"
+      ]
+    },
+    {
+      "id": "services",
+      "en": {
+        "question": "How do I find or offer a service?",
+        "answer": "Open Services and type the trade or job you need, such as AC repair. Check the location and contact the provider using the options shown. To advertise your own work, choose Add listing, then the service option, and describe what you do and where you work."
+      },
+      "ar": {
+        "question": "شلون ألقى فني أو أعرض خدمتي؟",
+        "answer": "افتح «خدمات» واكتب شنو تحتاج، مثل «تصليح تكييف». شوف المنطقة وطرق التواصل المتاحة عند مقدم الخدمة. إذا تبي تعلن عن شغلك، اضغط «أضف إعلانك» ثم «عرض خدمة أو حرفة»، واكتب شنو تقدم ووين تشتغل."
+      },
+      "actions": [
+        "services",
+        "offer"
       ]
     },
     {
       "id": "credits",
       "en": {
-        "question": "How do credits work?",
-        "answer": "Eligible new users receive 3 free designs and 5 free product searches, once only. One design image costs 1 credit; searching one product costs 2 credits. Current one-time packs: {packs}. Purchased credits never expire. No subscriptions or auto-renewal. Sign in to link your remaining trial and purchase credits. Tax and the final total appear at checkout. Technical failures and empty searches restore credits. Saved results, comparing, store visits and help are free."
+        "question": "When do I use credits?",
+        "answer": "Browsing Marketplace and asking Help questions do not use search credits. Smart Shopping searches can use your free allowance or paid credits. Check My account for your remaining balance. Credit packs are one-time purchases with no automatic renewal. Paid credits do not expire."
       },
       "ar": {
-        "question": "كيف يُستخدم الرصيد؟",
-        "answer": "يحصل المستخدم الجديد المؤهل على 3 تصاميم و5 عمليات بحث عن المنتجات مجانًا لمرة واحدة. صورة التصميم برصيد والبحث عن منتج برصيدين. الباقات الحالية بدفعة واحدة: {packs}. الرصيد المدفوع لا ينتهي، وبدون اشتراك أو تجديد تلقائي. سجّل الدخول لربط الرصيد التجريبي المتبقي وشراء رصيد. تظهر الضريبة والمبلغ النهائي عند الدفع. نرجع الرصيد للفشل التقني والبحث دون نتائج. عرض النتائج المحفوظة والمقارنة وزيارة المتاجر والمساعدة مجانية."
+        "question": "متى ينخصم من رصيدي؟",
+        "answer": "تصفّح «السوق» وأسئلة المساعدة ما يخصمون من رصيد البحث. البحث في «التسوق الذكي» ممكن يستخدم بحث مجاني متاح لك أو يخصم من رصيدك. شوف المتبقي في «حسابي». تشتري الباقة مرة وحدة، والرصيد المدفوع ما تنتهي صلاحيته وما فيه تجديد تلقائي."
       },
       "actions": [
-        "plans",
-        "usage"
+        "usage",
+        "plans"
+      ]
+    },
+    {
+      "id": "bulk",
+      "en": {
+        "question": "Can I upload several products at once?",
+        "answer": "Choose Add listing and the bulk option. Use product photos, an Excel or CSV file, or an exported Instagram ZIP. For Instagram, choose the archive from your device and select the photos you want. Check the product details before submitting."
+      },
+      "ar": {
+        "question": "عندي أكثر من منتج، شلون أضيفهم مع بعض؟",
+        "answer": "من «أضف إعلانك» اختر «إضافة منتجات بالجملة». تقدر تستخدم صور، ملف Excel أو CSV، أو ملف ZIP نزّلته من إنستغرام. اختَر الصور اللي تبيها من الملف وراجع بيانات كل منتج قبل الإرسال."
+      },
+      "actions": [
+        "bulk"
+      ]
+    },
+    {
+      "id": "status",
+      "en": {
+        "question": "Why isn’t my listing visible?",
+        "answer": "Check the listing status under My activity, then My listings. A submission can still be under review. If changes are requested, read the feedback, edit the listing and resubmit. If it is published, check the selected market and filters. Support can help if the status is unclear."
+      },
+      "ar": {
+        "question": "ليش إعلاني ما ظهر؟",
+        "answer": "افتح «نشاطي» ثم «إعلاناتي» وشوف حالة الإعلان. إذا كان قيد المراجعة، انتظر النتيجة. إذا طلبوا تعديل، اقرأ الملاحظة وعدّل الإعلان وأرسله مرة ثانية. إذا كان منشور، تأكد من الدولة والفلاتر اللي اخترتها."
+      },
+      "actions": [
+        "mine",
+        "contact"
+      ]
+    },
+    {
+      "id": "search",
+      "en": {
+        "question": "How do I search by photo or text?",
+        "answer": "Open Smart Shopping and tap the camera to take or choose a photo. Show one product clearly and add details such as the brand or size. For text search, type what you need in your own words and tap the magnifying glass. Check the model in the offer before buying."
+      },
+      "ar": {
+        "question": "شلون أبحث بصورة أو بالكلام؟",
+        "answer": "افتح «التسوق الذكي» واضغط الكاميرا عشان تصوّر أو تختار صورة. خلّ المنتج واضح بروحه وأضف الماركة أو المقاس إذا تعرفهم. للبحث بالكتابة، اكتب بطريقتك مثل «كرسي بحر قابل للطي» واضغط العدسة. تأكد من الموديل عند البائع."
+      },
+      "actions": [
+        "shop"
+      ]
+    },
+    {
+      "id": "results",
+      "en": {
+        "question": "How do I get better matches?",
+        "answer": "Check your market and remove filters that narrow the results too much. Try adding a brand, model or size, or use a clearer photo in Smart Shopping. In Marketplace, choose Show more when available. Results vary by seller and availability. Confirm the item details and price with the seller."
+      },
+      "ar": {
+        "question": "النتائج مو اللي أبيها، شلون أحسّنها؟",
+        "answer": "تأكد من الدولة وشيل الفلاتر اللي تضيّق البحث. جرّب تضيف الماركة أو الموديل أو المقاس، أو حط صورة أوضح في «التسوق الذكي». في «السوق» اضغط «عرض المزيد» إذا ظهر لك. تأكد من المواصفات والسعر عند البائع."
+      },
+      "actions": [
+        "market",
+        "shop"
+      ]
+    },
+    {
+      "id": "saved",
+      "en": {
+        "question": "Where are saved products and past searches?",
+        "answer": "Open My activity. Saved products contains items you bookmarked. History shows recent searches. Choose View previous results there to reopen available results. Use the same browser and device. Clearing browser data can remove local items. You can turn off search history in Settings."
+      },
+      "ar": {
+        "question": "وين المحفوظات ونتائج البحث السابقة؟",
+        "answer": "من «نشاطي» افتح «المحفوظات» للمنتجات اللي حفظتها، أو «السجل» لعمليات البحث الأخيرة. داخل السجل اضغط «عرض النتائج السابقة» عشان ترجع للنتائج المتاحة. استخدم نفس المتصفح والجهاز، لأن مسح بيانات المتصفح ممكن يحذف اللي حفظته. تقدر توقف سجل البحث من الإعدادات."
+      },
+      "actions": [
+        "activity",
+        "settings"
+      ]
+    },
+    {
+      "id": "markets",
+      "en": {
+        "question": "How do I change country or language?",
+        "answer": "Tap the flag or open Settings to choose your market and language. The selected market affects the offers you see. A converted price is an estimate. Check the original listing for the final price, delivery area and shipping fees."
+      },
+      "ar": {
+        "question": "شلون أغيّر الدولة أو اللغة؟",
+        "answer": "اضغط على العلم أو افتح «الإعدادات» واختَر الدولة واللغة. الدولة تأثّر على العروض اللي تظهر لك. السعر المحوّل لعملتك تقريبي، فتأكد من السعر النهائي والتوصيل وتكلفته عند البائع."
+      },
+      "actions": [
+        "settings"
+      ]
+    },
+    {
+      "id": "packs",
+      "en": {
+        "question": "Which credit packs are available?",
+        "answer": "Open Plans, select a pack and sign in if asked. Check the final total at checkout. Current packs: {packs}."
+      },
+      "ar": {
+        "question": "شنو باقات الرصيد المتاحة؟",
+        "answer": "افتح «باقات الرصيد»، اختَر الباقة وسجّل الدخول إذا طُلب منك. راجع المبلغ النهائي قبل الدفع. الباقات المتاحة حاليًا: {packs}."
+      },
+      "actions": [
+        "plans"
       ]
     },
     {
       "id": "payment",
       "en": {
-        "question": "I paid. Where are my credits?",
-        "answer": "Sign in with the same Findzia account used for payment. Open My account and choose Restore purchases, then check Credits remaining. If payment is still being verified, wait for its status before paying again. For help, email info@findzia.com with your purchase reference and a description of the issue. The assistant cannot inspect a payment, add credits or confirm a refund."
+        "question": "I paid but my balance is unchanged. What should I do?",
+        "answer": "Sign in with the account used to buy credits. In My account, choose Restore purchases and check your balance again. If the payment is pending, wait for its status before paying again. If needed, email info@findzia.com with the purchase reference and the problem. Never send card details or codes."
       },
       "ar": {
         "question": "دفعت وما وصلني الرصيد، شسوي؟",
-        "answer": "سجّل الدخول بنفس حساب Findzia اللي استخدمته وقت الدفع. افتح حسابي واضغط استعادة المشتريات، ثم راجع عمليات البحث المتبقية. إذا الدفع قيد التحقق، انتظر ظهور حالته قبل ما تدفع مرة ثانية. إذا احتجت مساعدة، راسل info@findzia.com برقم مرجع الشراء ووصف المشكلة. المساعد ما يقدر يفحص دفعتك أو يضيف رصيد أو يؤكد استرجاع المبلغ."
+        "answer": "سجّل الدخول بنفس الحساب اللي اشتريت منه. افتح «حسابي» واضغط «استعادة المشتريات» وراجع الرصيد. إذا الدفع معلّق، انتظر النتيجة قبل ما تدفع مرة ثانية. إذا استمرت المشكلة، راسل info@findzia.com برقم العملية ووصف المشكلة، من غير بيانات البطاقة أو رمز التحقق."
       },
       "actions": [
         "home",
@@ -46,42 +207,14 @@
       ]
     },
     {
-      "id": "markets",
-      "en": {
-        "question": "How do I change my market or language?",
-        "answer": "Tap the country flag to choose your market, language and currency. You can also find these preferences in Settings. Findzia compares offers in your selected market and global markets when available. The store confirms delivery coverage, shipping, availability and the final price. A global listing does not guarantee delivery to your address."
-      },
-      "ar": {
-        "question": "شلون أغيّر السوق أو اللغة؟",
-        "answer": "اضغط علم الدولة لاختيار السوق واللغة والعملة، أو ادخل الإعدادات. Findzia تعرض عروض السوق اللي اخترته وأسواق عالمية حسب المتاح. المتجر هو اللي يؤكد الشحن والتوفر والسعر النهائي. ظهور عرض عالمي مو ضمان إنه يوصل إلى عنوانك."
-      },
-      "actions": [
-        "settings"
-      ]
-    },
-    {
-      "id": "saved",
-      "en": {
-        "question": "Where are my saved products and searches?",
-        "answer": "Tap the bookmark on a product to save it. Open Menu → My activity for Saved products and History. These are stored in this browser, not synced across devices. Clearing browser data can remove them. Search history can be turned off in Settings; a photo search in History asks you to choose the photo again."
-      },
-      "ar": {
-        "question": "وين ألقى المنتجات المحفوظة وسجل البحث؟",
-        "answer": "اضغط علامة الحفظ على بطاقة المنتج. من القائمة افتح نشاطي، وبتلقى المحفوظات والسجل. هالمعلومات محفوظة في نفس المتصفح وما تتزامن بين الأجهزة. مسح بيانات المتصفح ممكن يمسحها. تقدر توقف حفظ سجل البحث من الإعدادات، والبحث بالصورة من السجل يطلب تختار الصورة من جديد."
-      },
-      "actions": [
-        "activity"
-      ]
-    },
-    {
       "id": "refunds",
       "en": {
-        "question": "How do purchases and refunds work?",
-        "answer": "Buy products directly from the retailer linked on the product card. Contact that retailer about delivery, returns or product refunds. Findzia sells search-credit packs. For a Paddle credit purchase, use the support link in your Paddle receipt or paddle.net; the applicable Paddle policy and your consumer rights govern refunds. For other payment providers, email info@findzia.com with your purchase reference. Check Findzia’s Refund Policy for details. The assistant cannot issue or promise a refund."
+        "question": "Who handles delivery, returns or refunds?",
+        "answer": "For a product, contact the seller or store you bought it from about delivery, returns and refunds. For Findzia credits purchased through Paddle, use the support link on the Paddle receipt. For other credit payments, email info@findzia.com with the purchase reference. Check the refund policy for details."
       },
       "ar": {
-        "question": "شلون الشراء والاسترجاع؟",
-        "answer": "شراء المنتجات يتم لدى المتجر الموجود في البطاقة؛ تواصل مع المتجر عن التوصيل أو إرجاع المنتج. Findzia تبيع باقات رصيد البحث. إذا اشتريت الرصيد عبر Paddle، استخدم رابط الدعم في إيصال Paddle أو paddle.net؛ تنطبق سياسة Paddle وحقوق المستهلك. للدفعات عبر مزوّد آخر، راسل info@findzia.com بمرجع الشراء. تفاصيل أكثر في سياسة الاسترجاع. المساعد ما يقدر ينفّذ أو يضمن استرجاع مبلغ."
+        "question": "منو أكلم عن التوصيل أو الاسترجاع؟",
+        "answer": "إذا شريت منتج، تواصل مع البائع أو المتجر اللي اشتريت منه بخصوص التوصيل أو الإرجاع. إذا الموضوع عن رصيد Findzia ودفعت عن طريق Paddle، استخدم رابط الدعم في الإيصال. لباقي طرق دفع الرصيد راسل info@findzia.com برقم العملية وراجع سياسة الاسترجاع."
       },
       "actions": [
         "refund",
@@ -89,32 +222,31 @@
       ]
     },
     {
-      "id": "assistant",
+      "id": "account",
       "en": {
-        "question": "Can Findzia help me choose a product?",
-        "answer": "The AI Shopping Assistant helps you explore product needs and suggestions. After a search, the AI/sparkle control can help refine what matters to you. This Help & support assistant explains Findzia itself; it does not place orders, open retailer accounts or access your private account records. Verify product specifications, price and availability with the retailer."
+        "question": "How do I sign in?",
+        "answer": "Open My account and choose one of the sign-in options shown. If your balance or listings are missing, check that you used the original account. Verifying a phone for a listing is a separate step when prompted. Never share passwords or SMS codes with support."
       },
       "ar": {
-        "question": "تقدر Findzia تساعدني أختار منتج؟",
-        "answer": "مساعد التسوّق الذكي يساعدك تستكشف احتياجك واقتراحات المنتجات. بعد البحث، زر AI أو اللمعة يساعدك تحدد التفاصيل المهمة لك. مساعد المساعدة هنا يشرح Findzia نفسها؛ ما ينفّذ طلبات شراء ولا يفتح حسابات لدى المتاجر ولا يطّلع على بيانات حسابك الخاصة. تأكد من المواصفات والسعر والتوفر لدى المتجر."
+        "question": "شلون أدخل حسابي؟",
+        "answer": "افتح «حسابي» واختَر طريقة الدخول المتاحة لك. إذا ما لقيت رصيدك أو إعلاناتك، تأكد إنك داخل بنفس الحساب. ممكن يُطلب منك تأكيد رقم التواصل للإعلان بخطوة منفصلة. لا تعطي أحد كلمة المرور أو رمز التحقق."
       },
       "actions": [
-        "new_search"
+        "home"
       ]
     },
     {
-      "id": "account",
+      "id": "assistant",
       "en": {
-        "question": "How do I sign in or manage my account?",
-        "answer": "Open My account and choose Google or Apple. If sign-in is unavailable or the connection fails, retry when the connection is restored. Use Account details to edit your display name and optional phone number. Your verified sign-in email comes from the provider; Findzia does not receive your Google or Apple password. Use Credits for your balance, search packs and purchase history."
+        "question": "What can the assistant do?",
+        "answer": "Use Smart Shopping to find products and compare offers. This Help chat explains how to use Findzia without spending search credits. It cannot see your account, approve a listing, inspect a payment or place an order."
       },
       "ar": {
-        "question": "شلون أسجّل أو أعدّل حسابي؟",
-        "answer": "افتح حسابي واختر Google أو Apple. إذا تسجيل الدخول غير متاح أو الاتصال فشل، حاول بعد ما يرجع الاتصال. من بيانات الحساب تقدر تعدّل الاسم ورقم الهاتف الاختياري. بريد الدخول الموثّق يأتي من مزوّد الحساب، وكلمة مرور Google أو Apple ما تصل إلى Findzia. قسم رصيد البحث يعرض الرصيد والباقات وسجل المشتريات."
+        "question": "شنو يقدر يسوي المساعد؟",
+        "answer": "للبحث عن منتج ومقارنة العروض افتح «التسوق الذكي». هني أقدر أشرح لك خطوات استخدام Findzia بدون خصم رصيد. ما أقدر أطّلع على حسابك، أوافق على إعلان، أشيّك على دفعة أو أطلب لك منتج."
       },
       "actions": [
-        "home",
-        "usage"
+        "shop"
       ]
     },
     {
@@ -129,21 +261,6 @@
       },
       "actions": [
         "privacy"
-      ]
-    },
-    {
-      "id": "results",
-      "en": {
-        "question": "Why are some results or photos missing?",
-        "answer": "Results depend on the product, market, retailer and current availability. Try a clearer photo or a more specific product name and model, and check your chosen market. Findzia checks card images to avoid standalone logos and text-only pictures; a result can be withheld if no suitable product photo is verified. AI checks can make mistakes. Retailer pages have the final product details and current price. If search fails, check your connection and retry; contact info@findzia.com if the problem continues."
-      },
-      "ar": {
-        "question": "ليش بعض النتائج أو الصور ما تظهر؟",
-        "answer": "النتائج تختلف حسب المنتج والسوق والمتجر والتوفر. جرّب صورة أوضح أو اسمًا وموديلًا أدق، وراجع السوق المختار. Findzia تفحص صور البطاقات لاستبعاد الشعارات المنفصلة والصور اللي كلها كلام؛ ممكن ما تظهر نتيجة إذا ما تأكدت صورة مناسبة للمنتج. فحص الذكاء الاصطناعي ممكن يخطئ. تفاصيل المتجر وسعره الحالي هي المرجع. إذا البحث فشل، تأكد من الاتصال وحاول مجددًا، وإذا استمرت المشكلة تواصل مع info@findzia.com."
-      },
-      "actions": [
-        "new_search",
-        "contact"
       ]
     }
   ]

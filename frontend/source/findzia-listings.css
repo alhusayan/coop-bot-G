@@ -57,11 +57,9 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 :root:lang(ar){font-family:"Cairo",Tahoma,sans-serif}
 
 /* Match the home wordmark, emblem and paired photo actions. */
-.listing-header{margin:auto;max-width:1050px;padding:max(14px,env(safe-area-inset-top)) clamp(14px,4vw,38px) 14px;position:relative;display:flex;align-items:center;justify-content:space-between}
-[dir=rtl] .back{transform:rotate(180deg)}
-.home{display:flex;align-items:center;min-height:40px;min-width:40px}
-.back{box-sizing:content-box;padding:10px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 4%,var(--page))}
-.logo{position:absolute;left:50%;transform:translateX(-50%);font:38px/1 Georgia,'Times New Roman',serif;letter-spacing:-2px;padding-bottom:3px}
+.listing-header{min-height:calc(max(14px,env(safe-area-inset-top)) + 56px);margin:auto;max-width:1050px;padding:max(14px,env(safe-area-inset-top)) clamp(14px,4vw,38px) 14px;position:relative;display:flex;align-items:center;justify-content:flex-end}
+.home{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;min-height:40px}
+.logo{font:38px/1 Georgia,'Times New Roman',serif;letter-spacing:-2px;padding-bottom:3px}
 .logo span{position:relative}
 .logo span:before{content:"";position:absolute;border-radius:50%;background:#e9a372;left:50%;transform:translateX(-50%);top:.19em;width:.09em;height:.09em}
 #mine-link{padding-block:10px;font-weight:600;font-size:.86rem;line-height:1.35;max-width:31%;text-align:center;text-decoration:none;color:var(--accent)}
