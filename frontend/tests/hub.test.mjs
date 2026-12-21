@@ -672,13 +672,18 @@ test('public listing details still open without signing in',async()=>{
  assert.equal(opened,true);
 });
 
-test('the services tab, menu and initial markup use one Arabic label',()=>{
+test('the drawer and bottom tabs share translation keys for all four destinations',()=>{
  const context={window:{}};
  vm.runInNewContext(read('../source/findzia-home-copy.js'),context);
  assert.equal(context.window.FindziaHomeCopy.get('ar','prosAction'),'خدمات');
  const html=read('../public/index.html');
  assert.match(html,/pros:'خدمات'/);
- assert.match(html,/data-go="services" data-t="services">خدمات</);
+ const menu=html.split('<nav class="project-nav">')[1].split('</nav>')[0];
+ const nav=html.split('<nav id="experience-nav"')[1].split('</nav>')[0];
+ const keys=section=>Array.from(section.matchAll(/data-label="([^"]+)"/g),m=>m[1]);
+ assert.deepEqual(keys(nav),['post','market','shop','pros']);
+ assert.deepEqual(keys(menu).slice(0,4),keys(nav));
+ assert.match(menu,/data-go="services"><span data-label="pros">خدمات</);
  assert.doesNotMatch(html,/id="app-post" disabled/);
 });
 
