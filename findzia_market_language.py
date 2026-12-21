@@ -74,6 +74,21 @@ def checked(original, value, limit, *, query=False):
     return value
 
 
+def translated_card(title, value, target):
+    if not isinstance(value, str) or not value.strip():
+        return title
+    # A singular noun can absorb a trailing "Quantity: 1 Piece". Keep the
+    # explicit count on the card even when the translator used the singular.
+    if re.search(r'\bquantity:\s*1\s*(?:piece|pc)\s*$', title, re.I) and numbers(title) == numbers(value + ' 1'):
+        value = value.rstrip() + ' × 1'
+    if target.split('-')[0] == 'ar':
+        if re.search(r'\blanding net\b', title, re.I):
+            value = value.replace('شبكة هبوط', 'شبكة لرفع الأسماك')
+        if re.search(r'\d\s*(ft|feet)\b', title, re.I):
+            value = re.sub(r'(\d)\s+أقدم\b', r'\1 أقدام', value)
+    return checked(title, value, 400)
+
+
 class MarketLanguage:
     def __init__(self):
         self.key = os.getenv('GEMINI_API_KEY', '')
@@ -148,7 +163,9 @@ class MarketLanguage:
         prompt = (
             "Write concise, elegant product card titles in the requested language. Detect the source "
             "of EACH title independently. Use familiar local retail terminology and natural word order, "
-            "with the product type and key feature near the start. Aim for two short mobile lines. "
+            "with the product type and key feature near the start. Use precise terms from the product category, "
+            "not literal translations of individual words. Aim for two short mobile lines. "
+            "Put secondary specifications after a dash. Keep an explicit single-item count as × 1. "
             "Remove repeated names, generic sales filler and redundant variant labels. Keep brands and "
             "model codes verbatim, all numbers as digits, units, sizes, quantities, condition, colors and "
             "distinguishing details. Localize unit notation without converting values. Do not invent details. "
@@ -158,15 +175,21 @@ class MarketLanguage:
         )
 
         if target.split('-')[0] == 'ar':
-            prompt += (" Use clear Modern Standard Arabic. Examples of style only: "
-                       "'شبكة صيد قابلة للطي من Insta-Net', 'شبكة صيد بفتحات 60 مم وارتفاع 4 أقدام'.")
+            prompt += (" Use polished Modern Standard Arabic and correct agreement. Avoid strings of nouns. "
+                       "Place adjectives immediately after their noun. Use من before a brand. "
+                       "For example: سماعات لاسلكية من Sony، مقاس 40 مم. Do not add example content.")
+            if any(re.search(r'\b(?:fishing net|gill ?net|landing net|cast net)\b', t, re.I) for t in unique):
+                prompt += (" Fishing terms where applicable: landing net = شبكة لرفع الأسماك, "
+                           "cast net = شبكة رمي لصيد الأسماك, gill net = شبكة خيشومية, "
+                           "fly fishing = الصيد بالذباب الاصطناعي, replacement mesh = شبك بديل, "
+                           "handmade = مصنوعة يدويًا. Example style: شبكة صيد قابلة للطي من Insta-Net.")
 
         async def batch(names):
             source = {str(i): title for i, title in enumerate(names)}
             result = await self.run(prompt, dict(target=target, titles=source), 2800, 5.5)
             retry = {}
             for key, title in source.items():
-                value = checked(title, result.get(key), 400)
+                value = translated_card(title, result.get(key), target)
                 if value == title and result.get(key) != title:
                     retry[key] = title
                 elif value != title:
@@ -177,7 +200,7 @@ class MarketLanguage:
                 fixed = await self.run(prompt + ' Translate again. Use digits even for counts like 3-layer. Preserve every number and model exactly.',
                                        dict(target=target, titles=retry), 2000, 2.8)
                 for key, title in retry.items():
-                    value = checked(title, fixed.get(key), 400)
+                    value = translated_card(title, fixed.get(key), target)
                     if value != title:
                         for item in groups[title]:
                             item['display_title'] = value

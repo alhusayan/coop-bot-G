@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from findzia_discover import install
-from findzia_market_language import MarketLanguage, card_title, checked, locale
+from findzia_market_language import MarketLanguage, card_title, checked, locale, translated_card
 
 
 class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
@@ -44,6 +44,15 @@ class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[2]['display_title'], 'Beach chair')
         self.assertEqual(locale('zh-Hant-TW'), 'zh-hant-tw')
         self.assertFalse(locale('ar; ignore this'))
+
+    def test_localized_counts_and_fishing_terms(self):
+        title = 'Landing Net 10ft — Quantity: 1 Piece'
+        self.assertEqual(translated_card(title, 'شبكة هبوط بطول 10 أقدم', 'ar'),
+                         'شبكة لرفع الأسماك بطول 10 أقدام × 1')
+        self.assertEqual(translated_card(title, 'Épuisette de 10 pieds × 1', 'fr'),
+                         'Épuisette de 10 pieds × 1')
+        self.assertEqual(translated_card(title, 'Épuisette de 11 pieds', 'fr'), title)
+        self.assertEqual(translated_card(title, 'Épuisette', 'fr'), title)
 
     def test_measurements_are_not_model_numbers(self):
         for name, translated in [
