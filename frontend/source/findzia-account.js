@@ -18,7 +18,7 @@ function validURL(value){try{const u=new URL(value);return ['https:','http:'].in
 function mount(root){if(root.dataset.accountMounted||!root.fzRefineBridge)return;root.dataset.accountMounted='true';
 const bridge=root.fzRefineBridge,api=bridge.api.replace(/\/$/,''),prefix='findzia-account-v1-',prefsKey=prefix+'preferences',historyKey=prefix+'history',usageKey=prefix+'usage',sessionKey=prefix+'session',flowKey=prefix+'login';
 const t=k=>window.FindziaI18n?.t(COPY.en[k]||k,COPY.ar[k],root)||(COPY[root.dataset.lang==='ar'?'ar':'en'][k]||COPY.en[k]||k),ar=()=>root.dataset.lang==='ar';
-let prefs={inApp:true,browser:false,history:true,...read(prefsKey,{})},history=read(historyKey,[]),usage=read(usageKey,{}),session=null,member=null,config=null,configFlight=null,view='home',busy=false,returnFocus=null,loginMessage='',lastRecord=null,seen=new Set(),closed=false,toastTimer=null,revision=0,menuNavigation=false,viewTrail=[];
+let prefs={inApp:true,browser:false,history:true,...read(prefsKey,{})},history=read(historyKey,[]),usage=read(usageKey,{}),session=null,member=null,config=null,configFlight=null,view='home',busy=false,returnFocus=null,loginMessage='',lastRecord=null,seen=new Set(),closed=false,toastTimer=null,revision=0,menuNavigation=false,viewTrail=[],menuDestination=null;
 let configAt=0,configError=false,configAttempts=0,configRetryTimer=null;
 if(!Array.isArray(history))history=[];history=history.filter(x=>x&&typeof x.query==='string'&&Number.isFinite(x.at)&&Date.now()-x.at<90*864e5).slice(0,60);
 function counts(){if(!usage||typeof usage!=='object')usage={};if(usage.month!==month())usage={month:month(),text:0,photo:0};return {text:Math.max(0,Number(usage.text)||0),photo:Math.max(0,Number(usage.photo)||0)};}
@@ -41,6 +41,7 @@ function goBack(){
  if(!menuNavigation){open('home',{back:true});return;}
  const previous=viewTrail.pop();
  if(previous==='menu'||!previous){
+  if(window.FindziaHubBridge){menuDestination='menu-return';dialog.close();return;}
   const menu=root.querySelector('[data-dark-menu]');dialog.close();
   if(menu&&!menu.open){menu.showModal();menu.querySelector('[data-dark-menu-close]')?.focus({preventScroll:true});}
   return;
@@ -122,6 +123,10 @@ function home(){
 function empty(symbol,name,note){const box=node('div','fza-empty'),mark=node('div','fza-empty-icon');mark.append(icon(symbol));box.append(mark,node('h3','',t(name)),node('p','',t(note)),button(t('search'),()=>{dialog.close();root.querySelector('[id^="fz-query-"]')?.focus();},'fza-primary'));body.append(box);}
 function activityPage(){
  heading(t('activityTitle'),t('activityNote'));
+ if(window.FindziaHubBridge?.records){
+  const tools=button(ar()?'الرسائل وسجل النتائج':'Messages & result history',()=>{menuDestination='activity-tools';dialog.close();},'fza-row');
+  tools.prepend(icon('menu'));tools.append(icon('chevron'));body.append(block(tools));
+ }
  body.append(block(row('saved','saved','saved',t('savedNote')),row('history','history','history',t('historyNote'))));
 }
 function saved(){const entries=bridge.accountSaved();if(!entries.length){empty('saved','savedEmpty','savedHint');return;}body.append(node('p','fza-caption',t('device')));const list=node('div','fza-product-list');for(const item of [...entries].reverse()){const card=node('article','fza-product'),a=node('a','fza-product-link');a.href=validURL(item.url);a.target='_blank';a.rel='noopener noreferrer sponsored';a.setAttribute('aria-label',item.title||t('goStore'));const media=node('div','fza-product-image');media.append(icon('photo'));if(validURL(item.image)){const img=node('img');img.src=validURL(item.image);img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.addEventListener('error',()=>img.remove(),{once:true});img.addEventListener('load',()=>media.classList.add('loaded'),{once:true});media.append(img);}const info=node('div','fza-product-info');info.append(node('h3','',item.title||item.raw_title||item.store),node('p','',item.store||''),node('strong','',item.price||''));a.append(media,info);const remove=button('',()=>{try{bridge.accountRemoveSaved(item.url);render();}catch(_){toast(t('storageError'));}},'fza-round fza-remove');remove.append(icon('close'));remove.setAttribute('aria-label',t('remove')+' '+(item.title||''));card.append(a,remove);list.append(card);}body.append(list);}
@@ -299,11 +304,11 @@ function labels(){buildMenu();root.querySelectorAll('[data-profile-settings],.fz
 function menuState(){const home=root.querySelector('[data-main-nav="search"]');if(home){if(root.dataset.homeState==='empty')home.setAttribute('aria-current','page');else home.removeAttribute('aria-current');}}
 const mainMenu=root.querySelector('[data-dark-menu]');const menuObserver=mainMenu?new MutationObserver(()=>{root.querySelectorAll('[data-dark-menu-open],[data-results-menu-open]').forEach(button=>button.setAttribute('aria-expanded',String(mainMenu.open)));if(mainMenu.open){menuState();window.FindziaModalScroll?.lock(mainMenu);}else window.FindziaModalScroll?.unlock(mainMenu);}):null;menuObserver?.observe(mainMenu,{attributes:true,attributeFilter:['open']});
 const observer=new MutationObserver(()=>{clearToast();labels();render();});observer.observe(root,{attributes:true,attributeFilter:['data-lang','data-theme']});labels();
-dialog.addEventListener('close',()=>{if(dialog.open)return;root.fzSupport?.detach();clearTimeout(configRetryTimer);configRetryTimer=null;menuNavigation=false;viewTrail=[];root.dispatchEvent(new Event('fz:account-closed'));window.FindziaModalScroll?.unlock(dialog);document.documentElement.classList.remove('fz-account-open');if(returnFocus?.isConnected&&!document.querySelector('dialog[open]'))returnFocus.focus({preventScroll:true});});
+dialog.addEventListener('close',()=>{if(dialog.open)return;root.fzSupport?.detach();clearTimeout(configRetryTimer);configRetryTimer=null;menuNavigation=false;viewTrail=[];root.dispatchEvent(new CustomEvent('fz:account-closed',{detail:{destination:menuDestination}}));menuDestination=null;window.FindziaModalScroll?.unlock(dialog);document.documentElement.classList.remove('fz-account-open');if(returnFocus?.isConnected&&!document.querySelector('dialog[open]'))returnFocus.focus({preventScroll:true});});
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 const onStorage=e=>{if(e.storageArea===sessionStorage&&(e.key===sessionKey||e.key===null))syncTabSession();if(e.key===historyKey){const value=read(historyKey,[]);if(Array.isArray(value))history=value.slice(0,60);}if(e.key===usageKey)usage=read(usageKey,{});if(e.key===prefsKey)prefs={...prefs,...read(prefsKey,{})};if(dialog.open)render();};window.addEventListener('storage',onStorage);
 const cleanup=e=>{if(!e.target?.contains(root))return;closed=true;clearTimeout(configRetryTimer);window.removeEventListener('online',recoverConfig);document.removeEventListener('visibilitychange',recoverConfig);observer.disconnect();menuObserver?.disconnect();if(mainMenu)window.FindziaModalScroll?.unlock(mainMenu);root.removeEventListener('click',capture,true);window.removeEventListener('storage',onStorage);window.removeEventListener('pageshow',restoreTabSession);delete root.fzAccountRequest;delete root.fzAccountComplete;dialog.close();dialog.remove();clearTimeout(toastTimer);document.removeEventListener('shopify:section:unload',cleanup);};document.addEventListener('shopify:section:unload',cleanup);
-root.fzAccount={acceptPhoneLogin,session:()=>session,member:()=>member,open,close:()=>dialog.close(),render,refreshBilling,dismissCreditLimit:()=>{if(dialog.open&&view==='creditLimit')dialog.close();},expire:expireSession};
+root.fzAccount={openMenuPage,acceptPhoneLogin,session:()=>session,member:()=>member,open,close:()=>dialog.close(),render,refreshBilling,dismissCreditLimit:()=>{if(dialog.open&&view==='creditLimit')dialog.close();},expire:expireSession};
 root.fzAccount.ready=resumeLogin();
 root.dispatchEvent(new Event('fz:account-ready'));
 }

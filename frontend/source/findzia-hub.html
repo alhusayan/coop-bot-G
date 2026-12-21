@@ -76,16 +76,30 @@ __ANALYTICS__
  <a class="home-add-listing" href="/sell"><span aria-hidden="true">＋</span><span data-ui="addListing">أضف إعلانك</span></a>
 </nav>
 </dialog>
-<dialog id="hub-menu" class="hub-sheet" aria-labelledby="menu-title">
+<dialog id="hub-menu" class="hub-sheet" aria-label="القائمة">
+ <div class="classic-menu">
+  <button type="button" class="classic-close" data-dismiss="hub-menu" aria-label="إغلاق" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+  <nav>
+   <button type="button" id="classic-home">الرئيسية</button>
+   <button type="button" id="classic-account">حسابي</button>
+   <button type="button" id="classic-activity">نشاطي</button>
+   <button type="button" id="classic-plans">الباقات</button>
+   <button type="button" id="classic-settings">الإعدادات</button>
+   <button type="button" id="classic-help">المساعدة</button>
+   <button type="button" id="classic-about">عن Findzia</button>
+  </nav>
+  <footer><strong translate="no" dir="ltr">Findzia</strong><div id="classic-tagline"></div><div id="classic-note"></div></footer>
+ </div>
  <div class="drawer-inner">
   <div class="drawer-top">
+   <button type="button" id="activity-back" aria-label="القائمة"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
    <h2 id="menu-title" class="wordmark" dir="ltr">Findz<span class="brand-i">ı</span>a</h2>
    <button type="button" id="drawer-theme" data-theme-toggle aria-label="Dark mode" aria-pressed="false">
     <svg class="icon to-dark" aria-hidden="true"><use href="#i-moon"/></svg>
     <svg class="icon to-light" aria-hidden="true"><use href="#i-sun"/></svg>
    </button>
    <button type="button" id="drawer-search" aria-label="Search history" aria-expanded="false" aria-controls="drawer-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
-   <button class="icon-button" autofocus type="button" data-dismiss="hub-menu" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+   <button class="icon-button" type="button" data-dismiss="hub-menu" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <div id="drawer-field" hidden><input type="search" autocomplete="off" dir="auto" id="drawer-query" maxlength="160"></div>
   <div id="drawer-scroll">

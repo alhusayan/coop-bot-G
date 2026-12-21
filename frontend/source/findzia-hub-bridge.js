@@ -61,6 +61,8 @@ if(entry==='space'){
 const read=key=>{try{return localStorage.getItem(key)}catch{return null}};
 let space=null,lastState='',countryApplying=false;
 let accountFromHub=false;
+const menuView=value=>['home','activity','plans','settings','ask','about'].includes(value)?value:null;
+let menuPage=embedded?menuView(params.get('menuPage')):null;
 let root=null,pendingAccount=['1','credits'].includes(params.get('account')),creditPacks=params.get('account')==='credits',applying=false;
 const $=selector=>document.querySelector(selector);
 const querySelector=()=>project==='services'?'#svc-query':project==='space'?'#design-request':'textarea[id^="fz-query-"]';
@@ -141,7 +143,7 @@ function appearance(data={}){
   if(root)root.dataset.theme=color;
  }
 }
-function openAccount(){if(pendingAccount&&root?.fzAccount){pendingAccount=false;root.fzAccount.open(creditPacks?'plans':'home');creditPacks=false;root.fzBilling?.refresh?.(true);if(params.has('account')){const url=new URL(location.href);url.searchParams.delete('account');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}}}
+function openAccount(){if(pendingAccount&&root?.fzAccount){pendingAccount=false;if(menuPage&&root.fzAccount.openMenuPage)root.fzAccount.openMenuPage(menuPage);else root.fzAccount.open(creditPacks?'plans':'home');menuPage=null;creditPacks=false;root.fzBilling?.refresh?.(true);if(params.has('account')){const url=new URL(location.href);url.searchParams.delete('account');url.searchParams.delete('menuPage');history.replaceState(history.state,'',url.pathname+url.search+url.hash)}}}
 function mounted(){if(!root)return;
  if(embedded&&root.fzRefineBridge){if(project!=='space')root.fzRefineBridge.openDesigns=()=>post({type:'navigate',project:'space'});if(['space','services'].includes(project))root.fzRefineBridge.accountSearch=(q,country)=>post({type:'navigate',project:'shop',q,country});}
 applyLanguage(read('findzia-lang'));applyCountry(read('findzia-market-country-v1'));appearance();openAccount();publishState();if(root.fzAccount)post({type:'ready'})}
@@ -151,10 +153,11 @@ function mount(){
  root.addEventListener('fz:account-ready',mounted);
  if(embedded)document.addEventListener('fz:history-cleared',()=>parent.FindziaDrawer?.records?.clear());
  if(embedded){
-  root.addEventListener('fz:account-closed',()=>{
+  root.addEventListener('fz:account-closed',event=>{
    // Opening checkout closes the plans sheet. It must not reset its frame.
    if(root.hasAttribute?.('data-wallet-active')||document.querySelector('dialog[data-paddle-wallet][open]'))return;
-   if(project==='account'||accountFromHub)post({type:'close'});
+   if(['menu-return','activity-tools'].includes(event?.detail?.destination))post({type:event.detail.destination});
+   else if(project==='account'||accountFromHub)post({type:'close'});
    accountFromHub=false;
   });
   root.addEventListener('fz:search-access',event=>{
@@ -206,7 +209,7 @@ window.addEventListener('message',event=>{
  if(!embedded||event.origin!==location.origin||event.source!==parent||event.data?.findziaHub!==true)return;
  if(event.data.type==='preferences'){applyLanguage(read('findzia-lang')||event.data.language);applyCountry(event.data.country||read('findzia-market-country-v1'));appearance(event.data);publishState()}
  if(event.data.type==='appearance')appearance(event.data);
- if(event.data.type==='account'){creditPacks=event.data.credits===true;accountFromHub=true;pendingAccount=true;openAccount()}
+ if(event.data.type==='account'){menuPage=menuView(event.data.page);creditPacks=event.data.credits===true;accountFromHub=true;pendingAccount=true;openAccount()}
 });
 window.addEventListener('storage',event=>{if(event.key==='findzia-lang')applyLanguage(read('findzia-lang'));if(event.key==='findzia-appearance-v1')appearance();if(event.key==='findzia-market-country-v1')applyCountry(read('findzia-market-country-v1'));if(event.key==='findzia-account-v1-session')post({type:'account-state'})});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();

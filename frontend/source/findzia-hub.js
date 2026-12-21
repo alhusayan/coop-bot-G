@@ -340,14 +340,14 @@ function ensureProjectFrame(){
 }
 function ready(){if(!ensureProjectFrame())return;idle.watch(frame.contentDocument);revealFrame();clearTimeout(loadTimer);isReady=true;if(sessions.has(active))sessions.get(active).ready=true;status.hidden=true;retry.hidden=true;send({type:'preferences',language:lang,theme:read('findzia-appearance-v1')||'auto',resolvedTheme:html.dataset.theme,country:read('findzia-market-country-v1')});headerState(action('state')||{});if(pendingQuery!==null){query.value=pendingQuery;action('prepare',{query:pendingQuery});pendingQuery=null}syncAccount()}
 function showError(){status.hidden=false;status.querySelector('[data-t]').textContent=t('error');retry.hidden=false}
-function mountFrame(hash='',credits=false){
+function mountFrame(hash='',credits=false,accountPage=null){
  idle.reset();
  const old=sessions.get(active);if(old){old.frame.remove();sessions.delete(active)}isReady=false;query.value='';query.disabled=true;$('#submit-search').disabled=true;$('#header-camera').disabled=true;status.hidden=false;retry.hidden=true;status.querySelector('[data-t]').textContent=t('loading');
- const url=new URL(projects[active].path,location.origin);if(active!=='account'){const outer=new URL(location.href);for(const key of ['q','country'])if(outer.searchParams.has(key))url.searchParams.set(key,outer.searchParams.get(key))}url.searchParams.set('hub','1');url.searchParams.set('hubProject',active);if(active==='account')url.searchParams.set('account',credits?'credits':'1');if(hash)url.hash=hash;
+ const url=new URL(projects[active].path,location.origin);if(active!=='account'){const outer=new URL(location.href);for(const key of ['q','country'])if(outer.searchParams.has(key))url.searchParams.set(key,outer.searchParams.get(key))}url.searchParams.set('hub','1');url.searchParams.set('hubProject',active);if(active==='account')url.searchParams.set('account',credits?'credits':'1');if(active==='account'&&accountPage)url.searchParams.set('menuPage',accountPage);if(hash)url.hash=hash;
  frame=document.createElement('iframe');frame.dataset.surface='pending';frame.name='findzia-project-'+active;frame.title=active==='account'?t('account'):projects[active].title;frame.allow='camera; microphone; geolocation; payment; clipboard-write';frame.referrerPolicy='same-origin';frame.src=url.href;const mountedFrame=frame;frame.addEventListener('error',()=>{if(frame===mountedFrame)showError()});frame.addEventListener('load',()=>{if(frame===mountedFrame&&ensureProjectFrame())revealFrame()});content.append(frame);sessions.set(active,{frame,ready:false});
  clearTimeout(loadTimer);loadTimer=setTimeout(showError,30000);
 }
-function openProject(key,{push=true,hash='',prefill=null,carryQuery=false,reset=false,credits=false}={}){
+function openProject(key,{push=true,hash='',prefill=null,carryQuery=false,reset=false,credits=false,accountPage=null}={}){
  if(!Object.hasOwn(projects,key))return;
  if(active===key&&layer.open&&!reset){
   if(key==='market')showMarket();else ensureProjectFrame();
@@ -378,7 +378,7 @@ function openProject(key,{push=true,hash='',prefill=null,carryQuery=false,reset=
   url.searchParams.set('project',key);url.hash='';
   history.pushState({findziaHub:true},'',url.pathname+url.search);
  }
- if(saved&&!reset&&!freshRoom&&!hash&&frameMatchesProject(saved.frame,key)){saved.needsNewRoom=false;frame=saved.frame;frame.hidden=false;status.hidden=saved.ready||frame.dataset.surface==='ready';retry.hidden=true;if(saved.ready){ready();if(key==='account')send({type:'account',credits})}else if(frame.dataset.surface!=='ready')loadTimer=setTimeout(showError,30000)}else mountFrame(hash,credits);
+ if(saved&&!reset&&!freshRoom&&!hash&&frameMatchesProject(saved.frame,key)){saved.needsNewRoom=false;frame=saved.frame;frame.hidden=false;status.hidden=saved.ready||frame.dataset.surface==='ready';retry.hidden=true;if(saved.ready){ready();if(key==='account')send({type:'account',credits,page:accountPage})}else if(frame.dataset.surface!=='ready')loadTimer=setTimeout(showError,30000)}else mountFrame(hash,credits,accountPage);
 
 }
 function goHome(){
@@ -425,7 +425,12 @@ window.addEventListener('message',event=>{
   if(data.guest===!accountToken()&&Number.isInteger(data.searches))setAccess(data.searches===0&&!data.reserved);
   return;
  }
- if(event.source!==frame?.contentWindow){if(data.type==='ready')known.ready=true;return}if(data.type==='close'){goHome();return}if(!ensureProjectFrame())return;if(data.type==='ready')known.ready=true;
+ if(event.source!==frame?.contentWindow){if(data.type==='ready')known.ready=true;return}if(data.type==='menu-return'||data.type==='activity-tools'){
+  if(active==='account')goHome();
+  if(data.type==='activity-tools')activityTools();else classicMenu();
+  return;
+ }
+ if(data.type==='close'){goHome();return}if(!ensureProjectFrame())return;if(data.type==='ready')known.ready=true;
  if(data.type==='ready')ready();
  if(data.type==='surface-ready'&&active==='space'){clearTimeout(loadTimer);revealFrame();}
  if(data.type==='composer'){if(data.mode==='photo')$('#header-camera').click();else openProductSearch();}
@@ -452,7 +457,78 @@ const drawer=window.FindziaDrawer?.mount({
  sync:()=>headerState(action('state')||{}),
  account:()=>{if(isReady)send({type:'account'});else openProject('account')}
 });
-$('#open-menu').addEventListener('click',()=>{if(drawer)drawer.open();else $('#hub-menu').showModal()});
+const menu=$('#hub-menu');
+const menuCopy={
+ ar:'الرئيسية|حسابي|نشاطي|الباقات|الإعدادات|المساعدة|عن Findzia|اكتشافك القادم يبدأ هنا.|ابحث. قارن. اكتشف.',
+ en:'Home|My account|My activity|Plans|Settings|Help|About Findzia|Find your next favourite.|Search. Compare. Discover.',
+ fr:'Accueil|Mon compte|Mon activité|Forfaits|Paramètres|Aide|À propos de Findzia|Trouvez votre prochain coup de cœur.|Cherchez. Comparez. Découvrez.',
+ de:'Startseite|Mein Konto|Meine Aktivitäten|Tarife|Einstellungen|Hilfe|Über Findzia|Finde dein nächstes Lieblingsstück.|Suchen. Vergleichen. Entdecken.',
+ es:'Inicio|Mi cuenta|Mi actividad|Planes|Ajustes|Ayuda|Acerca de Findzia|Encuentra tu próximo favorito.|Busca. Compara. Descubre.',
+ it:'Home|Il mio account|Le mie attività|Piani|Impostazioni|Aiuto|Info su Findzia|Trova il tuo prossimo preferito.|Cerca. Confronta. Scopri.',
+ pt:'Início|Minha conta|Minha atividade|Planos|Configurações|Ajuda|Sobre a Findzia|Encontre seu próximo favorito.|Pesquise. Compare. Descubra.',
+ tr:'Ana sayfa|Hesabım|Etkinliğim|Paketler|Ayarlar|Yardım|Findzia hakkında|Yeni favorini bul.|Ara. Karşılaştır. Keşfet.',
+ ru:'Главная|Мой аккаунт|Моя активность|Тарифы|Настройки|Помощь|О Findzia|Найдите то, что вам понравится.|Ищите. Сравнивайте. Открывайте.',
+ zh:'首页|我的账户|我的活动|套餐|设置|帮助|关于 Findzia|找到你的下一个心头好。|搜索。比较。发现。',
+ ja:'ホーム|マイアカウント|アクティビティ|プラン|設定|ヘルプ|Findzia について|次のお気に入りを見つけよう。|検索。比較。発見。',
+ ko:'홈|내 계정|내 활동|요금제|설정|도움말|Findzia 소개|마음에 드는 상품을 찾아보세요.|검색. 비교. 발견.',
+ hi:'होम|मेरा खाता|मेरी गतिविधि|प्लान|सेटिंग्स|सहायता|Findzia के बारे में|अपनी अगली पसंद खोजें।|खोजें। तुलना करें। जानें।',
+ ur:'ہوم|میرا اکاؤنٹ|میری سرگرمی|پیکیجز|ترتیبات|مدد|Findzia کے بارے میں|اپنی اگلی پسند تلاش کریں۔|تلاش کریں۔ موازنہ کریں۔ دریافت کریں۔',
+ id:'Beranda|Akun saya|Aktivitas saya|Paket|Pengaturan|Bantuan|Tentang Findzia|Temukan favorit baru Anda.|Cari. Bandingkan. Temukan.',
+ ms:'Utama|Akaun saya|Aktiviti saya|Pelan|Tetapan|Bantuan|Tentang Findzia|Cari kegemaran baharu anda.|Cari. Bandingkan. Terokai.',
+ nl:'Home|Mijn account|Mijn activiteit|Abonnementen|Instellingen|Hulp|Over Findzia|Vind je nieuwe favoriet.|Zoek. Vergelijk. Ontdek.'
+};
+// Match the account menu's original Findzia Motion choreography.
+function animateMenu(){
+ if(!menu.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const r=menu.getBoundingClientRect(),b=$('#open-menu').getBoundingClientRect();
+ const x=b.left+b.width/2-r.left-r.width/2,y=b.top+b.height/2-r.top-r.height/2;
+ menu.animate([{opacity:.15,transform:'translate('+x+'px,'+y+'px) scale(.12)'},{opacity:1,transform:'translate(0,0) scale(1)'}],
+  {duration:520,easing:'cubic-bezier(.22,1,.36,1)'});
+ const reveal=(el,offset,duration,delay)=>el.animate([{opacity:0,translate:'0 '+offset+'px'},{opacity:1,translate:'0 0'}],
+  {duration,delay,easing:'cubic-bezier(.25,0,.4,1)',fill:'backwards'});
+ all('.classic-menu nav button').forEach((el,i)=>reveal(el,5,260,80+45*i));
+ reveal($('.classic-menu footer'),4,220,310);
+}
+function stopMenuMotion(){
+ menu.getAnimations?.({subtree:true}).forEach(a=>a.cancel());
+}
+menu.addEventListener('close',()=>{
+ if(menu.open)return;
+ stopMenuMotion();
+ $('#open-menu').setAttribute('aria-expanded','false');
+});
+function classicMenu(){
+ const labels=(menuCopy[lang]||menuCopy.en).split('|');
+ ['home','account','activity','plans','settings','help','about','tagline','note'].forEach((key,i)=>$('#classic-'+key).textContent=labels[i]);
+ menu.setAttribute('aria-label',copy('menu'));
+ $('#activity-back').setAttribute('aria-label',copy('menu'));
+ $('#classic-home').setAttribute('aria-current',active===homeProject?'page':'false');
+ stopMenuMotion();
+ menu.toggleAttribute('data-activity',false);
+ menu.scrollTop=0;
+ if(menu.open)$('#classic-activity').focus();else menu.showModal();
+ $('#open-menu').setAttribute('aria-expanded','true');
+ animateMenu();
+}
+$('#open-menu').addEventListener('click',classicMenu);
+$('#activity-back').addEventListener('click',classicMenu);
+$('#classic-home').addEventListener('click',()=>{menu.close();goHome()});
+function activityTools(){
+ if(!drawer)return classicMenu();
+ stopMenuMotion();
+ menu.toggleAttribute('data-activity',true);
+ menu.setAttribute('aria-label',$('#classic-activity').textContent);
+ drawer.open();
+ $('#activity-back').focus();
+}
+function menuAccount(page){
+ menu.close();
+ if(isReady)send({type:'account',page});
+ else openProject('account',{accountPage:page,reset:!sessions.get('account')?.ready});
+}
+for(const [id,page] of Object.entries({account:'home',activity:'activity',plans:'plans',settings:'settings',help:'ask',about:'about'})){
+ $('#classic-'+id).addEventListener('click',()=>menuAccount(page));
+}
 all('[data-dismiss]').forEach(button=>button.addEventListener('click',()=>$('#'+button.dataset.dismiss).close()));
 all('[data-go]').forEach(button=>button.addEventListener('click',()=>{$('#hub-menu').close();if(showCredits(button.dataset.go))return;if(active==='market'&&button.dataset.go==='market')marketView.home();else openProject(button.dataset.go)}));
 $('#menu-home').addEventListener('click',()=>{$('#hub-menu').close();goHome()});

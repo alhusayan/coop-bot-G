@@ -1366,3 +1366,17 @@ test('only a confirmed search shortage gates Smart Shopping and Services, and a 
  shop.fire('click');
  assert.equal(f.html.dataset.activeProject,'shop');
 });
+
+test('classic menu opens each account view and restores the menu on back',()=>{
+ for(const [item,page] of Object.entries({account:'home',activity:'activity',plans:'plans',settings:'settings',help:'ask',about:'about'})){
+  const f=hubFixture('https://findzia.com/',{'findzia-lang':'en'});
+  f.node('#open-menu').fire('click');
+  assert.equal(f.node('#classic-activity').textContent,'My activity');
+  f.node('#classic-'+item).fire('click');
+  assert.equal(f.node('#hub-menu').open,false);
+  const frame=f.frames.at(-1);
+  assert.equal(new URL(frame.src).searchParams.get('menuPage'),page);
+  f.listeners.message({origin:f.location.origin,source:frame.contentWindow,data:{findziaHub:true,type:'menu-return'}});
+  assert.equal(f.node('#hub-menu').open,true);
+ }
+});
