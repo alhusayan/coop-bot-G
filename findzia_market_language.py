@@ -21,7 +21,10 @@ def numbers(value):
 
 
 # Measurements may be typeset or translated, unlike opaque product codes.
-_MEASURE = re.compile(r'[0-9]+(?:mm|cm|km|m|ft|in|yd|oz|lbs?|kg|g|ml|l|mah|hz|khz|ghz|gb|tb|mb|w|v|pcs?)', re.I)
+_MEASURE = re.compile(
+    r'[0-9]+(?:[x-][0-9]+)*-?(?:mm|cm|km|m|ft|in|yd|oz|lbs?|kg|g|ml|l|mah|hz|khz|ghz|gb|tb|mb|w|v|'
+    r'pcs?|pieces?|pack|sets?|layers?|stage|fold|ply|fingers?|inch(?:es)?|feet|foot|yards?|count|pairs?|way|speed|port|tier|seater|sided|colors?)',
+    re.I)
 
 
 # Reject a changed unit for the same quantity when both spellings are recognized.
@@ -30,8 +33,11 @@ _UNITS = {'مم':'mm', 'سم':'cm', 'قدم':'ft', 'أقدام':'ft', 'feet':'ft
           'inch':'in', 'inches':'in', 'بوصة':'in'}
 
 
+_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+
+
 def lengths(text):
-    return {(tuple(numbers(n)), _UNITS.get(unit.lower(), unit.lower())) for n,unit in _LENGTH.findall(text)}
+    return {(n.replace(",", ".").translate(_DIGITS), _UNITS.get(unit.lower(), unit.lower())) for n,unit in _LENGTH.findall(text)}
 
 
 def card_title(title):
@@ -58,7 +64,9 @@ def checked(original, value, limit, *, query=False):
         if before and after and {n for n,u in before-after} & {n for n,u in after-before}:
             return original
     # Mixed alphanumeric model identifiers must survive the round trip.
-    for code in re.findall(r'[a-zA-Z0-9]+(?:[-/][a-zA-Z0-9]+)*', source):
+    # Slashes also separate variants and measurements (50m/100m, Long/4").
+    pattern = r'[a-zA-Z0-9]+(?:[-/][a-zA-Z0-9]+)*' if query else r'[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*'
+    for code in re.findall(pattern, source):
         if not query and _MEASURE.fullmatch(code):
             continue
         if re.search('[a-zA-Z]', code) and re.search('[0-9]', code) and code.lower() not in value.lower():
@@ -166,7 +174,7 @@ class MarketLanguage:
                         item['display_title'] = value
             # A missing or malformed entry should not discard its neighbours.
             if retry and result:
-                fixed = await self.run(prompt + ' Preserve every number and model exactly.',
+                fixed = await self.run(prompt + ' Translate again. Use digits even for counts like 3-layer. Preserve every number and model exactly.',
                                        dict(target=target, titles=retry), 2000, 2.8)
                 for key, title in retry.items():
                     value = checked(title, fixed.get(key), 400)

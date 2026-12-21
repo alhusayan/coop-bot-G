@@ -45,6 +45,22 @@ class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(locale('zh-Hant-TW'), 'zh-hant-tw')
         self.assertFalse(locale('ar; ignore this'))
 
+    def test_measurements_are_not_model_numbers(self):
+        for name, translated in [
+            ('3-Layer Net 50m/100m', 'شبكة من 3 طبقات بطول 50 م أو 100 م'),
+            ('SANLIKE 9-Stage 4-Fold', 'شبكة SANLIKE من 9 مراحل قابلة للطي 4 مرات'),
+            ('Net 60mm 4ft 3finger', 'شبكة 60 مم بارتفاع 4 أقدام وفتحات 3 أصابع'),
+            ('Net 3x3mm', 'شبكة بفتحات 3 × 3 مم'),
+            ('Net 44-120cm', 'شبكة بطول 44 إلى 120 سم'),
+            ('Net 75 ft Long/4"mesh', 'شبكة بطول 75 قدمًا وفتحات 4 بوصات'),
+            ('MBLN 58cm 4.2/5.1/6m', 'شبكة MBLN بطول 58 سم، 4.2 أو 5.1 أو 6 م'),
+            ('Net 1.8m/30m', 'شبكة 1.8 م × 30 م'),
+        ]:
+            with self.subTest(name=name):
+                self.assertEqual(checked(name, translated, 400), translated)
+        self.assertEqual(checked('Sony WH-1000XM5', 'سوني 1000-5', 400), 'Sony WH-1000XM5')
+        self.assertEqual(checked('USB ZX-42', 'USB AB-42', 400), 'USB ZX-42')
+
     async def test_fishing_cards_keep_measurements_and_variants(self):
         repeated = 'Insta-Net — Insta-Net — Blue'
         self.assertEqual(card_title(repeated), 'Insta-Net — Blue')
