@@ -91,6 +91,12 @@ function offerCard(item,lang,seen,currency,listing=false){
     for(const k of [...url.searchParams.keys()])if(/^(utm_|_gsid$|fbclid$|gclid$|srsltid$)/i.test(k))url.searchParams.delete(k);
     url.searchParams.sort();
     key=url.origin+url.pathname+url.search;
+    // eBay may change tracking parameters or the title slug between pages.
+    // Keep the original destination, but display each listing only once.
+    if(!listing&&item.merchant==='eBay'&&['www.ebay.com','ebay.com'].includes(url.hostname)){
+     const match=url.pathname.match(/^\/itm\/(?:[^/]+\/)?(\d+)\/?$/);
+     if(match)key='ebay:'+match[1];
+    }
    }catch{return null}
    if(seen.has(key))return null;
    seen.add(key);

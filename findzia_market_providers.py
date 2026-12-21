@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import closing
 from copy import copy
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -133,12 +134,22 @@ def marketplace_catalog(catalog):
     return market
 
 
+EBAY_PAGE_SIZE = 24
+EBAY_RESULT_LIMIT = 10_000
+
+
+@dataclass
+class EbayPage:
+    items: list
+    next_offset: int | None = None
+
+
 def ebay_items(data):
     # Browse returns warnings for ignored filters. Do not guess the destination.
     if data.get('warnings') or data.get('errors'):
         return []
     rows, seen = [], set()
-    for item in (data.get('itemSummaries') or [])[:24]:
+    for item in (data.get('itemSummaries') or [])[:EBAY_PAGE_SIZE]:
         if (not isinstance(item, dict) or not isinstance(item.get('buyingOptions'), list)
                 or 'FIXED_PRICE' not in item['buyingOptions']):
             continue
@@ -195,44 +206,47 @@ class EbayBrowse:
             db.execute('INSERT INTO calls VALUES (?)', (now,))
             return True
 
-    async def search(self, query, market):
+    async def search(self, query, market, offset=0) -> EbayPage | None:
+        # None means temporarily unavailable. An empty page is a completed search.
         if (not self.auth.enabled or market not in MARKETS or not 1 <= len(query) <= 100
                 or not query.isprintable() or '@' in query or '://' in query
-                or time.monotonic() < self.blocked):
-            return []
-        key = market, query
+                or not 0 <= offset < EBAY_RESULT_LIMIT or offset % EBAY_PAGE_SIZE):
+            return None
+        if time.monotonic() < self.blocked:
+            return None
+        key = market, query, offset
         if key in self.pending:
             return await asyncio.shield(self.pending[key])
         if len(self.pending) >= 2:
-            return []
+            return None
 
         async def run():
             try:
                 async with asyncio.timeout(2.6):
-                    return await self.fetch(query, market)
+                    return await self.fetch(query, market, offset)
             except (TimeoutError, httpx.HTTPError, OSError, sqlite3.Error, ValueError,
                     TypeError, OverflowError, AttributeError, KeyError) as exc:
                 if not isinstance(exc, httpx.HTTPStatusError):
                     print('MARKET_EBAY failed', type(exc).__name__, flush=True)
                 self.blocked = max(self.blocked, time.monotonic() + 10)
-                return []
+                return None
             finally:
                 self.pending.pop(key, None)
 
         self.pending[key] = asyncio.create_task(run())
         return await asyncio.shield(self.pending[key])
 
-    async def fetch(self, query, market):
+    async def fetch(self, query, market, offset):
         async with httpx.AsyncClient(transport=self.transport, timeout=2.5,
                                      follow_redirects=False) as client:
             token = await self.auth.bearer(client)
             if not token or time.monotonic() < self.blocked:
-                return []
+                return None
             if not await asyncio.to_thread(self.reserve):
                 print('MARKET_EBAY quota reached', flush=True)
                 self.blocked = time.monotonic() + 60
-                return []
-            params = dict(q=query, limit=24,
+                return None
+            params = dict(q=query, limit=EBAY_PAGE_SIZE, offset=offset,
                           filter='buyingOptions:{FIXED_PRICE},deliveryCountry:' + market)
             headers = {'Authorization': 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_US'}
             async with client.stream('GET', self.endpoint, params=params, headers=headers) as response:
@@ -240,7 +254,7 @@ class EbayBrowse:
                     print('MARKET_EBAY browse 429', flush=True)
                     delay = retry_seconds(response.headers.get('Retry-After'), 6)
                     self.blocked = max(self.blocked, time.monotonic() + delay)
-                    return []
+                    return None
                 if response.status_code == 401:
                     self.auth.reject(token)
                 body = bytearray()
@@ -248,7 +262,7 @@ class EbayBrowse:
                     body.extend(chunk)
                     if len(body) > 2_000_000:
                         print('MARKET_EBAY oversized', response.status_code, flush=True)
-                        return []
+                        return None
                 if not response.is_success:
                     try:
                         code = _ebay_code(json.loads(body))
@@ -258,6 +272,11 @@ class EbayBrowse:
                     response.raise_for_status()
                 data = json.loads(body)
                 rows = ebay_items(data)
+                # Never follow a returned URL. Keep the same filters and advance by
+                # the requested page size, even when validation dropped some items.
+                following = offset + EBAY_PAGE_SIZE
+                more = (data.get('next') and following < EBAY_RESULT_LIMIT
+                        and not data.get('warnings') and not data.get('errors'))
                 print('MARKET_EBAY results', len(data.get('itemSummaries') or []),
-                      len(rows), _ebay_code(data), flush=True)
-                return rows
+                      len(rows), _ebay_code(data), 'offset', offset, flush=True)
+                return EbayPage(rows, following if more else None)

@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 import httpx
 
 import findzia_discover
-from findzia_market_providers import EbayBrowse, ebay_items, marketplace_catalog
+from findzia_market_providers import EbayBrowse, EbayPage, ebay_items, marketplace_catalog
 from findzia_one_catalog import OneCatalog
 
 
@@ -88,7 +88,7 @@ class Providers(unittest.IsolatedAsyncioTestCase):
         client = self.ebay()
         client.daily_cap = 1
         results = await asyncio.gather(*(client.search('grill','KW') for _ in range(24)))
-        self.assertTrue(all(r and r[0]['merchant']=='eBay' for r in results))
+        self.assertTrue(all(r and r.items[0]['merchant']=='eBay' for r in results))
         self.assertEqual(len(self.requests),2)
         second = self.ebay()
         second.daily_cap = 1
@@ -170,13 +170,14 @@ class Providers(unittest.IsolatedAsyncioTestCase):
                 dict(title='Grill', store='Shop', in_stock=True, destination_country=country,
                      price_amount='22', currency='USD', image='https://shop.example/g.jpg',
                      url='https://shop.example/' + str(i)) for i in [1, 2]])
-        async def search(query, country):
+        async def search(query, country, offset):
+            self.assertEqual(offset, 0)
             calls.append((query,country))
             ebay_started.set()
             await asyncio.wait_for(shop_started.wait(), 1)
             if len(calls)>1:
                 raise RuntimeError('one source down')
-            return ebay_items({'itemSummaries':[product()]})
+            return EbayPage(ebay_items({'itemSummaries':[product()]}))
         ebay.search = search
         provider = SimpleNamespace(enabled=lambda:True,discover=lookup)
         app = FastAPI()
@@ -194,6 +195,81 @@ class Providers(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(calls,[('grill','US')])
             self.assertEqual(len(get()['items']),2)
             self.assertEqual(len(calls),2)
+
+    def test_both_providers_page_then_ebay_finishes_alone(self):
+        ebay = self.ebay()
+        shop_calls = []
+        token = 'shop:cursor+/=='
+        async def lookup(query, country, lang, cursor=''):
+            shop_calls.append(cursor)
+            return dict(status='ok', cursor='' if cursor else token, items=[
+                dict(title='Grill', store='Shop', in_stock=True, destination_country=country,
+                     price_amount='22', currency='USD', image='https://shop.example/g.jpg',
+                     url='https://shop.example/' + str(len(shop_calls)))])
+        app = FastAPI()
+        with patch.object(findzia_discover, 'EbayBrowse', return_value=ebay):
+            findzia_discover.install(app, SimpleNamespace(path=self.path), {'kw':'KWD'},
+                                     lambda x:x, SimpleNamespace(enabled=lambda:True, discover=lookup))
+        with TestClient(app) as client:
+            def get(number, cursor='', more=True):
+                item = dict(product(), itemWebUrl=f'https://www.ebay.com/itm/{number}')
+                data = dict(itemSummaries=[item, item, {}])
+                if more:
+                    data['next'] = 'https://untrusted.example/ignored'
+                self.browse = httpx.Response(200, json=data)
+                return client.get('/api/listings/discover', params=dict(
+                    country='KW', q='grill', cursor=cursor)).json()
+            first = get(1)
+            second = get(2, first['cursor'])
+            last = get(3, second['cursor'], more=False)
+            self.assertEqual(shop_calls, ['', token])
+            self.assertEqual([[r['merchant'] for r in p['items']] for p in (first,second,last)],
+                             [['Shop','eBay'],['Shop','eBay'],['eBay']])
+            self.assertEqual(len({r['url'] for p in (first,second,last) for r in p['items']}),5)
+            self.assertNotIn('cursor',last)
+            requests = [r.url.params for r in self.requests if r.method=='GET']
+            self.assertEqual([p['offset'] for p in requests], ['0','24','48'])
+            for p in requests:
+                self.assertEqual(p['limit'], '24')
+                self.assertEqual(p['q'], 'grill')
+                self.assertIn('deliveryCountry:KW', p['filter'])
+
+    def test_failed_page_keeps_position_then_returns_to_shopify_only(self):
+        calls = []
+        async def lookup(query, country, lang, cursor=''):
+            calls.append(cursor)
+            return dict(status='ok', cursor={'':'s2','s2':'s3','s3':'s4','s4':''}[cursor],
+                        items=[dict(title='Grill', store='Shop', in_stock=True, destination_country=country,
+                                    price_amount='22', currency='USD', image='https://shop.example/g.jpg',
+                                    url='https://shop.example/' + str(len(calls)))])
+        offsets = []
+        async def search(query, market, offset):
+            offsets.append(offset)
+            if len(offsets)==2:
+                return None
+            return EbayPage(ebay_items({'itemSummaries':[product()]}), 24 if not offset else None)
+        ebay=self.ebay()
+        ebay.search=search
+        app=FastAPI()
+        with patch.object(findzia_discover,'EbayBrowse',return_value=ebay):
+            findzia_discover.install(app,SimpleNamespace(path=self.path),{'us':'USD'},lambda x:x,
+                                     SimpleNamespace(enabled=lambda:True, discover=lookup))
+        with TestClient(app) as client:
+            cursor=''
+            for count in (2,1,2,1):
+                page=client.get('/api/listings/discover', params=dict(country='US',q='grill',cursor=cursor)).json()
+                self.assertEqual(len(page['items']),count)
+                cursor=page.get('cursor','')
+            self.assertFalse(cursor)
+            self.assertEqual(offsets,[0,24,24])
+            self.assertEqual(calls,['','s2','s3','s4'])
+
+    def test_cursor_validation(self):
+        token='a:'+'b'*2046
+        self.assertEqual(findzia_discover.split_cursor(findzia_discover.join_cursor(token,48)),(token,48))
+        for bad in ('~fz1:','~fz1:0:','~fz1:1:','~fz1:10008:', '~fz1:-24:', '~fz1:24', 'x'*2049):
+            with self.assertRaises(findzia_discover.HTTPException):
+                findzia_discover.split_cursor(bad)
 
     def test_ebay_independent_of_shopify_cache_and_configuration(self):
         for enabled_shop in (True, False):

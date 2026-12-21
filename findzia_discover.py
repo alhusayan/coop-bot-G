@@ -17,7 +17,8 @@ from fastapi import HTTPException, Request
 from experiment.findzia_market_evidence import MerchantMarkets
 from findzia_merchant_catalog import MARKETS, https_url, search, tokens
 from findzia_discover_rank import Demand
-from findzia_market_providers import EbayBrowse, marketplace_catalog
+from findzia_market_providers import (EBAY_PAGE_SIZE, EBAY_RESULT_LIMIT, EbayBrowse,
+                                      EbayPage, marketplace_catalog)
 import findzia_store_review
 
 
@@ -237,6 +238,30 @@ class MarketPages:
         return await asyncio.shield(self.pending[key])
 
 
+def split_cursor(cursor):
+    # Older clients already round-trip one opaque value. A bare Shopify
+    # cursor continues only Shopify. An empty cursor starts both providers.
+    if not cursor:
+        return '', 0
+    if not cursor.isprintable() or len(cursor) > 2060:
+        raise HTTPException(422, 'cursor')
+    shop, offset = cursor, None
+    if cursor.startswith('~fz1:'):
+        raw, sep, shop = cursor.removeprefix('~fz1:').partition(':')
+        if not (sep and raw.isascii() and raw.isdigit() and len(raw) <= 4):
+            raise HTTPException(422, 'cursor')
+        offset = int(raw)
+        if not 0 < offset < EBAY_RESULT_LIMIT or offset % EBAY_PAGE_SIZE:
+            raise HTTPException(422, 'cursor')
+    if len(shop) > 2048:
+        raise HTTPException(422, 'cursor')
+    return shop, offset
+
+
+def join_cursor(shop, offset):
+    return f'~fz1:{offset}:{shop}' if offset is not None else shop
+
+
 def install(app, store, currencies, reply, catalog):
     path=os.getenv('FINDZIA_MERCHANT_CATALOG_DB') or str(Path(store.path).parent/'findzia-merchant-catalog.sqlite3')
     catalog = marketplace_catalog(catalog)
@@ -273,8 +298,9 @@ def install(app, store, currencies, reply, catalog):
         if len(q) > 100 or (q and not q.isprintable()):
             raise HTTPException(422, 'q')
         q = ' '.join(q.split())
-        if cursor and (not (topic or q) or len(cursor)>2048 or not cursor.isprintable()):
+        if cursor and not (topic or q):
             raise HTTPException(422, 'cursor')
+        shop_cursor, ebay_offset = split_cursor(cursor)
         try:
             query = refine(topic, filters)
         except (KeyError, ValueError):
@@ -294,38 +320,43 @@ def install(app, store, currencies, reply, catalog):
                 # A feed's destination and its price currency do not prove the seller's country.
                 row['scope'] = evidence.classify(row, market)['market_scope']
         next_page = ''
-        busy = bool(cursor)
+        busy = False
         enabled=bool(catalog and catalog.enabled())
         # No paid search provider, wallet or Smart Shopping call.
         wait = 0
-        # A new search fans out even on a Shopify cache hit. Its opaque
-        # continuation belongs only to Shopify; don't replay eBay page one.
-        use_ebay = bool(query and not cursor and ebay.auth.enabled)
-        if query and (use_ebay or (enabled and len(rows) < 24)):
+        use_ebay = ebay_offset is not None and ebay.auth.enabled
+        use_shop = enabled and (not cursor or bool(shop_cursor))
+        if query and (use_ebay or (use_shop and len(rows) < 24)):
             language = lang if lang in ('en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms','nl') else 'en'
 
             async def shopify_page():
-                if not enabled:
+                if not use_shop:
                     return {'status': 'empty', 'items': []}
-                return await pages.get(query, market, language, topic, filters, q, cursor)
+                return await pages.get(query, market, language, topic, filters, q, shop_cursor)
 
             async def ebay_page():
-                return await ebay.search(query, market) if use_ebay else []
+                return await ebay.search(query, market, ebay_offset) if use_ebay else EbayPage([])
 
-            page, ebay_rows = await asyncio.gather(shopify_page(), ebay_page(), return_exceptions=True)
-            for result in (page, ebay_rows):
+            page, ebay_result = await asyncio.gather(shopify_page(), ebay_page(), return_exceptions=True)
+            for result in (page, ebay_result):
                 if isinstance(result, asyncio.CancelledError):
                     raise result
             if isinstance(page, Exception):
                 print('MARKET Shopify', type(page).__name__, flush=True)
                 page = {'status': 'unavailable', 'items': []}
-            if isinstance(ebay_rows, Exception):
-                print('MARKET eBay', type(ebay_rows).__name__, flush=True)
-                ebay_rows = []
-            busy = page['status'] not in ('ok', 'empty')
-            next_page = page.get('cursor', '')
+            if isinstance(ebay_result, Exception):
+                print('MARKET eBay', type(ebay_result).__name__, flush=True)
+                ebay_result = None
+            ebay_rows = ebay_result.items if ebay_result else []
+            shop_busy = page['status'] not in ('ok', 'empty')
+            # On a partial failure keep only the failed provider at its
+            # current position so a retry never rewinds the other source.
+            shop_next = shop_cursor if shop_busy else page.get('cursor', '')
+            ebay_next = ebay_result.next_offset if ebay_result else (ebay_offset or None)
+            next_page = join_cursor(shop_next, ebay_next)
+            busy = shop_busy or (ebay_result is None and bool(ebay_offset))
             rows.extend(dict(row) for row in page['items'])
-            if busy:
+            if shop_busy:
                 wait = max(0, math.ceil(getattr(catalog, 'retry_after', 0) - time.monotonic()))
         else:
             ebay_rows = []
