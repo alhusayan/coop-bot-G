@@ -81,8 +81,32 @@ function displayRates(){
  }
  return ratesRequest;
 }
+// Copy on the offer itself follows the language picker, independent of the selected country.
+const cardCopy={
+ ar:['جديد','مستعمل','دولي · تأكّد من الشحن','سعر منخفض بشكل غير معتاد','رابط عمولة','تقريبًا','الإبلاغ عن المتجر','خدمة'],
+ en:['New','Used','International · Check delivery','Unusually low price','Affiliate link','Approximately','Report store','Service'],
+ fr:['Neuf','Occasion','International · Vérifier la livraison','Prix anormalement bas','Lien affilié','Environ','Signaler la boutique','Service'],
+ de:['Neu','Gebraucht','International · Versand prüfen','Ungewöhnlich niedriger Preis','Affiliate-Link','Ungefähr','Shop melden','Dienstleistung'],
+ es:['Nuevo','Usado','Internacional · Comprueba el envío','Precio inusualmente bajo','Enlace de afiliado','Aproximadamente','Reportar tienda','Servicio'],
+ it:['Nuovo','Usato','Internazionale · Verifica la spedizione','Prezzo insolitamente basso','Link di affiliazione','Circa','Segnala negozio','Servizio'],
+ pt:['Novo','Usado','Internacional · Verificar envio','Preço muito abaixo do normal','Link de afiliado','Cerca de','Denunciar loja','Serviço'],
+ tr:['Yeni','İkinci el','Yurt dışı · Teslimatı kontrol edin','Olağan dışı düşük fiyat','Satış ortaklığı bağlantısı','Yaklaşık','Mağazayı bildir','Hizmet'],
+ ru:['Новый','Б/у','Из-за рубежа · Проверьте доставку','Необычно низкая цена','Партнёрская ссылка','Примерно','Пожаловаться на магазин','Услуга'],
+ zh:['全新','二手','海外商品 · 请确认配送范围','价格异常低','推广链接','约','举报店铺','服务'],
+ ja:['新品','中古','海外発送 · 配送先を確認','極端に安い価格','アフィリエイトリンク','約','店舗を報告','サービス'],
+ ko:['새 상품','중고','해외 상품 · 배송 확인','비정상적으로 낮은 가격','제휴 링크','약','판매처 신고','서비스'],
+ hi:['नया','इस्तेमाल किया हुआ','विदेश से · डिलीवरी जाँचें','असामान्य रूप से कम कीमत','एफ़िलिएट लिंक','लगभग','स्टोर की शिकायत करें','सेवा'],
+ ur:['نیا','استعمال شدہ','بیرون ملک سے · ترسیل چیک کریں','غیر معمولی کم قیمت','افیلی ایٹ لنک','تقریباً','اسٹور کی رپورٹ کریں','سروس'],
+ id:['Baru','Bekas','Luar negeri · Cek pengiriman','Harga sangat rendah','Tautan afiliasi','Sekitar','Laporkan toko','Jasa'],
+ ms:['Baharu','Terpakai','Luar negara · Semak penghantaran','Harga luar biasa rendah','Pautan afiliasi','Kira-kira','Laporkan kedai','Perkhidmatan'],
+ nl:['Nieuw','Tweedehands','Internationaal · Bekijk bezorging','Ongewoon lage prijs','Affiliatelink','Ongeveer','Winkel melden','Dienst']
+};
+function cardLabels(lang){
+ const [fresh,used,international,low,affiliate,approx,report,service]=cardCopy[lang]||cardCopy.en;
+ return {fresh,used,international,low,affiliate,approx,report,service};
+}
 function offerCard(item,lang,seen,currency,listing=false){
-   const ar=lang==='ar',price=Number(item.price);
+   const labels=cardLabels(lang),price=Number(item.price);
    if(!/^https:\/\//i.test(item.url)||!/^https:\/\//i.test(item.image)||!(price>0)||!Number.isFinite(price)||!/^[A-Z]{3}$/.test(item.currency))return null;
    let key;
    try{
@@ -104,7 +128,7 @@ function offerCard(item,lang,seen,currency,listing=false){
    const a=node('a','');a.href=item.url;if(!listing){a.target='_blank';a.rel='noopener noreferrer'}
    if(item.partner_id)a.rel+=' sponsored';
    const image=new Image();image.loading='lazy';image.alt='';image.referrerPolicy='no-referrer';image.src=item.image;
-   const title=node('strong',item.display_title||item.title);title.dir='auto';
+   const title=node('strong',item.display_title||item.title);title.lang=lang;title.dir=['ar','ur'].includes(lang)?'rtl':'ltr';
    if(item.display_title)title.title=item.title;
    const shop=node('small',item.merchant+(listing?'':' ↗︎'));shop.dir='auto';
    const money=(amount,code)=>new Intl.NumberFormat(lang,{style:'currency',currency:code,minimumFractionDigits:0}).format(amount);
@@ -112,25 +136,22 @@ function offerCard(item,lang,seen,currency,listing=false){
    const prices=node('div','','discover-price');prices.append(original);
    a.append(image,prices);
    if(item.price_time){
-    original.prepend(ar?'جديد ':'New ');
-    if(item.used_price)a.append(node('small',(ar?'مستعمل ':'Used ')+money(item.used_price,item.currency)));
+    original.prepend(labels.fresh+' ');
+    if(item.used_price)a.append(node('small',labels.used+' '+money(item.used_price,item.currency)));
     const stamp=node('small',item.price_time);stamp.dir='ltr';a.append(stamp);
-    if(item.export_market)a.append(node('small',ar?'دولي · تأكد من الشحن':'International · Check delivery'));
+    if(item.export_market)a.append(node('small',labels.international));
    }
-   if(!listing&&item.price_check)a.append(node('span',ar?'سعر منخفض بشكل غير معتاد':'Unusually low price','price-alert'));
+   if(!listing&&item.price_check)a.append(node('span',labels.low,'price-alert'));
    a.append(title);
-   if(listing&&!item.display_title&&item.english?.title){
-    const en=node('small',item.english.title);en.lang='en';en.dir='ltr';a.append(en);
-   }
    a.append(shop);
-   if(item.partner_id)a.append(node('small',ar?'رابط عمولة':'Affiliate link'));
+   if(item.partner_id)a.append(node('small',labels.affiliate));
    if(listing&&(item.published||item.offer_until))a.append(node('small',listingDates(item,lang,true)));
    if(currency&&item.currency!==currency&&!item.price_time){
     displayRates().then(rates=>{
      const value=price*rates[currency]/rates[item.currency];
      if(!(value>0)||!Number.isFinite(value)||!a.isConnected)return;
      const estimate=node('bdi','≈ '+money(value,currency));
-     estimate.setAttribute('aria-label',(ar?'تقريباً ':'Approximately ')+money(value,currency));
+     estimate.setAttribute('aria-label',labels.approx+' '+money(value,currency));
      original.className='discover-original';
      prices.prepend(estimate);
     });
@@ -139,12 +160,12 @@ function offerCard(item,lang,seen,currency,listing=false){
 }
 // Reporting stays separate from the link that opens the offer.
 function storeCard(link,lang){
- const ar=lang==='ar',host=new URL(link.href).hostname.replace(/\.$/,'');
+ const host=new URL(link.href).hostname.replace(/\.$/,'');
  const card=node('div','','market-offer');
  const report=node('button','','store-actions');
  report.type='button';
  report.setAttribute('aria-haspopup','dialog');
- report.setAttribute('aria-label',(ar?'الإبلاغ عن المتجر':'Report store')+' · '+host);
+ report.setAttribute('aria-label',cardLabels(lang).report+' · '+host);
  report.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
  report.onclick=()=>storeReport(host,lang);
  card.append(link,report);
@@ -198,10 +219,6 @@ function storeReport(host,lang){
  document.body.append(dialog);dialog.showModal();
 }
 
-function resultLanguage(fallback){
- const locale=navigator.language||navigator.languages?.[0]||fallback;
- try{return new Intl.Locale(locale).baseName}catch{return fallback}
-}
 // Resolve once per submitted search. Later pages must use the same provider query.
 async function intent(country,q,topic='',signal){
  if(!q||signal?.aborted)return q;
@@ -226,6 +243,7 @@ let context,view,version=0,requestTimer,controller;
 function show(lang,country,currency,prefill){
  const area=$('discover');
  if(context===lang+country)return view;
+ const previous=view?.country===country?view.selection():null;
  context=lang+country;
  const ar=lang==='ar',name=entry=>ar?entry.ar:entry.en;
  const button=(text,css,fn)=>{
@@ -475,8 +493,14 @@ function show(lang,country,currency,prefill){
   }
  }
  let initial=true;
- select([]);initial=false;
+ if(previous){
+  term=previous.term;
+  for(const [field,id] of previous.filters)picks.set(field,id);
+ }
+ select(previous?.path||[],true);initial=false;
  view={
+  country,
+  selection:()=>({path:currentPath,term,filters:[...picks]}),
   shelf,
   search(value){
    prompt();
@@ -521,7 +545,7 @@ function show(lang,country,currency,prefill){
  };
  // Keep offers in provider order. A missing market tag does not imply a foreign seller.
  function results(seq,topic,label,filters,query,text){
-  const signal=controller.signal,seen=new Set(),typed=term,target=resultLanguage(lang);
+  const signal=controller.signal,seen=new Set(),typed=term,target=lang;
   let alternate='';
   const status=node('div','','discover-state');
   status.setAttribute('role','status');
@@ -563,7 +587,7 @@ function show(lang,country,currency,prefill){
   async function request(path,params){
    const ctl=new AbortController(),cancel=()=>ctl.abort();
    signal.addEventListener('abort',cancel,{once:true});
-   const timeout=setTimeout(cancel,16500);
+   const timeout=setTimeout(cancel,19500);
    try{
     const response=await fetch(api+path+'?'+new URLSearchParams(params),{
      cache:'no-store',credentials:'omit',signal:ctl.signal
@@ -694,7 +718,7 @@ async function badge(){
   if(seq===work&&access===session())button.toggleAttribute('data-new-messages',response.ok&&data.unread===true);
  }catch{}
 }
-window.FindziaDiscover={show,badge,intent,resultLanguage};
+window.FindziaDiscover={show,badge,intent,cardLabels};
 document.addEventListener('visibilitychange',badge);
 window.addEventListener('pageshow',()=>{checked=0;void badge()});
 setInterval(badge,30000);

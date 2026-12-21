@@ -483,7 +483,7 @@ class Listings:
                     (SELECT 1 FROM listings WHERE id=? AND state='approved')""", (*values,key,lang,key))
         return True
 
-    def localized(self, items, lang, *, cards=False):
+    def localized(self, items, lang, *, cards=False, missing_cards=None):
         """Use the requested language first, keeping English as a separate fallback."""
         if not items or lang not in LISTING_LANGUAGES:
             return False
@@ -508,6 +508,9 @@ class Listings:
             local = copies.get((ad['id'],lang))
             english = copies.get((ad['id'],'en'))
             pending |= any(not row or row['pending']==1 for row in (local,english))
+            if missing_cards is not None and not (local and local['title']):
+                missing_cards.append(ad)
+                continue
             primary = local if local and local['title'] else english
             if primary and primary['title']:
                 for name in ('title','area') if cards else ('title','description','area'):
@@ -937,8 +940,18 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
             raise HTTPException(422, 'market')
         page = await asyncio.to_thread(store.browse, country, q, section, category, cursor,
                                       photo_products=photo_products, alternate=alternate if q.strip() else '')
-        if target and q.strip():
-            await market_language.titles(page['items'], target)
+        if target:
+            # Prefer an approved translation, without scheduling background jobs on browse.
+            language = target.lower().split('-')[0]
+            missing = []
+            if language in LISTING_LANGUAGES:
+                await asyncio.to_thread(store.localized, page['items'], language,
+                                        cards=True, missing_cards=missing)
+            else:
+                missing = page['items']
+            await market_language.titles(missing, target)
+            for item in page['items']:
+                item.pop('english', None)
         elif await localize(page['items'], lang, cards=True):
             page['translating'] = True
         return reply(page)

@@ -22,7 +22,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  const t=key=>(messages[language]||messages.en)[key];
  const button=(key,fn,cls)=>{const b=el('button',t(key),cls);b.type='button';b.onclick=fn;return b;};
  const link=(key,href,cls)=>{const a=el('a',t(key),cls);a.href=href;return a;};
- let country='',discovery,allAds=false,alternate='',target='';
+ let country='',discovery,allAds=false,alternate='';
  const entries=new Set();
  const listings=$('market-listings'),discover=$('discover');
  const title=$('market-listings-title'),back=$('market-reset'),filter=$('market-filter');
@@ -69,12 +69,12 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    if(discovery===view)view.order(data.order||[]);
   }).catch(()=>{});
  }
- // This is the local, public seller catalogue only. No store search or translation.
+ // Local listing cards use the same language as store search results.
  async function localPicks(view){
   const shelf=view.shelf;
   shelf.setAttribute('data-requested','');
   try{
-   const query=new URLSearchParams({country,photo_products:'true'});
+   const query=new URLSearchParams({country,photo_products:'true',lang:language,target:language});
    const {items}=await request('/browse?'+query);
    if(discovery!==view)return;
    const photos=items.filter(ad=>ad.has_photo&&ad.price&&ad.id).slice(0,10);
@@ -104,9 +104,9 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    const use=document.createElementNS(icon.namespaceURI,'use');use.setAttribute('href','#i-home-pro');
    icon.setAttribute('class','icon');icon.setAttribute('aria-hidden','true');icon.append(use);visual.append(icon);
   }
-  const price=ad.price?new Intl.NumberFormat(language,{style:'currency',currency:ad.currency,minimumFractionDigits:0}).format(Number(ad.price)):t('serviceCard');
+  const price=ad.price?new Intl.NumberFormat(language,{style:'currency',currency:ad.currency,minimumFractionDigits:0}).format(Number(ad.price)):window.FindziaDiscover.cardLabels(language).service;
   item.replaceChildren(visual,el('bdi',price));
-  const title=el('strong',ad.display_title||ad.title);title.dir='auto';item.append(title);
+  const title=el('strong',ad.display_title||ad.title);title.lang=language;title.dir=['ar','ur'].includes(language)?'rtl':'ltr';item.append(title);
   if(ad.display_title)title.title=ad.title;
   const english=el('small',ad.english?.title||'','card-english');english.dir='ltr';english.lang='en';
   english.hidden=!english.textContent;
@@ -114,7 +114,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   item.append(english,area);
   if(ad.published||ad.offer_until)item.append(el('small',listingDates(ad,language,true)));
   item.updateCopy=fresh=>{
-   title.textContent=fresh.title;
+   title.textContent=fresh.display_title||fresh.title;
    english.textContent=fresh.english?.title||'';english.hidden=!english.textContent;
    area.textContent=fresh.area;area.hidden=!fresh.area;
   };
@@ -163,16 +163,15 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   grid.setAttribute('aria-busy','true');
   status.textContent=t('loading');more.hidden=true;
   try{
-   query.set('lang',language);
+   query.set('lang',language);query.set('target',language);
    if(query.has('q')&&window.FindziaDiscover?.intent){
     const q=query.get('q');
     if(!append){
      const resolved=await window.FindziaDiscover.intent(country,q);
      if(version!==revision)return;
      alternate=resolved===q?'':resolved;
-     target=window.FindziaDiscover.resultLanguage(language);
     }
-    query.set('alternate',alternate);query.set('target',target);
+    query.set('alternate',alternate);
    }
    const path='/browse?'+query;
    const result=await request(path);

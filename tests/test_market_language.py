@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from findzia_discover import install
-from findzia_market_language import MarketLanguage, checked, locale
+from findzia_market_language import MarketLanguage, card_title, checked, locale
 
 
 class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
@@ -27,15 +27,17 @@ class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(checked('X200', 'Y200', 100), 'X200')
         self.assertEqual(checked('size ٤٠', 'taille 40', 100), 'taille 40')
 
-    async def test_browser_target_and_partial_batch(self):
+    async def test_selected_target_and_partial_batch(self):
         language = MarketLanguage()
         language.key = 'test'
         language._generate = AsyncMock(return_value={'0':'Beach chair', '1':'Size 99', '9':'extra'})
         rows = [dict(title='كرسي بحر', price=9, currency='KWD', url='https://example.org/item'),
                 dict(title='قياس 42'), dict(title='كرسي بحر')]
         await language.titles(rows, 'en-US')
-        self.assertEqual(language._generate.await_args.args[1],
+        self.assertEqual(language._generate.await_args_list[0].args[1],
                          {'target':'en-us','titles':{'0':'كرسي بحر','1':'قياس 42'}})
+        self.assertEqual(language._generate.await_args.args[1],
+                         {'target':'en-us','titles':{'1':'قياس 42'}})
         self.assertEqual(rows[0], dict(title='كرسي بحر', price=9, currency='KWD',
                                       url='https://example.org/item', display_title='Beach chair'))
         self.assertNotIn('display_title', rows[1])
@@ -43,10 +45,29 @@ class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(locale('zh-Hant-TW'), 'zh-hant-tw')
         self.assertFalse(locale('ar; ignore this'))
 
+    async def test_fishing_cards_keep_measurements_and_variants(self):
+        repeated = 'Insta-Net — Insta-Net — Blue'
+        self.assertEqual(card_title(repeated), 'Insta-Net — Blue')
+        self.assertEqual(card_title('Net — Netting'), 'Net — Netting')
+        original = 'Gill net 60mm mesh 4ft height'
+        arabic = 'شبكة صيد خيشومية بفتحات ٦٠ مم وارتفاع ٤ أقدام'
+        self.assertEqual(checked(original, arabic, 400), arabic)
+        self.assertEqual(checked(original, arabic.replace('مم','سم'), 400), original)
+        self.assertEqual(checked('Net ZX-42', 'شبكة ZX-43', 400), 'Net ZX-42')
+        language = MarketLanguage()
+        language.key = 'test'
+        language._generate = AsyncMock(side_effect=[{'0': 'شبكة Insta-Net زرقاء'}, {'1': arabic}])
+        rows = [dict(title=repeated), dict(title=original)]
+        await language.titles(rows, 'ar')
+        self.assertEqual(rows[1]['display_title'], arabic)
+        self.assertEqual(rows[0]['title'], repeated)
+        self.assertEqual(rows[0]['display_title'], 'شبكة Insta-Net زرقاء')
+        self.assertEqual(language._generate.await_args.args[1]['titles'], {'1':original})
+
     async def test_failed_batch_does_not_drop_other_titles(self):
         language = MarketLanguage()
         language.key = 'test'
-        language._generate = AsyncMock(side_effect=[ValueError(), {'0':'كرسي 16'}])
+        language._generate = AsyncMock(side_effect=[ValueError(), {str(i): f'كرسي {i+10}' for i in range(7)}])
         rows = [dict(title=f'chair {i}') for i in range(17)]
         await language.titles(rows, 'ar-KW')
         self.assertNotIn('display_title', rows[0])
@@ -86,6 +107,15 @@ class MarketFlowTests(unittest.TestCase):
             checks.confirm('seller', ad['phone'], receipt['challenge'], sender.calls[-1][1])
             key = db.submit('seller', ad)['id']
             db.review_one(yes)
+            db.translate_next(lambda ad, langs: {lang:dict(title='كرسي طعام' if lang=='ar' else 'Dining chair',
+                description='Test description', area='Area') for lang in langs})
+            card = dict(id=key, title='Dining chair')
+            missing = []
+            db.localized([card], 'ar', cards=True, missing_cards=missing)
+            self.assertEqual(card['title'], 'كرسي طعام')
+            self.assertEqual(missing, [])
+            db.localized([card], 'fr', cards=True, missing_cards=missing)
+            self.assertEqual(missing, [card])
             def matches(country, alternate):
                 return [row['id'] for row in db.browse(country, 'chaise', alternate=alternate)['items']]
             self.assertEqual(matches('kw', 'dining chair'), [key])
