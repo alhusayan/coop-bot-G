@@ -1,50 +1,6 @@
 (()=>{
 'use strict';
 const api='https://api.findzia.com/api/listings';
-const icons={
- electronics:['M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 14-2 3m12-3 2 3','m10 8 5 3-5 3z'],
- camera:['M4 7h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Zm12 6a4 4 0 1 1-8 0 4 4 0 1 1 8 0','M18 10h.6M10.4 13q0-1.6 1.6-1.6'],
- home:['M2 11 12 3l10 8M5 9v12h14V9','M10 21v-7h4v7'],
- garden:['M5 13h14l-2 8H7zM12 13V9Q12 2 21 2q0 8-9 7M12 11Q4 12 3 5q8 0 9 6','M8 16h8'],
- tools:['M9 7 4 12l-3-3 7-7h5l4 4-4 4zM12 10l10 9-3 3L9 12','M4 20 9 15m-6 3 3 3'],
- books:['M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15','M5 8l4 1m-4 3 4 1m6-4 4-1'],
- grocery:['M2 9h20l-3 11H5zM6 9l4-6m8 6-4-6','M8 13l.5 3m3.5-3v3m4-3-.5 3'],
- pets:['M6 13q6-8 12 0c5 6 1 9-3 7q-3-1.5-6 0c-4 2-8-1-3-7ZM6 9a1.7 2.3 0 1 1-3.4 0 1.7 2.3 0 1 1 3.4 0Zm15.4 0a1.7 2.3 0 1 1-3.4 0 1.7 2.3 0 1 1 3.4 0Z','M10.5 5a1.7 2.5 0 1 1-3.4 0 1.7 2.5 0 1 1 3.4 0Zm6.4 0a1.7 2.5 0 1 1-3.4 0 1.7 2.5 0 1 1 3.4 0Z'],
- office:['M6 3h11v18H6q-2 0-2-2V5q0-2 2-2ZM2 7h4m-4 5h4m-4 5h4M21 6v11l-.5 2L20 17V6Z','M9 7h5m-5 4h3'],
- crafts:['M12 2a10 10 0 1 0 0 20c4 0 1-3 1-5 0-4 9 1 9-6 0-5-5-9-10-9Z','M7 8v.5m5-3V6m5 2v.5m-11 5v.5'],
- instruments:['M9 17V5l12-3v13M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0Zm12-2a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0Z','m9 9 12-3'],
- wellness:['M12 21 4 13C-2 7 6-1 12 6c6-7 14 1 8 7Z','M5 12h4l2-3 2 6 2-3h4'],
- industrial:['M3 21V10l7-4v5l6-4v5h5v9ZM17 11l1-8h2l1 9','M7 16v1m5-1v1m5-1v1'],
- handmade:['M2 14h5v7H2zM7 15l4-2 5 1v2l-5 1m5-1 5-3 1 2-8 6-7-1','M13 10 9 6a2.5 2.5 0 0 1 4-3 2.5 2.5 0 0 1 4 3z'],
- collectibles:['M5 4h14v16H5zM2 7v10M22 7v10','m12 7 1.4 3 3.1.5-2.3 2.3.5 3.2-2.7-1.6L9.3 16l.5-3.2-2.3-2.3 3.1-.5Z'],
- software:['M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM2 9h20','m9 12-3 2.5L9 17m6-5 3 2.5-3 2.5M6 6.5h.1'],
- media:['M3 10h18v11H3zM3 10 2 6l18-4 1 4zM6 5l3 3m3-4 3 3','m10 13 5 2.5-5 2.5z'],
- music:['M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z','M6 11a6 6 0 0 1 5-5m7 7a6 6 0 0 1-5 5'],
- audio:['M3 15v-3a9 9 0 0 1 18 0v3M6 12h1v8H6a3 3 0 0 1-3-3v-2a3 3 0 0 1 3-3Zm12 0h-1v8h1a3 3 0 0 0 3-3v-2a3 3 0 0 0-3-3Z','M7.7 8a5.7 5.7 0 0 1 8.6 0'],
- watch:['M8 5.5 9 2h6l1 3.5m-8 13L9 22h6l1-3.5M9 5.5h6a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5H9A3.5 3.5 0 0 1 5.5 15V9A3.5 3.5 0 0 1 9 5.5Z','M12 9v3l2.6 1.6'],
- perfume:['M9 3h6v3H9zM10.5 6v3h3V6M8 9h8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z','M9.5 13h5v4h-5zM17.5 4.5h.1M20 3h.1m-.1 3h.1'],
- bag:['M4.5 8h15l1.4 11.3a1.5 1.5 0 0 1-1.5 1.7H4.6a1.5 1.5 0 0 1-1.5-1.7Z M8.5 10V6a3.5 3.5 0 0 1 7 0v4','M10 14h4'],
- sofa:['M4 10V8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2M4 18h16a2 2 0 0 0 2-2v-4a2 2 0 1 0-4 0v2H6v-2a2 2 0 1 0-4 0v4a2 2 0 0 0 2 2Zm1 0v2m14-2v2','M12 7v4'],
- shoes:['M3 11l2-6 5 4 3-1 2 3 5 1.8c1.4.5 2 1.4 2 2.7V19H2v-5.5L3 11ZM2 16h20','M11 9l-1.6 2.4M14 10.5l-1.5 2.2'],
- coffee:['M4 3h16v5H4zM6 8v11m12-11v11M4 20h16M12 8v1','M9 12h6v2a3 3 0 0 1-6 0zM15 12h.7a1.5 1.5 0 0 1 0 3H15'],
- lighting:['M7 3h10l3.5 10h-17L7 3ZM12 13v8m-5 0h10','M17 14v3m0 0v.4'],
- phones:['M8 2h8a2.5 2.5 0 0 1 2.5 2.5v15A2.5 2.5 0 0 1 16 22H8a2.5 2.5 0 0 1-2.5-2.5v-15A2.5 2.5 0 0 1 8 2Zm2.5 3h3','M11 18.5h2'],
- clothing:['M8.5 3.5a3.5 3.5 0 0 0 7 0L22 7l-2.5 5-2.5-1.3V21H7V10.7L4.5 12 2 7Z','M12.6 10h2v2h-2Z'],
- computers:['M4 16V6a1.5 1.5 0 0 1 1.5-1.5h13A1.5 1.5 0 0 1 20 6v10M2 16h20l-2 3H4Z','M8 11l3-3m1 4 2-2'],
- beauty:['M4 13h7v8H4zM5 13V9h5v4M15 12h5v9h-5zM17.5 12V8','M5 9V6l5-3v6M17.5 3v4m-1-3h2m-2 2h2'],
- gaming:['M7 6h10c2 0 3.3 1.7 3.7 4l1.1 6.5c.5 3-2.1 4.4-4 2.3L15.3 16H8.7l-2.5 2.8c-1.9 2.1-4.5.7-4-2.3L3.3 10C3.7 7.7 5 6 7 6Zm-.9 5h4m-2-2v4','M15 12h.2m2-2h.2'],
- kitchen:['M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-6ZM2 13h2m16 0h2M4 7h16','M10 4h4'],
- sports:['M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM5.6 5.6 18.4 18.4M4 16q7 0 12-12','M10 20q1-7 10-9'],
- appliances:['M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm10.3 10.5a4.3 4.3 0 1 1-8.6 0 4.3 4.3 0 1 1 8.6 0Z','M7.5 6h2m6 0h.2'],
- furniture:['M3 6v14m0-3h18v3m0-3v-4a2 2 0 0 0-2-2H3m0 3h18M5 11V9a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2','M13 11v3'],
- auto:['M3 11 5.3 6a2 2 0 0 1 1.9-1.3h9.6A2 2 0 0 1 18.7 6l2.3 5v6H3v-6Zm0 0h18M5 17v2.5M19 17v2.5','M6 14h2m8 0h2'],
- toys:['M3 8h18v12H3zM3 14h18M9 14v6m6-12v6','M6 8V5h4v3m4 0V5h4v3'],
- jewelry:['M2 9l5-5h10l5 5-10 12L2 9Zm0 0h20M8 9l4 12 4-12','M8 9l4-5 4 5'],
- eyewear:['M2 12l2-6h2m16 6-2-6h-2M2 12h8v2a4 4 0 0 1-8 0zm12 0h8v2a4 4 0 0 1-8 0z','M10 13q2-2.5 4 0'],
- baby:['M3 11h18a9 7 0 0 1-18 0ZM12 11V3a8 8 0 0 1 8 8M3 11 2 8','M8 20.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm10 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z'],
- decor:['M8 8h8l-1 3c4 4 4 7 1 10H8c-3-3-3-6 1-10Zm0 9h8','M12 8V5m0 1Q8 6 7 3q4 0 5 3Zm0-1q1-3 5-3-1 3-5 3Z'],
- outdoors:['M2 20 13.5 4M22 20 10.5 4M2 20h20','M8 20l4-7 4 7']
-};
 const $=id=>document.getElementById(id);
 const node=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
 const topics=/* FINDZIA_DISCOVER_TOPICS */ {};
@@ -261,16 +217,110 @@ function show(lang,country,currency,prefill){
  panel.append(trail,chosen,fields,groups);
  area.replaceChildren(head,rail,panel,cards);
  const roots=Object.entries(departments).map(([id,entry])=>({...entry,id}));
+ // The photo coordinates and image indices stay tied to the products, even
+ // when the market's department order changes. No provider calls on render.
+ const tileIds=['electronics','fashion','home','beauty','kitchen','appliances',
+  'sports','outdoors','garden','auto','gaming','toys','baby','grocery','wellness',
+  'pets','tools','office','books','crafts','entertainment'];
+ function tile(id){
+  const idx=tileIds.indexOf(id);
+  const pic=node('span','','market-tile-photo');
+  pic.setAttribute('aria-hidden','true');
+  if(idx<0)return pic;
+  const n=idx<16?4:3,slot=idx<16?idx:idx-16;
+  if(n===3)pic.classList.add('market-tile-more');
+  pic.style.backgroundPosition=(100*(slot%n)/(n-1))+'% '+(100*Math.floor(slot/n)/(n-1))+'%';
+  return pic;
+ }
+ function lookup(key){
+  let items=departments;
+  const path=[];
+  for(const id of key.split('.')){
+   const entry=items?.[id];
+   if(!entry)return [];
+   path.push({...entry,id});items=entry.children;
+  }
+  return path;
+ }
+ const welcome=node('div','','market-welcome');
+ const banner=node('div','','market-spot');
+ const sell=node('a','','spot-sell');
+ sell.href='/sell?kind=product&from=market'+(ar?'&lang=ar':'');
+ sell.dataset.marketAction='sell';
+ const copy=node('span','','spot-copy');
+ copy.append(node('span',ar?'عندك شي':'Got something'),node('span',ar?'تبي تبيعه؟':'to sell?'));
+ const cta=node('span','','spot-cta');
+ cta.innerHTML='<svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>';
+ cta.append(node('span',ar?'أضف إعلانك':'List an item'));
+ sell.append(copy,cta);
+ const art=node('div','','spot-art');
+ banner.append(sell,art);
+ for(const [key,arabic,english,x,y] of [
+  ['electronics.audio.over','سماعات الرأس','Over-ear headphones',37,69],
+  ['fashion.bag.women.hand','حقائب اليد','Handbags',65,40],
+  ['fashion.watch.men.classic','ساعات كلاسيكية','Classic watches',78,65]
+ ]){
+  const path=lookup(key);
+  if(!path.length)continue;
+  const label=ar?'تسوّق '+arabic:'Shop '+english;
+  const mark=button('','spot-pin',()=>select(path));
+  mark.dataset.marketAction='hotspot';
+  mark.setAttribute('aria-label',label);mark.title=label;
+  mark.style.insetInlineStart=x+'%';mark.style.top=y+'%';
+  art.append(mark);
+ }
+ const shelf=node('section','','market-fresh');
+ shelf.hidden=true;
+ const recent=node('section','','market-recent');
+ const bar=node('div','','market-row-title');
+ const shuffle=button(ar?'فاجئني':'Surprise me','market-shuffle',surprise);
+ shuffle.dataset.marketAction='shuffle';
+ shuffle.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8Z"/><path d="M19 2v6m-3-3h6M19 16v4m-2-2h4"/></svg>');
+ const again=shuffle.cloneNode(true);
+ again.onclick=surprise;again.hidden=true;head.append(again);
+ bar.append(node('h2',ar?'تسوّق حسب القسم':'Shop by category'),shuffle);
+ welcome.append(banner,recent,bar);
+ area.insertBefore(welcome,rail);
+ // Keep only category paths, in memory and only for the current market.
+ let visited=[],deck=[];
+ const ideas=['kitchen.coffee.espresso','outdoors.camping.tents','beauty.perfume.unisex',
+  'electronics.camera.film-cameras.instant-cameras','fashion.shoes.sports.running',
+  'electronics.audio.over','fashion.watch.smart','home.decor.vases','beauty.perfume.oud',
+  'fashion.shoes.sports.padel','home.lighting.table','gaming.nintendo','fashion.bag.travel',
+  'home.furniture.sofa','outdoors.bbq','beauty.perfume.gift-sets'].map(lookup).filter(path=>path.length);
+ function surprise(){
+  if(!deck.length)deck=ideas.slice();
+  const choices=deck.filter(path=>path.at(-1).query!==currentPath.at(-1)?.query);
+  const path=choices[Math.floor(Math.random()*choices.length)]||ideas.find(item=>item!==currentPath);
+  if(!path)return;
+  deck=deck.filter(item=>item!==path);
+  term=input.value='';select(path);again.hidden=false;
+ }
+ function drawRecent(){
+  recent.replaceChildren();recent.hidden=!visited.length;
+  if(recent.hidden)return;
+  const row=node('div','','market-row-title');
+  const clear=button(ar?'مسح':'Clear','recent-clear',()=>{visited=[];drawRecent();shuffle.focus({preventScroll:true})});
+  row.append(node('h2',ar?'كمّل تصفّحك':'Pick up where you left off'),clear);
+  const strip=node('div','','recent-strip');
+  for(const path of visited){
+   const chip=button('','recent-chip',()=>select(path));
+   chip.dataset.marketAction='resume';
+   chip.append(tile(path[0].id),node('span',path.slice(-2).map(name).join(ar?' ‹ ':' › ')));
+   strip.append(chip);
+  }
+  recent.append(row,strip);
+ }
  function drawRoots(){
-  rail.replaceChildren();
   const priority=root=>Math.min(...(root.members||[root.id]).map(rank));
   const sorted=[...roots].sort((a,b)=>priority(a)-priority(b));
-  for(const root of sorted){
-   const b=button('','',()=>select([root]));
-   const [outline,detail]=icons[root.icon||root.id];
-   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+outline+'"/><path class="icon-detail" d="'+detail+'"/></svg>';
-   b.append(node('span',name(root)));rail.append(b);
-  }
+  const tiles=sorted.map(root=>{
+   const b=button('','market-tile',()=>select([root]));
+   b.dataset.marketAction='department';
+   b.append(tile(root.id),node('span',name(root),'tile-title'));
+   return b;
+  });
+  rail.replaceChildren(...tiles,shelf);
  }
  function branch(path,activeField){
   const current=path.at(-1);
@@ -357,6 +407,13 @@ function show(lang,country,currency,prefill){
   const active=!!(current||term);
   prompt();
   area.toggleAttribute('data-refining',active);
+  welcome.hidden=active;
+  again.hidden=true;
+  if(current&&!keep&&!term){
+   const key=path.map(entry=>entry.id).join('.');
+   visited=[path,...visited.filter(row=>row.map(entry=>entry.id).join('.')!==key)].slice(0,6);
+  }
+  if(!active)drawRecent();
   rail.hidden=active;panel.hidden=!current;widen.hidden=!(term&&current);
   head.hidden=!active;
   heading.hidden=!!current;
@@ -381,6 +438,7 @@ function show(lang,country,currency,prefill){
  let initial=true;
  select([]);initial=false;
  view={
+  shelf,
   search(value){
    prompt();
    if(value===term)return;

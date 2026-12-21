@@ -10,6 +10,8 @@ const manifest=JSON.parse(readFileSync(resolve(out,'release.json'),'utf8'));
 const hash=body=>createHash('sha256').update(body).digest('hex');
 function emit(url,file,body,type,immutable=false){body=Buffer.from(body);const path=resolve(out,file);mkdirSync(dirname(path),{recursive:true});writeFileSync(path,body);manifest.routes[url]={file,sha256:hash(body),type,immutable};return url;}
 const files={
+ 'market-tiles.webp':'hub-art/market-tiles.webp','market-more.webp':'hub-art/market-more.webp',
+ 'market-spot.webp':'hub-art/market-spot.webp',
  'findzia-ios-icon.webp':'hub-art/findzia-ios-icon.webp',
  'findzia-ios-qr.webp':'hub-art/findzia-ios-qr.webp',
  'home-atelier.webp':'hub-art/home-atelier.webp',
@@ -25,7 +27,7 @@ for(const [key,path] of Object.entries(files)){
  // The app controls load before any of the frame scripts. First CSS layer
  // takes precedence over the embedded storefronts' older !important rules.
  const combine=names=>Buffer.concat(names.flatMap(name=>[readFileSync(resolve(source,name)),Buffer.from('\n')]));
- if(key==='findzia-hub.css')body=combine(['findzia-palette.css',path,'app-drawer.css']);
+ if(key==='findzia-hub.css')body=combine(['findzia-palette.css',path,'app-drawer.css','market-home.css']);
  if(key==='findzia-listings.css')body=combine(['findzia-palette.css',path,'listing-chat.css']);
  if(key==='findzia-listings.js')body=combine(['app-idle.js','listing-dates.js',path,'listing-chat.js','listing-bulk.js']);
  if(key==='findzia-hub.js'){

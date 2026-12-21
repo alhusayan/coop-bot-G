@@ -116,6 +116,33 @@
       emit('fz_product_click',{search_method:active?.method||'none',product_surface:anchor.matches('.fz-saved-link')?'saved':anchor.matches('.fz-quick-card')?'recommendation':'results'});
     }catch(_){}
   }
+  const market=document.getElementById?.('market');
+  if(market){
+    const actions=['department','hotspot','shuffle','resume','sell','listings','listing'];
+    const send=(name,fields)=>emit(name,{...fields,ui_language:document.documentElement.lang==='ar'?'ar':'en',
+      theme:document.documentElement.dataset.theme==='dark'?'dark':'light'});
+    market.addEventListener('click',event=>{
+      if(!event.isTrusted)return;
+      const action=event.target.closest?.('[data-market-action]')?.dataset.marketAction;
+      if(actions.includes(action))send('fz_market_action',{market_action:action});
+    },true);
+    // Count only short gaps between interactions on a visible market. No timer,
+    // query, listing ID, location or persistent user identifier is needed.
+    let last=null,total=0;
+    const marks=[30,90];
+    const pause=()=>{last=null;};
+    document.addEventListener('visibilitychange',pause);
+    new MutationObserver(pause).observe(market,{attributes:true,attributeFilter:['hidden']});
+    const measure=event=>{
+      if(!event.isTrusted||!marks.length||document.hidden||market.hidden)return;
+      const now=performance.now();
+      if(last!==null&&now-last<250)return;
+      if(last!==null&&now-last<20000)total+=now-last;
+      last=now;
+      if(total>=marks[0]*1000)send('fz_market_engaged',{active_seconds:marks.shift()});
+    };
+    for(const name of ['pointerdown','scroll','keydown'])market.addEventListener(name,measure,{capture:true,passive:true});
+  }
   document.addEventListener('click',productClick);
   document.addEventListener('auxclick',productClick);
   window.addEventListener('pagehide',()=>cancel('page_exit'));

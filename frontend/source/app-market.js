@@ -63,13 +63,38 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   country=code;
   const view=onCountry(country);
   discovery=view;
-  // Rank the icons by market demand without running any topic searches.
+  if(view.shelf&&!view.shelf.hasAttribute('data-requested'))void localPicks(view);
+  // Rank the categories by market demand without running any topic searches.
   request('/discover?'+new URLSearchParams({country,lang:language})).then(data=>{
    if(discovery===view)view.order(data.order||[]);
   }).catch(()=>{});
  }
+ // This is the local, public seller catalogue only. No store search or translation.
+ async function localPicks(view){
+  const shelf=view.shelf;
+  shelf.setAttribute('data-requested','');
+  try{
+   const query=new URLSearchParams({country,photo_products:'true'});
+   const {items}=await request('/browse?'+query);
+   if(discovery!==view)return;
+   const photos=items.filter(ad=>ad.has_photo&&ad.price&&ad.id).slice(0,10);
+   if(photos.length<2)return;
+   const row=el('div','','market-row-title');
+   const more=button('allAds',openListings,'fresh-all');
+   more.dataset.marketAction='listings';
+   row.append(el('h2',ar?'جديد الإعلانات':'Latest listings'),more);
+   const strip=el('div','','fresh-strip');
+   for(const ad of photos){
+    const item=card(ad);
+    item.dataset.marketAction='listing';
+    strip.append(item);
+   }
+   shelf.replaceChildren(row,strip);
+   shelf.hidden=false;
+  }catch(_){shelf.removeAttribute('data-requested')}
+ }
  function card(ad){
-  const item=link('market','/listing?from=market&id='+encodeURIComponent(ad.id),'market-card');
+  const item=link('market','/listing?from=market&id='+encodeURIComponent(ad.id)+(ar?'&lang=ar':''),'market-card');
   const visual=el('div','','card-photo');
   if(ad.has_photo){
    const img=new Image();img.loading='lazy';img.alt='';

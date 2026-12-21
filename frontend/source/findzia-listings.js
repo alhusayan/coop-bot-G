@@ -7,6 +7,8 @@ const params = new URLSearchParams(location.search);
 const get = (storage, key) => { try { return storage.getItem(key); } catch { return ''; } };
 const siteLanguages='ar en fr de es it pt tr ru zh ja ko hi ur id ms nl'.split(' ');
 function selectedLanguage(){
+ // Carry the Arabic market landing through to this page without changing user settings.
+ if(params.get('from')==='market'&&params.get('lang')==='ar')return 'ar';
  const code=(get(localStorage,'findzia-lang')||get(localStorage,'findzia-hub-language')||navigator.language||'en').toLowerCase().split('-')[0];
  return siteLanguages.includes(code)?code:'en';
 }
