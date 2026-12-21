@@ -16,6 +16,25 @@ from experiment.findzia_shopify_catalog import ShopifyCatalog, retry_seconds
 from findzia_merchant_catalog import MARKETS, https_url
 
 
+def _ebay_key(value):
+    # Ignore paste artifacts around an ASCII eBay key, never edit its contents.
+    value = value.strip('\u200e\u200f\u200b\ufeff').strip()
+    if len(value) > 2 and value[0] in ("'", '"') and value[0] == value[-1]:
+        value = value[1:-1].strip()
+    return value
+
+
+def _ebay_setup(app, cert):
+    # Only a configuration hint. eBay itself decides whether keys are valid.
+    if '-SBX-' in app or cert.startswith('SBX-'):
+        return 'sandbox_key'
+    if not re.fullmatch('[a-zA-Z0-9-]+', app) or '-PRD-' not in app:
+        return 'check_app_id'
+    if not re.fullmatch('PRD-[a-zA-Z0-9-]+', cert):
+        return 'check_cert_id'
+    return 'production_format'
+
+
 def _ebay_code(data):
     """Never log credentials, queries, links, free-text errors or parameters."""
     if not isinstance(data, dict):
@@ -41,6 +60,9 @@ class MarketToken:
         prefix = 'FINDZIA_MARKET_' + provider + '_'
         self.client_id = os.getenv(prefix + 'CLIENT_ID', '').strip()
         self.secret = os.getenv(prefix + 'CLIENT_SECRET', '').strip()
+        if provider == 'EBAY':
+            self.client_id = _ebay_key(self.client_id)
+            self.secret = _ebay_key(self.secret)
         self.enabled = (os.getenv(prefix + 'ENABLED') == '1'
                         and bool(self.client_id and self.secret))
         self.lock = asyncio.Lock()
@@ -74,6 +96,8 @@ class MarketToken:
                     code = _ebay_code(response.json())
                 except ValueError:
                     code = '-'
+                if code == 'invalid_client':
+                    self.blocked = max(self.blocked, time.monotonic() + 300)
                 print('MARKET_EBAY token', response.status_code, code, flush=True)
             response.raise_for_status()
             data = response.json()
@@ -151,7 +175,9 @@ class EbayBrowse:
 
     def __init__(self, store_path, *, transport=None):
         self.auth = MarketToken('EBAY')
-        print('MARKET_EBAY enabled', self.auth.enabled, flush=True)
+        if self.auth.enabled:
+            print('MARKET_EBAY configuration',
+                  _ebay_setup(self.auth.client_id, self.auth.secret), flush=True)
         self.path = Path(store_path).parent / 'market-ebay-budget.sqlite3'
         self.transport = transport
         self.blocked = 0

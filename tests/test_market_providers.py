@@ -55,6 +55,26 @@ class Providers(unittest.IsolatedAsyncioTestCase):
     def ebay(self):
         return EbayBrowse(self.path, transport=httpx.MockTransport(self.handle))
 
+    async def test_invalid_client_cooldown_and_redacted_diagnostics(self):
+        keys = {'FINDZIA_MARKET_EBAY_CLIENT_ID': '"test-app-PRD-example"',
+                'FINDZIA_MARKET_EBAY_CLIENT_SECRET': '\u200ePRD-example-secret\u200f'}
+        def reject(request):
+            self.requests.append(request)
+            return httpx.Response(401, json={'error': 'invalid_client',
+                                           'error_description': 'do-not-log'})
+        with patch.dict(os.environ, keys), patch('builtins.print') as log:
+            client = EbayBrowse(self.path, transport=httpx.MockTransport(reject))
+            self.assertEqual(client.auth.client_id, 'test-app-PRD-example')
+            self.assertEqual(client.auth.secret, 'PRD-example-secret')
+            self.assertFalse(await client.search('headphones', 'KW'))
+            self.assertGreater(client.auth.blocked - time.monotonic(), 290)
+            client.blocked = 0
+            self.assertFalse(await client.search('headphones', 'US'))
+            self.assertEqual(len(self.requests), 1)
+            self.assertEqual([call.args for call in log.call_args_list], [
+                ('MARKET_EBAY configuration', 'production_format'),
+                ('MARKET_EBAY token', 401, 'invalid_client')])
+
     async def test_default_off_no_credentials_no_network(self):
         with patch.dict(os.environ, {}, clear=True):
             client = self.ebay()
