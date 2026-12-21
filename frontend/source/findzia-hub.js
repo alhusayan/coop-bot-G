@@ -16,7 +16,11 @@ const sessions=new Map();
 let isReady=false,spaceScene=false,sectionLanding=false,noticeTimer=null,pendingQuery=null;
 let queryFocused=false,childTyping=false,overlayOpen=false,sectionResults=false;
 let searchMotion=null,searchOpening=false,searchViewport=null,sceneViewport=null;
-let lang=validLang(read('findzia-lang')||html.lang),active=null,frame=null,loadTimer=null;
+// Let Arabic homepage links override the display language for this visit only.
+const landingParams=new URL(location.href).searchParams;
+const arabicLanding=location.pathname==='/' && landingParams.get('lang')==='ar' &&
+ !landingParams.has('project') && !landingParams.has('q');
+let lang=arabicLanding?'ar':validLang(read('findzia-lang')||html.lang),active=null,frame=null,loadTimer=null;
 const header=$('#main-header'),search=$('#header-search'),query=$('#header-query');
 const layer=$('#project-layer'),content=$('#project-content'),status=$('#layer-status'),retry=$('#retry-project');
 window.FindziaHub=true;
@@ -504,7 +508,7 @@ function restoreProject(){
  openProject(Object.hasOwn(projects,key)?key:fallback,{push:false});
 }
 window.addEventListener('popstate',restoreProject);
-window.addEventListener('resize',viewport,{passive:true});window.visualViewport?.addEventListener('resize',viewport,{passive:true});window.visualViewport?.addEventListener('scroll',viewport,{passive:true});window.addEventListener('pageshow',event=>{if(event?.persisted)checkAccess();restoreProject();viewport();syncAccount();setLanguage(read('findzia-lang')||lang,false);syncTheme()});
+window.addEventListener('resize',viewport,{passive:true});window.visualViewport?.addEventListener('resize',viewport,{passive:true});window.visualViewport?.addEventListener('scroll',viewport,{passive:true});window.addEventListener('pageshow',event=>{if(event?.persisted)checkAccess();restoreProject();viewport();syncAccount();if(!arabicLanding)setLanguage(read('findzia-lang')||lang,false);syncTheme()});
 window.addEventListener('focus',()=>{if(active==='market'||needsCredit)checkAccess()});
 viewport();render();syncTheme();syncAccount();checkAccess();
 const initial=new URL(location.href),auth=/(?:^#|&)(?:findzia-login|findzia-auth-error)=/.test(initial.hash),key=initial.searchParams.get('project');
