@@ -77,6 +77,12 @@ def checked(original, value, limit, *, query=False):
 def translated_card(title, value, target):
     if not isinstance(value, str) or not value.strip():
         return title
+    # Prevent a brand copied from another row from leaking into a translated title.
+    base = target.split('-')[0]
+    if base in ('ar', 'ur', 'hi', 'ja', 'zh', 'ko', 'ru'):
+        tokens = re.findall(r'[a-zA-Z]{3,}', value.lower())
+        if any(t not in title.lower() and not _MEASURE.fullmatch('1' + t) for t in tokens):
+            return title
     # A singular noun can absorb a trailing "Quantity: 1 Piece". Keep the
     # explicit count on the card even when the translator used the singular.
     if re.search(r'\bquantity:\s*1\s*(?:piece|pc)\s*$', title, re.I) and numbers(title) == numbers(value + ' 1'):
@@ -165,7 +171,7 @@ class MarketLanguage:
             "of EACH title independently. Use familiar local retail terminology and natural word order, "
             "with the product type and key feature near the start. Use precise terms from the product category, "
             "not literal translations of individual words. Aim for two short mobile lines. "
-            "Put secondary specifications after a dash. Keep an explicit single-item count as × 1. "
+            "Never transfer a brand, number or detail between titles. Do not add a brand to unbranded products. "
             "Remove repeated names, generic sales filler and redundant variant labels. Keep brands and "
             "model codes verbatim, all numbers as digits, units, sizes, quantities, condition, colors and "
             "distinguishing details. Localize unit notation without converting values. Do not invent details. "
@@ -175,18 +181,16 @@ class MarketLanguage:
         )
 
         if target.split('-')[0] == 'ar':
-            prompt += (" Use polished Modern Standard Arabic and correct agreement. Avoid strings of nouns. "
-                       "Place adjectives immediately after their noun. Use من before a brand. "
-                       "For example: سماعات لاسلكية من Sony، مقاس 40 مم. Do not add example content.")
+            prompt += (" Use natural Modern Standard Arabic, with correct adjective placement. "
+                       "Do not introduce Latin words absent from the individual title.")
             if any(re.search(r'\b(?:fishing net|gill ?net|landing net|cast net)\b', t, re.I) for t in unique):
-                prompt += (" Fishing terms where applicable: landing net = شبكة لرفع الأسماك, "
+                prompt += (" Glossary for matching terms only: landing net = شبكة لرفع الأسماك, "
                            "cast net = شبكة رمي لصيد الأسماك, gill net = شبكة خيشومية, "
-                           "fly fishing = الصيد بالذباب الاصطناعي, replacement mesh = شبك بديل, "
-                           "handmade = مصنوعة يدويًا. Example style: شبكة صيد قابلة للطي من Insta-Net.")
+                           "fly fishing = الصيد بالذباب الاصطناعي, handmade = مصنوعة يدويًا.")
 
         async def batch(names):
             source = {str(i): title for i, title in enumerate(names)}
-            result = await self.run(prompt, dict(target=target, titles=source), 2800, 5.5)
+            result = await self.run(prompt, dict(target=target, titles=source), 2800, 6.5)
             retry = {}
             for key, title in source.items():
                 value = translated_card(title, result.get(key), target)
@@ -197,8 +201,8 @@ class MarketLanguage:
                         item['display_title'] = value
             # A missing or malformed entry should not discard its neighbours.
             if retry and result:
-                fixed = await self.run(prompt + ' Translate again. Use digits even for counts like 3-layer. Preserve every number and model exactly.',
-                                       dict(target=target, titles=retry), 2000, 2.8)
+                fixed = await self.run(prompt + ' Preserve all digits. No new brands.',
+                                       dict(target=target, titles=retry), 2000, 3.8)
                 for key, title in retry.items():
                     value = translated_card(title, fixed.get(key), target)
                     if value != title:

@@ -46,6 +46,9 @@ class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(locale('ar; ignore this'))
 
     def test_localized_counts_and_fishing_terms(self):
+        self.assertEqual(translated_card('Fishing Net FN001', 'شبكة من Insta-Net FN001', 'ar'),
+                         'Fishing Net FN001')
+        self.assertEqual(translated_card('Fishing Net FN001', 'شبكة صيد FN001', 'ar'), 'شبكة صيد FN001')
         title = 'Landing Net 10ft — Quantity: 1 Piece'
         self.assertEqual(translated_card(title, 'شبكة هبوط بطول 10 أقدم', 'ar'),
                          'شبكة لرفع الأسماك بطول 10 أقدام × 1')
