@@ -27,8 +27,8 @@ for(const [key,path] of Object.entries(files)){
  // The app controls load before any of the frame scripts. First CSS layer
  // takes precedence over the embedded storefronts' older !important rules.
  const combine=names=>Buffer.concat(names.flatMap(name=>[readFileSync(resolve(source,name)),Buffer.from('\n')]));
- if(key==='findzia-hub.css')body=combine(['findzia-palette.css',path,'app-drawer.css','market-home.css']);
- if(key==='findzia-listings.css')body=combine(['findzia-palette.css',path,'listing-chat.css']);
+ if(key==='findzia-hub.css')body=combine(['findzia-palette.css',path,'app-drawer.css','market-home.css','listing-picker.css']);
+ if(key==='findzia-listings.css')body=combine(['findzia-palette.css',path,'listing-chat.css','listing-picker.css']);
  if(key==='findzia-listings.js')body=combine(['app-idle.js','listing-dates.js',path,'listing-chat.js','listing-bulk.js']);
  if(key==='findzia-hub.js'){
   const topics=JSON.parse(readFileSync(resolve(source,'discover-topics.json'),'utf8'));

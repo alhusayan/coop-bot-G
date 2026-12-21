@@ -43,12 +43,12 @@ const messages = {
   otp_limit:'جرّبت إرسال أكثر من رمز. انتظر قليلاً قبل المحاولة مجدداً.', otp_invalid:'تأكد من الأرقام الستة وحاول مجدداً.',
   otp_expired:'انتهت صلاحية الرمز. اطلب رمزاً جديداً.', otp_unavailable:'تعذّر طلب رسالة التحقق. مسودتك محفوظة في هذا التبويب.',
   otp_reference:'مرجع المحاولة', otp_checkbox:'أكمل فحص الأمان الظاهر لطلب الرسالة.', otp_browser:'افتح الإعلان في Safari أو Chrome واسمح بتخزين بيانات الموقع، ثم حاول مجدداً.',
-  writeDraft:'إعادة المحاولة', drafting:'نجهّز تفاصيل المنتج…', draftReady:'راجع الاسم والوصف، ثم أضف السعر.',
+  writeDraft:'إعادة المحاولة', drafting:'نكتب عنوان إعلانك ووصفه…', draftReady:'راجع الاسم والوصف، ثم أضف السعر.',
   draftKept:'احتفظنا بالنص الذي كتبته.', draftEmpty:'تعذّر تمييز المنتج. جرّب صورة أقرب أو اكتب التفاصيل بنفسك.',
   draft_limit:'بلغت حد اقتراحات الصور مؤقتاً. تقدر تكتب التفاصيل بنفسك.',
   draft_unavailable:'تعذّر اقتراح وصف الآن. تقدر تكتب التفاصيل أو تحاول لاحقاً.',
-  report:'إبلاغ عن الإعلان', mine:'إعلاناتي', choose:'ماذا تريد أن تضيف؟', product:'منتج للبيع', productHint:'أضف صورة المنتج وسعره',
-  service:'أعرض خدماتي', serviceHint:'عرّف الناس بتخصصك ومنطقتك', changeKind:'تغيير نوع الإعلان',
+  report:'إبلاغ عن الإعلان', mine:'إعلاناتي', choose:'شنو تبي تعلن عنه؟', product:'بيع منتج', productHint:'صوّره ونكتب لك الإعلان',
+  service:'عرض خدمة', serviceHint:'مهنتك أو نشاطك', changeKind:'تغيير نوع الإعلان',
   price:'السعر', country:'الدولة', phone:'رقم التواصل', whatsapp:'هذا الرقم يستقبل واتساب',
   consent:'أملك حق نشر الإعلان وأوافق على عرض رقمي.', rulesTitle:'ما شروط النشر؟',
   rules:'اكتب عرضاً حقيقياً واستخدم صورة واضحة تملك حق نشرها. نراجع النص والصورة قبل النشر. تُرفض الممنوعات والاحتيال والإعلانات المضللة أو المكررة. تجنّب الوثائق والعناوين الدقيقة وصور الأطفال. ينشر وليّ الأمر إعلان القاصر من حسابه وبرقم تواصله.',
@@ -101,12 +101,12 @@ const messages = {
   otp_limit:'Too many code requests. Wait before trying again.', otp_invalid:'Check the six digits and try again.',
   otp_expired:'This code has expired. Request a new one.', otp_unavailable:'Could not request the verification text. Your draft is saved in this tab.',
   otp_reference:'Reference', otp_checkbox:'Complete the security check to request your text.', otp_browser:'Open the listing in Safari or Chrome, allow site storage, and try again.',
-  writeDraft:'Try again', drafting:'Preparing product details…', draftReady:'Review the name and description, then add your price.',
+  writeDraft:'Try again', drafting:'Writing your title and description…', draftReady:'Review the name and description, then add your price.',
   draftKept:'Your own text was kept.', draftEmpty:'We couldn’t identify the product. Try a closer photo or enter the details yourself.',
   draft_limit:'You have reached the photo suggestion limit for now. You can enter the details yourself.',
   draft_unavailable:'Couldn’t suggest a description right now. Enter the details or try again later.',
-  report:'Report listing', mine:'My listings', choose:'What would you like to list?', product:'Sell a product', productHint:'Add a photo and a price',
-  service:'Offer my services', serviceHint:'Tell people your trade and service area', changeKind:'Change listing type',
+  report:'Report listing', mine:'My listings', choose:'What would you like to list?', product:'Sell a product', productHint:'Snap a photo. We’ll write the ad.',
+  service:'Offer a service', serviceHint:'Your skills or business', changeKind:'Change listing type',
   price:'Price', country:'Country', phone:'Contact number', whatsapp:'This number accepts WhatsApp',
   consent:'I can post this listing and agree to show my number.', rulesTitle:'What can I post?',
   rules:'Describe a genuine offer and use a clear photo you have permission to share. AI reviews the text and photo before publication. Prohibited goods and services, scams, misleading offers and duplicates are declined. Leave out documents, exact addresses and pictures of children. A parent or guardian should post for a minor using their own account and contact number.',
@@ -159,8 +159,8 @@ if(actionsByLanguage[language]){
  const [callShort,smsShort,emailShort,report,mine,sellerLabel]=actionsByLanguage[language];
  messages[language]={callShort,smsShort,emailShort,report,mine,sellerLabel,call:callShort,sms:smsShort,emailLabel:emailShort};
 }
-Object.assign(messages.en,{bulk:'Add products in bulk',bulkHint:'Photos, Excel, CSV or Instagram',offerUntil:'Offer ends (optional)',expired:'Expired',offer_date:'Choose today or a future date.'});
-Object.assign(messages.ar,{bulk:'إضافة منتجات بالجملة',bulkHint:'صور، Excel، CSV أو إنستغرام',offerUntil:'انتهاء العرض (اختياري)',expired:'انتهى العرض',offer_date:'اختر تاريخ اليوم أو تاريخاً لاحقاً.'});
+Object.assign(messages.en,{bulk:'Add multiple products',bulkHint:'Photos, Excel, CSV or Instagram',offerUntil:'Offer ends (optional)',expired:'Expired',offer_date:'Choose today or a future date.'});
+Object.assign(messages.ar,{bulk:'إضافة عدة منتجات',bulkHint:'صور، Excel، CSV أو إنستغرام',offerUntil:'انتهاء العرض (اختياري)',expired:'انتهى العرض',offer_date:'اختر تاريخ اليوم أو تاريخاً لاحقاً.'});
 const t = key => messages[language]?.[key] || messages.en[key] || '';
 document.documentElement.lang = language;
 document.documentElement.dir = ['ar','ur'].includes(language) ? 'rtl' : 'ltr';
@@ -334,11 +334,22 @@ $('request-code').onclick=()=>phoneAction();
 $('confirm-code').onclick=()=>phoneAction(true);
 $('phone-code').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();void phoneAction(true);}};
 fields.phone.addEventListener('input',resetPhone);
+function setDrafting(active){
+ drafting=active;
+ $('compose').toggleAttribute('data-drafting',active);
+ $('copy-inputs').setAttribute('aria-busy',String(active));
+ for(const key of copyFields){
+  const field=fields[key];
+  field.toggleAttribute('data-writing',active&&suggestedFields().includes(key)&&!field.value);
+ }
+}
+// A manual edit takes precedence over both the preview and the suggestion.
+$('copy-inputs').addEventListener('input',event=>event.target.removeAttribute('data-writing'));
 async function writeDraft(rewrite=false){
  if(drafting||!photo||sending)return;
  const version=photoVersion, service=kind==='service', keys=suggestedFields();
  const before=Object.fromEntries(keys.map(key=>[key,fields[key].value]));
- drafting=true;$('submit-listing').disabled=true;renderPhone();
+ setDrafting(true);$('submit-listing').disabled=true;renderPhone();
  $('write-draft').hidden=true;note('draft-feedback',service?'draftingService':'drafting');
  try{
   // The API admits one photo per five seconds. Only the current cover may use the next slot.
@@ -355,6 +366,10 @@ async function writeDraft(rewrite=false){
   for(const name of keys){
    if(fields[name].value===before[name]&&(rewrite||!before[name].trim()||before[name]===lastSuggestion[name])){
     fields[name].value=suggestion[name]||'';lastSuggestion[name]=fields[name].value;
+    if(fields[name].value&&matchMedia('(prefers-reduced-motion: no-preference)').matches){
+     fields[name].animate?.([{boxShadow:'0 0 0 3px #52bf9459'}, {boxShadow:'0 0 0 0 #52bf9400'}],
+      {duration:720,delay:keys.indexOf(name)*100,easing:'ease-out'});
+    }
    }
   }
   note('draft-feedback','');previewCopy();
@@ -365,7 +380,7 @@ async function writeDraft(rewrite=false){
   note('draft-feedback',e.code==='draft_limit'?'draft_limit':'draft_unavailable');
  }finally{
   if(version===photoVersion){
-   drafting=false;$('submit-listing').disabled=preparing;renderPhone();saveDraft();
+   setDrafting(false);$('submit-listing').disabled=preparing;renderPhone();saveDraft();
   }
  }
 }
@@ -418,7 +433,7 @@ function configure(nextKind, focus=true, skipPhoto=false) {
 }
 function clearForm() {
  form.reset(); extras=[];uploadRevision++;note('photo-feedback','');photo=''; photoVersion++; preparing=false; sending=false;
- drafting=false;lastSuggestion={};$('write-draft').hidden=true;$('write-draft').disabled=false;note('draft-feedback','');resetPhone();
+ setDrafting(false);lastSuggestion={};$('write-draft').hidden=true;$('write-draft').disabled=false;note('draft-feedback','');resetPhone();
  $('submit-listing').disabled=false; $('take-photo').value='';countries(preferredCountry); message('');
 }
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{if(b.dataset.kind!==kind)clearForm();configure(b.dataset.kind);});
@@ -472,7 +487,7 @@ function updatePhotos(list){
  const next=list[0]||'',changed=next!==photo,first=!photo;
  photo=next;extras=list.slice(1);
  if(changed){
-  ++photoVersion;drafting=false;note('draft-feedback','');$('write-draft').hidden=true;
+  ++photoVersion;setDrafting(false);note('draft-feedback','');$('write-draft').hidden=true;
   // Clear generated copy immediately, including when an extra photo becomes the cover.
   for(const key of generatedFields())fields[key].value='';
   lastSuggestion={};previewCopy();

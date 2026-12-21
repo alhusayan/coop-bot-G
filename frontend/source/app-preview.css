@@ -27,8 +27,8 @@ html[data-app-home] #app-landing{
 [data-active-project=space] :is(.finder-mark,.lookup-controls),
 html:not([data-active-project=space]) :is(.room-mark,.room-controls),
 html:not([data-active-project=services]) .app-trades{display:none}
-#app-question,#post-question{font-family:-apple-system,BlinkMacSystemFont,'DM Sans','Cairo',sans-serif;font-size:clamp(30px,8.65vw,34px);font-weight:600;line-height:1.16;letter-spacing:-.035em;text-wrap:balance;margin:0 auto 25px}
-#app-question:lang(ar),#post-question:lang(ar){font-family:Cairo,sans-serif;letter-spacing:0;line-height:1.45;font-weight:700}
+#app-question{font-family:-apple-system,BlinkMacSystemFont,'DM Sans','Cairo',sans-serif;font-size:clamp(30px,8.65vw,34px);font-weight:600;line-height:1.16;letter-spacing:-.035em;text-wrap:balance;margin:0 auto 25px}
+#app-question:lang(ar){font-family:Cairo,sans-serif;letter-spacing:0;line-height:1.45;font-weight:700}
 .app-pill{
  display:flex;align-items:center;gap:0;padding:7px;
  min-height:60px;background:var(--surface);border:1px solid var(--edge);border-radius:32px;
@@ -116,15 +116,7 @@ html[data-writing] .app-tools{grid-column:1/-1}
 html[data-writing] #app-landing #app-send{margin-inline-start:auto;color:var(--fz-ui-on-action);background:var(--active)}
 html[data-writing] #app-landing #app-send:disabled{cursor:default;opacity:.68;color:var(--ink);background:var(--ink-soft)}
 html[data-writing] #app-landing #app-camera{color:var(--ink);background:none}
-#post-options{width:min(452px,calc(100% - 28px));background:var(--paper);text-align:center}
-#post-options [data-dismiss]{display:grid;place-items:center;margin-inline-start:auto}
-#post-question{font-size:29px;max-width:320px;margin-bottom:24px}
-#post-options a{display:flex;align-items:center;gap:14px;text-align:start;padding:16px;border-radius:20px;background:var(--surface);border:1px solid var(--line);margin-top:10px}
-#post-options a small{display:block;font-size:14px;color:var(--quiet);margin-top:3px}
-#post-options .forward{width:16px;margin-inline-start:auto}
-#post-options a:last-child{justify-content:center;background:none;border:none;font-size:15px;font-weight:600}
-#post-options a:hover{background:var(--ink-soft)}
-#post-options a:last-child .icon{width:19px}
+
 @media(min-width:800px){#app-question{font-size:38px}.app-center{padding-bottom:16px}#experience-nav.app-tabs{margin-bottom:28px}}
 @media(max-width:365px){html[data-app-home] #app-landing{padding-inline:12px}#experience-nav.app-tabs{width:calc(100% - 16px)}#experience-nav.app-tabs button:lang(ar){font-size:11px}#app-landing .app-trades button{font-size:13px;padding-inline:8px}}
 @media(max-height:540px){html[data-app-home] #app-landing{padding-block:10px}.app-emblem{display:none}#app-question{font-size:24px;margin-bottom:12px}#experience-nav.app-tabs{margin-bottom:5px}}

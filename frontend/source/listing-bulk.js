@@ -53,7 +53,9 @@ function startBulk(){
  skipped.setAttribute('role','status');
  review.append(result,reviewCount,skipped,options,list,add);
  const aside=el('div','','batch-progress');aside.setAttribute('role','status');
- const meter=el('progress','');aside.append(progress,meter);aside.hidden=true;
+ const cover=el('div','','batch-cover'),preview=new Image();
+ preview.alt='';cover.append(preview);cover.hidden=true;
+ const meter=el('progress','');aside.append(cover,progress,meter);aside.hidden=true;
  $('step-summary').before(box,review);
  form.prepend(aside);
  const limit=el('p',say('حتى ١٠٠ منتج خلال ٢٤ ساعة.','Up to 100 products in 24 hours.'),'inline-note');
@@ -86,7 +88,7 @@ function startBulk(){
    picker.classList.toggle('picked',!!field.files.length);
   };
   field.onchange=()=>{warn('');update();};update();
-  picker.append(el('b','＋'),caption,field);source.append(picker);
+  picker.append(i?el('b','＋'):$('add-photos').querySelector('.add-art').cloneNode(true),caption,field);source.append(picker);
   if(i===1)source.append(template);
  }
  sources.forEach((name,i)=>tabs.append(make('button',name,()=>pick(i))));
@@ -245,6 +247,7 @@ function startBulk(){
  };
  goStep(1);
  function busy(on){
+  if(!on){cover.hidden=true;preview.removeAttribute('src');}
   sending=on;body.inert=on;body.hidden=on;aside.hidden=!on;$('form-top').hidden=on;
   $('change-kind').disabled=on;sync();
   if(on){progress.textContent=t('loading');meter.removeAttribute('value');window.scrollTo(0,0);}
@@ -320,6 +323,7 @@ function startBulk(){
   }else r.photo=(await read({source:'image',url:p.image})).photo;
   if(!r.photo){r.note.textContent=errors.bulk_image;return;}
   r.pic.src=dataUrl(r.photo);r.pic.hidden=false;
+  preview.src=r.pic.src;cover.hidden=false;
   if(!draftLimited&&(!r.title.value||!r.desc.value)){
    try{
     const {suggestion:s}=await post('/product-draft',{...contact(),language,photo:r.photo,bulk:true});

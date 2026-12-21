@@ -11,8 +11,7 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 #listing-app{max-width:620px;margin:clamp(24px,6vw,64px) auto;padding:0 16px max(30px,env(safe-area-inset-bottom))}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,4vw,36px)}
 h1{font-size:clamp(1.6rem,5vw,2.25rem);line-height:1.35;letter-spacing:-.035em;margin:0 0 1.15rem}[dir=rtl] h1{letter-spacing:0}
-.choices,form,.actions{display:grid;gap:14px}.choices button{display:flex;align-items:center;gap:18px;background:transparent;border:1px solid var(--line);padding:19px;border-radius:17px;text-align:start}
-.choices button:hover{background:var(--tint);border-color:var(--accent)}.choice-icon{display:grid;place-items:center;width:52px;height:52px;background:var(--tint);border-radius:15px;color:var(--accent);flex:none}.choices strong,.choices small{display:block}.choices strong{font-size:1.15rem}.choices small{color:var(--muted);font-size:.95rem;margin-top:3px}
+form,.actions{display:grid;gap:14px}
 label{display:grid;gap:5px;font-size:1rem;font-weight:600}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pair label{min-width:0}
 input:not([type=checkbox],[type=file]),textarea,select{width:100%;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:11px;padding:10px 12px;font-size:1rem;font-weight:400;line-height:1.5}
 textarea{resize:vertical}.amount{display:flex;align-items:center;gap:12px}.amount bdi{font-size:.95rem;color:var(--muted)}
@@ -34,7 +33,7 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 @media(hover:hover){.contact-link:hover{background:var(--page)}}
 .contact-link:active{background:var(--tint)}
 .mine-row{padding-block:12px;border-bottom:1px solid var(--line)}.mine-row h2{font-size:1.08rem;margin:.2rem 0;overflow-wrap:anywhere}.mine-row p{margin:.2rem 0 .65rem}.mine-row .actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}
-@media(max-width:360px){.pair{grid-template-columns:1fr}.panel{padding:16px}.choices button{padding:13px}}
+@media(max-width:360px){.pair{grid-template-columns:1fr}.panel{padding:16px}}
 
 .phone-check,#draft-assist{display:grid;justify-items:start;gap:8px;margin-top:-6px}
 #code-entry{display:flex;align-items:end;flex-wrap:wrap;gap:8px}#phone-code{max-width:9em;letter-spacing:.25em;text-align:center}
@@ -66,6 +65,7 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 .logo span{position:relative}
 .logo span:before{content:"";position:absolute;border-radius:50%;background:#e9a372;left:50%;transform:translateX(-50%);top:.19em;width:.09em;height:.09em}
 #mine-link{padding-block:10px;font-weight:600;font-size:.86rem;line-height:1.35;max-width:31%;text-align:center;text-decoration:none;color:var(--accent)}
+body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 #compose{padding:0;border:none;background:none}
 #compose[data-stage=photo]{min-height:calc(100svh - 180px);display:flex;flex-direction:column;justify-content:center;align-items:center}
 #photo-start,#compose[data-stage=photo] #ad-form{width:min(100%,396px);text-align:center}
@@ -157,11 +157,24 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 #photo-total{font-size:.85rem;color:var(--muted)}
 #photo-strip{display:flex;gap:7px;overflow:auto;padding:5px 0;scrollbar-width:thin}
 #photo-thumbs{display:contents}
-.photo-tile,#add-photos{position:relative;flex:0 1 96px;min-width:0;aspect-ratio:1;overflow:hidden;border-radius:15px;border:0;padding:0;background:var(--tint);color:var(--accent);display:grid;place-items:center}
+.photo-tile,#add-photos{position:relative;flex:0 1 92px;min-width:0;aspect-ratio:1;overflow:hidden;border-radius:15px;border:0;padding:0;background:var(--tint);color:var(--accent);display:grid;place-items:center}
 .photo-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .photo-tile span{position:absolute;bottom:4px;border-radius:20px;background:var(--accent);color:var(--on-accent);font-size:.72rem;font-weight:700;padding:1px 9px}
-#add-photos{border:1px dashed var(--edge);cursor:pointer;align-content:center;gap:3px;font-size:.85rem}
-#photo-strip[data-count="1"] #add-photos{flex:1;aspect-ratio:auto}
+#add-photos,.source-pick:has(.add-art){
+ background:linear-gradient(150deg,color-mix(in srgb,#67d3a5 20%,var(--surface)),var(--surface));
+ border:1px solid color-mix(in srgb,#399c76 40%,var(--surface));cursor:pointer;color:var(--accent);
+ align-content:center;gap:3px;font-weight:650
+}
+#add-photos{font-size:12px;line-height:1.4}
+#add-photos:focus-within{outline-offset:-3px}
+#add-photos input{z-index:1}
+.add-art{width:44px;height:38px;display:block;pointer-events:none}
+.source-pick .add-art{width:56px;height:48px}
+#photo-strip:not(.empty) #add-photos{container-type:inline-size}
+@container (max-width:73px){
+ #add-photos .add-art{width:36px;height:31px}
+ #photo-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
 #photo-strip.empty #add-photos{flex:1;aspect-ratio:auto;min-height:80px}
 #add-photos input,#photo-editor input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 #photo-editor{width:min(440px,94vw);border:none;border-radius:22px;background:var(--surface);color:var(--ink);padding:16px}
@@ -197,7 +210,6 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 .gallery-dot{border:0;background:none;padding:13px 8px}
 .gallery-dot:after{content:'';display:block;width:8px;height:8px;background:var(--line);border-radius:9px}
 .gallery-dot[aria-pressed=true]:after{background:var(--accent);width:20px}
-.market-link{display:block;text-align:center;margin-top:14px}
 /* Use the same photographer for a tradesperson's portfolio. */
 #compose[data-kind=service] .capture-product,#compose[data-kind=product] .capture-service{display:none}
 #skip-photo{margin-top:12px;color:var(--accent);min-height:44px}
@@ -356,3 +368,52 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 .ig-tile::after{position:absolute;inset-block-start:6px;inset-inline-end:6px;display:grid;place-items:center;content:"";background:var(--surface);border:1px solid var(--edge);width:23px;height:23px;border-radius:50%}
 #compose .ig-grid .ig-tile[aria-pressed=true]{border-color:var(--accent)}
 .ig-tile[aria-pressed=true]::after{content:"✓";font-weight:700;background:var(--accent);color:var(--on-accent)}
+
+/* The active cover and the writing panel share the actual draft request's lifetime. */
+.batch-cover{width:min(190px,50vw);aspect-ratio:1;position:relative;border-radius:26px;overflow:hidden}
+.batch-cover img{display:block;width:100%;height:100%;object-fit:cover}
+.draft-star{display:none}
+#compose[data-drafting] #draft-assist:not([hidden]){
+ position:relative;isolation:isolate;overflow:hidden;border-radius:17px;
+ background:linear-gradient(110deg,#173a31,#245841 60%,#184338);
+ display:flex;align-items:center;gap:12px;padding:14px 16px;min-height:72px
+}
+#compose[data-drafting] .draft-star{display:block;width:34px;height:34px;flex:none}
+#compose[data-drafting] #draft-feedback{
+ background:none;flex:1;color:#fffefa;padding:0;border:none;margin:0;
+ font-size:.93rem;font-weight:650;line-height:1.55
+}
+#compose[data-drafting] #draft-feedback:after{
+ content:"";display:block;margin-block-start:7px;height:3px;border-radius:3px;
+ background:linear-gradient(90deg,#89d9bb55,#d5ffeb,#ffbe84,#89d9bb55);background-size:230% 100%
+}
+#compose[data-drafting] #draft-assist:before{
+ content:"";position:absolute;inset:-100% -40%;z-index:-1;
+ background:radial-gradient(ellipse 36% 56% at 26% 45%,#47deaa6e,transparent),
+ radial-gradient(ellipse 21% 56% at 72% 48%,#e2a95761,transparent)
+}
+#compose[data-drafting] .photo-tile:first-child span{z-index:1}
+@media(prefers-reduced-motion:no-preference){
+ #compose[data-drafting] .photo-tile:first-child img,.batch-cover img{animation:focus-cover 3.6s ease-in-out infinite alternate}
+ #compose[data-drafting] .photo-tile:first-child:after,.batch-cover:after{
+  content:"";pointer-events:none;position:absolute;inset:0;
+  background:linear-gradient(0deg,transparent 22%,#52efb65c 45%,#d4fff3 49%,#fff8db 50%,#84ffdc52 53%,transparent 59%);
+  animation:scan-cover 2.5s cubic-bezier(.45,0,.55,1) infinite
+ }
+ #compose[data-drafting] #draft-assist:before{animation:draft-light 3.1s ease-in-out infinite alternate}
+ #compose[data-drafting] .draft-star path{transform-box:fill-box;transform-origin:center;animation:draft-spark 1.7s ease-in-out infinite alternate}
+ #compose[data-drafting] .draft-star path+path{animation-delay:-1.5s}
+ #compose[data-drafting] #draft-feedback:after{animation:ink-flow 2s linear infinite}
+ #copy-inputs [data-writing]:not(:focus){
+  background:linear-gradient(108deg,var(--surface) 34%,color-mix(in srgb,#7cdab6 26%,var(--surface)) 50%,var(--surface) 66%) 0 0 / 300% 100%;
+  animation:ink-flow 2s ease-in-out infinite
+ }
+ #copy-inputs textarea[data-writing]{animation-delay:.18s}
+ #keywords-field [data-writing]{animation-delay:.36s}
+ [dir=rtl] #copy-inputs [data-writing]:not(:focus){animation-direction:reverse}
+}
+@keyframes focus-cover{to{transform:scale(1.13)}}
+@keyframes scan-cover{0%{transform:translateY(-70%)}80%,100%{transform:translateY(85%)}}
+@keyframes draft-light{from{transform:translateX(-14%) rotate(-8deg)}to{transform:translateX(24%) rotate(13deg)}}
+@keyframes draft-spark{from{transform:scale(.72) rotate(-12deg);opacity:.6}to{transform:scale(1.03) rotate(10deg)}}
+@keyframes ink-flow{from{background-position:100% 0}to{background-position:0 0}}
