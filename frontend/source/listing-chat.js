@@ -48,13 +48,13 @@ async function startChat(){
  root.fzRefineBridge={api,context:()=>({country:preferredCountry}),accountSaved:()=>[],newSearch:()=>location.assign('/')};
  const sign=()=>{
   stopped=true;clearTimeout(timer);box.classList.remove('room');
-  const login=button('sign',()=>root.fzAccount?.open('signin'),'primary');
-  box.replaceChildren(el('h1',c.inbox),el('p',c.login),login);
+  box.hidden=true;
+  showVerification();void locateCountry();
  };
  const callback=location.hash.includes('findzia-login');
  try{await import(root.dataset.accountSrc);await root.fzAccount.ready}
  catch{notice(c.retry);controls.append(button('refresh',()=>location.reload()));return}
- if(!token()){sign();if(!location.hash&&!callback)root.fzAccount.open('signin');return}
+ if(!token()){sign();return}
  if(callback)root.fzAccount.close();
  const access=token();
  const valid=()=>!stopped&&token()===access;

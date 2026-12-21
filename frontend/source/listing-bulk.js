@@ -25,13 +25,6 @@ function startBulk(){
  $('change-kind').onclick=()=>location.assign('/sell');
  form.onsubmit=e=>e.preventDefault();
  const body=$('ad-details');
- if(!token()){
-  body.hidden=true;
-  $('form-top').append(el('p',say('سجّل الدخول لإضافة حتى ١٠٠ منتج خلال ٢٤ ساعة من الصور أو ملف Excel أو CSV أو إنستغرام.','Sign in to add up to 100 products in 24 hours from photos, Excel, CSV or Instagram.'),'bulk-intro'));
-  const sign=button('sign',()=>root.fzAccount?.open('signin'),'primary');
-  if(!root.fzAccount){sign.disabled=true;message('unavailable');}
-  form.prepend(sign);return;
- }
  $('area-label').textContent=t('areaOpt');
  profileChoices($('seller-choices'));
  $('phone-fields').prepend(fields.country.closest('label'));

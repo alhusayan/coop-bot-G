@@ -107,12 +107,12 @@ function creditLimitPage(){
  const message=session?text('Add credits to keep searching.','أضف رصيداً لمتابعة البحث.'):text('Sign in to use your account credits.','سجّل الدخول لاستخدام رصيد حسابك.');
  body.append(balanceBox(),node('p','fza-caption',message),actions);
 }
-function signInPage(){heading(root.fzBilling?.selectedPlan()?t('chooseSignin'):t('signin'),root.fzBilling?.selectedPlan()?'':t('welcome'));root.fzBilling?.planSummary(body);if(!member)body.append(providerButtons());else body.append(node('p','fza-caption',t('member')+' '+member.email));body.append(button(t('keepBrowsing'),()=>dialog.close(),'fza-text'));}
+function signInPage(){heading(root.fzBilling?.selectedPlan()?t('chooseSignin'):t('signin'),root.fzBilling?.selectedPlan()||root.id==='listing-app'?'':t('welcome'));root.fzBilling?.planSummary(body);if(!member)body.append(providerButtons());else body.append(node('p','fza-caption',t('member')+' '+member.email));body.append(button(t('keepBrowsing'),()=>dialog.close(),'fza-text'));}
 function home(){
  const intro=node('div','fza-identity'),avatar=node('div','fza-avatar');avatar.append(icon('user'));
  const text=node('div');const name=node('h3','',member?.name||t(member?'account':'guest'));
  if(member?.name)name.setAttribute('translate','no');text.append(name);
- if(member?.email){const email=node('p','fza-muted',member.email);email.setAttribute('translate','no');text.append(email);}
+ if(member?.email||member?.provider==='phone'){const email=node('p','fza-muted',member.email||member.phone);email.dir='ltr';email.setAttribute('translate','no');text.append(email);}
  intro.append(avatar,text);body.append(intro);if(!member)body.append(providerButtons());
  const card=node('section','fza-credit-card');card.append(balanceBox());
  const buy=button(t('upgrade'),()=>open('plans'),'fza-primary');buy.dataset.accountUpgrade='';card.append(buy);body.append(card);
@@ -155,6 +155,7 @@ function profile(){
  const phone=node('label','fza-field'),number=node('input');
  number.type='tel';number.name='phone';number.autocomplete='tel';number.value=member.phone||'';number.dir='ltr';number.maxLength=24;number.placeholder='+965';number.dataset.accountPhone='';phone.append(node('span','',t('phone')),number,node('small','fza-caption',t('phoneHint')));
  const save=node('button','fza-primary',t('save'));save.type='submit';form.append(nameField,email,phone,save);
+ if(member.provider==='phone'){email.remove();number.readOnly=true;phone.lastChild.remove();}
  const cleanName=value=>value.normalize('NFC').replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim();
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(save.disabled)return;
@@ -268,6 +269,14 @@ async function loadMember(){
   member=data.member;root.fzSupport?.clear();render();
  }catch(e){if(e.code===401&&session?.access_token===access)expireSession();}
 }
+function acceptPhoneLogin(data){
+ if(session||!data?.access_token||!(data.expires_at*1000>Date.now())||data.verified!==true||data.member?.provider!=='phone')return false;
+ session={access_token:data.access_token,expires_at:data.expires_at};
+ member=data.member;
+ try{sessionStorage.setItem(sessionKey,JSON.stringify(session));}catch{}
+ root.fzSupport?.clear();root.dispatchEvent(new Event('fz:account-session'));render();
+ return true;
+}
 function syncTabSession(){
  const next=storedSession();if(next?.access_token===session?.access_token)return;
  session=next;member=null;root.fzSupport?.clear();
@@ -294,7 +303,7 @@ dialog.addEventListener('close',()=>{if(dialog.open)return;root.fzSupport?.detac
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 const onStorage=e=>{if(e.storageArea===sessionStorage&&(e.key===sessionKey||e.key===null))syncTabSession();if(e.key===historyKey){const value=read(historyKey,[]);if(Array.isArray(value))history=value.slice(0,60);}if(e.key===usageKey)usage=read(usageKey,{});if(e.key===prefsKey)prefs={...prefs,...read(prefsKey,{})};if(dialog.open)render();};window.addEventListener('storage',onStorage);
 const cleanup=e=>{if(!e.target?.contains(root))return;closed=true;clearTimeout(configRetryTimer);window.removeEventListener('online',recoverConfig);document.removeEventListener('visibilitychange',recoverConfig);observer.disconnect();menuObserver?.disconnect();if(mainMenu)window.FindziaModalScroll?.unlock(mainMenu);root.removeEventListener('click',capture,true);window.removeEventListener('storage',onStorage);window.removeEventListener('pageshow',restoreTabSession);delete root.fzAccountRequest;delete root.fzAccountComplete;dialog.close();dialog.remove();clearTimeout(toastTimer);document.removeEventListener('shopify:section:unload',cleanup);};document.addEventListener('shopify:section:unload',cleanup);
-root.fzAccount={session:()=>session,member:()=>member,open,close:()=>dialog.close(),render,refreshBilling,dismissCreditLimit:()=>{if(dialog.open&&view==='creditLimit')dialog.close();},expire:expireSession};
+root.fzAccount={acceptPhoneLogin,session:()=>session,member:()=>member,open,close:()=>dialog.close(),render,refreshBilling,dismissCreditLimit:()=>{if(dialog.open&&view==='creditLimit')dialog.close();},expire:expireSession};
 root.fzAccount.ready=resumeLogin();
 root.dispatchEvent(new Event('fz:account-ready'));
 }

@@ -294,9 +294,32 @@ class Accounts:
                 raise HTTPException(400,'invalid_exchange')
             self.require_active(db,row['member'])
             db.execute('DELETE FROM fz_exchange WHERE hash=?',(digest(code),))
-            token=secrets.token_urlsafe(48);expires=now+43200
-            db.execute('INSERT INTO fz_sessions VALUES(?,?,?)',(digest(token),row['member'],expires))
-        return {'ok':True,'access_token':token,'expires_at':expires,'member':self.member(token)}
+            return self._new_session(db,row['member'],now)
+
+    def _new_session(self,db,uid,now):
+        token=secrets.token_urlsafe(48);expires=now+43200
+        db.execute('INSERT INTO fz_sessions VALUES(?,?,?)',(digest(token),uid,expires))
+        member=db.execute('SELECT id,provider,email,name,phone FROM fz_members WHERE id=?',(uid,)).fetchone()
+        return {'ok':True,'access_token':token,'expires_at':expires,'member':dict(member)}
+
+    def login_verified_phone(self,phone):
+        """Only called after consuming a fresh, single-use login challenge."""
+        if not self.available:raise HTTPException(503,'sign_in_unavailable')
+        now=int(time.time())
+        subject=digest('sms:'+phone)
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self.clean_expired(db)
+            # Profile and listing contact numbers are not login identities.
+            row=db.execute("SELECT id FROM fz_members WHERE provider='phone' AND subject=?",(subject,)).fetchone()
+            if row:
+                uid=row['id']
+                self.require_active(db,uid)
+            else:
+                uid=secrets.token_urlsafe(18)
+                db.execute("""INSERT INTO fz_members(id,provider,subject,email,name,phone,created)
+                              VALUES(?,'phone',?,'','',?,?)""",(uid,subject,phone,now))
+            return self._new_session(db,uid,now)
 
     def token(self,request):
         value=request.headers.get('authorization','')
@@ -326,6 +349,7 @@ class Accounts:
             value=payload['phone']
             if not isinstance(value,str):raise HTTPException(400,'invalid_phone')
             value=re.sub(r'[\s()-]','',value)
+            if member['provider']=='phone' and value!=member['phone']:raise HTTPException(400,'invalid_phone')
             if value and not re.fullmatch(r'\+[1-9][0-9]{6,14}',value):raise HTTPException(400,'invalid_phone')
             updates['phone']=value
         # Only the explicitly allowed fields above can be changed. Validate

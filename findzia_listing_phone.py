@@ -18,6 +18,7 @@ CODE_LIFETIME = 300
 VERIFIED_LIFETIME = 30 * 86400
 RESEND_DELAY = 60
 SMS_CONSENT = 'listing-sms-v1'
+LOGIN_CONSENT = 'listing-vonage-login-v1'
 VERIFY_BASE = 'https://verify.twilio.com/v2/Services'
 SID = r'[0-9a-fA-F]{32}'
 
@@ -62,6 +63,8 @@ def initialize(db):
         db.execute("ALTER TABLE listing_phone_checks ADD COLUMN provider_sid TEXT NOT NULL DEFAULT ''")
     if 'state' not in columns:
         db.execute("ALTER TABLE listing_phone_checks ADD COLUMN state TEXT NOT NULL DEFAULT 'legacy'")
+    if 'login_peer' not in columns:
+        db.execute("ALTER TABLE listing_phone_checks ADD COLUMN login_peer TEXT NOT NULL DEFAULT ''")
     db.execute("CREATE INDEX IF NOT EXISTS listing_provider_sid ON listing_phone_checks(provider_sid) WHERE provider_sid!=''")
     if db.execute("INSERT OR IGNORE INTO listing_migrations VALUES('require_verified_contact')").rowcount:
         # Existing published listings retain their URL. Pending ones need proof before publication.
@@ -170,13 +173,13 @@ class PhoneChecks:
         # Only used for an unexpired WhatsApp code issued just before the SMS switch.
         self.legacy_secret = secret if secret is not None else (os.getenv('FINDZIA_OTP_SECRET') or os.getenv('WHATSAPP_TOKEN') or '').encode()
 
-    def request(self, owner, phone, language, captcha=None, browser_delivery=False):
+    def request(self, owner, phone, language, captcha=None, browser_delivery=False, *, login_peer=''):
         now, key = int(time.time()), secrets.token_hex(16)
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             if db.execute('SELECT 1 FROM listing_erased_owners WHERE owner_hash=?',(hashlib.sha256(owner.encode()).hexdigest(),)).fetchone():
                 raise HTTPException(401,'session_expired')
-            if verified(db, owner, phone, now):
+            if not login_peer and verified(db, owner, phone, now):
                 return {'verified':True}
             if not self.sender.ready:
                 raise HTTPException(503, 'otp_unavailable')
@@ -192,6 +195,13 @@ class PhoneChecks:
                     raise HTTPException(429, 'otp_wait', headers={'Retry-After':str(latest + RESEND_DELAY - now)})
             if db.execute('SELECT count(*) FROM listing_phone_checks WHERE created>?', (now-3600,)).fetchone()[0] >= 100:
                 raise HTTPException(429, 'otp_limit')
+            if login_peer:
+                # Reserve capacity for signed-in sellers and cap anonymous SMS costs.
+                daily,hourly,peer_hourly = db.execute("""SELECT count(*),count(CASE WHEN created>? THEN 1 END),
+                    count(CASE WHEN created>? AND login_peer=? THEN 1 END) FROM listing_phone_checks
+                    WHERE created>? AND login_peer!=''""",(now-3600,now-3600,login_peer,now-86400)).fetchone()
+                if daily>=240 or hourly>=60 or peer_hourly>=10:
+                    raise HTTPException(429, 'otp_limit')
             # Verify can reuse an outstanding code on resend. Keep it with the requesting account.
             if db.execute("""SELECT 1 FROM listing_phone_checks WHERE phone=? AND owner!=? AND created>?
                              AND state IN ('sending','browser_sending','pending') LIMIT 1""",(phone,owner,now-600)).fetchone():
@@ -207,9 +217,10 @@ class PhoneChecks:
                           WHERE owner=? AND phone=? AND state IN ('legacy','pending','sending','browser_sending')
                           AND NOT (state='pending' AND provider_sid LIKE 'vonage:%')""",(owner,phone))
             state = 'browser_sending' if browser_delivery else 'sending'
-            db.execute("INSERT INTO listing_phone_checks(id,owner,phone,created,digest,state) VALUES(?,?,?,?,'',?)",
-                       (key,owner,phone,now,state))
-            db.execute('INSERT INTO listing_sms_consent VALUES(?,?,?,?,?)',(key,owner,phone,now,getattr(self.sender, 'consent_notice', SMS_CONSENT)))
+            db.execute("INSERT INTO listing_phone_checks(id,owner,phone,created,digest,state,login_peer) VALUES(?,?,?,?,'',?,?)",
+                       (key,owner,phone,now,state,login_peer))
+            notice = LOGIN_CONSENT if login_peer else getattr(self.sender, 'consent_notice', SMS_CONSENT)
+            db.execute('INSERT INTO listing_sms_consent VALUES(?,?,?,?,?)',(key,owner,phone,now,notice))
         pending = {'verified':False, 'challenge':key, 'retry_after':RESEND_DELAY, 'expires_in':CODE_LIFETIME}
         if browser_delivery:
             return {**pending, 'phone':phone, 'visible_captcha':show_captcha}
@@ -246,19 +257,21 @@ class PhoneChecks:
         if closed:
             FirebasePhone.log_browser_failure(reason, stage, key[-8:].upper())
 
-    def confirm(self, owner, phone, key, code, session=None):
+    def confirm(self, owner, phone, key, code, session=None, *, login=None):
         if not isinstance(key, str) or not re.fullmatch(r'[a-f0-9]{32}', key) or not isinstance(code, str) or not re.fullmatch(r'\d{6}', code):
             raise HTTPException(422, 'otp_invalid')
         code = ''.join(str(int(c)) for c in code)
         now = int(time.time())
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            row = db.execute("""SELECT created,tries,digest,state,provider_sid FROM listing_phone_checks
+            row = db.execute("""SELECT created,tries,digest,state,provider_sid,login_peer FROM listing_phone_checks
                                 WHERE id=? AND owner=? AND phone=? AND (sent=1 OR state='browser_sending')""", (key,owner,phone)).fetchone()
             if (not row or row['state'] not in ('pending','legacy','browser_sending') or row['created']+CODE_LIFETIME <= now
-                    or row['tries'] >= 5):
+                    or row['tries'] >= 5 or bool(row['login_peer']) != (login is not None)):
                 raise HTTPException(422, 'otp_expired')
             state, provider_sid = row['state'], row['provider_sid']
+            if login is not None and (state!='pending' or not provider_sid.startswith('vonage:')):
+                raise HTTPException(422, 'otp_expired')
             if state == 'browser_sending':
                 if not isinstance(session, str) or not re.fullmatch(r'[!-~]{1,8192}', session):
                     raise HTTPException(422, 'otp_invalid')
@@ -283,6 +296,13 @@ class PhoneChecks:
                                 WHERE id=? AND state=? AND created>?""",(key,state,completed-CODE_LIFETIME))
             if not changed.rowcount:
                 raise HTTPException(422, 'otp_expired')
+            result = {}
+            if login is not None:
+                # Only the request that consumed the challenge can mint a session.
+                result = login(phone)
+                owner = result['member']['id']
+                db.execute('UPDATE listing_phone_checks SET owner=? WHERE id=?',(owner,key))
+                db.execute('UPDATE listing_sms_consent SET owner=? WHERE request_id=?',(owner,key))
             db.execute('INSERT OR REPLACE INTO listing_verified_phones(owner,phone,expires) VALUES(?,?,?)',
                        (owner,phone,completed+VERIFIED_LIFETIME))
-        return {'verified':True}
+        return {**result,'verified':True}

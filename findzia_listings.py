@@ -25,7 +25,7 @@ from findzia_service_photo import normalize_photo
 from findzia_listing_review import LABELS, LISTING_LANGUAGES
 from findzia_firebase_phone import FirebasePhone
 from findzia_vonage_phone import VonagePhone
-from findzia_listing_phone import SMS_CONSENT, PhoneChecks, TwilioVerify, contact_number, initialize as initialize_checks, verified
+from findzia_listing_phone import LOGIN_CONSENT, SMS_CONSENT, PhoneChecks, TwilioVerify, contact_number, initialize as initialize_checks, verified
 
 PUBLIC = 'https://findzia.com/listing?id='
 API = 'https://api.findzia.com/api/listings'
@@ -817,11 +817,26 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
 
     findzia_bulk.install(app,store,account,read_body,phone_input,reply)
 
+    def login_available():
+        return bool(isinstance(sender, VonagePhone) and sender.ready and store.ready and getattr(accounts,'available',False))
+
+    async def login_input(request):
+        if not login_available():
+            raise HTTPException(503, 'otp_unavailable')
+        accounts.allow_request(request)
+        if request.headers.get('authorization'):
+            raise HTTPException(409, 'session_changed')
+        data = await accounts.body(request)
+        phone = phone_input(data)
+        # A temporary challenge namespace, never an authenticated account.
+        return data, phone, 'sms-login:'+hashlib.sha256(phone.encode()).hexdigest()
+
     @app.get('/api/listings/phone/channel')
     async def phone_channel():
         data = {'channel':'sms', 'available':sender.ready, 'countries':[code.upper() for code in currencies]}
         if isinstance(sender, VonagePhone):
             data['provider'] = 'vonage'
+            data['phone_login'] = login_available()
         elif isinstance(sender, FirebasePhone):
             data['provider'] = 'firebase'
             data['browser_delivery'] = True
@@ -829,16 +844,31 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
                 data['firebase'] = sender.web_config()
         return reply(data)
 
+    @app.post('/api/listings/phone/login/request')
+    async def request_login_code(request: Request):
+        data, phone, pending = await login_input(request)
+        peer = request.client.host if request.client else 'unknown'
+        return await send_code(pending, phone, data, hashlib.sha256(peer.encode()).hexdigest())
+
+    @app.post('/api/listings/phone/login/confirm')
+    async def confirm_login_code(request: Request):
+        data, phone, pending = await login_input(request)
+        return reply(await asyncio.to_thread(checks.confirm, pending, phone, data.get('challenge'),
+                                             data.get('code'), login=accounts.login_verified_phone))
+
     @app.post('/api/listings/phone/request')
     async def request_phone_code(request: Request):
         member = await account(request, True)
         data = await read_body(request)
-        phone = phone_input(data)
-        if data.get('sms_consent') != getattr(sender, 'consent_notice', SMS_CONSENT):
+        return await send_code(member['id'], phone_input(data), data)
+
+    async def send_code(uid, phone, data, login_peer=''):
+        notice = LOGIN_CONSENT if login_peer else getattr(sender, 'consent_notice', SMS_CONSENT)
+        if data.get('sms_consent') != notice:
             raise HTTPException(422, 'otp_consent')
         try:
-            return reply(await asyncio.to_thread(checks.request, member['id'], phone, data.get('language'),
-                                                 data.get('captcha'), data.get('browser_delivery') is True))
+            return reply(await asyncio.to_thread(checks.request, uid, phone, data.get('language'),
+                                                 data.get('captcha'), data.get('browser_delivery') is True, login_peer=login_peer))
         except HTTPException as exc:
             delay = (exc.headers or {}).get('Retry-After')
             if delay is None:

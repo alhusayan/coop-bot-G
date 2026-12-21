@@ -1,0 +1,122 @@
+"""Guest seller login. All provider traffic is intercepted locally."""
+from contextlib import closing
+import os
+import tempfile
+import time
+import unittest
+from unittest.mock import Mock, patch
+from uuid import uuid4
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+
+from findzia_accounts import Accounts
+from findzia_listings import install_listings
+from test_marketplace_listings import product
+
+
+class PhoneLoginTest(unittest.TestCase):
+    def setUp(self):
+        folder=tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        app=FastAPI()
+        self.accounts=app.state.findzia_accounts=Accounts({
+            'FINDZIA_ACCOUNT_DB':folder.name+'/accounts.db',
+            'FINDZIA_ACCOUNT_API_URL':'https://api.findzia.com'})
+        with patch.dict(os.environ,VONAGE_API_KEY='sample',VONAGE_API_SECRET='sample'):
+            self.store=install_listings(app,{'kw':'KWD'},{'KWD':3},None,path=folder.name+'/ads.db')
+            self.store.initialize()
+        self.client=TestClient(app,headers={'origin':'https://findzia.com'})
+        self.addCleanup(self.client.close)
+        mock=patch('findzia_vonage_phone.requests.post')
+        self.post=mock.start()
+        self.addCleanup(mock.stop)
+        self.phone='+96560000002'
+        self.payload={'phone':'٦٠٠٠٠٠٠٢','country':'KW','sms_consent':'listing-vonage-login-v1'}
+        self.path='/api/listings/phone/login/'
+
+    def begin(self):
+        self.rid=str(uuid4())
+        self.post.return_value=Mock(status_code=202)
+        self.post.return_value.json.return_value={'request_id':self.rid}
+        result=self.client.post(self.path+'request',json=self.payload)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertFalse(result.json()['verified'])
+        self.assertNotIn('access_token',result.json())
+        self.code={**self.payload,'phone':self.phone,'challenge':result.json()['challenge'],'code':'١٢٣٤٥٦'}
+        self.post.return_value=Mock(status_code=200)
+        self.post.return_value.json.return_value={'request_id':self.rid,'status':'completed'}
+
+    def confirm(self):
+        return self.client.post(self.path+'confirm',json=self.code)
+
+    def login(self):
+        self.begin()
+        res=self.confirm()
+        self.assertEqual(res.status_code,200,res.text)
+        self.assertEqual(res.headers['cache-control'],'no-store')
+        self.assertTrue(res.json()['verified'])
+        self.assertEqual(res.json()['member']['provider'],'phone')
+        self.assertEqual(res.json()['member']['phone'],self.phone)
+        return res.json()['access_token']
+
+    def test_publish_then_new_session_recovers_own_listings(self):
+        with self.accounts.connect() as db:
+            db.execute("INSERT INTO fz_members(id,provider,subject,email,name,phone,created) VALUES('old','google','id','','',?,0)",(self.phone,))
+        token=self.login()
+        uid=self.accounts.member(token)['id']
+        self.assertNotEqual(uid,'old')
+        headers={'authorization':'Bearer '+token}
+        result=self.client.post('/api/listings',json=product(phone=self.phone),headers=headers)
+        self.assertEqual(result.status_code,202,result.text)
+        self.assertEqual(self.store.mine('old'),[])
+        self.assertEqual(self.confirm().status_code,422)
+        self.assertEqual(self.post.call_count,2)
+        self.assertEqual(self.client.post('/api/listings/phone/request',json={**self.payload,
+                         'sms_consent':'listing-vonage-sms-v1'},headers=headers).json(),{'verified':True})
+        with self.assertRaises(HTTPException):
+            self.accounts.profile(token,{'phone':'+96560000003'})
+        self.accounts.logout(token)
+        self.assertEqual(self.client.get('/api/listings/mine',headers=headers).status_code,401)
+        with closing(self.store.connect()) as db,db:
+            db.execute('UPDATE listing_phone_checks SET created=created-61')
+        next_token=self.login()
+        self.assertEqual(self.post.call_count,4)
+        self.assertNotEqual(next_token,token)
+        self.assertEqual(self.accounts.member(next_token)['id'],uid)
+        mine=self.client.get('/api/listings/mine',headers={'authorization':'Bearer '+next_token})
+        self.assertEqual([a['id'] for a in mine.json()['items']],[result.json()['id']])
+
+    def test_reject_wrong_code_wrong_number_and_expired_challenge(self):
+        self.begin()
+        self.assertEqual(self.client.post(self.path+'confirm',json={**self.code,'phone':'+96560000003'}).status_code,422)
+        self.post.return_value.status_code=400
+        self.assertEqual(self.confirm().status_code,422)
+        self.post.return_value.status_code=200
+        with closing(self.store.connect()) as db,db:
+            db.execute('UPDATE listing_phone_checks SET created=created-301')
+        self.assertEqual(self.confirm().status_code,422)
+        self.assertEqual(self.post.call_count,2)
+        with self.accounts.connect() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM fz_members').fetchone()[0],0)
+
+    def test_origin_consent_and_throttle(self):
+        for headers,status in [({'origin':'https://invalid.example'},403),({'authorization':'Bearer stale'},409)]:
+            self.assertEqual(self.client.post(self.path+'request',json=self.payload,headers=headers).status_code,status)
+        self.assertEqual(self.client.post(self.path+'request',json={**self.payload,'sms_consent':'listing-vonage-sms-v1'}).status_code,422)
+        self.post.assert_not_called()
+        self.begin()
+        self.assertEqual(self.client.post(self.path+'request',json=self.payload).status_code,429)
+        with closing(self.store.connect()) as db,db:
+            peer=db.execute('SELECT login_peer FROM listing_phone_checks').fetchone()[0]
+            self.assertTrue(peer)
+            db.executemany("""INSERT INTO listing_phone_checks(id,owner,phone,created,digest,state,login_peer)
+                VALUES(?, 'pending','',?,'','closed',?)""",[(str(uuid4()),int(time.time()),peer) for _ in range(9)])
+        self.assertEqual(self.client.post(self.path+'request',json={**self.payload,'phone':'+96560000003'}).status_code,429)
+        self.post.assert_called_once()
+
+    def test_contact_challenge_cannot_sign_in(self):
+        self.begin()
+        with closing(self.store.connect()) as db,db:
+            db.execute("UPDATE listing_phone_checks SET login_peer=''")
+        self.assertEqual(self.confirm().status_code,422)
+        self.post.assert_called_once()
