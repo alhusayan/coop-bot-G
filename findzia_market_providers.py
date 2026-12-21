@@ -1,4 +1,4 @@
-"""Marketplace-only credentials and approved eBay Browse outage fallback."""
+"""Marketplace-only credentials and eBay Browse search."""
 import asyncio
 from contextlib import closing
 from copy import copy
@@ -124,7 +124,7 @@ def ebay_items(data):
     return rows
 
 
-class EbayBackup:
+class EbayBrowse:
     endpoint = 'https://api.ebay.com/buy/browse/v1/item_summary/search'
     daily_cap = 4500
 

@@ -4,6 +4,7 @@ from collections import OrderedDict, deque
 from contextlib import closing
 from datetime import date, datetime, timezone
 import json
+from itertools import zip_longest
 import math
 import os
 from pathlib import Path
@@ -16,7 +17,7 @@ from fastapi import HTTPException, Request
 from experiment.findzia_market_evidence import MerchantMarkets
 from findzia_merchant_catalog import MARKETS, https_url, search, tokens
 from findzia_discover_rank import Demand
-from findzia_market_providers import EbayBackup, marketplace_catalog
+from findzia_market_providers import EbayBrowse, marketplace_catalog
 import findzia_store_review
 
 
@@ -240,7 +241,7 @@ def install(app, store, currencies, reply, catalog):
     path=os.getenv('FINDZIA_MERCHANT_CATALOG_DB') or str(Path(store.path).parent/'findzia-merchant-catalog.sqlite3')
     catalog = marketplace_catalog(catalog)
     pages = MarketPages(catalog)
-    backup = EbayBackup(store.path)
+    ebay = EbayBrowse(store.path)
     recent = OrderedDict()
 
     def admit(request):
@@ -297,34 +298,51 @@ def install(app, store, currencies, reply, catalog):
         enabled=bool(catalog and catalog.enabled())
         # No paid search provider, wallet or Smart Shopping call.
         wait = 0
-        if query and enabled and len(rows) < 24:
+        # A new search fans out even on a Shopify cache hit. Its opaque
+        # continuation belongs only to Shopify; don't replay eBay page one.
+        use_ebay = bool(query and not cursor and ebay.auth.enabled)
+        if query and (use_ebay or (enabled and len(rows) < 24)):
             language = lang if lang in ('en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms','nl') else 'en'
-            page = await pages.get(query, market, language, topic, filters, q, cursor)
+
+            async def shopify_page():
+                if not enabled:
+                    return {'status': 'empty', 'items': []}
+                return await pages.get(query, market, language, topic, filters, q, cursor)
+
+            async def ebay_page():
+                return await ebay.search(query, market) if use_ebay else []
+
+            page, ebay_rows = await asyncio.gather(shopify_page(), ebay_page(), return_exceptions=True)
+            for result in (page, ebay_rows):
+                if isinstance(result, asyncio.CancelledError):
+                    raise result
+            if isinstance(page, Exception):
+                print('MARKET Shopify', type(page).__name__, flush=True)
+                page = {'status': 'unavailable', 'items': []}
+            if isinstance(ebay_rows, Exception):
+                print('MARKET eBay', type(ebay_rows).__name__, flush=True)
+                ebay_rows = []
             busy = page['status'] not in ('ok', 'empty')
             next_page = page.get('cursor', '')
             rows.extend(dict(row) for row in page['items'])
             if busy:
                 wait = max(0, math.ceil(getattr(catalog, 'retry_after', 0) - time.monotonic()))
+        else:
+            ebay_rows = []
+        # Rank within each source so a long first page cannot bury the other.
+        demand.rank(rows, counts)
+        demand.rank(ebay_rows, counts)
+        rows = [row for pair in zip_longest(rows, ebay_rows) for row in pair if row is not None]
         items,seen=[],set()
         for row in rows:
             if row['url'] in seen or not https_url(row['url']) or not https_url(row['image']):
                 continue
             seen.add(row['url'])
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope') if k in row})
-        # Exhaust useful merchant and recent category results first. Never send
-        # a Shopify cursor to another provider or retry a normal empty result.
-        if busy and not cursor and not items and backup.auth.enabled:
-            items = [dict(row) for row in await backup.search(query, market)]
-            if items:
-                next_page = ''
-                print('MARKET BACKUP ebay', len(items), flush=True)
-        else:
-            demand.rank(items, counts)
-        # Do not let feed offers displace results from a live page and skip them on the next cursor.
         for item in items:
             item['scope'] = display_scope(item, market)
         items = screen(items)
-        payload = dict(items=items, browse=enabled or bool(rows))
+        payload = dict(items=items, browse=enabled or ebay.auth.enabled or bool(rows))
         if next_page:
             payload['cursor'] = next_page
         if busy and not items:
