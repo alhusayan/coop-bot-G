@@ -74,11 +74,25 @@ def checked(original, value, limit, *, query=False):
     return value
 
 
+# For structured specifications use consistent terminology and keep each value
+# attached to the correct measurement. Do not match titles with extra variants.
+_GILL_SPECS = re.compile(
+    r'monofilament (?:fishing )?gill ?net (\d+)\s*mm mesh size (\d+)\s*ft height (\d+)\s*fingers? mesh', re.I)
+
+
 def translated_card(title, value, target):
+    base = target.split('-')[0]
+    if base == 'ar':
+        spec = _GILL_SPECS.fullmatch(title)
+        if spec:
+            mesh, height, width = spec.groups()
+            feet = 'أقدام' if 3 <= int(height) <= 10 else 'قدم'
+            fingers = 'أصابع' if 3 <= int(width) <= 10 else 'إصبع'
+            return (f'شبكة صيد خيشومية أحادية الخيط، فتحاتها {mesh} مم '
+                    f'({width} {fingers}) وارتفاعها {height} {feet}')
     if not isinstance(value, str) or not value.strip():
         return title
     # Prevent a brand copied from another row from leaking into a translated title.
-    base = target.split('-')[0]
     if base in ('ar', 'ur', 'hi', 'ja', 'zh', 'ko', 'ru'):
         tokens = re.findall(r'[a-zA-Z]{3,}', value.lower())
         if any(t not in title.lower() and not _MEASURE.fullmatch('1' + t) for t in tokens):
@@ -101,6 +115,7 @@ def translated_card(title, value, target):
     result = checked(title, value, 400)
     if base == 'ar' and result != title:
         result = re.sub(r'(?<![.\d])1 قطعة$', 'قطعة واحدة', result)
+        result = re.sub(r',\s+', '، ', result)
     return result
 
 
@@ -197,6 +212,7 @@ class MarketLanguage:
             if any(re.search(r'\b(?:fishing net|gill ?net|landing net|cast net)\b', t, re.I) for t in unique):
                 prompt += (" Glossary for matching terms only: landing net = شبكة لرفع الأسماك, "
                            "cast net = شبكة رمي لصيد الأسماك, gill net = شبكة خيشومية, "
+                           "monofilament net = شبكة أحادية الخيط, "
                            "trout = سمك التروتة, catch and release = الصيد وإعادة الإطلاق, "
                            "fly fishing = الصيد بالذباب الاصطناعي, handmade = مصنوعة يدويًا.")
 

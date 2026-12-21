@@ -45,6 +45,13 @@ class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(locale('zh-Hant-TW'), 'zh-hant-tw')
         self.assertFalse(locale('ar; ignore this'))
 
+    def test_structured_dimensions_stay_in_context(self):
+        title = 'Monofilament Fishing Gill Net 60mm Mesh Size 4ft height 3finger mesh'
+        self.assertEqual(translated_card(title, None, 'ar'),
+                         'شبكة صيد خيشومية أحادية الخيط، فتحاتها 60 مم (3 أصابع) وارتفاعها 4 أقدام')
+        self.assertEqual(translated_card(title + ' Blue', None, 'ar'), title + ' Blue')
+        self.assertEqual(translated_card(title, None, 'es'), title)
+
     def test_localized_counts_and_fishing_terms(self):
         self.assertEqual(translated_card('Fishing Net FN001', 'شبكة من Insta-Net FN001', 'ar'),
                          'Fishing Net FN001')
