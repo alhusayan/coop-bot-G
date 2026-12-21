@@ -6,7 +6,7 @@
 #market .market-search{box-shadow:0 3px 8px #183d2905}
 .market-spot{
  --panel:#0b291b;isolation:isolate;position:relative;overflow:hidden;overflow:clip;background:var(--panel);
- aspect-ratio:2.08;max-height:326px;border-radius:clamp(20px,3vw,32px);container-type:inline-size;
+ width:100%;aspect-ratio:2.08;border-radius:clamp(20px,3vw,32px);container-type:inline-size;
  color:#fffcf2;box-shadow:0 5px 14px #0d351410
 }
 .spot-art{
