@@ -7,7 +7,7 @@ import json
 import os
 import re
 import time
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -21,6 +21,13 @@ FEED_SIZE = 12
 AMAZON = dict(US='com', GB='co.uk', CA='ca', MX='com.mx', BR='com.br',
               SA='sa', AE='ae', EG='eg', IT='it', ES='es', FR='fr', DE='de',
               NL='nl', IN='in', TR='com.tr', AU='com.au', JP='co.jp', SG='sg')
+# Creators API locale reference. Other stores use their single default language.
+AMAZON_LANGUAGES = {
+    'AE': ('ar_AE', 'en_AE'), 'SA': ('ar_AE', 'en_AE'), 'EG': ('ar_AE', 'en_AE'),
+    'CA': ('fr_CA', 'en_CA'), 'DE': ('de_DE', 'en_GB', 'nl_NL', 'tr_TR'),
+    'IN': ('en_IN', 'hi_IN'), 'JP': ('ja_JP', 'en_US', 'zh_CN'),
+    'US': ('en_US', 'de_DE', 'es_US', 'ko_KR', 'pt_BR', 'zh_CN'),
+}
 AUTH = {'3.1':'api.amazon.com', '3.2':'api.amazon.co.uk', '3.3':'api.amazon.co.jp'}
 ALI_CURRENCIES = set('USD GBP CAD EUR MXN TRY BRL AUD INR JPY KRW'.split())
 ALI_LANGS = set('EN RU PT ES FR ID IT TH JA AR VI TR DE HE KO NL PL'.split())
@@ -76,6 +83,17 @@ async def post(client, url, **kwargs):
         return json.loads(body)
 
 
+def amazon_search(query, market):
+    """Plain search link only. Never pass tracking codes or imply delivery eligibility."""
+    if (market not in MARKETS or not query.strip() or not query.isprintable()
+            or len(query) > 300 or '@' in query or '://' in query
+            or settings('amazon', 'SEARCH_LINKS') == '0'):
+        return None
+    site = market if market in AMAZON else 'US'
+    return dict(url='https://www.amazon.' + AMAZON[site] + '/s?' + urlencode({'k': query}),
+                international=site != market)
+
+
 class Amazon:
     name = 'amazon'
 
@@ -112,6 +130,10 @@ class Amazon:
                     itemPage=page, itemCount=10, condition='Any',
                     resources=['itemInfo.title', 'images.primary.large', 'offersV2.listings.price',
                                'offersV2.listings.availability', 'offersV2.listings.condition'])
+        for language in AMAZON_LANGUAGES.get(site, ()):
+            if language.split('_')[0] == lang:
+                body['languagesOfPreference'] = [language]
+                break
         if site != market:
             body['deliveryFlags'] = ['AmazonGlobal']
         headers = {'Authorization':'Bearer ' + self.token, 'x-marketplace':host}
@@ -131,8 +153,9 @@ class Amazon:
                 kind = str(obj(listing.get('condition')).get('value')).lower()
                 money = obj(obj(listing.get('price')).get('money'))
                 price = amount(money.get('amount'))
+                stock = obj(listing.get('availability')).get('type')
                 if (kind in ('new','used') and price and money.get('currency') == MARKETS[site]
-                        and obj(listing.get('availability')).get('type') == 'IN_STOCK'):
+                        and stock in ('IN_STOCK','INSTOCK','INSTOCKSCARCE','IN_STOCK_SCARCE')):
                     prices[kind] = min(price, prices.get(kind,price), key=float)
             title = obj(obj(item.get('itemInfo')).get('title')).get('displayValue')
             image = obj(obj(obj(item.get('images')).get('primary')).get('large')).get('url')

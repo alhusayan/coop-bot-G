@@ -105,6 +105,24 @@ function cardLabels(lang){
  const [fresh,used,international,low,affiliate,approx,report,service]=cardCopy[lang]||cardCopy.en;
  return {fresh,used,international,low,affiliate,approx,report,service};
 }
+// A secondary, shopper-initiated search while this market has no Amazon catalog.
+const searchAmazon={
+ ar:'ابحث في %',en:'Search %',fr:'Rechercher sur %',de:'Auf % suchen',es:'Buscar en %',
+ it:'Cerca su %',pt:'Pesquisar na %',tr:"% üzerinde ara",ru:'Искать на %',zh:'在 % 搜索',
+ ja:'% で検索',ko:'%에서 검색',hi:'% पर खोजें',ur:'% پر تلاش کریں',
+ id:'Cari di %',ms:'Cari di %',nl:'Zoeken op %'
+};
+function amazonLink(info,lang){
+ if(!info||typeof info.url!=='string'||!/^https:\/\/www\.amazon\.(?:com|co\.uk|ca|com\.mx|com\.br|sa|ae|eg|it|es|fr|de|nl|in|com\.tr|com\.au|co\.jp|sg)\/s\?k=[^&#\s]+$/.test(info.url))return;
+ const store=new URL(info.url).hostname.replace('www.amazon.','Amazon.');
+ const a=node('a','', 'discover-amazon');
+ a.href=info.url;a.target='_blank';a.rel='noopener noreferrer';
+ const label=node('span',(searchAmazon[lang]||searchAmazon.en).replace('%','\u2066'+store+'\u2069'));
+ const arrow=node('span','↗︎');arrow.setAttribute('aria-hidden','true');
+ label.append(' ',arrow);a.append(label);
+ if(info.international)a.append(node('small',cardLabels(lang).international));
+ return a;
+}
 function offerCard(item,lang,seen,currency,listing=false){
    const labels=cardLabels(lang),price=Number(item.price);
    if(!/^https:\/\//i.test(item.url)||!/^https:\/\//i.test(item.image)||!(price>0)||!Number.isFinite(price)||!/^[A-Z]{3}$/.test(item.currency))return null;
@@ -641,6 +659,10 @@ function show(lang,country,currency,prefill){
    try{
     const data=await request('/discover',{country,lang,topic,filters,cursor,q:text,target});
     if(seq!==version)return;
+    if(!cursor){
+     const link=amazonLink(data.amazon_search,lang);
+     if(link)cards.append(link);
+    }
     let first;
     for(const item of data.items){
      const a=offerCard(item,lang,seen,currency);

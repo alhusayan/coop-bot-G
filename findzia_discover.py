@@ -16,7 +16,7 @@ import httpx
 from fastapi import HTTPException, Request
 from experiment.findzia_market_evidence import MerchantMarkets
 from findzia_merchant_catalog import MARKETS, PARTNER_FEEDS, https_url, search, tokens
-from findzia_market_partners import PARTNERS, MAX_PAGE, providers
+from findzia_market_partners import PARTNERS, MAX_PAGE, amazon_search, providers
 from findzia_discover_rank import Demand
 from findzia_market_providers import (EBAY_PAGE_SIZE, EBAY_RESULT_LIMIT, EbayBrowse,
                                       EbayPage, marketplace_catalog)
@@ -435,8 +435,14 @@ def install(app, store, currencies, reply, catalog):
         items = screen(items)
         # Only enrich the public response, never mutate cached provider rows.
         if query and target:
-            await translator.titles(items, target)
+            # Amazon supplies localized titles directly. Keep its content out of external AI calls.
+            await translator.titles([row for row in items if not row.get('partner_id', '').startswith('Amazon:')], target)
         payload = dict(items=items, browse=enabled or ebay.auth.enabled or bool(active) or bool(rows))
+        # Keep navigation separate from actual offers, counts and cursors.
+        if query and not cursor and PARTNERS.index('amazon') not in active:
+            link = amazon_search(query, market)
+            if link:
+                payload['amazon_search'] = link
         if next_page:
             payload['cursor'] = next_page
         if busy and not items:

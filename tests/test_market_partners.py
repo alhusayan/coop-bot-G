@@ -6,14 +6,14 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 import httpx
 
 import findzia_discover as discover
-from findzia_market_partners import Amazon, AliExpress, Live, Page, Feed, providers, AMAZON
+from findzia_market_partners import Amazon, AliExpress, Live, Page, Feed, providers, AMAZON, amazon_search
 from findzia_market_providers import EbayPage
 from findzia_merchant_catalog import MARKETS, replace_feed
 
@@ -77,6 +77,57 @@ class PartnerTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn('deliveryFlags',requests[2])
             self.assertEqual(requests[2]['itemPage'],2)
             self.assertEqual(len(requests),3)
+
+    def test_search_handoff_for_all_findzia_markets(self):
+        query = 'كرسي بحر & C++ #1'
+        with patch.dict(os.environ, {}, clear=True):
+            for market in MARKETS:
+                link = amazon_search(query, market)
+                url = urlsplit(link['url'])
+                self.assertEqual(url.scheme, 'https')
+                self.assertEqual(url.netloc, 'www.amazon.' + AMAZON.get(market, 'com'))
+                self.assertEqual(url.path, '/s')
+                self.assertEqual(parse_qs(url.query), {'k': [query]})
+                self.assertEqual(link['international'], market not in AMAZON)
+            for invalid in (' ', 'user@example.com', 'https://example.com', 'x\n'):
+                self.assertIsNone(amazon_search(invalid, 'KW'))
+            self.assertIsNone(amazon_search(query, 'unknown'))
+            os.environ['FINDZIA_MARKET_AMAZON_SEARCH_LINKS'] = '0'
+            self.assertIsNone(amazon_search(query, 'US'))
+
+    def test_search_link_is_separate_from_offers_and_pagination(self):
+        app = FastAPI()
+        with patch.dict(os.environ, {}, clear=True):
+            discover.install(app, SimpleNamespace(path=self.db), {'kw':'KWD'}, lambda x:x, None)
+            with TestClient(app) as client:
+                def get(**params):
+                    return client.get('/api/listings/discover', params=dict(country='KW', **params)).json()
+                self.assertNotIn('amazon_search', get())
+                self.assertNotIn('amazon_search', get(q='chair', cursor='next'))
+                data = get(q='beach chair')
+                self.assertEqual(data['items'], [])
+                self.assertNotIn('cursor', data)
+                self.assertEqual(data['amazon_search']['url'], 'https://www.amazon.com/s?k=beach+chair')
+                category = get(topic='outdoors.bbq.grills')['amazon_search']
+                self.assertEqual(parse_qs(urlsplit(category['url']).query)['k'],
+                                 [discover.TOPICS['outdoors.bbq.grills']])
+
+    async def test_native_languages_and_market_tags(self):
+        cases = [('AE','ar','ar_AE'), ('SA','ar','ar_AE'), ('EG','ar','ar_AE'),
+                 ('CA','fr','fr_CA'), ('JP','zh','zh_CN'), ('US','ar',None)]
+        async def capture(client, url, **kwargs):
+            if url.endswith('/token'):
+                return {'access_token':'test', 'expires_in':3600}
+            body = kwargs['json']
+            self.assertEqual(body['marketplace'], 'www.amazon.' + AMAZON[market])
+            self.assertEqual(body['partnerTag'], api.tags[market])
+            self.assertEqual(body.get('languagesOfPreference'), [expected] if expected else None)
+            return {'searchResult':{'items':[]}}
+        env = amazon(AGGREGATION_APPROVED='1', TAG_AE='ae', TAG_SA='sa', TAG_EG='eg', TAG_CA='ca', TAG_JP='jp')
+        with patch.dict(os.environ, env, clear=True), patch('findzia_market_partners.post', capture):
+            api = Amazon()
+            for market, lang, expected in cases:
+                await api.fetch(None, 'chair', market, lang, 1)
 
     async def test_ali_destination_and_limits(self):
         requests=[]
@@ -167,6 +218,7 @@ class PartnerTests(unittest.IsolatedAsyncioTestCase):
             for want in [['shop','ebay','amazon','aliexpress','temu','shein'],
                          ['shop','ebay','aliexpress','shein'],['temu']]:
                 data=client.get('/api/listings/discover',params=dict(country='US',q='shoes',cursor=cursor)).json()
+                self.assertNotIn('amazon_search', data)
                 self.assertEqual([i['merchant'] for i in data['items']],want)
                 cursor=data.get('cursor','')
             self.assertFalse(cursor)
