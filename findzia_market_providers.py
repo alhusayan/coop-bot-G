@@ -16,6 +16,21 @@ from experiment.findzia_shopify_catalog import ShopifyCatalog, retry_seconds
 from findzia_merchant_catalog import MARKETS, https_url
 
 
+def _ebay_code(data):
+    """Never log credentials, queries, links, free-text errors or parameters."""
+    if not isinstance(data, dict):
+        return '-'
+    if data.get('error') in ('invalid_client', 'invalid_scope', 'invalid_request',
+                             'unauthorized_client', 'unsupported_grant_type'):
+        return data['error']
+    issues = data.get('errors') or data.get('warnings')
+    if isinstance(issues, list) and issues and isinstance(issues[0], dict):
+        code = str(issues[0].get('errorId'))
+        if re.fullmatch('[0-9]{1,8}', code):
+            return code
+    return '-'
+
+
 class MarketToken:
     """Only send each provider's credentials to its fixed token endpoint."""
 
@@ -54,6 +69,12 @@ class MarketToken:
             if response.status_code == 429:
                 delay = retry_seconds(response.headers.get('Retry-After'), 6)
                 self.blocked = max(self.blocked, time.monotonic() + delay)
+            if self.provider == 'EBAY' and response.is_error:
+                try:
+                    code = _ebay_code(response.json())
+                except ValueError:
+                    code = '-'
+                print('MARKET_EBAY token', response.status_code, code, flush=True)
             response.raise_for_status()
             data = response.json()
             token = data.get('access_token')
@@ -130,6 +151,7 @@ class EbayBrowse:
 
     def __init__(self, store_path, *, transport=None):
         self.auth = MarketToken('EBAY')
+        print('MARKET_EBAY enabled', self.auth.enabled, flush=True)
         self.path = Path(store_path).parent / 'market-ebay-budget.sqlite3'
         self.transport = transport
         self.blocked = 0
@@ -163,7 +185,9 @@ class EbayBrowse:
                 async with asyncio.timeout(2.6):
                     return await self.fetch(query, market)
             except (TimeoutError, httpx.HTTPError, OSError, sqlite3.Error, ValueError,
-                    TypeError, OverflowError, AttributeError, KeyError):
+                    TypeError, OverflowError, AttributeError, KeyError) as exc:
+                if not isinstance(exc, httpx.HTTPStatusError):
+                    print('MARKET_EBAY failed', type(exc).__name__, flush=True)
                 self.blocked = max(self.blocked, time.monotonic() + 10)
                 return []
             finally:
@@ -179,6 +203,7 @@ class EbayBrowse:
             if not token or time.monotonic() < self.blocked:
                 return []
             if not await asyncio.to_thread(self.reserve):
+                print('MARKET_EBAY quota reached', flush=True)
                 self.blocked = time.monotonic() + 60
                 return []
             params = dict(q=query, limit=24,
@@ -186,15 +211,27 @@ class EbayBrowse:
             headers = {'Authorization': 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_US'}
             async with client.stream('GET', self.endpoint, params=params, headers=headers) as response:
                 if response.status_code == 429:
+                    print('MARKET_EBAY browse 429', flush=True)
                     delay = retry_seconds(response.headers.get('Retry-After'), 6)
                     self.blocked = max(self.blocked, time.monotonic() + delay)
                     return []
                 if response.status_code == 401:
                     self.auth.reject(token)
-                response.raise_for_status()
                 body = bytearray()
                 async for chunk in response.aiter_bytes():
                     body.extend(chunk)
                     if len(body) > 2_000_000:
+                        print('MARKET_EBAY oversized', response.status_code, flush=True)
                         return []
-                return ebay_items(json.loads(body))
+                if not response.is_success:
+                    try:
+                        code = _ebay_code(json.loads(body))
+                    except ValueError:
+                        code = '-'
+                    print('MARKET_EBAY browse', response.status_code, code, flush=True)
+                    response.raise_for_status()
+                data = json.loads(body)
+                rows = ebay_items(data)
+                print('MARKET_EBAY results', len(data.get('itemSummaries') or []),
+                      len(rows), _ebay_code(data), flush=True)
+                return rows
