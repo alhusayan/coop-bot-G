@@ -195,7 +195,7 @@ function show(lang,country,currency,prefill){
  const heading=node('h2',ar?'نتائج البحث':'Search results');
  heading.tabIndex=-1;
  const input=$('market-query');
- let currentPath=[],order=new Map(),term='',scope='all';
+ let currentPath=[],order=new Map(),term='';
  const prompt=()=>{
   const last=currentPath.at(-1);
   const pair=currentPath.slice(-2).map(name).join(' · ');
@@ -398,7 +398,6 @@ function show(lang,country,currency,prefill){
   const seq=++version;
   clearTimeout(requestTimer);controller?.abort();
   if(!keep)picks.clear();
-  if(!keep&&(!path.length||path[0]!==currentPath[0]))scope='all';
   currentPath=path;
   const current=path.at(-1);
   const topic=current?.topic||'';
@@ -443,7 +442,6 @@ function show(lang,country,currency,prefill){
    prompt();
    if(value===term)return;
    term=value;
-   if(!term&&!currentPath.length)scope='all';
    select(currentPath,true,fields.querySelector('[aria-pressed=true]')?.dataset.field,true);
   },
   suggest(text){
@@ -481,52 +479,30 @@ function show(lang,country,currency,prefill){
    if(currentPath.length||term){term='';initial=true;select([]);initial=false;}
   }
  };
- // Each request gets its own results, pager and selection. A tab switch only
- // changes visibility, never the set of offers or the provider query.
+ // Keep offers in provider order. A missing market tag does not imply a foreign seller.
  function results(seq,topic,label,filters,query,text){
   const signal=controller.signal,seen=new Set();
-  const tabs=node('div','','discover-scopes');
-  tabs.setAttribute('role','group');
-  tabs.setAttribute('aria-label',ar?'مصدر العروض':'Offer source');
   const status=node('div','','discover-state');
   status.setAttribute('role','status');
   const notice=node('div','','discover-state');
-  let selected=scope;
-  function section(title,scope){
-   const wrap=node('section','','discover-section'),grid=node('div','','discover-cards');
-   const h=node('h3',title);
-   wrap.append(h);
-   wrap.hidden=true;wrap.append(grid);
-   return {wrap,grid,scope};
-  }
-  const ads=section(ar?'إعلانات فايندزيا':'Findzia listings','local');
-  const local=section(ar?'متاجر محلية':'Local stores','local');
-  const global=section(ar?'متاجر عالمية':'International stores','global');
-  const sections=[ads,local,global];
+  const ads={wrap:node('section','','discover-section'),grid:node('div','','discover-cards')};
+  ads.wrap.append(node('h3',ar?'إعلانات فايندزيا':'Findzia listings'),ads.grid);
+  const shops=node('div','','discover-cards');
+  shops.setAttribute('role','group');
+  shops.setAttribute('aria-label',ar?'عروض المتاجر':'Store offers');
   const pager=()=>button(ar?'عرض المزيد':'Show more','discover-more');
   const adsMore=pager(),more=pager();
   ads.wrap.append(adsMore);
   const adError=node('div','','discover-state'),shopError=node('div','','discover-state');
   let loadingAds=true,loadingShops=true,hasMore=false;
   function update(){
-   let total=0,visible=0;
-   for(const {wrap,grid,scope} of sections){
-    total+=grid.childElementCount;
-    wrap.hidden=!grid.childElementCount||(selected!=='all'&&scope!==selected);
-    if(!wrap.hidden)visible+=grid.childElementCount;
-   }
-   adError.hidden=selected==='global';
-   tabs.hidden=!total;
+   ads.wrap.hidden=!ads.grid.childElementCount;
+   shops.hidden=!shops.childElementCount;
    more.hidden=!hasMore;
    status.replaceChildren();notice.replaceChildren();
-   const pending=loadingShops||(loadingAds&&selected!=='global');
-   if(visible)return;
-   if(pending){status.textContent=ar?'جاري البحث…':'Searching…';return}
-   if(total){
-    status.textContent=selected==='local'?(ar?'ما لقينا عروض محلية ضمن هالنتائج.':'No local offers in these results.'):
-     (ar?'ما لقينا عروض عالمية ضمن هالنتائج.':'No international offers in these results.');
-    notice.append(button(ar?'عرض كل النتائج':'Show all results','',()=>choose('all',true)));
-   }else if(!shopError.childElementCount&&!hasMore){
+   if(!ads.wrap.hidden||!shops.hidden)return;
+   if(loadingShops||loadingAds){status.textContent=ar?'جاري البحث…':'Searching…';return}
+   if(!shopError.childElementCount&&!hasMore){
     status.textContent=ar?'ما لقينا نتائج مطابقة.':'No matching results.';
     if(picks.size)notice.append(button(ar?'وسّع البحث':'Broaden search','',()=>{
      picks.delete(Array.from(picks.keys()).pop());select(currentPath,true);
@@ -535,20 +511,9 @@ function show(lang,country,currency,prefill){
     else notice.append(button(ar?'جرّب بحث ثاني':'Try another search','',()=>{input.focus();input.select()}));
    }
   }
-  function choose(value,focus=false){
-   scope=selected=value;
-   for(const b of tabs.children){
-    b.setAttribute('aria-pressed',String(b.dataset.scope===scope));
-    if(focus&&b.dataset.scope===scope)b.focus();
-   }
-   update();
-  }
-  for(const [id,text] of [['all',ar?'الكل':'All'],['local',ar?'محلي':'Local'],['global',ar?'عالمي':'Global']]){
-   const b=button(text,'',()=>choose(id));b.dataset.scope=id;tabs.append(b);
-  }
-  cards.replaceChildren(tabs,status,notice,adError,...sections.map(s=>s.wrap),shopError,more);
+  cards.replaceChildren(status,notice,adError,ads.wrap,shops,shopError,more);
   adsMore.hidden=true;
-  choose(scope);
+  update();
   function retry(box,fn,message){
    box.replaceChildren(node('span',message),button(ar?'حاول مرة ثانية':'Try again','',fn));
   }
@@ -611,11 +576,10 @@ function show(lang,country,currency,prefill){
     if(seq!==version)return;
     let first;
     for(const item of data.items){
-     const group=item.scope==='local'?local:global;
      const a=offerCard(item,lang,seen,currency);
      if(a){
-      group.grid.append(storeCard(a,lang));
-      if(selected==='all'||group.scope===selected)first??=a;
+      shops.append(storeCard(a,lang));
+      first??=a;
      }
     }
     hasMore=!!data.cursor&&data.cursor!==cursor;

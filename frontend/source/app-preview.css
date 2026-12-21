@@ -322,18 +322,6 @@ html[data-active-project=space] .space-identity{
 @media(max-width:365px){#discover .discover-reset{font-size:12px}#discover h2{font-size:16px}.discover-fields:not(:empty){gap:0 8px}#discover .discover-fields button{font-size:13px}}
 #discover .discover-state button{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:start}
 
-/* Offer source is independent of the category refinements. */
-#discover .discover-scopes{
- display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
- background:var(--fz-ui-soft);padding:4px;margin-top:18px;border-radius:24px
-}
-#discover .discover-scopes button{
- min-height:42px;font:inherit;font-size:15px;font-weight:600;color:var(--muted);
- border:none;background:none;border-radius:21px;padding:4px
-}
-#discover .discover-scopes button[aria-pressed=true]{
- color:var(--fz-ui-on-action);background:var(--fz-ui-action);font-weight:700
-}
 #discover .discover-section{margin-block-start:20px}
 #discover .discover-section h3{
  display:flex;gap:12px;align-items:center;margin:0;font-size:18px;line-height:1.5;font-weight:700
