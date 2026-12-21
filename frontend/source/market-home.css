@@ -1,8 +1,9 @@
 /* The catalogue and image pins are navigation, never stock or price claims. */
-.market-inner:has(#discover:not([hidden],[data-refining])) #market-title{
+/* Keep the heading for screen readers and return focus in every market view. */
+#market #market-title{
  position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)
 }
-#market .market-inner:has(#discover:not([hidden],[data-refining])) .market-tools{margin:1px 0 14px}
+#market .market-tools{margin:1px 0 14px}
 #market .market-search{box-shadow:0 3px 8px #183d2905}
 .market-spot{
  --panel:#0b291b;isolation:isolate;position:relative;overflow:hidden;overflow:clip;background:var(--panel);
