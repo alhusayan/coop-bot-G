@@ -124,6 +124,7 @@ class Providers(unittest.IsolatedAsyncioTestCase):
                     topic='outdoors.bbq.grills',filters='outdoor:foldable',**extra)).json()
             result=get()
             self.assertEqual(result['items'][0]['merchant'],'eBay')
+            self.assertEqual(result['items'][0]['scope'],'global')
             self.assertNotIn('retry',result)
             self.assertNotIn('cursor',result)
             params = self.requests[-1].url.params

@@ -145,7 +145,9 @@ function offerCard(item,lang,seen,currency,listing=false){
    const money=(amount,code)=>new Intl.NumberFormat(lang,{style:'currency',currency:code,minimumFractionDigits:0}).format(amount);
    const original=node('bdi',money(price,item.currency));
    const prices=node('div','','discover-price');prices.append(original);
-   a.append(image,prices,title);
+   a.append(image,prices);
+   if(!listing&&item.price_check)a.append(node('span',ar?'سعر منخفض بشكل غير معتاد':'Unusually low price','price-alert'));
+   a.append(title);
    if(listing&&item.english?.title){
     const en=node('small',item.english.title);en.lang='en';en.dir='ltr';a.append(en);
    }
@@ -163,31 +165,26 @@ function offerCard(item,lang,seen,currency,listing=false){
    }
    return a;
 }
-// Store evidence belongs to a host, never to an ad, a merchant display name or a price.
-function storeCard(link,item,checks,lang){
+// Reporting stays separate from the link that opens the offer.
+function storeCard(link,lang){
  const ar=lang==='ar',host=new URL(link.href).hostname.replace(/\.$/,'');
  const card=node('div','','market-offer');
- const checked=host===item.host&&item.trust==='reviewed'&&item.evidence;
- const label=item.price_check?(ar?'راجع السعر':'Check price'):checked?(ar?'بيانات مُراجَعة':'Store reviewed'):(ar?'غير مقيّم':'Not reviewed');
- const info=node('button','', 'store-info');
- info.type='button';info.setAttribute('aria-haspopup','dialog');
- info.setAttribute('aria-label',label+' · '+host);
- info.dataset.state=item.price_check?'price':checked?'reviewed':'unknown';
- const glyph=checked&&!item.price_check?'<path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5Z"/><path d="m8.5 11.5 2.3 2.3 4.7-5"/>':
-  '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/>';
- info.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+glyph+'</svg>';
- info.append(node('span',label));
- info.onclick=()=>storeDetails(host,checked,item.price_check,checks,lang);
- card.append(link,info);
+ const report=node('button','','store-actions');
+ report.type='button';
+ report.setAttribute('aria-haspopup','dialog');
+ report.setAttribute('aria-label',(ar?'الإبلاغ عن المتجر':'Report store')+' · '+host);
+ report.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
+ report.onclick=()=>storeReport(host,lang);
+ card.append(link,report);
  return card;
 }
-function storeDetails(host,review,lowPrice,checks,lang){
+function storeReport(host,lang){
  const ar=lang==='ar';
- const dialog=node('dialog','','store-review');
+ const dialog=node('dialog','','report-dialog');
  dialog.dir=ar?'rtl':'ltr';
- dialog.setAttribute('aria-labelledby','store-review-title');
- const heading=node('h2',ar?'بيانات المتجر':'Store details');
- heading.id='store-review-title';
+ dialog.setAttribute('aria-labelledby','store-report-title');
+ const heading=node('h2',ar?'الإبلاغ عن المتجر':'Report store');
+ heading.id='store-report-title';
  const close=node('button','×','store-close');close.type='button';
  close.setAttribute('aria-label',ar?'إغلاق':'Close');
  close.onclick=()=>dialog.close();
@@ -196,41 +193,10 @@ function storeDetails(host,review,lowPrice,checks,lang){
   const r=dialog.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
  }};
- const header=node('div','','review-header');header.append(heading,close);
+ const header=node('div','','report-header');header.append(heading,close);
  const domain=node('bdi',host);domain.dir='ltr';
  dialog.append(header,domain);
- const format=ms=>new Date(ms).toLocaleDateString(lang,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
- if(lowPrice)dialog.append(node('p',ar?'السعر أقل بكثير من عروض بنفس العنوان والعملة. تأكد من الموديل والحالة وتكلفة الشحن.':
-  'This price is much lower than offers with the same title and currency. Check the model, condition and shipping cost.','review-price'));
- const links=node('div','','review-links');
- function reference(title,href){
-  try{
-   const url=new URL(href);
-   if(url.protocol!=='https:'||url.username||url.password)return;
-   const a=node('a',title+' ↗︎');a.href=url.href;a.rel='noopener noreferrer';a.target='_blank';links.append(a);
-  }catch{}
- }
- if(review){
-  dialog.append(node('p',(ar?'راجعنا بيانات المتجر بتاريخ ':'Store details reviewed on ')+format(review.reviewed)));
-  reference(ar?'بيانات الشركة':'Business details',review.identity);
-  reference(ar?'شروط الإرجاع':'Returns policy',review.returns);
-  reference(ar?'مصدر مستقل':'Independent source',review.independent);
-  reference((ar?'تسجيل النطاق عام ':'Domain registered in ')+review.registered,review.history);
- }else{
-  dialog.append(node('p',ar?'غير مقيّم. ما عندنا معلومات كافية عن هالمتجر حالياً.':'Not reviewed. We don’t have enough evidence to assess this store yet.'));
-  const query=host+(ar?' تقييمات وشكاوى':' reviews complaints');
-  reference(ar?'ابحث عن تجارب العملاء':'Look up customer experiences','https://www.google.com/search?q='+encodeURIComponent(query));
-  reference(ar?'تحقّق من تسجيل النطاق':'Look up domain registration','https://lookup.icann.org/en/lookup?name='+encodeURIComponent(host.replace(/^www\./,'')));
- }
- dialog.append(links);
- const sources=[['cert','CERT Polska'],['fake','HaGeZi Fake']].filter(([k])=>checks?.[k]);
- const note=sources.length?(ar?'قوائم التحذير المستخدمة':'Warning lists checked')+' · '+sources.map(([k,v])=>v+' ('+format(checks[k]*1000)+')').join(' · '):
-  ar?'فحص قوائم التحذير غير متاح حالياً.':'Warning lists currently unavailable.';
- dialog.append(node('p',note,'review-sources'),node('p',ar?'المراجعة ما تضمن وصول الطلب أو استرجاع المبلغ. تأكد من شروط المتجر قبل الدفع.':
-  'These checks don’t guarantee delivery or a refund. Check the store’s terms before paying.','review-note'));
- const toggle=node('button',ar?'الإبلاغ عن المتجر':'Report store','report-toggle');
- toggle.type='button';toggle.setAttribute('aria-expanded','false');
- const form=node('form','','store-report');form.hidden=true;
+ const form=node('form','','store-report');
  const reason=node('select','');
  const options=[['','اختر السبب','Select a reason'],['delivery','الطلب ما وصل','Order not received'],['payment','طلب دفع مشبوه','Suspicious payment request'],
   ['counterfeit','منتج مقلّد','Counterfeit item'],['impersonation','انتحال هوية متجر','Store impersonation'],['returns','مشكلة في الاسترجاع','Refund issue']];
@@ -239,28 +205,24 @@ function storeDetails(host,review,lowPrice,checks,lang){
  const send=node('button',ar?'إرسال البلاغ':'Submit report');send.type='submit';
  const status=node('p','','report-status');status.setAttribute('role','status');
  form.append(reason,node('small',ar?'نرسل عنوان الموقع والسبب فقط لفايندزيا للمراجعة.':'Only the domain and reason are submitted to Findzia for review.'),send);
- toggle.onclick=()=>{
-  form.hidden=!form.hidden;toggle.setAttribute('aria-expanded',String(!form.hidden));
-  if(!form.hidden){reason.focus({preventScroll:true});dialog.scrollTop=dialog.scrollHeight}
- };
  form.onsubmit=async e=>{
   e.preventDefault();
   if(!reason.value||send.disabled)return;
-  send.disabled=reason.disabled=toggle.disabled=true;status.textContent=ar?'جارٍ الإرسال…':'Sending…';
+  send.disabled=reason.disabled=true;status.textContent=ar?'جارٍ الإرسال…':'Sending…';
   try{
    const response=await fetch(api+'/discover/report?'+new URLSearchParams({host,reason:reason.value}),{
     method:'POST',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)
    });
    if(!response.ok||!(await response.json()).received)throw Error('report');
-   form.hidden=toggle.hidden=true;
+   form.hidden=true;
    status.textContent=ar?'وصلنا بلاغك للمراجعة. شكراً لك.':'Report received for review. Thank you.';
   }catch{
-   send.disabled=reason.disabled=toggle.disabled=false;
+   send.disabled=reason.disabled=false;
    status.textContent=ar?'تعذّر إرسال البلاغ. حدّث النتائج وحاول مرة ثانية.':'Could not submit. Refresh results and try again.';
   }
   dialog.scrollTop=dialog.scrollHeight;
  };
- dialog.append(toggle,form,status);
+ dialog.append(form,status);
  document.body.append(dialog);dialog.showModal();
 }
 
@@ -472,20 +434,17 @@ function show(lang,country,currency,prefill){
   status.setAttribute('role','status');
   const notice=node('div','','discover-state');
   let selected=scope;
-  function section(title,scope,description=''){
+  function section(title,scope){
    const wrap=node('section','','discover-section'),grid=node('div','','discover-cards');
    const h=node('h3',title);
    wrap.append(h);
-   if(description)wrap.append(node('p',description));
    wrap.hidden=true;wrap.append(grid);
    return {wrap,grid,scope};
   }
   const ads=section(ar?'إعلانات فايندزيا':'Findzia listings','local');
   const local=section(ar?'متاجر محلية':'Local stores','local');
-  const global=section(ar?'من حول العالم':'International stores','global');
-  const other=section(ar?'متاجر أخرى':'Other stores','unknown',
-   ar?'ما تأكدنا من بلد هالمتاجر.':'Store location unconfirmed.');
-  const sections=[ads,local,global,other];
+  const global=section(ar?'متاجر عالمية':'International stores','global');
+  const sections=[ads,local,global];
   const pager=()=>button(ar?'عرض المزيد':'Show more','discover-more');
   const adsMore=pager(),more=pager();
   ads.wrap.append(adsMore);
@@ -507,7 +466,7 @@ function show(lang,country,currency,prefill){
    if(pending){status.textContent=ar?'جاري البحث…':'Searching…';return}
    if(total){
     status.textContent=selected==='local'?(ar?'ما لقينا عروض محلية ضمن هالنتائج.':'No local offers in these results.'):
-     (ar?'ما لقينا عروض عالمية مؤكدة ضمن هالنتائج.':'No confirmed international offers in these results.');
+     (ar?'ما لقينا عروض عالمية ضمن هالنتائج.':'No international offers in these results.');
     notice.append(button(ar?'عرض كل النتائج':'Show all results','',()=>choose('all',true)));
    }else if(!shopError.childElementCount&&!hasMore){
     status.textContent=ar?'ما لقينا نتائج مطابقة.':'No matching results.';
@@ -594,10 +553,10 @@ function show(lang,country,currency,prefill){
     if(seq!==version)return;
     let first;
     for(const item of data.items){
-     const group=item.scope==='local'?local:item.scope==='global'?global:other;
+     const group=item.scope==='local'?local:global;
      const a=offerCard(item,lang,seen,currency);
      if(a){
-      group.grid.append(storeCard(a,item,data.checks,lang));
+      group.grid.append(storeCard(a,lang));
       if(selected==='all'||group.scope===selected)first??=a;
      }
     }

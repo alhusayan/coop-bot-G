@@ -1,7 +1,5 @@
 import asyncio
 from contextlib import closing
-from dataclasses import replace
-from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -23,8 +21,6 @@ def offer(host, price=100, scope='global', currency='KWD'):
                 url='https://'+host+'/products/example', merchant='Elverys', image='https://catalog.example/item')
 
 
-TODAY = datetime.now(timezone.utc).date()
-CHECKED = replace(review.REVIEWS['elverys.ie'], reviewed=TODAY.isoformat())
 FEEDS = {'cert': (1, {'phish.example'}), 'fake': (1, {'fake.example'})}
 
 
@@ -35,27 +31,21 @@ class ReviewTest(unittest.TestCase):
         self.assertFalse(review.host_of('https://elverys.ie:8080/'))
         self.assertFalse(review.host_of('https://elverys.ie\\@different.com/'))
         self.assertEqual(review.host_of('https://BÜCHER.example/'), 'xn--bcher-kva.example')
-        with patch.dict(review.REVIEWS, {'elverys.ie': CHECKED, 'fake.example': CHECKED}):
-            rows = [offer(v) for v in ['WWW.ELVERYS.IE.', 'fake.example', 'www.phish.example',
-                     'elverys.ie.example', 'sub.elverys.ie', 'notfake.example', 'fake.example.other.com']]
-            rows.append(dict(offer('clean.example'), image='https://phish.example/f.jpg'))
-            results = review.assess(rows, FEEDS)
-            self.assertEqual([row['host'] for row in results],
-                ['www.elverys.ie','elverys.ie.example','sub.elverys.ie','notfake.example','fake.example.other.com'])
-            self.assertEqual([row['trust'] for row in results], ['reviewed']+['unknown']*4)
-            self.assertNotIn('evidence', results[-1])
+        rows = [offer(v) for v in ['WWW.ELVERYS.IE.', 'fake.example', 'www.phish.example',
+                 'elverys.ie.example', 'sub.elverys.ie', 'notfake.example', 'fake.example.other.com']]
+        rows.append(dict(offer('clean.example'), image='https://phish.example/f.jpg'))
+        results = review.assess(rows, FEEDS)
+        self.assertEqual([row['host'] for row in results],
+            ['www.elverys.ie','elverys.ie.example','sub.elverys.ie','notfake.example','fake.example.other.com'])
 
-    def test_evidence_freshness_and_location_first(self):
-        rows = [offer('ordinary.example'), offer('elverys.ie'), offer('local.example', scope='local')]
-        with patch.dict(review.REVIEWS, {'elverys.ie': CHECKED}):
-            out = review.assess(rows, FEEDS)
-            self.assertEqual([x['host'] for x in out], ['local.example','elverys.ie','ordinary.example'])
-            self.assertEqual(out[1]['evidence']['registered'], 2003)
-            self.assertEqual(review.assess(out, {'cert': FEEDS['cert']})[1]['trust'], 'unknown')
-            self.assertNotIn('evidence', review.assess(out, {})[1])
-        stale = replace(CHECKED, reviewed=(TODAY-timedelta(days=90)).isoformat())
-        with patch.dict(review.REVIEWS, {'elverys.ie': stale}):
-            self.assertTrue(all(x['trust']=='unknown' for x in review.assess(rows, FEEDS)))
+    def test_local_first_without_store_verification_or_reordering(self):
+        rows = [offer('ordinary.example'), dict(offer('elverys.ie'), trust='reviewed', evidence={'legacy':True}),
+                offer('local.example', scope='local')]
+        out = review.assess(rows, FEEDS)
+        self.assertEqual([x['host'] for x in out], ['local.example','ordinary.example','elverys.ie'])
+        for item in out:
+            self.assertNotIn('trust', item)
+            self.assertNotIn('evidence', item)
 
     def test_price_alert_never_blocks_or_mixes_currencies(self):
         rows = [offer(f'shop{i}.example', n) for i,n in enumerate([30,99,100,105])]

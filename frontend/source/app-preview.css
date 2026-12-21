@@ -339,44 +339,39 @@ html[data-active-project=space] .space-identity{
  display:flex;gap:12px;align-items:center;margin:0;font-size:18px;line-height:1.5;font-weight:700
 }
 #discover .discover-section h3::after{content:"";height:1px;flex:1;background:var(--line)}
-#discover .discover-section p{color:var(--muted);font-size:14px;margin:3px 0 0}
 #discover .discover-section .discover-cards{padding-block-start:12px}
 #discover .discover-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;overflow-wrap:anywhere}
 #discover .discover-original{font-size:13px;font-weight:500;color:var(--muted)}
 #discover .discover-state:empty{display:none}
-/* The merchant button sits outside the external link so reporting never opens the shop. */
-#discover .market-offer{min-width:0;display:flex;flex-direction:column;align-items:stretch}
-#discover .store-info{
- display:flex;align-items:center;gap:5px;align-self:flex-start;padding:3px 0;min-height:38px;
- font:inherit;font-size:13px;font-weight:550;line-height:1.35;text-align:start;color:var(--muted);border:0;background:none
+/* The report action shares the merchant row with the offer link. */
+#discover .market-offer{position:relative;min-width:0;align-self:start}
+#discover .market-offer small{display:block;margin-right:36px;line-height:36px}
+html[dir=rtl] #discover .market-offer small{margin-right:0;margin-left:36px}
+#discover .store-actions{
+ position:absolute;inset-inline-end:0;bottom:0;width:36px;height:36px;padding:7px;
+ display:grid;place-items:center;color:var(--muted);background:none;border:0;border-radius:50%;cursor:pointer
 }
-#discover .store-info svg{flex:none;width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#discover .store-info[data-state=reviewed]{color:var(--fz-ui-action);font-weight:700}
-#discover .store-info[data-state=price] svg{color:var(--fz-ui-copper)}
-#discover .store-info:hover span{text-decoration:underline}
-.store-review{
+#discover .store-actions svg{width:21px;height:21px;fill:currentColor}
+#discover .store-actions:hover{background:var(--fz-ui-soft)}
+#discover .price-alert{color:var(--fz-ui-copper);font-size:13px}
+.report-dialog{
  box-sizing:border-box;width:min(410px,calc(100vw - 32px));max-height:86dvh;margin:auto;padding:18px 20px;
  background:var(--fz-ui-panel);color:var(--fz-ui-text);border:1px solid var(--fz-ui-line);border-radius:24px;
  font:inherit;font-size:15px;line-height:1.55;text-align:start;overflow:auto;overscroll-behavior:contain
 }
-.store-review::backdrop{background:#0e1a15a6}
-.store-review [hidden],.store-review p:empty{display:none!important}
-.store-review .review-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.store-review h2{font:inherit;font-size:21px;font-weight:700;margin:0}
-.store-review button,.store-review select{font:inherit;min-height:44px;cursor:pointer;border:none;background:none;color:inherit;padding:0}
-.store-review .store-close{background:var(--fz-ui-soft);width:44px;border-radius:50%;font:24px/1 system-ui}
-.store-review bdi{display:table;margin-inline:0;max-width:100%;overflow-wrap:anywhere;color:var(--fz-ui-action);font-weight:650}
-.store-review p{margin:12px 0}
-.store-review .review-links{display:flex;flex-wrap:wrap;gap:6px 8px}
-.store-review .review-links a{display:inline-flex;align-items:center;padding:6px 12px;min-height:40px;line-height:1.4;border-radius:16px;background:var(--fz-ui-soft);font-size:14px;text-decoration:none;color:var(--fz-ui-action);font-weight:600}
-.store-review .review-price{border-inline-start:3px solid var(--fz-ui-copper);padding-inline-start:10px}
-.store-review .review-sources,.store-review small{font-size:13px;color:var(--fz-ui-secondary)}
-.store-review .review-note{font-size:14px;margin-bottom:4px;padding-block-start:12px;border-top:1px solid var(--fz-ui-line)}
-.store-review .report-toggle{color:var(--fz-ui-action);font-weight:650;text-decoration:underline;text-underline-offset:4px}
-.store-review .store-report{display:grid;gap:10px;margin-top:8px}
-.store-review select{background:var(--fz-ui-panel);border:1px solid var(--fz-ui-line);padding:6px 10px;border-radius:12px;min-width:0;font-size:16px}
-.store-review .store-report button{border-radius:22px;font-weight:650;background:var(--fz-ui-action);color:var(--fz-ui-on-action)}
-.store-review[dir=rtl] bdi{margin-left:auto;text-align:right}
+.report-dialog::backdrop{background:#0e1a15a6}
+.report-dialog [hidden],.report-dialog p:empty{display:none!important}
+.report-dialog .report-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.report-dialog h2{font:inherit;font-size:21px;font-weight:700;margin:0}
+.report-dialog button,.report-dialog select{font:inherit;min-height:44px;cursor:pointer;border:none;background:none;color:inherit;padding:0}
+.report-dialog .store-close{background:var(--fz-ui-soft);width:44px;border-radius:50%;font:24px/1 system-ui}
+.report-dialog bdi{display:table;margin-inline:0;max-width:100%;overflow-wrap:anywhere;color:var(--fz-ui-action);font-weight:650}
+.report-dialog p{margin:12px 0}
+.report-dialog small{font-size:13px;color:var(--fz-ui-secondary)}
+.report-dialog .store-report{display:grid;gap:10px;margin-top:8px}
+.report-dialog select{background:var(--fz-ui-panel);border:1px solid var(--fz-ui-line);padding:6px 10px;border-radius:12px;min-width:0;font-size:16px}
+.report-dialog .store-report button{border-radius:22px;font-weight:650;background:var(--fz-ui-action);color:var(--fz-ui-on-action)}
+.report-dialog[dir=rtl] bdi{margin-left:auto;text-align:right}
 
 /* Keep the refill action readable even while the paid icons are muted. */
 :is(#experience-nav.app-tabs,#hub-menu) button[data-credit-needed] {

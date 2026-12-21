@@ -52,3 +52,58 @@ test('shortcuts are replaced by the corresponding more detailed sections',()=>{
   assert.equal(coffee.gear.children.grinder,undefined);
   assert.equal(coffee.grinders.children.manual.topic,'coffee.grinders.manual');
 });
+
+for(const lang of ['ar','en'])test('Marketplace groups unlocated stores under Global across pages in '+lang,async()=>{
+  class Element{
+    constructor(tag){this.tag=tag;this.children=[];this.dataset={}}
+    setAttribute(key,value){this[key]=value}
+    toggleAttribute(){}
+    querySelector(){return null}
+    append(...nodes){this.children.push(...nodes)}
+    replaceChildren(...nodes){this.children=nodes}
+    get childElementCount(){return this.children.length}
+    getClientRects(){return []}
+  }
+  const area=new Element('div'),window={addEventListener(){}};
+  const document={createElement:tag=>new Element(tag),addEventListener(){},
+    getElementById:id=>id==='discover'?area:new Element('input')};
+  const item=(id,scope)=>({scope,merchant:id,title:id,price:10,currency:'KWD',
+    url:'https://example.com/'+id,image:'https://example.com/photo.jpg'});
+  const requests=[];
+  async function fetch(url){
+    requests.push(url);
+    const {pathname,searchParams}=new URL(url);
+    const result=pathname.endsWith('/browse')?{items:[]}:
+      searchParams.get('cursor')?{items:[item('other','unknown'),item('more')]}:
+      {items:[item('near','local'),item('international','global'),item('other','unknown')],cursor:'next'};
+    return {ok:true,json:async()=>result};
+  }
+  const script=source.replace('/* FINDZIA_DISCOVER_TOPICS */ {}',()=>JSON.stringify(topics))
+    .replace('/* FINDZIA_DISCOVER_OPTIONS */ {}',()=>read('discover-options.json'));
+  runInNewContext(script,{window,document,Image:Element,fetch,URL,URLSearchParams,AbortController,AbortSignal,
+    setInterval(){},setTimeout:(fn,ms)=>ms===0?fn():undefined,clearTimeout(){}});
+  window.FindziaDiscover.show(lang,'KW','KWD').search('headphones');
+  await new Promise(setImmediate);
+  const results=area.children.find(x=>x.className==='discover-results');
+  const visible=()=>results.children.filter(x=>x.tag==='section'&&!x.hidden);
+  const names=()=>visible().map(x=>x.children[0].textContent);
+  const choose=id=>results.children[0].children.find(x=>x.dataset.scope===id).onclick();
+  const local=lang==='ar'?'متاجر محلية':'Local stores';
+  const global=lang==='ar'?'متاجر عالمية':'International stores';
+  assert.deepEqual(names(),[local,global]);
+  choose('local');assert.deepEqual(names(),[local]);
+  choose('global');assert.deepEqual(names(),[global]);
+  assert.equal(requests.length,2);
+  await results.children.at(-1).onclick();
+  assert.deepEqual(names(),[global]);
+  const cards=visible()[0].children.find(x=>x.className==='discover-cards').children;
+  assert.deepEqual(cards.map(x=>x.children[0].href),['international','other','more'].map(id=>'https://example.com/'+id));
+  for(const card of cards){
+    const [link,report]=card.children;
+    assert.equal(link.target,'_blank');
+    assert.equal(report.className,'store-actions');
+    assert.equal(report.textContent,'');
+  }
+  choose('all');assert.deepEqual(names(),[local,global]);
+  assert.equal(requests.length,3);
+});

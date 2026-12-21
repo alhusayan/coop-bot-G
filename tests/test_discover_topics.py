@@ -248,15 +248,15 @@ class MarketplaceDisplayTest(unittest.TestCase):
                 url = '/api/listings/discover?country=SA&topic=toys.building.lego'
                 page = client.get(url).json()
                 self.assertEqual(len(page['items']), 25)
-                self.assertEqual([row['scope'] for row in page['items']], ['local','global']+['unknown']*23)
+                self.assertEqual([row['scope'] for row in page['items']], ['local']+['global']*24)
                 self.assertEqual(page['items'][0]['merchant'], 'Shop')
                 self.assertEqual(page['cursor'], 'next')
                 page = client.get(url+'&cursor=next').json()
-                self.assertEqual([row['scope'] for row in page['items']], ['local','unknown'])
+                self.assertEqual([row['scope'] for row in page['items']], ['local','global'])
 
     def test_origin_not_inferred_from_price_or_similar_domains(self):
         for host, market, scope in [('atlbrick.com','US','local'), ('www.atlbrick.com','SA','global'),
-                                    ('empire.co.tz','KW','global'), ('atlbrick.com.example.org','SA','unknown')]:
+                                    ('empire.co.tz','KW','global'), ('atlbrick.com.example.org','US','global')]:
             self.assertEqual(discover.display_scope({'url':'https://'+host, 'currency':'SAR'}, market), scope)
 
 

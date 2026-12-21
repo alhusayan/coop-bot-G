@@ -46,9 +46,9 @@ def display_scope(row, market):
         return row['scope']
     host = urlsplit(row['url']).hostname.lower().removeprefix('www.')
     country = STOREFRONTS.get(host)
-    if not country:
-        return 'unknown'
-    return 'local' if country == market else 'global'
+    # Global is the Marketplace display bucket for all remaining offers.
+    # Leave the provider's country evidence and cached source records untouched.
+    return 'local' if country and country == market else 'global'
 
 
 class DisplayRates:
@@ -309,7 +309,6 @@ def install(app, store, currencies, reply, catalog):
         for row in rows:
             if row['url'] in seen or not https_url(row['url']) or not https_url(row['image']):
                 continue
-            row['scope'] = display_scope(row, market)
             seen.add(row['url'])
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope') if k in row})
         # Exhaust useful merchant and recent category results first. Never send
@@ -322,8 +321,10 @@ def install(app, store, currencies, reply, catalog):
         else:
             demand.rank(items, counts)
         # Do not let feed offers displace results from a live page and skip them on the next cursor.
-        items, checks = screen(items)
-        payload = dict(items=items, browse=enabled or bool(rows), checks=checks)
+        for item in items:
+            item['scope'] = display_scope(item, market)
+        items = screen(items)
+        payload = dict(items=items, browse=enabled or bool(rows))
         if next_page:
             payload['cursor'] = next_page
         if busy and not items:

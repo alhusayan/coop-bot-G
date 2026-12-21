@@ -1,9 +1,7 @@
-"""Marketplace merchant evidence. No merchant scraping or shopper data in feed requests."""
+"""Marketplace warning lists, price alerts and reports. No merchant scraping or shopper data in feed requests."""
 import asyncio
 from collections import OrderedDict, defaultdict
 from contextlib import closing
-from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
 import math
 import os
 from pathlib import Path
@@ -29,43 +27,6 @@ FEEDS = {
 MAX_BYTES = 12 * 1024 * 1024
 REASONS = {'delivery', 'payment', 'counterfeit', 'impersonation', 'returns'}
 DOMAIN = re.compile(r'(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}')
-
-
-@dataclass(frozen=True)
-class Review:
-    reviewed: str
-    registered: int
-    identity: str
-    returns: str
-    independent: str
-    history: str
-
-
-# Dated reviews of public business/contact details, terms, history and independent
-# corroboration. No endorsement of fulfillment, licensing, individual orders or reviews.
-# Recheck all four references before renewing. Only the apex and its www alias match.
-REVIEWS = {
-    'elverys.ie': Review('2026-12-20', 2003,
-        'https://www.elverys.ie/pages/corporate-information',
-        'https://www.elverys.ie/pages/returns-policy',
-        'https://ie.trustpilot.com/review/elverys.ie',
-        'https://www.scam-detector.com/validator/elverys-ie-review/'),
-    'prosportskw.com': Review('2026-12-20', 2009,
-        'https://www.prosportskw.com/ar/pages/contact-us',
-        'https://www.prosportskw.com/pages/faq',
-        'https://www.daleeeel.com/en-kw/chain/5538/pro-sports-kuwait',
-        'https://yqqlm.com/web/prosportskw.com'),
-    'plug.tech': Review('2026-12-20', 2021,
-        'https://www.plug.tech/policies/contact-information',
-        'https://www.plug.tech/blogs/help-center/international-shipping-policy',
-        'https://www.trustpilot.com/review/plug.tech',
-        'https://www.whois.com/whois/plug.tech'),
-    'tennisnuts.com': Review('2026-12-20', 1999,
-        'https://www.tennisnuts.com/shop/customer-service/contact-us.html',
-        'https://www.tennisnuts.com/shop/customer-service/returns-refunds.html',
-        'https://www.trustpilot.com/review/www.tennisnuts.com',
-        'https://webrate.org/site/tennisnuts.com/'),
-}
 
 
 def host_of(url):
@@ -199,39 +160,23 @@ def check_prices(items):
 
 
 def assess(items, feeds):
-    today = datetime.now(timezone.utc).date()
-    decisions = {}
     visible = []
     for row in items:
         host = host_of(row['url'])
-        if not host or ('image' in row and listed(host_of(row['image']), feeds)):
+        if not host or listed(host, feeds) or ('image' in row and listed(host_of(row['image']), feeds)):
             continue
-        if host not in decisions:
-            review = REVIEWS.get(host.removeprefix('www.'))
-            if listed(host, feeds):
-                decisions[host] = 'blocked', None
-            elif (review and len(feeds) == len(FEEDS)
-                  and 0 <= (today - date.fromisoformat(review.reviewed)).days < 90):
-                decisions[host] = 'reviewed', asdict(review)
-            else:
-                decisions[host] = 'unknown', None
-        status, evidence = decisions[host]
-        if status == 'blocked':
-            continue
-        row = dict(row, host=host, trust=status)
-        row.pop('evidence', None)
-        row.pop('price_check', None)
-        if evidence:
-            row['evidence'] = evidence
-        visible.append(row)
+        item = dict(row, host=host)
+        for key in ('trust', 'evidence', 'price_check'):
+            item.pop(key, None)
+        visible.append(item)
     check_prices(visible)
-    visible.sort(key=lambda row: ({'local': 0, 'global': 1}.get(row['scope'], 2),
-                                  row['trust'] != 'reviewed'))
+    # Preserve the search ranking within each display group.
+    visible.sort(key=lambda row: row['scope'] != 'local')
     return visible
 
 
 class Reports:
-    """Private, aggregate review inbox. Reports never change a public badge."""
+    """Private, aggregate report inbox. Reports do not change search rankings."""
     def __init__(self, folder):
         self.path = folder / 'market-reports.sqlite3'
         self.shown = OrderedDict()
@@ -307,7 +252,7 @@ def install(app, store, reply):
         feeds = warnings.active()
         visible = assess(items, feeds)
         reports.register(visible)
-        return visible, {k: stamp for k, (stamp, _) in feeds.items()}
+        return visible
 
     return screen
 
