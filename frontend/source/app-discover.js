@@ -91,6 +91,7 @@ function offerCard(item,lang,seen,currency,listing=false){
     for(const k of [...url.searchParams.keys()])if(/^(utm_|_gsid$|fbclid$|gclid$|srsltid$)/i.test(k))url.searchParams.delete(k);
     url.searchParams.sort();
     key=url.origin+url.pathname+url.search;
+    if(!listing&&item.partner_id)key='partner:'+item.partner_id;
     // eBay may change tracking parameters or the title slug between pages.
     // Keep the original destination, but display each listing only once.
     if(!listing&&item.merchant==='eBay'&&['www.ebay.com','ebay.com'].includes(url.hostname)){
@@ -101,6 +102,7 @@ function offerCard(item,lang,seen,currency,listing=false){
    if(seen.has(key))return null;
    seen.add(key);
    const a=node('a','');a.href=item.url;if(!listing){a.target='_blank';a.rel='noopener noreferrer'}
+   if(item.partner_id)a.rel+=' sponsored';
    const image=new Image();image.loading='lazy';image.alt='';image.referrerPolicy='no-referrer';image.src=item.image;
    const title=node('strong',item.title);title.dir='auto';
    const shop=node('small',item.merchant+(listing?'':' ↗︎'));shop.dir='auto';
@@ -108,14 +110,21 @@ function offerCard(item,lang,seen,currency,listing=false){
    const original=node('bdi',money(price,item.currency));
    const prices=node('div','','discover-price');prices.append(original);
    a.append(image,prices);
+   if(item.price_time){
+    original.prepend(ar?'جديد ':'New ');
+    if(item.used_price)a.append(node('small',(ar?'مستعمل ':'Used ')+money(item.used_price,item.currency)));
+    const stamp=node('small',item.price_time);stamp.dir='ltr';a.append(stamp);
+    if(item.export_market)a.append(node('small',ar?'دولي · تأكد من الشحن':'International · Check delivery'));
+   }
    if(!listing&&item.price_check)a.append(node('span',ar?'سعر منخفض بشكل غير معتاد':'Unusually low price','price-alert'));
    a.append(title);
    if(listing&&item.english?.title){
     const en=node('small',item.english.title);en.lang='en';en.dir='ltr';a.append(en);
    }
    a.append(shop);
+   if(item.partner_id)a.append(node('small',ar?'رابط عمولة':'Affiliate link'));
    if(listing&&(item.published||item.offer_until))a.append(node('small',listingDates(item,lang,true)));
-   if(currency&&item.currency!==currency){
+   if(currency&&item.currency!==currency&&!item.price_time){
     displayRates().then(rates=>{
      const value=price*rates[currency]/rates[item.currency];
      if(!(value>0)||!Number.isFinite(value)||!a.isConnected)return;
@@ -494,6 +503,8 @@ function show(lang,country,currency,prefill){
   const ads={wrap:node('section','','discover-section'),grid:node('div','','discover-cards')};
   ads.wrap.append(node('h3',ar?'إعلانات فايندزيا':'Findzia listings'),ads.grid);
   const shops=node('div','','discover-cards');
+  const partnerNotice=node('small');partnerNotice.hidden=true;
+  let amazonNotice=false;
   shops.setAttribute('role','group');
   shops.setAttribute('aria-label',ar?'عروض المتاجر':'Store offers');
   const pager=()=>button(ar?'عرض المزيد':'Show more','discover-more');
@@ -517,7 +528,7 @@ function show(lang,country,currency,prefill){
     else notice.append(button(ar?'جرّب بحث ثاني':'Try another search','',()=>{input.focus();input.select()}));
    }
   }
-  cards.replaceChildren(status,notice,adError,ads.wrap,shops,shopError,more);
+  cards.replaceChildren(status,notice,adError,ads.wrap,partnerNotice,shops,shopError,more);
   adsMore.hidden=true;
   update();
   function retry(box,fn,message){
@@ -584,6 +595,15 @@ function show(lang,country,currency,prefill){
     for(const item of data.items){
      const a=offerCard(item,lang,seen,currency);
      if(a){
+      if(item.partner_id&&partnerNotice.hidden){
+       partnerNotice.textContent=ar?'قد نحصل على عمولة عند الشراء عبر بعض الروابط.':'We may earn a commission on purchases through some links.';
+       partnerNotice.hidden=false;
+      }
+      if(item.price_time&&!amazonNotice){
+       amazonNotice=true;
+       partnerNotice.append(node('br'),ar?'بصفتنا شريكًا لأمازون، نكسب من عمليات الشراء المؤهلة. أسعار أمازون وتوفر المنتجات وقت العرض قد تتغير. يُعتمد السعر والتوفر في أمازون عند الشراء.':'As an Amazon Associate we earn from qualifying purchases. Amazon prices and availability can change after the time shown. The price and availability at checkout on Amazon apply.');
+       partnerNotice.append(node('br'),ar?'بعض محتويات هذا الموقع من أمازون وتُعرض كما هي وقد تتغير أو تُحذف في أي وقت.':'Some content on this site comes from Amazon and is provided as is. Amazon may change or remove it at any time.');
+      }
       shops.append(storeCard(a,lang));
       first??=a;
      }

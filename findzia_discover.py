@@ -15,7 +15,8 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import HTTPException, Request
 from experiment.findzia_market_evidence import MerchantMarkets
-from findzia_merchant_catalog import MARKETS, https_url, search, tokens
+from findzia_merchant_catalog import MARKETS, PARTNER_FEEDS, https_url, search, tokens
+from findzia_market_partners import PARTNERS, MAX_PAGE, providers
 from findzia_discover_rank import Demand
 from findzia_market_providers import (EBAY_PAGE_SIZE, EBAY_RESULT_LIMIT, EbayBrowse,
                                       EbayPage, marketplace_catalog)
@@ -122,15 +123,15 @@ def refine(topic, filters):
 
 def offers(path, market, query):
     if query:
-        return search(path, query, market, limit=24)
+        return search(path, query, market, limit=24, exclude_partners=True)
     if not Path(path).is_file():
         return []
     try:
         with closing(sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=1)) as db:
             db.row_factory=sqlite3.Row
             rows=db.execute("""SELECT title,merchant,price,currency,url,image FROM merchant_products
-                          WHERE market=? AND expires_at>? ORDER BY expires_at LIMIT 60""",
-                          (market,int(time.time()))).fetchall()
+                          WHERE market=? AND expires_at>? AND source NOT IN (?,?)
+                          ORDER BY expires_at LIMIT 60""", (market,int(time.time()),*PARTNER_FEEDS)).fetchall()
             # Round-robin the current shops to avoid showing just one seller.
             shops={}
             for row in rows:
@@ -262,11 +263,35 @@ def join_cursor(shop, offset):
     return f'~fz1:{offset}:{shop}' if offset is not None else shop
 
 
+def market_positions(cursor):
+    if not cursor:
+        return '', 0, [1]*len(PARTNERS)
+    if not cursor.startswith('~fz2:'):
+        return (*split_cursor(cursor), [0]*len(PARTNERS))
+    numbers, sep, base = cursor[5:].partition(':')
+    raw = numbers.split(',')
+    if (not sep or len(raw) != len(PARTNERS) or len(cursor)>2090 or base.startswith('~fz2:')
+            or not all(s.isascii() and s.isdigit() and len(s)<=4 and int(s)<=limit
+                       for s,limit in zip(raw,MAX_PAGE))):
+        raise HTTPException(422,'cursor')
+    # Empty inner cursor means both original providers are exhausted.
+    shop, offset = split_cursor(base) if base else ('',None)
+    return shop, offset, list(map(int,raw))
+
+
+def market_cursor(shop, offset, positions):
+    base = join_cursor(shop,offset)
+    if not any(positions):
+        return base
+    return '~fz2:' + ','.join(map(str,positions)) + ':' + base
+
+
 def install(app, store, currencies, reply, catalog):
     path=os.getenv('FINDZIA_MERCHANT_CATALOG_DB') or str(Path(store.path).parent/'findzia-merchant-catalog.sqlite3')
     catalog = marketplace_catalog(catalog)
     pages = MarketPages(catalog)
     ebay = EbayBrowse(store.path)
+    partners = providers(path)
     recent = OrderedDict()
 
     def admit(request):
@@ -300,7 +325,7 @@ def install(app, store, currencies, reply, catalog):
         q = ' '.join(q.split())
         if cursor and not (topic or q):
             raise HTTPException(422, 'cursor')
-        shop_cursor, ebay_offset = split_cursor(cursor)
+        shop_cursor, ebay_offset, positions = market_positions(cursor)
         try:
             query = refine(topic, filters)
         except (KeyError, ValueError):
@@ -326,7 +351,9 @@ def install(app, store, currencies, reply, catalog):
         wait = 0
         use_ebay = ebay_offset is not None and ebay.auth.enabled
         use_shop = enabled and (not cursor or bool(shop_cursor))
-        if query and (use_ebay or (use_shop and len(rows) < 24)):
+        active = [i for i,p in enumerate(partners) if positions[i] and market in p.sites]
+        groups = []
+        if query and (active or use_ebay or (use_shop and len(rows) < 24)):
             language = lang if lang in ('en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms','nl') else 'en'
 
             async def shopify_page():
@@ -337,8 +364,10 @@ def install(app, store, currencies, reply, catalog):
             async def ebay_page():
                 return await ebay.search(query, market, ebay_offset) if use_ebay else EbayPage([])
 
-            page, ebay_result = await asyncio.gather(shopify_page(), ebay_page(), return_exceptions=True)
-            for result in (page, ebay_result):
+            page, ebay_result, *extra = await asyncio.gather(shopify_page(), ebay_page(),
+                *(partners[i].page(query, market, language, positions[i]) for i in active),
+                return_exceptions=True)
+            for result in (page, ebay_result, *extra):
                 if isinstance(result, asyncio.CancelledError):
                     raise result
             if isinstance(page, Exception):
@@ -353,27 +382,44 @@ def install(app, store, currencies, reply, catalog):
             # current position so a retry never rewinds the other source.
             shop_next = shop_cursor if shop_busy else page.get('cursor', '')
             ebay_next = ebay_result.next_offset if ebay_result else (ebay_offset or None)
-            next_page = join_cursor(shop_next, ebay_next)
             busy = shop_busy or (ebay_result is None and bool(ebay_offset))
+            following = [0]*len(PARTNERS)
+            failed = []
+            for i, result in zip(active,extra):
+                if isinstance(result,Exception) or result is None:
+                    failed.append(i)
+                    continue
+                groups.append(result.items)
+                if result.more and positions[i] < MAX_PAGE[i]:
+                    following[i] = positions[i]+1
+            # Keep a missed page if any provider can still advance. No
+            # infinite "more" button for a disabled or unreachable source.
+            if shop_next or ebay_next or any(following) or cursor:
+                for i in failed:
+                    following[i] = positions[i]
+            busy = busy or bool(failed and cursor)
+            next_page = market_cursor(shop_next, ebay_next, following)
             rows.extend(dict(row) for row in page['items'])
             if shop_busy:
                 wait = max(0, math.ceil(getattr(catalog, 'retry_after', 0) - time.monotonic()))
         else:
             ebay_rows = []
         # Rank within each source so a long first page cannot bury the other.
-        demand.rank(rows, counts)
-        demand.rank(ebay_rows, counts)
-        rows = [row for pair in zip_longest(rows, ebay_rows) for row in pair if row is not None]
+        groups = [rows, ebay_rows, *groups]
+        for group in groups:
+            demand.rank(group, counts)
+        rows = [row for batch in zip_longest(*groups) for row in batch if row is not None]
         items,seen=[],set()
         for row in rows:
             if row['url'] in seen or not https_url(row['url']) or not https_url(row['image']):
                 continue
             seen.add(row['url'])
-            items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope') if k in row})
+            items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope',
+                'partner_id','used_price','price_time','export_market') if k in row})
         for item in items:
             item['scope'] = display_scope(item, market)
         items = screen(items)
-        payload = dict(items=items, browse=enabled or ebay.auth.enabled or bool(rows))
+        payload = dict(items=items, browse=enabled or ebay.auth.enabled or bool(active) or bool(rows))
         if next_page:
             payload['cursor'] = next_page
         if busy and not items:

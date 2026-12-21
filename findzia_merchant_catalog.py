@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 MARKETS = dict(KW='KWD', SA='SAR', AE='AED', QA='QAR', BH='BHD', OM='OMR', US='USD', GB='GBP', DE='EUR', FR='EUR', IT='EUR', ES='EUR', NL='EUR', CA='CAD', AU='AUD', JP='JPY', KR='KRW', IN='INR', TR='TRY', SG='SGD', EG='EGP', BR='BRL', MX='MXN')
 MAX_ROWS = 100000
+PARTNER_FEEDS = ('temu','shein')
 STOP = set('a an the buy find for with in and new used shop shopping please ابي ابحث عن في من شراء جديد مستعمل'.split())
 ALIASES = {**dict.fromkeys(('sofa','sofas','couch','couches','كنب','كنبه','اريكه'), 'sofa'), **dict.fromkeys(('chair','chairs','كرسي','كراسي'), 'chair'), **dict.fromkeys(('phone','phones','جوال','موبايل','هاتف','هواتف'), 'phone'), **dict.fromkeys(('laptop','laptops','لابتوب'), 'laptop'), **dict.fromkeys(('iphone','ايفون'), 'iphone'), **dict.fromkeys(('watch','watches','ساعه','ساعات'), 'watch'), **dict.fromkeys(('table','tables','طاوله','طاولات'), 'table'), **dict.fromkeys(('shoe','shoes','حذاء','احذيه'), 'shoe'), **dict.fromkeys(('bag','bags','شنطه','حقيبه'), 'bag'), **dict.fromkeys(('blue','ازرق','زرقاء'), 'blue'), **dict.fromkeys(('black','اسود','سوداء'), 'black'), **dict.fromkeys(('white','ابيض','بيضاء'), 'white'), **dict.fromkeys(('brown','بني','بنيه'), 'brown'), **dict.fromkeys(('red','احمر','حمراء'), 'red')}
 
@@ -64,8 +65,19 @@ def normalize(row, source, market, merchant, now, expires):
     price_text = clean(field('price','search_price','store_price'), 80)
     parts = price_text.split()
     currency = clean(field('currency','currency_code') or (parts[1] if len(parts)==2 else ''), 3).upper()
-    if currency != MARKETS[market] or len(parts) not in (1,2) or (len(parts)==2 and parts[1].upper()!=currency):
+    # Partner feeds may quote USD for a specific destination. Never infer
+    # destination from currency or copy the same inventory into other markets.
+    if (currency != MARKETS[market] and not (source in PARTNER_FEEDS and currency == 'USD')):
         return None
+    if len(parts) not in (1,2) or (len(parts)==2 and parts[1].upper()!=currency):
+        return None
+    if source in PARTNER_FEEDS:
+        host = urlsplit(link).hostname or ''
+        domain = source + '.com'
+        if not (host == domain or host.endswith('.'+domain) or host == 'www.awin1.com'):
+            return None
+        if availability == '' or (row.get('ship_to_country') or market).upper() != market:
+            return None
     try:
         price = Decimal(parts[0])
         if not price.is_finite() or price <= 0 or price > 100000000 or price.as_tuple().exponent < -3:
@@ -129,7 +141,7 @@ def replace_feed(db_path, csv_path, *, source, market, merchant='', ttl_hours, a
     return len(rows)
 
 
-def search(db_path, query, country, limit=12, now=None):
+def search(db_path, query, country, limit=12, now=None, *, source=None, offset=0, exclude_partners=False):
     market = str(country).upper()
     words = tokens(query)[:12]
     if market not in MARKETS or not words or not Path(db_path).is_file():
@@ -139,10 +151,18 @@ def search(db_path, query, country, limit=12, now=None):
     try:
         with closing(sqlite3.connect(Path(db_path).resolve().as_uri()+'?mode=ro', uri=True, timeout=1)) as db:
             db.row_factory = sqlite3.Row
+            clause, params = '', [expression, market, now]
+            if source is not None:
+                clause = ' AND p.source=?'
+                params.append(source)
+            elif exclude_partners:
+                clause = ' AND p.source NOT IN (?,?)'
+                params.extend(PARTNER_FEEDS)
+            params.extend((max(1,min(24,int(limit))), max(0,min(MAX_ROWS,int(offset)))))
             rows = db.execute('''SELECT p.id,p.title,p.merchant,p.price,p.currency,p.url,p.image,p.updated_at
  FROM merchant_fts JOIN merchant_products p ON p.id=merchant_fts.id
- WHERE merchant_fts MATCH ? AND p.market=? AND p.expires_at>? ORDER BY bm25(merchant_fts),p.updated_at DESC LIMIT ?''',
-                              (expression, market, now, max(1,min(24,int(limit))))).fetchall()
+ WHERE merchant_fts MATCH ? AND p.market=? AND p.expires_at>?''' + clause +
+                ' ORDER BY bm25(merchant_fts),p.updated_at DESC,p.id LIMIT ? OFFSET ?', params).fetchall()
             return [dict(row, kind='merchant') for row in rows]
     except (sqlite3.Error, OSError):
         return []
