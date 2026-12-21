@@ -83,16 +83,25 @@ def translated_card(title, value, target):
         tokens = re.findall(r'[a-zA-Z]{3,}', value.lower())
         if any(t not in title.lower() and not _MEASURE.fullmatch('1' + t) for t in tokens):
             return title
+    if base in ('ar', 'ur') and any(c.isalpha() and c not in title and
+            not unicodedata.name(c, '').startswith(('ARABIC ', 'LATIN ')) for c in value):
+        return title
     # A singular noun can absorb a trailing "Quantity: 1 Piece". Keep the
     # explicit count on the card even when the translator used the singular.
     if re.search(r'\bquantity:\s*1\s*(?:piece|pc)\s*$', title, re.I) and numbers(title) == numbers(value + ' 1'):
-        value = value.rstrip() + ' × 1'
-    if target.split('-')[0] == 'ar':
+        if base == 'ar' and value.rstrip().endswith('قطعة واحدة'):
+            value = value.rstrip()[:-len('قطعة واحدة')] + '1 قطعة'
+        else:
+            value = value.rstrip() + ' × 1'
+    if base == 'ar':
         if re.search(r'\blanding net\b', title, re.I):
             value = value.replace('شبكة هبوط', 'شبكة لرفع الأسماك')
         if re.search(r'\d\s*(ft|feet)\b', title, re.I):
-            value = re.sub(r'(\d)\s+أقدم\b', r'\1 أقدام', value)
-    return checked(title, value, 400)
+            value = re.sub(r'(?<![.\d])([3-9]|10)\s+(?:أقدم|قدم)\b', r'\1 أقدام', value)
+    result = checked(title, value, 400)
+    if base == 'ar' and result != title:
+        result = re.sub(r'(?<![.\d])1 قطعة$', 'قطعة واحدة', result)
+    return result
 
 
 class MarketLanguage:
@@ -181,11 +190,14 @@ class MarketLanguage:
         )
 
         if target.split('-')[0] == 'ar':
-            prompt += (" Use natural Modern Standard Arabic, with correct adjective placement. "
+            prompt += (" Write short, idiomatic Modern Standard Arabic, with correct adjective placement. "
+                       "Put the product and feature first. Use Arabic commas to separate specifications. "
+                       "Translate telescopic as قابل للتمديد, with correct grammatical gender. "
                        "Do not introduce Latin words absent from the individual title.")
             if any(re.search(r'\b(?:fishing net|gill ?net|landing net|cast net)\b', t, re.I) for t in unique):
                 prompt += (" Glossary for matching terms only: landing net = شبكة لرفع الأسماك, "
                            "cast net = شبكة رمي لصيد الأسماك, gill net = شبكة خيشومية, "
+                           "trout = سمك التروتة, catch and release = الصيد وإعادة الإطلاق, "
                            "fly fishing = الصيد بالذباب الاصطناعي, handmade = مصنوعة يدويًا.")
 
         async def batch(names):

@@ -49,6 +49,9 @@ class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(translated_card('Fishing Net FN001', 'شبكة من Insta-Net FN001', 'ar'),
                          'Fishing Net FN001')
         self.assertEqual(translated_card('Fishing Net FN001', 'شبكة صيد FN001', 'ar'), 'شبكة صيد FN001')
+        self.assertEqual(translated_card('Net', 'شبكة تليسكופية', 'ar'), 'Net')
+        self.assertEqual(translated_card('Net — Quantity: 1 Piece', 'شبكة، قطعة واحدة', 'ar'),
+                         'شبكة، قطعة واحدة')
         title = 'Landing Net 10ft — Quantity: 1 Piece'
         self.assertEqual(translated_card(title, 'شبكة هبوط بطول 10 أقدم', 'ar'),
                          'شبكة لرفع الأسماك بطول 10 أقدام × 1')
