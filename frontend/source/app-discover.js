@@ -104,7 +104,8 @@ function offerCard(item,lang,seen,currency,listing=false){
    const a=node('a','');a.href=item.url;if(!listing){a.target='_blank';a.rel='noopener noreferrer'}
    if(item.partner_id)a.rel+=' sponsored';
    const image=new Image();image.loading='lazy';image.alt='';image.referrerPolicy='no-referrer';image.src=item.image;
-   const title=node('strong',item.title);title.dir='auto';
+   const title=node('strong',item.display_title||item.title);title.dir='auto';
+   if(item.display_title)title.title=item.title;
    const shop=node('small',item.merchant+(listing?'':' ↗︎'));shop.dir='auto';
    const money=(amount,code)=>new Intl.NumberFormat(lang,{style:'currency',currency:code,minimumFractionDigits:0}).format(amount);
    const original=node('bdi',money(price,item.currency));
@@ -118,7 +119,7 @@ function offerCard(item,lang,seen,currency,listing=false){
    }
    if(!listing&&item.price_check)a.append(node('span',ar?'سعر منخفض بشكل غير معتاد':'Unusually low price','price-alert'));
    a.append(title);
-   if(listing&&item.english?.title){
+   if(listing&&!item.display_title&&item.english?.title){
     const en=node('small',item.english.title);en.lang='en';en.dir='ltr';a.append(en);
    }
    a.append(shop);
@@ -195,6 +196,30 @@ function storeReport(host,lang){
  };
  dialog.append(form,status);
  document.body.append(dialog);dialog.showModal();
+}
+
+function resultLanguage(fallback){
+ const locale=navigator.language||navigator.languages?.[0]||fallback;
+ try{return new Intl.Locale(locale).baseName}catch{return fallback}
+}
+// Resolve once per submitted search. Later pages must use the same provider query.
+async function intent(country,q,topic='',signal){
+ if(!q||signal?.aborted)return q;
+ const ctl=new AbortController(),cancel=()=>ctl.abort();
+ signal?.addEventListener('abort',cancel,{once:true});
+ const timer=setTimeout(cancel,4200);
+ try{
+  const response=await fetch(api+'/discover/intent?'+new URLSearchParams({country,q,topic}),{
+   cache:'no-store',credentials:'omit',signal:ctl.signal
+  });
+  if(response.ok){
+   const {query}=await response.json();
+   if(typeof query==='string'&&query.trim()&&query.length<=100)return query;
+  }
+ }catch{}finally{
+  clearTimeout(timer);signal?.removeEventListener('abort',cancel);
+ }
+ return q;
 }
 
 let context,view,version=0,requestTimer,controller;
@@ -496,7 +521,8 @@ function show(lang,country,currency,prefill){
  };
  // Keep offers in provider order. A missing market tag does not imply a foreign seller.
  function results(seq,topic,label,filters,query,text){
-  const signal=controller.signal,seen=new Set();
+  const signal=controller.signal,seen=new Set(),typed=term,target=resultLanguage(lang);
+  let alternate='';
   const status=node('div','','discover-state');
   status.setAttribute('role','status');
   const notice=node('div','','discover-state');
@@ -537,7 +563,7 @@ function show(lang,country,currency,prefill){
   async function request(path,params){
    const ctl=new AbortController(),cancel=()=>ctl.abort();
    signal.addEventListener('abort',cancel,{once:true});
-   const timeout=setTimeout(cancel,12000);
+   const timeout=setTimeout(cancel,16500);
    try{
     const response=await fetch(api+path+'?'+new URLSearchParams(params),{
      cache:'no-store',credentials:'omit',signal:ctl.signal
@@ -563,7 +589,7 @@ function show(lang,country,currency,prefill){
   async function listings(cursor=''){
    loadingAds=true;adError.replaceChildren();adsMore.disabled=true;
    try{
-    const data=await request('/browse',{country,lang,q:query,photo_products:true,cursor});
+    const data=await request('/browse',{country,lang,q:query,alternate,target,photo_products:true,cursor});
     if(seq!==version)return;
     let first;
     for(const ad of data.items){
@@ -589,7 +615,7 @@ function show(lang,country,currency,prefill){
    loadingShops=true;shopError.replaceChildren();more.disabled=true;
    more.textContent=ar?'جاري التحميل…':'Loading…';
    try{
-    const data=await request('/discover',{country,lang,topic,filters,cursor,q:text});
+    const data=await request('/discover',{country,lang,topic,filters,cursor,q:text,target});
     if(seq!==version)return;
     let first;
     for(const item of data.items){
@@ -634,8 +660,20 @@ function show(lang,country,currency,prefill){
     update();
    }finally{more.disabled=false}
   }
-  void listings();
-  void stores();
+  async function start(){
+   if(typed){
+    const resolved=await intent(country,typed,topic||'',signal);
+    if(signal.aborted||seq!==version)return;
+    if(resolved!==typed){
+     // The input, history and original local search keep the shopper's wording.
+     const expand=value=>(resolved+value.slice(typed.length)).slice(0,100);
+     alternate=expand(query);text=expand(text);
+    }
+   }
+   void listings();
+   void stores();
+  }
+  void start();
  }
  return view;
 }
@@ -656,7 +694,7 @@ async function badge(){
   if(seq===work&&access===session())button.toggleAttribute('data-new-messages',response.ok&&data.unread===true);
  }catch{}
 }
-window.FindziaDiscover={show,badge};
+window.FindziaDiscover={show,badge,intent,resultLanguage};
 document.addEventListener('visibilitychange',badge);
 window.addEventListener('pageshow',()=>{checked=0;void badge()});
 setInterval(badge,30000);

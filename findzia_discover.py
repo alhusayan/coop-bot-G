@@ -20,6 +20,7 @@ from findzia_market_partners import PARTNERS, MAX_PAGE, providers
 from findzia_discover_rank import Demand
 from findzia_market_providers import (EBAY_PAGE_SIZE, EBAY_RESULT_LIMIT, EbayBrowse,
                                       EbayPage, marketplace_catalog)
+from findzia_market_language import MarketLanguage
 import findzia_store_review
 
 
@@ -294,9 +295,11 @@ def install(app, store, currencies, reply, catalog):
     partners = providers(path)
     recent = OrderedDict()
 
-    def admit(request):
+    translator = MarketLanguage()
+
+    def admit(request, bucket="discover"):
         # Keep only per-client request times, never shopper text or catalog data.
-        key = hash(request.client.host if request.client else '')
+        key = (bucket, hash(request.client.host if request.client else ''))
         now = time.monotonic()
         hits = recent.pop(key, deque())
         recent[key] = hits
@@ -315,8 +318,19 @@ def install(app, store, currencies, reply, catalog):
     async def rates():
         return reply(await display_rates.read())
 
+    @app.get('/api/listings/discover/intent')
+    async def intent(request: Request, country: str, q: str, topic: str=''):
+        if country.lower() not in currencies or (topic and topic not in TOPICS):
+            raise HTTPException(422, 'market')
+        q = q.replace('\u200c', ' ').replace('\u200d', '')
+        if not q.strip() or len(q) > 100 or not q.isprintable():
+            raise HTTPException(422, 'q')
+        admit(request, 'intent')
+        text = ' '.join(q.split())
+        return reply({'query': await translator.interpret(text, country.upper(), TOPICS.get(topic, ''))})
+
     @app.get('/api/listings/discover')
-    async def discover(request:Request,country:str,topic:str='',lang:str='en',filters:str='',cursor:str='',q:str=''):
+    async def discover(request:Request,country:str,topic:str='',lang:str='en',filters:str='',cursor:str='',q:str='',target:str=''):
         market=country.upper()
         if market.lower() not in currencies or (topic and topic not in TOPICS):
             raise HTTPException(422,'market')
@@ -419,6 +433,9 @@ def install(app, store, currencies, reply, catalog):
         for item in items:
             item['scope'] = display_scope(item, market)
         items = screen(items)
+        # Only enrich the public response, never mutate cached provider rows.
+        if query and target:
+            await translator.titles(items, target)
         payload = dict(items=items, browse=enabled or ebay.auth.enabled or bool(active) or bool(rows))
         if next_page:
             payload['cursor'] = next_page
@@ -429,3 +446,5 @@ def install(app, store, currencies, reply, catalog):
         if not query:
             payload['order'] = demand.order(counts)
         return reply(payload)
+
+    return translator

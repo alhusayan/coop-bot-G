@@ -544,7 +544,7 @@ class Listings:
                                (*labels[i], row['id']))
         return True
 
-    def browse(self, country, query='', section='', category='', cursor='', *, photo_products=False):
+    def browse(self, country, query='', section='', category='', cursor='', *, photo_products=False, alternate=''):
         # Public card projection excludes contact data, moderation history and image bytes.
         where = ["l.country=?", "l.state='approved'", "(l.expires_at=0 OR l.expires_at>unixepoch())"]
         args = [country.lower()]
@@ -563,14 +563,20 @@ class Listings:
         if category:
             where.append('category_en=? COLLATE NOCASE')
             args.append(category)
-        tokens = words(query)
-        if query.strip() and not tokens:
-            tokens = [query.strip().casefold().translate(DIGITS)[:64]]
-        for token in tokens[:8]:
-            where.append("""(EXISTS (SELECT 1 FROM terms t WHERE t.listing=l.id AND instr(t.term,?)=1)
+        # Match all terms of either phrase within the same country, state and cursor.
+        match_term = """(EXISTS (SELECT 1 FROM terms t WHERE t.listing=l.id AND instr(t.term,?)=1)
                           OR instr(lower(l.title||' '||l.area||' '||l.areas||' '||department||' '||
-                             department_ar||' '||l.category_en||' '||l.category_ar),?)>0)""")
-            args.extend([token, token])
+                             department_ar||' '||l.category_en||' '||l.category_ar),?)>0)"""
+        phrases = []
+        for phrase in dict.fromkeys((query, alternate)):
+            if not phrase.strip():
+                continue
+            tokens = words(phrase)[:8] or [phrase.strip().casefold().translate(DIGITS)[:64]]
+            phrases.append('(' + ' AND '.join([match_term]*len(tokens)) + ')')
+            for token in tokens:
+                args.extend([token, token])
+        if phrases:
+            where.append('(' + ' OR '.join(phrases) + ')')
         columns = """coalesce(nullif(section_en,''),case kind when 'product' then 'Products' else 'Services' end) department,
                      coalesce(nullif(section_ar,''),case kind when 'product' then 'منتجات' else 'خدمات' end) department_ar"""
         with closing(self.connect()) as db:
@@ -781,7 +787,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         return JSONResponse(data, status_code=code, headers={'Cache-Control':'no-store'})
 
     findzia_messages.install(app,store,owner,reply)
-    findzia_discover.install(app,store,currencies,reply,catalog)
+    market_language = findzia_discover.install(app,store,currencies,reply,catalog)
 
     @app.post('/api/listings/bulk/submit')
     @app.post('/api/listings/gallery')
@@ -923,13 +929,17 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         return reply({'ok': True})
 
     @app.get('/api/listings/browse')
-    async def browse(country: str, q: str='', section: str='', category: str='', cursor: str='', lang: str='', photo_products: bool=False):
+    async def browse(country: str, q: str='', section: str='', category: str='', cursor: str='', lang: str='', photo_products: bool=False,
+                     alternate: str='', target: str=''):
         if not store.ready:
             raise HTTPException(503, 'unavailable')
-        if country.lower() not in currencies or len(q)>100 or max(len(section),len(category),len(cursor))>48:
+        if country.lower() not in currencies or max(len(q),len(alternate))>100 or max(len(section),len(category),len(cursor))>48:
             raise HTTPException(422, 'market')
-        page = await asyncio.to_thread(store.browse, country, q, section, category, cursor, photo_products=photo_products)
-        if await localize(page['items'], lang, cards=True):
+        page = await asyncio.to_thread(store.browse, country, q, section, category, cursor,
+                                      photo_products=photo_products, alternate=alternate if q.strip() else '')
+        if target and q.strip():
+            await market_language.titles(page['items'], target)
+        elif await localize(page['items'], lang, cards=True):
             page['translating'] = True
         return reply(page)
 

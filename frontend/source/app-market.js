@@ -22,7 +22,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  const t=key=>(messages[language]||messages.en)[key];
  const button=(key,fn,cls)=>{const b=el('button',t(key),cls);b.type='button';b.onclick=fn;return b;};
  const link=(key,href,cls)=>{const a=el('a',t(key),cls);a.href=href;return a;};
- let country='',discovery,allAds=false;
+ let country='',discovery,allAds=false,alternate='',target='';
  const entries=new Set();
  const listings=$('market-listings'),discover=$('discover');
  const title=$('market-listings-title'),back=$('market-reset'),filter=$('market-filter');
@@ -106,7 +106,8 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   }
   const price=ad.price?new Intl.NumberFormat(language,{style:'currency',currency:ad.currency,minimumFractionDigits:0}).format(Number(ad.price)):t('serviceCard');
   item.replaceChildren(visual,el('bdi',price));
-  const title=el('strong',ad.title);title.dir='auto';item.append(title);
+  const title=el('strong',ad.display_title||ad.title);title.dir='auto';item.append(title);
+  if(ad.display_title)title.title=ad.title;
   const english=el('small',ad.english?.title||'','card-english');english.dir='ltr';english.lang='en';
   english.hidden=!english.textContent;
   const area=el('small',ad.area);area.dir='auto';area.hidden=!ad.area;
@@ -163,6 +164,16 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   status.textContent=t('loading');more.hidden=true;
   try{
    query.set('lang',language);
+   if(query.has('q')&&window.FindziaDiscover?.intent){
+    const q=query.get('q');
+    if(!append){
+     const resolved=await window.FindziaDiscover.intent(country,q);
+     if(version!==revision)return;
+     alternate=resolved===q?'':resolved;
+     target=window.FindziaDiscover.resultLanguage(language);
+    }
+    query.set('alternate',alternate);query.set('target',target);
+   }
    const path='/browse?'+query;
    const result=await request(path);
    if(version!==revision)return;
