@@ -20,6 +20,7 @@ from PIL import Image, ImageOps, ImageStat
 
 import findzia_bulk
 import findzia_discover
+import findzia_listing_market as market_tree
 import findzia_messages
 from findzia_service_photo import normalize_photo
 from findzia_listing_review import LABELS, LISTING_LANGUAGES
@@ -238,8 +239,30 @@ class Listings:
                 for column in ('keywords', 'seller_name', 'seller_email', *LABELS):
                     if column not in columns:
                         db.execute(f"ALTER TABLE listings ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+                if 'market_path' not in columns:
+                    db.execute("ALTER TABLE listings ADD COLUMN market_path TEXT NOT NULL DEFAULT ''")
+                    for old in db.execute("""SELECT id,section_en,section_ar,category_en,category_ar
+                            FROM listings WHERE kind='product' AND state='approved'
+                            AND (expires_at=0 OR expires_at>unixepoch())""").fetchall():
+                        path = market_tree.legacy_path(old)
+                        if path:
+                            self.assign_market(db, old['id'], path)
+                        else:
+                            db.execute("UPDATE listings SET classification_attempts=0 WHERE id=?", (old['id'],))
+                db.execute("CREATE INDEX IF NOT EXISTS listing_branch ON listings(country,state,market_path)")
             os.chmod(self.path, 0o600)
             self.ready = True
+
+    @staticmethod
+    def assign_market(db, key, path):
+        if path not in market_tree.NODES:
+            return
+        updated = db.execute("""UPDATE listings SET section_en=?,section_ar=?,category_en=?,category_ar=?,market_path=?
+            WHERE id=? AND kind='product' AND state='approved' AND market_path=''""",
+            (*market_tree.labels(path), path, key))
+        if updated.rowcount:
+            db.executemany("""INSERT OR IGNORE INTO terms SELECT kind,country,?,id FROM listings WHERE id=?""",
+                ((term,key) for term in words(' '.join(market_tree.terms(path)))))
 
     def submit(self, owner, ad, *, bulk=False, ig_key=''):
         if ig_key!='' and (not bulk or not isinstance(ig_key,str) or not re.fullmatch('[a-f0-9]{64}',ig_key)):
@@ -401,10 +424,14 @@ class Listings:
             row['taxonomy'] = [dict(r) for r in db.execute('''
                 SELECT section_en,section_ar,category_en,category_ar FROM listings
                 WHERE state='approved' AND kind=? AND section_en!=''
-                GROUP BY section_en,category_en ORDER BY count(*) DESC LIMIT 60''', (row['kind'],))]
+                GROUP BY section_en,category_en ORDER BY count(*) DESC LIMIT 60''', (row['kind'],))] if row['kind']=='service' else []
         try:
             state, reason, tags, areas, *classification = moderator(row)
             labels = (classification and classification[0]) or ('', '', '', '')
+            path = ''
+            if row['kind']=='product':
+                path = labels[4] if len(labels)==5 and labels[4] in market_tree.NODES else ''
+                labels = market_tree.labels(path)
             if state not in ('approved', 'changes', 'rejected'):
                 raise ValueError('invalid_state')
             signature, thumbnail, tokens, card_photo = '', None, set(), None
@@ -417,6 +444,7 @@ class Listings:
                         card_photo = buffer.getvalue()
                 tokens = set(words(' '.join((row['title'], row['description'], row['keywords'], *tags))))
                 if row['kind'] == 'product':
+                    tokens.update(words(' '.join(market_tree.terms(path))))
                     signature, thumbnail = photo_signature(row['photo'])
                     tokens.update(image_bands(signature))
         except Exception as exc:
@@ -429,10 +457,10 @@ class Listings:
             return True
         with closing(self.connect()) as db, db:
             updated = db.execute("""UPDATE listings SET published=CASE WHEN ?='approved' THEN unixepoch() ELSE 0 END,state=?,reason=?,lease='',signature=?,thumbnail=?,areas=?,
-                    section_en=?,section_ar=?,category_en=?,category_ar=?,card_photo=?,
+                    section_en=?,section_ar=?,category_en=?,category_ar=?,market_path=?,card_photo=?,
                     photo=CASE WHEN ?='approved' THEN photo ELSE NULL END
                     WHERE id=? AND state='queued' AND lease=?""",
-                                 (state, state, reason, signature, thumbnail, '|'.join(areas), *labels, card_photo, state, key, lease))
+                                 (state, state, reason, signature, thumbnail, '|'.join(areas), *labels, path, card_photo, state, key, lease))
             if updated.rowcount and state != 'approved':
                 db.execute('DELETE FROM listing_photos WHERE listing=?', (key,))
             if updated.rowcount and state == 'approved':
@@ -528,7 +556,8 @@ class Listings:
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             rows = db.execute("""SELECT id,kind,title,description FROM listings
-                WHERE state='approved' AND (expires_at=0 OR expires_at>unixepoch()) AND section_en='' AND classification_attempts<3
+                WHERE state='approved' AND (expires_at=0 OR expires_at>unixepoch()) AND classification_attempts<3
+                AND ((kind='product' AND market_path='') OR (kind='service' AND section_en=''))
                 ORDER BY classification_attempts,created DESC LIMIT 8""").fetchall()
             if not rows:
                 return False
@@ -541,19 +570,39 @@ class Listings:
             return True
         with closing(self.connect()) as db, db:
             for i, row in enumerate(rows):
-                if labels.get(i):
+                if row['kind']=='product':
+                    if len(labels.get(i) or ())==5:
+                        self.assign_market(db, row['id'], labels[i][4])
+                elif labels.get(i):
                     db.execute("""UPDATE listings SET section_en=?,section_ar=?,category_en=?,category_ar=?
                                   WHERE id=? AND state='approved' AND section_en=''""",
                                (*labels[i], row['id']))
         return True
 
-    def browse(self, country, query='', section='', category='', cursor='', *, photo_products=False, alternate=''):
+    def browse(self, country, query='', section='', category='', cursor='', *, photo_products=False, alternate='', branch=''):
         # Public card projection excludes contact data, moderation history and image bytes.
         where = ["l.country=?", "l.state='approved'", "(l.expires_at=0 OR l.expires_at>unixepoch())"]
         args = [country.lower()]
         # Apply the feed restriction before pagination so services cannot bury products.
         if photo_products:
             where.extend(["l.kind='product'", "length(l.photo)>0"])
+        # Older app versions sent only the store query on a category tap.
+        # Match a unique default query without dropping typed words or facets.
+        if photo_products and not branch and not alternate and query:
+            matches = market_tree.BY_QUERY.get(query.casefold(), ())
+            if len(matches)==1:
+                # Include text matches for free-form searches on older devices.
+                legacy = matches[0]
+            else:
+                legacy = ''
+        else:
+            legacy = ''
+        if branch:
+            if branch not in market_tree.NODES:
+                raise HTTPException(422, 'branch')
+            # Whole path components only. The value is validated and parameterized.
+            where.append("l.kind='product' AND (l.market_path=? OR l.market_path GLOB ?)")
+            args.extend((branch, branch+'.*'))
         if cursor:
             match = re.fullmatch(r'(\d{1,12})-([0-9a-f]{32})', cursor)
             if not match:
@@ -579,6 +628,9 @@ class Listings:
             for token in tokens:
                 args.extend([token, token])
         if phrases:
+            if legacy:
+                phrases.append('(l.market_path=? OR l.market_path GLOB ?)')
+                args.extend((legacy,legacy+'.*'))
             where.append('(' + ' OR '.join(phrases) + ')')
         columns = """coalesce(nullif(section_en,''),case kind when 'product' then 'Products' else 'Services' end) department,
                      coalesce(nullif(section_ar,''),case kind when 'product' then 'منتجات' else 'خدمات' end) department_ar"""
@@ -591,7 +643,7 @@ class Listings:
                 ORDER BY n DESC,department,category_en""", (args[0],))]
             rows = db.execute(f"""SELECT l.id,l.kind,l.title,l.price,l.currency,l.area,l.created,
                       coalesce(nullif(l.published,0),l.created) published,l.offer_until,l.expires_at,
-                      photo IS NOT NULL AS has_photo,{columns},category_en,category_ar
+                      photo IS NOT NULL AS has_photo,{columns},category_en,category_ar,market_path
                       FROM listings l WHERE {' AND '.join(where)}
                       ORDER BY l.created DESC,l.id DESC LIMIT 25""", args).fetchall()
         next_page = f"{rows[23]['created']}-{rows[23]['id']}" if len(rows)>24 else ''
@@ -928,7 +980,11 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
                     return reply({'suggestion':{'description':description}})
                 title = field(result, 'title', 2, 90)
                 keywords = search_keywords({'keywords': ', '.join(result.get('keywords', []))})
-                return reply({'suggestion':{'title':title,'description':description,'keywords':keywords}})
+                suggestion = {'title':title,'description':description,'keywords':keywords}
+                path = result.get('market_path')
+                if path in market_tree.NODES:
+                    suggestion.update(market_path=path, **dict(zip(LABELS,market_tree.labels(path))))
+                return reply({'suggestion':suggestion})
             except Exception:
                 raise HTTPException(503, 'draft_unavailable') from None
 
@@ -963,13 +1019,13 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
 
     @app.get('/api/listings/browse')
     async def browse(country: str, q: str='', section: str='', category: str='', cursor: str='', lang: str='', photo_products: bool=False,
-                     alternate: str='', target: str=''):
+                     alternate: str='', target: str='', branch: str=''):
         if not store.ready:
             raise HTTPException(503, 'unavailable')
         if country.lower() not in currencies or max(len(q),len(alternate))>100 or max(len(section),len(category),len(cursor))>48:
             raise HTTPException(422, 'market')
         page = await asyncio.to_thread(store.browse, country, q, section, category, cursor,
-                                      photo_products=photo_products, alternate=alternate if q.strip() else '')
+                                      photo_products=photo_products, alternate=alternate if q.strip() else '', branch=branch)
         if target:
             # Prefer an approved translation, without scheduling background jobs on browse.
             language = target.lower().split('-')[0]

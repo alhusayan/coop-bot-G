@@ -34,7 +34,25 @@ def _extend(cards, additional):
     return [card for card in additional if card['url'] not in urls][:max(0,12-len(cards))]
 
 
+def ranked(data):
+    # Keep the provider order within a tier and leave explicit scope tabs intact.
+    if not isinstance(data, dict) or data.get('type') in ('recommendations', 'options'):
+        return data
+    def priority(row):
+        if not isinstance(row, dict):
+            return 2
+        if row.get('source') == 'findzia_listing':
+            return 0
+        return 1 if (row.get('market_scope') or row.get('market') or row.get('result_group')) == 'local' else 2
+    out = dict(data)
+    for key in ('results', 'all_results', 'items', 'similar_results', 'local_results'):
+        if isinstance(data.get(key), list):
+            out[key] = sorted(data[key], key=priority)
+    return out
+
+
 def merge(data, cards):
+    data = ranked(data)
     if not cards or not isinstance(data, dict) or data.get('type') in ('recommendations', 'options'):
         return data
     combined = dict(data)
@@ -109,7 +127,7 @@ async def supplement(source, store, query, country, lang, image):
                             cards.append(card)
                             yield line({'event':'result','market':'local','item':card})
                 if not cards:
-                    yield raw
+                    yield line(ranked(event)) if kind in ('snapshot', 'done') else raw
                 elif kind in ('snapshot', 'done'):
                     yield line(merge(event, cards))
                 elif kind == 'error' and not event.get('recoverable'):

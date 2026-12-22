@@ -1,0 +1,290 @@
+{
+  "electronics": {
+    "topic": "electronics",
+    "children": {
+      "phones": "phones",
+      "computers": {
+        "topic": "computers",
+        "children": {
+          "software": "software",
+          "laptops": "computers.laptops",
+          "desktops": "computers.desktops",
+          "accessories": "computers.accessories",
+          "components": "computers.components",
+          "storage": "computers.storage",
+          "networking": "computers.networking",
+          "printing": "computers.printing"
+        }
+      },
+      "audio": {
+        "topic": "audio",
+        "children": {
+          "buds": "audio.buds",
+          "over": "audio.over",
+          "sport": "audio.sport",
+          "gaming": "audio.gaming",
+          "accessories": "audio.accessories"
+        }
+      },
+      "camera": "camera",
+      "tv-video": "electronics.tv-video",
+      "home-audio": {
+        "topic": "electronics.home-audio",
+        "children": {
+          "soundbars": "electronics.home-audio.soundbars",
+          "subwoofers": "electronics.home-audio.subwoofers",
+          "av-receivers": "electronics.home-audio.av-receivers",
+          "turntables": "electronics.home-audio.turntables",
+          "bookshelf-speakers": "electronics.home-audio.bookshelf-speakers",
+          "speakers": {
+            "topic": "audio.speakers.home",
+            "en": "Stereo speakers",
+            "ar": "مكبرات صوت منزلية"
+          }
+        }
+      },
+      "smart-home": "electronics.smart-home",
+      "home-security": "electronics.home-security",
+      "portable-audio": "electronics.portable-audio",
+      "gps-navigation": "electronics.gps-navigation",
+      "cables-adapters": "electronics.cables-adapters",
+      "power-accessories": "electronics.power-accessories"
+    }
+  },
+  "fashion": {
+    "topic": "",
+    "en": "Fashion",
+    "ar": "أزياء",
+    "query": "fashion",
+    "children": {
+      "clothing": "clothing",
+      "shoes": "shoes",
+      "bag": "bag",
+      "watch": "watch",
+      "jewelry": "jewelry",
+      "eyewear": "eyewear"
+    }
+  },
+  "home": {
+    "topic": "home",
+    "children": {
+      "furniture": {
+        "topic": "furniture",
+        "children": {
+          "sofa": "sofa",
+          "tables": {
+            "topic": "furniture.tables",
+            "children": {
+              "dining": "furniture.tables.dining",
+              "coffee": "furniture.tables.coffee"
+            }
+          },
+          "chairs": {
+            "topic": "furniture.chairs",
+            "children": {
+              "dining": "furniture.chairs.dining",
+              "recliners": "furniture.chairs.recliners"
+            }
+          },
+          "bedroom": "furniture.bedroom",
+          "office": "furniture.office",
+          "storage": "furniture.storage"
+        }
+      },
+      "decor": {
+        "topic": "decor",
+        "children": {
+          "walls": "decor.walls",
+          "accents": "decor.accents",
+          "mirrors": "decor.mirrors",
+          "vases": "decor.vases",
+          "candles": "decor.candles",
+          "cushions": "decor.textiles.cushions"
+        }
+      },
+      "lighting": "lighting",
+      "bedding": "home.bedding",
+      "bath": "home.bath",
+      "storage-organization": "home.storage-organization",
+      "window-treatments": "home.window-treatments",
+      "rugs": "home.rugs",
+      "laundry-care": "home.laundry-care",
+      "seasonal-decor": "home.seasonal-decor"
+    }
+  },
+  "beauty": {
+    "topic": "beauty",
+    "ar": "تجميل وعطور",
+    "children": {
+      "perfume": "perfume",
+      "makeup": "beauty.makeup",
+      "skin": "beauty.skin",
+      "hair": "beauty.hair",
+      "nails": "beauty.nails",
+      "body": "beauty.body",
+      "grooming": "beauty.grooming"
+    }
+  },
+  "kitchen": {
+    "topic": "kitchen",
+    "children": {
+      "coffee": {
+        "topic": "coffee",
+        "children": {
+          "espresso": "coffee.espresso",
+          "pods": "coffee.pods",
+          "filter": {
+            "topic": "coffee.filter",
+            "children": {
+              "drip": "coffee.filter.drip",
+              "pour": "coffee.filter.pour"
+            }
+          },
+          "traditional": "coffee.traditional",
+          "gear": {
+            "topic": "coffee.gear",
+            "children": {
+              "milk": "coffee.gear.milk",
+              "scale": "coffee.gear.scale"
+            }
+          },
+          "grinders": "coffee.grinders",
+          "cold-brew": "coffee.cold-brew"
+        }
+      },
+      "cookware": "kitchen.cookware",
+      "tableware": "kitchen.tableware",
+      "storage": "kitchen.storage",
+      "bakeware": "kitchen.bakeware",
+      "tools": "kitchen.tools",
+      "drinkware": "kitchen.drinkware"
+    }
+  },
+  "appliances": "appliances",
+  "sports": {
+    "topic": "sports",
+    "children": {
+      "tennis": "sports.tennis",
+      "padel": "sports.padel",
+      "fitness": {
+        "topic": "sports.fitness",
+        "children": {
+          "yoga": "sports.fitness.yoga",
+          "bands": "sports.fitness.bands",
+          "benches": "sports.fitness.benches",
+          "treadmills": "sports.fitness.treadmills",
+          "kettlebells": "sports.fitness.kettlebells",
+          "exercise-bikes": "sports.fitness.exercise-bikes",
+          "pull-up-bars": "sports.fitness.pull-up-bars",
+          "strength-training-equipment": "sports.fitness.strength-training-equipment",
+          "cardio-equipment": "sports.fitness.cardio-equipment",
+          "resistance-machines": "sports.fitness.resistance-machines",
+          "recovery-equipment": "sports.fitness.recovery-equipment"
+        }
+      },
+      "football": "sports.football",
+      "basketball": "sports.basketball",
+      "running": "sports.running",
+      "swimming": "sports.swimming",
+      "cycling": "sports.cycling",
+      "volleyball": "sports.volleyball",
+      "boxing": "sports.boxing",
+      "badminton": "sports.badminton",
+      "table-tennis": "sports.table-tennis",
+      "golf": "sports.golf",
+      "squash": "sports.squash",
+      "pickleball": "sports.pickleball",
+      "yoga": "sports.yoga",
+      "pilates": "sports.pilates",
+      "martial-arts": "sports.martial-arts",
+      "horse-riding": "sports.horse-riding",
+      "water-sports": "sports.water-sports",
+      "skating": "sports.skating",
+      "handball": "sports.handball",
+      "cricket": "sports.cricket",
+      "hiking": "sports.hiking",
+      "baseball": "sports.baseball",
+      "rugby": "sports.rugby",
+      "ice-hockey": "sports.ice-hockey",
+      "skiing": "sports.skiing",
+      "snowboarding": "sports.snowboarding",
+      "climbing": "sports.climbing",
+      "bowling": "sports.bowling",
+      "gymnastics": "sports.gymnastics",
+      "track-and-field": "sports.track-and-field",
+      "billiards": "sports.billiards"
+    }
+  },
+  "outdoors": {
+    "topic": "outdoors",
+    "children": {
+      "camping": "outdoors.camping",
+      "bbq": "outdoors.bbq",
+      "beach": "outdoors.beach",
+      "fishing": "outdoors.fishing",
+      "coolers": "outdoors.coolers"
+    }
+  },
+  "garden": "garden",
+  "auto": "auto",
+  "gaming": "gaming",
+  "toys": {
+    "topic": "toys",
+    "children": {
+      "building": "toys.building",
+      "learning": "toys.learning",
+      "vehicles": "toys.vehicles",
+      "board-games": "toys.board-games",
+      "dolls": "toys.dolls"
+    }
+  },
+  "baby": "baby",
+  "grocery": "grocery",
+  "wellness": {
+    "topic": "wellness",
+    "en": "Health & Care"
+  },
+  "pets": "pets",
+  "tools": {
+    "topic": "tools",
+    "children": {
+      "industrial": "industrial",
+      "power-tools": "tools.power-tools",
+      "hand-tools": "tools.hand-tools",
+      "measurement": "tools.measurement",
+      "hardware": "tools.hardware",
+      "plumbing": "tools.plumbing",
+      "electrical": "tools.electrical",
+      "painting": "tools.painting",
+      "workshop": "tools.workshop"
+    }
+  },
+  "office": "office",
+  "books": "books",
+  "crafts": {
+    "topic": "crafts",
+    "children": {
+      "handmade": "handmade",
+      "collectibles": "collectibles",
+      "painting-supplies": "crafts.painting-supplies",
+      "drawing": "crafts.drawing",
+      "calligraphy": "crafts.calligraphy",
+      "sewing": "crafts.sewing",
+      "knitting-crochet": "crafts.knitting-crochet",
+      "paper-crafts": "crafts.paper-crafts",
+      "jewelry-making": "crafts.jewelry-making",
+      "pottery": "crafts.pottery"
+    }
+  },
+  "entertainment": {
+    "topic": "",
+    "en": "Film & Music",
+    "ar": "ترفيه",
+    "query": "movies and music",
+    "children": {
+      "media": "media",
+      "music": "music",
+      "instruments": "instruments"
+    }
+  }
+}

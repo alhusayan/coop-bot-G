@@ -5,7 +5,8 @@ from decimal import Decimal, InvalidOperation
 import json
 import os
 from pathlib import Path
-from findzia_merchant_catalog import search as merchant_search
+from findzia_merchant_catalog import MARKETS, search as merchant_search
+from experiment.findzia_market_evidence import MerchantMarkets
 import re
 import time
 
@@ -55,10 +56,15 @@ def install_free_shopping(app, store, markets, catalog_path=None):
             items.append(dict(id=key, title=title[:300], price=str(price), currency=allowed[country]))
         return items
 
+    evidence = MerchantMarkets(MARKETS)
+
     def lookup_v2(query, country):
         merchant = merchant_search(catalog_path, query, country)
         listings = lookup(query, country) if store.ready else []
-        return (merchant[:8] + listings[:4] + merchant[8:] + listings[4:])[:12]
+        def remote(item):
+            scope = item.get('scope') or item.get('market_scope') or evidence.classify(item, country)['market_scope']
+            return scope != 'local'
+        return (listings + sorted(merchant, key=remote))[:12]
 
     @app.post('/api/free-shopping/v2')
     @app.post('/api/free-shopping')

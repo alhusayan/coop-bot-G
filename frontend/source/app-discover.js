@@ -507,7 +507,7 @@ function show(lang,country,currency,prefill){
    // A display-only department uses free-text discovery until a catalog branch is selected.
    const text=current&&!topic?query:term;
    cards.append(node('div',ar?'جاري البحث…':'Searching…','discover-state'));
-   requestTimer=setTimeout(()=>results(seq,topic,label,filters,query,text),submitted?0:current?.children?650:360);
+   requestTimer=setTimeout(()=>results(seq,topic,label,filters,text),submitted?0:current?.children?650:360);
   }
  }
  let initial=true;
@@ -561,10 +561,14 @@ function show(lang,country,currency,prefill){
    if(currentPath.length||term){term='';initial=true;select([]);initial=false;}
   }
  };
- // Keep offers in provider order. A missing market tag does not imply a foreign seller.
- function results(seq,topic,label,filters,query,text){
+ // Preserve relevance within each market, including later pages.
+ function results(seq,topic,label,filters,text){
   const signal=controller.signal,seen=new Set(),typed=term,target=lang;
-  let alternate='';
+  const branch=currentPath.map(entry=>entry.id).join('.');
+  const listingQuery=value=>[value,...Array.from(picks,([key,id])=>facets[key].values[id].en)]
+   .filter(Boolean).join(' ').slice(0,100);
+  const listingText=listingQuery(typed);
+  let alternate='',firstGlobal=null;
   const status=node('div','','discover-state');
   status.setAttribute('role','status');
   const notice=node('div','','discover-state');
@@ -631,7 +635,7 @@ function show(lang,country,currency,prefill){
   async function listings(cursor=''){
    loadingAds=true;adError.replaceChildren();adsMore.disabled=true;
    try{
-    const data=await request('/browse',{country,lang,q:query,alternate,target,photo_products:true,cursor});
+    const data=await request('/browse',{country,lang,branch,q:listingText,alternate,target,photo_products:true,cursor});
     if(seq!==version)return;
     let first;
     for(const ad of data.items){
@@ -676,7 +680,9 @@ function show(lang,country,currency,prefill){
        partnerNotice.append(node('br'),ar?'بصفتنا شريكًا لأمازون، نكسب من عمليات الشراء المؤهلة. أسعار أمازون وتوفر المنتجات وقت العرض قد تتغير. يُعتمد السعر والتوفر في أمازون عند الشراء.':'As an Amazon Associate we earn from qualifying purchases. Amazon prices and availability can change after the time shown. The price and availability at checkout on Amazon apply.');
        partnerNotice.append(node('br'),ar?'بعض محتويات هذا الموقع من أمازون وتُعرض كما هي وقد تتغير أو تُحذف في أي وقت.':'Some content on this site comes from Amazon and is provided as is. Amazon may change or remove it at any time.');
       }
-      shops.append(storeCard(a,lang));
+      const card=storeCard(a,lang);
+      if(item.scope==='local')shops.insertBefore(card,firstGlobal);
+      else {shops.append(card);firstGlobal??=card}
       first??=a;
      }
     }
@@ -713,7 +719,7 @@ function show(lang,country,currency,prefill){
     if(resolved!==typed){
      // The input, history and original local search keep the shopper's wording.
      const expand=value=>(resolved+value.slice(typed.length)).slice(0,100);
-     alternate=expand(query);text=expand(text);
+     alternate=listingQuery(resolved);text=expand(text);
     }
    }
    void listings();
