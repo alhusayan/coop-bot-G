@@ -12,6 +12,7 @@ function emit(url,file,body,type,immutable=false){body=Buffer.from(body);const p
 const files={
  'market-tiles.webp':'hub-art/market-tiles.webp','market-more.webp':'hub-art/market-more.webp',
  'market-spot.webp':'hub-art/market-spot.webp',
+ ...Object.fromEntries(Array.from({length:9},(_,i)=>['market-spot-'+(i+1)+'.webp','hub-art/market-spot-'+(i+1)+'.webp'])),
  'findzia-ios-icon.webp':'hub-art/findzia-ios-icon.webp',
  'findzia-ios-qr.webp':'hub-art/findzia-ios-qr.webp',
  'home-atelier.webp':'hub-art/home-atelier.webp',

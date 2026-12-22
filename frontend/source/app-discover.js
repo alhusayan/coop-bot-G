@@ -267,6 +267,34 @@ function loadingGrid(ar){
  return grid;
 }
 
+const spotPins=[
+ [["electronics.audio.over", "سماعات الرأس", "Over-ear headphones", 37, 69], ["fashion.bag.women.hand", "حقائب اليد", "Handbags", 65, 40], ["fashion.watch.men.classic", "ساعات كلاسيكية", "Classic watches", 78, 65]],
+ [["fashion.eyewear", "النظارات", "Eyewear", 49, 82], ["electronics.camera.digital-cameras.mirrorless-cameras", "كاميرات بدون مرآة", "Mirrorless cameras", 75, 52]],
+ [["beauty.perfume.women", "العطور النسائية", "Women's perfume", 38, 72], ["fashion.bag.women.hand", "حقائب اليد", "Handbags", 70, 45]],
+ [["kitchen.tableware.cups", "الأكواب", "Cups", 39, 78], ["kitchen.coffee.espresso", "مكائن الإسبريسو", "Espresso machines", 72, 42]],
+ [["home.decor.vases.ceramic", "المزهريات الخزفية", "Ceramic vases", 49, 71], ["home.lighting.table", "مصابيح الطاولة", "Table lamps", 72, 27]],
+ [["fashion.shoes.men.sneaker", "الأحذية الرياضية الرجالية", "Men's sneakers", 45, 75], ["kitchen.drinkware.bottles", "قوارير المياه", "Water bottles", 77, 42]],
+ [["gaming.playstation.controllers", "أجهزة تحكم بلايستيشن", "PlayStation controllers", 40, 74], ["electronics.audio.over", "سماعات الرأس", "Over-ear headphones", 74, 52]],
+ [["kitchen.cookware.pots", "قدور الطبخ", "Cooking pots", 49, 73], ["kitchen.cookware.dutch-ovens", "قدور حديد الزهر", "Dutch ovens", 72, 42]],
+ [["fashion.watch.men.classic", "ساعات كلاسيكية", "Classic watches", 35, 63], ["fashion.bag.travel.duffel", "حقائب السفر", "Duffel bags", 69, 52]],
+ [["home.furniture.tables", "الطاولات", "Tables", 33, 66], ["home.furniture.chairs", "الكراسي", "Chairs", 71, 49]]
+];
+// One scene per document, with a shuffled set per tab. Rebuilding the
+// marketplace for a locale or filter change keeps the same products.
+function chooseSpot(){
+ const ids=spotPins.map((_,i)=>i);
+ try{
+  const key='findzia.market.spots.v1';
+  const {last,remaining}=JSON.parse(sessionStorage.getItem(key)||'{}');
+  const pool=Array.isArray(remaining)?ids.filter(id=>remaining.includes(id)&&id!==last):[];
+  const deck=pool.length?pool:ids;
+  const available=deck.filter(id=>id!==last);
+  const pick=available[Math.floor(Math.random()*available.length)];
+  sessionStorage.setItem(key,JSON.stringify({last:pick,remaining:deck.filter(id=>id!==pick)}));
+  return pick;
+ }catch{return Math.floor(Math.random()*ids.length)}
+}
+let spotIndex,spotPlayed=false;
 let context,view,version=0,requestTimer,controller;
 function show(lang,country,currency,prefill){
  const area=$('discover');
@@ -330,6 +358,8 @@ function show(lang,country,currency,prefill){
  }
  const welcome=node('div','','market-welcome');
  const banner=node('div','','market-spot');
+ spotIndex??=chooseSpot();
+ banner.dataset.scene=String(spotIndex);
  const sell=node('a','','spot-sell');
  sell.href='/sell?kind=product&from=market'+(ar?'&lang=ar':'');
  sell.dataset.marketAction='sell';
@@ -341,11 +371,15 @@ function show(lang,country,currency,prefill){
  sell.append(copy,cta);
  const art=node('div','','spot-art');
  banner.append(sell,art);
- for(const [key,arabic,english,x,y] of [
-  ['electronics.audio.over','سماعات الرأس','Over-ear headphones',37,69],
-  ['fashion.bag.women.hand','حقائب اليد','Handbags',65,40],
-  ['fashion.watch.men.classic','ساعات كلاسيكية','Classic watches',78,65]
- ]){
+ if(!spotPlayed&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const camera=cta.querySelector('svg');
+  const finish=()=>banner.classList.remove('spot-intro');
+  camera.addEventListener('animationend',finish,{once:true});
+  camera.addEventListener('animationcancel',finish,{once:true});
+  banner.classList.add('spot-intro');
+  spotPlayed=true;
+ }
+ for(const [i,[key,arabic,english,x,y]] of spotPins[spotIndex].entries()){
   const path=lookup(key);
   if(!path.length)continue;
   const label=ar?'تسوّق '+arabic:'Shop '+english;
@@ -353,6 +387,7 @@ function show(lang,country,currency,prefill){
   mark.dataset.marketAction='hotspot';
   mark.setAttribute('aria-label',label);mark.title=label;
   mark.style.insetInlineStart=x+'%';mark.style.top=y+'%';
+  if(i===1)mark.innerHTML='<svg class="spot-focus" aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="#fff8e8" stroke-width="2" stroke-linecap="round"><path d="M3 15V9Q3 3 9 3H15M49 3H55Q61 3 61 9V15M61 49V55Q61 61 55 61H49M15 61H9Q3 61 3 55V49"/></svg>';
   art.append(mark);
  }
  const shelf=node('section','','market-fresh');
