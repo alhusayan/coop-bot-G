@@ -108,12 +108,12 @@
   }
   function productClick(event) {
     if(!event.isTrusted || event.defaultPrevented || (event.type==='click'?event.button!==0:event.button!==1))return;
-    const anchor=event.target.closest?.('a.fz-tile,a.fz-quick-card,a.fz-saved-link,a.fz-insights-cta');
+    const anchor=event.target.closest?.('a.fz-tile,a.fz-quick-card,a.fz-saved-link,a.fz-insights-cta,a[data-offer-outbound]');
     if(!anchor)return;
     try {
       const url=new URL(anchor.href,location.href);
       if(!/^https?:$/.test(url.protocol) || url.origin===location.origin || url.hostname==='findzia.com' || url.hostname.endsWith('.findzia.com'))return;
-      emit('fz_product_click',{search_method:active?.method||'none',product_surface:anchor.matches('.fz-saved-link')?'saved':anchor.matches('.fz-quick-card')?'recommendation':'results'});
+      emit('fz_product_click',{search_method:active?.method||'none',product_surface:anchor.matches('.fz-saved-link,[data-offer-outbound="saved"]')?'saved':anchor.matches('.fz-quick-card,[data-offer-outbound="recommendation"]')?'recommendation':'results'});
     }catch(_){}
   }
   const market=document.getElementById?.('market');

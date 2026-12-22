@@ -20,6 +20,7 @@ window.FindziaIdle=function(onIdle,currentFrame=()=>null){
   timer=setTimeout(check,remaining>0?remaining:limit);
   if(remaining>0)return;
   reset();
+  if(currentFrame()?.contentDocument?.querySelector('dialog[data-offer-preview][open]'))return;
   if(!document.querySelector('dialog[open]:not(#project-layer)'))onIdle();
  }
  watch(document);

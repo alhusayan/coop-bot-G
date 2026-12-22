@@ -24,7 +24,7 @@
     if (event.defaultPrevented || event.isTrusted === false) return;
     if (event.type === 'click' && event.button !== 0) return;
     if (event.type === 'auxclick' && event.button !== 1) return;
-    var anchor = event.target.closest && event.target.closest('a.fz-tile, a.fz-quick-card, a.fz-saved-link, a.fz-insights-cta');
+    var anchor = event.target.closest && event.target.closest('a.fz-tile, a.fz-quick-card, a.fz-saved-link, a.fz-insights-cta,a[data-offer-outbound]');
     if (!anchor) return;
     try {
       var url = new URL(anchor.href, window.location.href);

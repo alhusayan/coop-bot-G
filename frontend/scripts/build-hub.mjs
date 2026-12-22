@@ -33,11 +33,11 @@ for(const [key,path] of Object.entries(files)){
  if(key==='findzia-hub.js'){
   const topics=JSON.parse(readFileSync(resolve(source,'discover-topics.json'),'utf8'));
   const options=JSON.parse(readFileSync(resolve(source,'discover-options.json'),'utf8'));
-  const code=combine(['app-idle.js','app-drawer.js','listing-dates.js','app-market.js','app-discover.js',path]).toString();
+  const code=combine(['offer-preview.js','app-idle.js','app-drawer.js','listing-dates.js','app-market.js','app-discover.js',path]).toString();
   body=Buffer.from(code.replace('/* FINDZIA_DISCOVER_TOPICS */ {}',()=>JSON.stringify(topics))
    .replace('/* FINDZIA_DISCOVER_OPTIONS */ {}',()=>JSON.stringify(options)));
  }
- if(key==='findzia-hub-bridge.js')body=combine(['app-packs.js','app-products.js','app-room.js',path]);
+ if(key==='findzia-hub-bridge.js')body=combine(['offer-preview.js','app-packs.js','app-products.js','app-room.js',path]);
  if(key==='findzia-hub-bridge.css')body=combine(['findzia-palette.css','app-interiors.css',path]);
  if(key==='findzia-listings.js'||key==='findzia-hub.js')body=Buffer.from(body.toString().replace('/* FINDZIA_MARKETS */ {}',JSON.stringify(siteMarkets)));
  if(key==='findzia-hub-bridge.css')body=Buffer.concat([body,readFileSync(resolve(source,'findzia-experience.css'))]);if(key.endsWith('.css'))body=Buffer.from(body.toString().replace(/__ASSET_(.*?)__/g,(_,name)=>{if(!assets[name])throw Error('Missing CSS asset '+name);return assets[name]}));const ext=key.split('.').at(-1),file='assets/'+key.replace('.'+ext,'.'+hash(body).slice(0,16)+'.'+ext);
