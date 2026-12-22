@@ -75,3 +75,78 @@
     entry();
   });
 })();
+
+/* First-party site usage. No page URLs, queries, profile details or cross-site IDs. */
+(() => {
+  'use strict';
+  if (window.top !== window || !/^\/(?:index\.html|(?:sell|design|marketplace|search|trial\/services|space|pages\/findzia)\/?)?$/.test(location.pathname)) return;
+  const read = (store,key) => {try{return store.getItem(key)}catch{return null}};
+  const save = (store,key,value) => {try{store.setItem(key,JSON.stringify(value))}catch{}};
+  const parse = (store,key) => {try{return JSON.parse(read(store,key))}catch{return null}};
+  const random = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+  const day = now => Math.floor((now+10800000)/86400000);
+  function start(){
+    if (new URL(location.href).searchParams.get('insights')==='1' || window.findziaUsageStarted || navigator.globalPrivacyControl || navigator.doNotTrack==='1' ||
+        navigator.webdriver || window.FindziaTraffic?.internal || read(localStorage,'findzia-internal-traffic')==='1') return;
+    window.findziaUsageStarted=true;
+    const key='fz-usage-tab-1', client='fz-usage-browser-1';
+    let now=Date.now(), visitor=parse(localStorage,client), tab=parse(sessionStorage,key);
+    if(!visitor || visitor.until<=now){
+      visitor={id:random(),until:now+30*86400000};save(localStorage,client,visitor);
+    }
+    const fresh=at=>({visit:random(),day:day(at),ms:0,searches:0,last:at});
+    if(!tab || typeof tab.ms!=='number' || tab.day!==day(now) || now-tab.last>=1800000)tab=fresh(now);
+    let last=now, touch=now, active=false, previous='', country=window.fzUsageMarket||'';
+    function current(){return !document.hidden && document.hasFocus() && !document.querySelector('#fz-insights[open]')}
+    function send(force=false){
+      if(read(localStorage,'findzia-internal-traffic')==='1')return;
+      const market=(country || read(localStorage,'findzia_manual_market_v1') || read(localStorage,'findzia-market-country-v1') || '').toUpperCase();
+      const body=JSON.stringify({visitor:visitor.id,visit:tab.visit,day:tab.day,seconds:Math.floor(tab.ms/1000),
+          searches:tab.searches,country:/^[A-Z]{2}$/.test(market)?market:''});
+      save(sessionStorage,key,tab);
+      if(!force && body===previous)return;
+      previous=body;
+      const session=parse(sessionStorage,'findzia-account-v1-session');
+      const headers={'Content-Type':'application/json'};
+      if(session?.expires_at*1000>Date.now() && session.access_token)headers.Authorization='Bearer '+session.access_token;
+      fetch('https://api.findzia.com/api/insights/visit',{method:'POST',headers,body,credentials:'omit',cache:'no-store',keepalive:true})
+        .then(r=>{if(!r.ok)previous=''}).catch(()=>{previous=''});
+    }
+    function tick(interaction=false){
+      const at=Date.now();
+      if(active)tab.ms+=Math.max(0,Math.min(at-last, touch+60000-last, 60000));
+      last=at;
+      if(interaction)touch=at;
+      active=current();
+      if(active && (interaction || at-touch<60000)){
+        if(day(at)!==tab.day || at-tab.last>=1800000){send();tab=fresh(at);previous=''}
+        tab.last=at;
+      }
+    }
+    const interact=()=>{if(Date.now()-touch>500)tick(true)};
+    const seen=new WeakSet();
+    function observe(doc){
+      if(!doc || seen.has(doc))return;
+      seen.add(doc);
+      for(const type of ['pointerdown','touchstart','wheel','keydown','scroll','input'])
+        doc.addEventListener(type,interact,{passive:true,capture:true});
+    }
+    const frame=el=>{try{observe(el.contentDocument)}catch{}};
+    observe(document);
+    document.querySelectorAll('iframe').forEach(frame);
+    document.addEventListener('load',e=>{if(e.target.tagName==='IFRAME')frame(e.target)},true);
+    window.addEventListener('fz-market-country',e=>{country=String(e.detail||'')});
+    window.addEventListener('fz-market-submit',()=>{tick(true);tab.searches=Math.min(2000,tab.searches+1);send()});
+    window.addEventListener('fz-usage-account',()=>{tick();send(true)});
+    window.addEventListener('pagehide',()=>{tick();active=false;send()});
+    window.addEventListener('pageshow',()=>{tick(true);send()});
+    window.addEventListener('focus',()=>{tick(true);send()});
+    window.addEventListener('blur',()=>{tick();send()});
+    document.addEventListener('visibilitychange',()=>{tick(!document.hidden);send()});
+    setInterval(()=>{tick();if(!document.hidden)send()},30000);
+    if(!document.hidden){tick(true);send()}
+  }
+  const init=()=>{try{start()}catch{}};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();

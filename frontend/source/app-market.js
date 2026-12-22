@@ -60,7 +60,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  function isHome(){return !allAds&&!section&&!category}
  function openListings(){allAds=true;search.value='';load()}
  function setMarket(code){
-  country=code;
+  country=code;window.fzUsageMarket=code;window.dispatchEvent(new CustomEvent('fz-market-country',{detail:code}));
   const view=onCountry(country);
   discovery=view;
   if(view.shelf&&!view.shelf.hasAttribute('data-requested'))void localPicks(view);
@@ -213,6 +213,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  const suggestions=$('market-suggestions');
  function hideSuggestions(){suggestions.hidden=true;suggestions.replaceChildren()}
  function submit(){
+  if(search.value.trim())window.dispatchEvent(new Event('fz-market-submit'));
   hideSuggestions();search.blur();load();
  }
  search.form.onsubmit=e=>{

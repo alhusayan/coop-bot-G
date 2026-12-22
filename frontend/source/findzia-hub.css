@@ -228,3 +228,49 @@ html[data-section-workspace] .project-content{padding-bottom:env(safe-area-inset
 .iphone-store-link .icon{width:15px;height:15px}
 
 html[data-iphone-unavailable] :is(.iphone-desktop-link,.menu-iphone-link){display:none}
+
+/* Owner insights */
+#fz-insights{--fi-panel:#fffefa;--fi-ink:#173b2c;--fi-sub:#526559;--fi-accent:#22533d;--fi-line:#dce3d8;width:min(960px,96vw);max-width:96vw;max-height:92vh;max-height:92dvh;margin:auto;padding:0 clamp(14px,3vw,30px) 22px;overflow:auto;overscroll-behavior:contain;background:#f6f5ee;color:var(--fi-ink);border:0;border-radius:24px;box-shadow:0 18px 70px #08211633;font:500 15px/1.6 system-ui,sans-serif;text-align:start}
+#fz-insights::backdrop{background:#091d19a3;backdrop-filter:blur(4px)}
+#fz-insights header,#fz-insights .fi-line,#fz-insights .fi-controls,#fz-insights label{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#fz-insights header{position:sticky;top:0;background:inherit;padding:16px 0;z-index:2;border-bottom:1px solid var(--fi-line);margin-bottom:16px}
+#fz-insights h2,#fz-insights h3{margin:0;font-weight:760;letter-spacing:normal;color:inherit;font-size:clamp(18px,4vw,25px)}
+#fz-insights h3{font-size:18px}
+#fz-insights button{font:inherit;font-weight:650;line-height:1.25;background:var(--fi-panel);padding:9px 12px;min-height:42px;border-radius:32px;border:1px solid var(--fi-line);color:inherit;cursor:pointer}
+#fz-insights header button{font-size:23px;padding:0;width:42px;flex:none}
+#fz-insights .fi-controls{justify-content:flex-start;flex-wrap:wrap;gap:6px;font-size:14px}
+#fz-insights .fi-controls button:last-child{margin-inline-start:auto}
+#fz-insights button[aria-pressed=true],#fz-insights .fi-message button{background:var(--fi-accent);color:#fff}
+#fz-insights label{justify-content:flex-start;margin:14px 0 4px;cursor:pointer;font-size:14px}
+#fz-insights input{width:18px;height:18px;accent-color:#285f48;margin:0;appearance:auto}
+#fz-insights p,#fz-insights small{font-size:13px;color:var(--fi-sub);margin:6px 0 12px;line-height:1.65}
+#fz-insights .fi-data,#fz-insights .fi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#fz-insights .fi-grid,#fz-insights details,#fz-insights .fi-data>p,#fz-insights article:first-of-type{grid-column:1/-1}
+#fz-insights .fi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#fz-insights article,#fz-insights .fi-grid>div,#fz-insights details{border-radius:18px;padding:16px;background:var(--fi-panel);border:1px solid var(--fi-line);min-width:0}
+#fz-insights .fi-grid>div:nth-child(-n+2){background:#163e30;color:white;border-color:#163e30}
+#fz-insights .fi-grid>div:nth-child(-n+2) small{color:#d1e3d9}
+#fz-insights .fi-grid span{font-weight:700}
+#fz-insights .fi-grid strong{display:block;font-weight:740;font-size:clamp(24px,5vw,34px);line-height:1.45;direction:ltr;text-align:inherit;font-variant-numeric:tabular-nums}
+#fz-insights .fi-line{border-top:1px solid var(--fi-line);padding:9px 0;font-size:14px}
+#fz-insights .fi-line bdi{font-weight:750;white-space:nowrap;direction:ltr}
+#fz-insights .fi-bars{display:flex;gap:4px;height:106px;margin-top:8px;background:linear-gradient(var(--fi-line) 1px, transparent 1px) 0 0/100% 33.33%}
+#fz-insights .fi-bars>div{display:flex;flex:1;align-items:flex-end;justify-content:center}
+#fz-insights .fi-bars i{width:min(44px,95%);background:#387657;border-radius:5px 5px 0 0;min-height:3px}
+#fz-insights .fi-bars>div:last-child i{background:#cf7a44}
+#fz-insights details{overflow-x:auto}
+#fz-insights summary{cursor:pointer;font-size:16px;font-weight:bold}
+#fz-insights table{width:100%;margin-top:10px;font-size:13px;text-align:center;border-collapse:collapse}
+#fz-insights th,#fz-insights td{padding:8px 4px;border-bottom:1px solid var(--fi-line)}
+#fz-insights td{direction:ltr;white-space:nowrap}
+#fz-insights .fi-message{padding:22px 0;text-align:center}
+#fz-insights .fi-message p{font-size:16px}
+#hub-menu button.fz-owner-link{color:var(--ink);font-weight:750}
+html[data-theme=dark] #fz-insights{background:#111d18;--fi-ink:#f2f5ec;--fi-sub:#b8c5bb;--fi-line:#3a493e;--fi-panel:#202e26;--fi-accent:#336c50}
+@media(max-width:640px){
+ #fz-insights .fi-data{grid-template-columns:minmax(0,1fr)}
+ #fz-insights .fi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #fz-insights .fi-grid>div{padding:12px;font-size:14px}
+ #fz-insights .fi-controls button{font-size:13px;padding:8px 10px}
+ #fz-insights .fi-line{font-size:13px}
+}

@@ -297,7 +297,7 @@ function showCredits(key){
  openProject('account',{credits:true,reset:!sessions.get('account')?.ready});
  return true;
 }
-function syncAccount(){window.FindziaDiscover?.badge();const signedIn=!!accountToken();all('.account-dot').forEach(el=>el.hidden=!signedIn)}
+function syncAccount(){insights();window.FindziaDiscover?.badge();const signedIn=!!accountToken();all('.account-dot').forEach(el=>el.hidden=!signedIn)}
 function viewport(){
  const v=window.visualViewport;if(v&&Math.abs(v.scale-1)>.05)return;
  const height=Math.min(window.innerHeight,v?.height||window.innerHeight),top=v?.offsetTop||0;
@@ -584,6 +584,194 @@ function restoreProject(){
 window.addEventListener('popstate',restoreProject);
 window.addEventListener('resize',viewport,{passive:true});window.visualViewport?.addEventListener('resize',viewport,{passive:true});window.visualViewport?.addEventListener('scroll',viewport,{passive:true});window.addEventListener('pageshow',event=>{if(event?.persisted)checkAccess();restoreProject();viewport();syncAccount();if(!arabicLanding)setLanguage(read('findzia-lang')||lang,false);syncTheme()});
 window.addEventListener('focus',()=>{if(active==='market'||needsCredit)checkAccess()});
+
+// Private workspace. The API independently checks the session on every read.
+const insights=(()=>{
+ const dialog=document.createElement('dialog');
+ dialog.id='fz-insights';dialog.setAttribute('aria-labelledby','fz-report-heading');
+ document.body.append(dialog);
+ const ar=()=>lang==='ar', t=(a,b)=>ar()?a:b;
+ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
+ const btn=(text,action)=>{const b=el('button',text);b.type='button';b.onclick=action;return b};
+ const menuButtons=[];
+ let authToken=null,version=0,requestId=0,days=7,exclude=true,allowed=false,refreshTimer,expiryTimer;
+ let pending=new URL(location.href).searchParams.get('insights')==='1';
+ try{pending=pending||Number(sessionStorage.getItem('fz-report-after-login'))>Date.now()}catch{}
+ const api=async(path,token)=>{
+  const r=await fetch(billingOrigin+'/api/insights/'+path,{method:'POST',credentials:'omit',cache:'no-store',
+   headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(16000)});
+  if(!r.ok)throw Error(String(r.status));return r.json();
+ };
+ function removeMenu(){menuButtons.splice(0).forEach(n=>n.remove())}
+ function addMenu(){
+  removeMenu();
+  for(const key of ['#classic-account','#menu-home']){
+   const target=$(key);if(!target)continue;
+   const b=btn(t('إحصائيات الموقع','Site insights'),()=>{$('#hub-menu')?.close();open()});
+   b.className='fz-owner-link';target.after(b);menuButtons.push(b);
+  }
+ }
+ function dismiss(){
+  pending=false;
+  try{sessionStorage.removeItem('fz-report-after-login')}catch{}
+  const url=new URL(location.href);
+  if(url.searchParams.has('insights')){url.searchParams.delete('insights');history.replaceState(history.state,'',url)}
+ }
+ function shell(){
+  dialog.dir=ar()?'rtl':'ltr';dialog.lang=ar()?'ar':'en';dialog.replaceChildren();
+  const head=el('header'),title=el('h2',t('إحصائيات فايندزيا','Findzia insights'));
+  title.id='fz-report-heading';
+  const close=btn('×',()=>{dismiss();dialog.close()});close.setAttribute('aria-label',t('إغلاق','Close'));
+  head.append(title,close);dialog.append(head);
+  if(!dialog.open)dialog.showModal();
+ }
+ function message(text,button,action){
+  shell();const box=el('div',null,'fi-message');box.append(el('p',text));
+  if(button)box.append(btn(button,action));dialog.append(box);
+ }
+ function login(){
+  try{sessionStorage.setItem('fz-report-after-login',String(Date.now()+600000))}catch{}
+  dialog.close();openProject('account',{reset:true});
+ }
+ function sync(force=false){
+  const token=accountToken();
+  if(token===authToken&&!force){
+   menuButtons.forEach(b=>b.textContent=t('إحصائيات الموقع','Site insights'));return;
+  }
+  const current=++version;authToken=token;allowed=false;removeMenu();++requestId;
+  clearTimeout(expiryTimer);
+  if(dialog.open){dialog.replaceChildren();if(!pending)dialog.close()}
+  window.dispatchEvent(new Event('fz-usage-account'));
+  if(!token){
+   if(pending&&!/(findzia-login|findzia-auth-error)/.test(location.hash))
+    message(t('سجّل الدخول بحساب المالك عن طريق Google لعرض الإحصائيات.','Sign in with the owner’s Google account to see insights.'),t('فتح الحساب','Open account'),login);
+   return;
+  }
+  try{
+   const ms=JSON.parse(sessionStorage.getItem('findzia-account-v1-session')).expires_at*1000-Date.now();
+   expiryTimer=setTimeout(()=>sync(),Math.min(ms+100,2147483647));
+  }catch{}
+  api('access',token).then(data=>{
+   if(current!==version||accountToken()!==token)return;
+   if(data.owner===true){allowed=true;addMenu();if(pending)open()}
+   else if(pending)message(t('هذا الحساب ما عنده صلاحية عرض الإحصائيات.','This account has no access to insights.'),t('تغيير الحساب','Switch account'),login);
+  }).catch(()=>{
+   if(current===version){authToken=null;if(pending)message(t('تعذّر التأكد من صلاحية الحساب.','Could not verify access.'),t('إعادة المحاولة','Try again'),()=>sync(true))}
+  });
+ }
+ function open(){
+  if(!allowed||!authToken||accountToken()!==authToken){pending=true;sync(true);return}
+  dismiss();shell();
+  const controls=el('div',null,'fi-controls');
+  for(const [n,a,b] of [[1,'اليوم','Today'],[7,'٧ أيام','7 days'],[30,'٣٠ يوم','30 days']]){
+   const period=btn(t(a,b),()=>{days=n;open()});period.setAttribute('aria-pressed',String(days===n));controls.append(period);
+  }
+  controls.append(btn(t('تحديث','Refresh'),()=>load(true)));
+  const filter=el('label'),input=el('input');input.type='checkbox';input.checked=exclude;
+  input.onchange=()=>{exclude=input.checked;load(true)};
+  filter.append(input,document.createTextNode(t('استبعاد حساب المالك وحسابات المراجعة','Exclude owner and review accounts')));
+  const stamp=el('p',null,'fi-stamp');stamp.setAttribute('role','status');
+  dialog.append(controls,filter,stamp,el('section',null,'fi-data'));
+  window.dispatchEvent(new Event('fz-usage-account'));
+  load(true);
+ }
+ function renderData(d){
+  const box=dialog.querySelector('.fi-data'),frame=document.createDocumentFragment();
+  const number=x=>x==null?'—':x.toLocaleString('en-US');
+  const ratio=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
+  const duration=s=>s==null?'—':Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  const date=x=>new Date(x*1000+10800000).toISOString().slice(0,16).replace('T',' ');
+  const section=(title,note)=>{
+   const group=el('article');group.append(el('h3',title));
+   if(note)group.append(el('p',note));frame.append(group);return group;
+  };
+  const line=(g,name,value)=>{const row=el('div',null,'fi-line');row.append(el('span',name),el('bdi',number(value)));g.append(row)};
+  const cards=el('div',null,'fi-grid');
+  function card(title,value,caption){
+   const tile=el('div');tile.append(el('span',title),el('strong',number(value)),el('small',caption));cards.append(tile);
+  }
+  const avg=d.sessions?Math.round(d.seconds/d.sessions):null;
+  const total=d.searches!=null&&d.market!=null?d.searches+d.market:null;
+  card(t('زوّار الموقع','Web visitors'),d.visitors,t('متصفحات مختلفة','Distinct browsers'));
+  card(t('متوسط الوقت النشط','Avg. active time'),duration(avg),t('دقيقة:ثانية لكل زيارة','min:sec per session'));
+  card(t('عمليات البحث','Searches'),total,t('السوق + الذكي + الخدمات','Marketplace + smart + services'));
+  card(t('المعلنون','Advertisers'),d.advertisers,t('حسابات قدّمت إعلانات','Accounts that submitted ads'));
+  card(t('الإعلانات المقدّمة','Ads submitted'),d.ads,t('نُشر منها ','Published ')+number(d.published));
+  card(t('عمليات الشراء','Purchases'),d.purchases,t('المشترون ','Buyers ')+number(d.buyers));
+  frame.append(cards);
+  const webStart=d.started?date(d.started).slice(0,10):null;
+  const webNote=d.started?t('قياس زيارات الموقع وبحث السوق من ','Web visits and marketplace tracking since ')+date(d.started)+t(' بتوقيت الكويت. تُحسب الزيارة في تبويب واحد وتنتهي بعد ٣٠ دقيقة من الخمول أو عند منتصف الليل. يتوقف احتساب الوقت عند مغادرة الصفحة أو بعد دقيقة دون تفاعل.',' Kuwait time. Sessions reset per tab after 30 minutes idle or at midnight. Time pauses when away or after one idle minute.'):t('قياس الزيارات غير متاح حالياً.','Visit tracking is unavailable.');
+  const visits=section(t('نشاط الموقع','Website activity'),webNote);
+  line(visits,t('الزيارات','Sessions'),d.sessions);
+  line(visits,t('الوقت النشط لكل متصفح خلال الفترة','Active time per browser over period'),duration(d.visitors?Math.round(d.seconds/d.visitors):null));
+  const graph=el('div',null,'fi-bars');graph.dir='ltr';
+  const peak=Math.max(1,...d.days.map(v=>v.sessions));
+  for(const v of d.days){
+   const slot=el('div'),bar=el('i');bar.style.height=Math.round(100*v.sessions/peak)+'%';
+   slot.title=v.date+' · '+(webStart&&v.date>=webStart?v.sessions:'—');
+   if(v.sessions)slot.append(bar);graph.append(slot);
+  }
+  if(d.days.length>1&&d.sessions){visits.append(graph);line(visits,d.days[0].date,d.days.at(-1).date)}
+  const searches=section(t('تفصيل البحث','Search breakdown'),t('بحث السوق يحسب إرسال نص بالموقع. البحث الذكي والخدمات من سجلات العمليات المكتملة في الموقع والتطبيق، دون تحميل المزيد أو المحاولات المستردّة.','Marketplace counts submitted web queries. Smart and service searches are completed web and app requests, excluding pagination and refunds.'));
+  line(searches,t('بحث السوق بالموقع','Marketplace · web'),d.market);
+  for(const [key,a,b] of [['text','بحث ذكي بالنص','Smart · text'],['image','بحث ذكي بالصورة','Smart · photo'],['services','خدمات','Services']])
+   line(searches,t(a,b),d.search?d.search[key]||0:null);
+  const ads=section(t('إعلانات فايندزيا','Findzia ads'),t('من الإعلانات المقدّمة خلال الفترة، بما فيها إعلانات المنتجات والخدمات على الموقع والتطبيق.','Submissions in the period across web and app, including products and services.'));
+  line(ads,t('معلنون نُشر لهم إعلان','Advertisers with published ads'),d.publishers);
+  line(ads,t('نسبة الإعلانات التي نُشرت','Share of submissions published'),ratio(d.published,d.ads));
+  for(const [key,a,b] of [['queued','قيد المراجعة','Pending'],['changes','تحتاج تعديل','Changes requested'],['rejected','مرفوضة','Rejected'],['withdrawn','مسحوبة','Withdrawn'],['expired','منتهية','Expired']])
+   if(d.status?.[key])line(ads,t(a,b),d.status[key]);
+  line(ads,t('النشطة الآن من كل الفترات','Active now · all dates'),d.active);
+  const paid=section(t('الشراء والتحويل','Purchases & conversion'),t('مشتريات رصيد مؤكدة في الموقع والتطبيق، دون بيئة الاختبار أو الأرصدة الملغاة. النسبة تخص الحسابات المسجّلة التي بحثت في التسوق الذكي أو الخدمات واشترت خلال نفس الفترة، بأي ترتيب.','Verified web and app purchases, excluding sandbox and revoked credits. The rate covers signed-in smart or service searchers who also bought in the same period, in either order.'));
+  line(paid,t('بحثوا واشتروا / بحثوا','Bought and searched / searched'),number(d.converted)+' / '+number(d.searchers));
+  line(paid,t('نسبة التحويل','Conversion rate'),ratio(d.converted,d.searchers));
+  for(const [key,title] of [['apple','App Store'],['mf','MyFatoorah'],['paddle','Paddle']])if(d.paid?.[key])line(paid,title,d.paid[key]);
+  const regions=section(t('الدول','Countries'),t('سوق الزيارة وبلد الإعلان، وقد يختلفان عن موقع العميل الفعلي.','Selected market and listing country, not physical location.'));
+  let names;try{names=new Intl.DisplayNames([ar()?'ar':'en'],{type:'region'})}catch{}
+  const keys=[...new Set([...Object.keys(d.countries||{}),...Object.keys(d.markets||{})])];
+  if(!keys.length)regions.append(el('p',t('لا توجد دول مسجّلة للفترة.','No countries recorded for this period.')));
+  else line(regions,t('الدولة','Country'),t('زيارات / إعلانات','Visits / ads'));
+  for(const code of keys){let name=code;try{name=names?.of(code)||code}catch{}
+   line(regions,name,number(d.countries?d.countries[code]||0:null)+' / '+number(d.markets?d.markets[code]||0:null))}
+  const details=el('details');details.append(el('summary',t('التفاصيل اليومية','Daily totals')));
+  const table=el('table');
+  function row(items,tag){const tr=el('tr');for(const x of items)tr.append(el(tag,number(x)));table.append(tr)}
+  row([t('اليوم','Date'),t('زيارات','Visits'),t('السوق','Market'),t('ذكي وخدمات','Smart & services'),t('إعلانات','Ads'),t('شراء','Paid')],'th');
+  for(const v of d.days.slice().reverse()){
+   const measured=webStart&&v.date>=webStart;
+   row([v.date.slice(5),measured?v.sessions:null,measured?v.market:null,d.search?v.searches:null,d.status?v.ads:null,d.paid?v.purchases:null],'td')
+  }
+  details.append(table);frame.append(details);
+  frame.append(el('p',t('الشرطة تعني أن القياس غير متاح. قد تشمل الزيارات تجارب بدون تسجيل دخول، وبعض المتصفحات تمنع القياس.','A dash means unavailable. Signed-out tests may be included. Some browsers block measurement.')));
+  box.replaceChildren(frame);
+ }
+ async function load(clear=false){
+  if(!dialog.open||!allowed||!dialog.querySelector('.fi-data'))return;
+  if(!authToken||authToken!==accountToken()){sync();return}
+  clearTimeout(refreshTimer);
+  const seq=++requestId,token=authToken,stamp=dialog.querySelector('.fi-stamp');
+  if(clear){dialog.querySelector('.fi-data').replaceChildren();stamp.textContent=t('جاري التحديث…','Refreshing…')}
+  try{
+   const data=await api('summary?days='+days+'&exclude='+exclude,token);
+   if(!dialog.open||seq!==requestId||token!==accountToken())return;
+   const expanded=dialog.querySelector('details')?.open;
+   renderData(data);if(expanded)dialog.querySelector('details').open=true;
+   stamp.textContent=t('آخر تحديث بتوقيت الكويت ','Updated · Kuwait time ')+new Date(data.updated*1000+10800000).toISOString().slice(11,16)+t(' · تحديث كل دقيقة',' · refreshes every minute');
+  }catch(err){
+   if(seq!==requestId)return;
+   if(['401','403','409'].includes(err.message)){allowed=false;removeMenu();message(t('تأكد من تسجيل الدخول بحساب المالك.','Sign in with the owner account.'),t('فتح الحساب','Open account'),login);return}
+   stamp.textContent=t('تعذّر تحديث الأرقام. حاول مرة ثانية.','Refresh failed. Please try again.');
+  }finally{if(seq===requestId&&allowed&&dialog.open&&!document.hidden)refreshTimer=setTimeout(()=>load(),60000)}
+ }
+ dialog.addEventListener('cancel',dismiss);
+ dialog.addEventListener('close',()=>{if(!dialog.open){++requestId;clearTimeout(refreshTimer);dialog.replaceChildren();window.dispatchEvent(new Event('fz-usage-account'))}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(refreshTimer);else{sync();load()}});
+ window.addEventListener('pageshow',()=>{sync();if(dialog.open)load()});
+ window.addEventListener('pagehide',()=>{if(dialog.open){dialog.close();dialog.replaceChildren()}});
+ $('#open-menu')?.addEventListener('click',()=>sync(),true);
+ return sync;
+})();
+
 viewport();render();syncTheme();syncAccount();checkAccess();
 const initial=new URL(location.href),auth=/(?:^#|&)(?:findzia-login|findzia-auth-error)=/.test(initial.hash),key=initial.searchParams.get('project');
 if(auth){const hash=initial.hash;initial.hash='';const project=Object.hasOwn(projects,key)?key:'account';initial.searchParams.set('project',project);history.replaceState({findziaHub:true},'',initial.pathname+initial.search);openProject(project,{push:false,hash})}else restoreProject();

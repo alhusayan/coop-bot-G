@@ -1060,5 +1060,8 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
 
     from findzia_free_shopping import install_free_shopping
     install_free_shopping(app, store, currencies)
+    if accounts is not None:
+        from findzia_insights import install_insights
+        install_insights(app, accounts, store)
     app.state.findzia_listings = store
     return store
