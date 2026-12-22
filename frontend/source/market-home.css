@@ -42,6 +42,13 @@ html[dir=rtl] .spot-art::before{transform:scaleX(-1)}
  position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 4.15cqw;min-height:max(36px,9.9cqw);
  font-size:max(13px,3.64cqw);font-weight:700;background:#fff8e8;color:#153a29;border-radius:999px;line-height:1.4
 }
+@media(max-width:609px){
+ .spot-cta:not(:lang(ar)):not(:lang(en)){
+  box-sizing:border-box;max-width:40cqw;padding-inline:2.6cqw;gap:1.2cqw;
+  font-size:max(12px,3.25cqw);line-height:1.2;text-align:center
+ }
+ .spot-cta .icon{flex-shrink:0}
+}
 .spot-cta .icon{width:1.34em;height:1.34em;stroke-width:1.9}
 .spot-pin{
  position:absolute;display:grid;place-items:center;pointer-events:auto;

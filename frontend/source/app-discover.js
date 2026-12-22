@@ -267,6 +267,12 @@ function loadingGrid(ar){
  return grid;
 }
 
+const spotAction={
+ ar:'صوّره',en:'Snap it',fr:'Photographie-le',de:'Mach ein Foto',es:'Toma una foto',
+ it:'Scatta una foto',pt:'Tire uma foto',tr:'Fotoğrafını çek',ru:'Сделай фото',
+ zh:'拍张照',ja:'写真を撮る',ko:'사진 찍기',hi:'फ़ोटो खींचें',ur:'تصویر کھینچیں',
+ id:'Ambil foto',ms:'Ambil gambar',nl:'Maak een foto'
+};
 const spotPins=[
  [["electronics.audio.over", "سماعات الرأس", "Over-ear headphones", 37, 69], ["fashion.bag.women.hand", "حقائب اليد", "Handbags", 65, 40], ["fashion.watch.men.classic", "ساعات كلاسيكية", "Classic watches", 78, 65]],
  [["fashion.eyewear", "النظارات", "Eyewear", 49, 82], ["electronics.camera.digital-cameras.mirrorless-cameras", "كاميرات بدون مرآة", "Mirrorless cameras", 75, 52]],
@@ -367,7 +373,7 @@ function show(lang,country,currency,prefill){
  copy.append(node('span',ar?'عندك شي':'Got something'),node('span',ar?'تبي تبيعه؟':'to sell?'));
  const cta=node('span','','spot-cta');
  cta.innerHTML='<svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>';
- cta.append(node('span',ar?'أضف إعلانك':'List an item'));
+ cta.append(node('span',spotAction[lang]||spotAction.en));
  sell.append(copy,cta);
  const art=node('div','','spot-art');
  banner.append(sell,art);
