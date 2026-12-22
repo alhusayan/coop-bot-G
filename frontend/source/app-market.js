@@ -161,7 +161,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    back.hidden=false;filters();
   }
   grid.setAttribute('aria-busy','true');
-  status.textContent=t('loading');more.hidden=true;
+  status.replaceChildren(window.FindziaDiscover.loadingGrid(ar));more.hidden=true;
   try{
    query.set('lang',language);query.set('target',language);
    if(query.has('q')&&window.FindziaDiscover?.intent){

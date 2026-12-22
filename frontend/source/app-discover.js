@@ -257,6 +257,16 @@ async function intent(country,q,topic='',signal){
  return q;
 }
 
+// Use Smart Shopping's four pulsing cards. Never put placeholders inside
+// an offer grid whose children determine whether the search has matches.
+function loadingGrid(ar){
+ const grid=node('div','','market-loading');
+ grid.setAttribute('role','status');
+ grid.setAttribute('aria-label',ar?'جاري البحث…':'Searching…');
+ for(let i=0;i<4;i++)grid.append(node('div',''));
+ return grid;
+}
+
 let context,view,version=0,requestTimer,controller;
 function show(lang,country,currency,prefill){
  const area=$('discover');
@@ -506,8 +516,9 @@ function show(lang,country,currency,prefill){
    const query=[term,current?.query,...Array.from(picks,([key,id])=>facets[key].values[id].en)].filter(Boolean).join(' ').slice(0,100);
    // A display-only department uses free-text discovery until a catalog branch is selected.
    const text=current&&!topic?query:term;
-   cards.append(node('div',ar?'جاري البحث…':'Searching…','discover-state'));
-   requestTimer=setTimeout(()=>results(seq,topic,label,filters,text),submitted?0:current?.children?650:360);
+   const waiting=loadingGrid(ar);
+   cards.append(waiting);
+   requestTimer=setTimeout(()=>results(seq,topic,label,filters,text,waiting),submitted?0:current?.children?650:360);
   }
  }
  let initial=true;
@@ -562,7 +573,7 @@ function show(lang,country,currency,prefill){
   }
  };
  // Preserve relevance within each market, including later pages.
- function results(seq,topic,label,filters,text){
+ function results(seq,topic,label,filters,text,waiting){
   const signal=controller.signal,seen=new Set(),typed=term,target=lang;
   const branch=currentPath.map(entry=>entry.id).join('.');
   const listingQuery=value=>[value,...Array.from(picks,([key,id])=>facets[key].values[id].en)]
@@ -581,16 +592,19 @@ function show(lang,country,currency,prefill){
   shops.setAttribute('aria-label',ar?'عروض المتاجر':'Store offers');
   const pager=()=>button(ar?'عرض المزيد':'Show more','discover-more');
   const adsMore=pager(),more=pager();
-  ads.wrap.append(adsMore);
+  const adsWaiting=loadingGrid(ar);
+  ads.wrap.append(adsWaiting,adsMore);
   const adError=node('div','','discover-state'),shopError=node('div','','discover-state');
   let loadingAds=true,loadingShops=true,hasMore=false;
   function update(){
    ads.wrap.hidden=!ads.grid.childElementCount;
    shops.hidden=!shops.childElementCount;
    more.hidden=!hasMore;
+   waiting.hidden=!loadingShops && (!loadingAds||!shops.hidden||!ads.wrap.hidden);
+   adsWaiting.hidden=!loadingAds||ads.wrap.hidden||loadingShops;
    status.replaceChildren();notice.replaceChildren();
    if(!ads.wrap.hidden||!shops.hidden)return;
-   if(loadingShops||loadingAds){status.textContent=ar?'جاري البحث…':'Searching…';return}
+   if(loadingShops||loadingAds)return;
    if(!shopError.childElementCount&&!hasMore){
     status.textContent=ar?'ما لقينا نتائج مطابقة.':'No matching results.';
     if(picks.size)notice.append(button(ar?'وسّع البحث':'Broaden search','',()=>{
@@ -600,7 +614,9 @@ function show(lang,country,currency,prefill){
     else notice.append(button(ar?'جرّب بحث ثاني':'Try another search','',()=>{input.focus();input.select()}));
    }
   }
-  cards.replaceChildren(status,notice,adError,ads.wrap,partnerNotice,shops,shopError,more);
+  // Keep the original animation running across the debounce and network phases.
+  waiting.before(status,notice,adError,ads.wrap,partnerNotice,shops);
+  waiting.after(shopError,more);
   adsMore.hidden=true;
   update();
   function retry(box,fn,message){
@@ -633,7 +649,7 @@ function show(lang,country,currency,prefill){
    first.focus({preventScroll:true});first.scrollIntoView({block:'nearest'});
   }
   async function listings(cursor=''){
-   loadingAds=true;adError.replaceChildren();adsMore.disabled=true;
+   loadingAds=true;adError.replaceChildren();adsMore.disabled=true;update();
    try{
     const data=await request('/browse',{country,lang,branch,q:listingText,alternate,target,photo_products:true,cursor});
     if(seq!==version)return;
@@ -659,7 +675,7 @@ function show(lang,country,currency,prefill){
   }
   async function stores(cursor='',retried=false){
    loadingShops=true;shopError.replaceChildren();more.disabled=true;
-   more.textContent=ar?'جاري التحميل…':'Loading…';
+   more.textContent=ar?'جاري التحميل…':'Loading…';update();
    try{
     const data=await request('/discover',{country,lang,topic,filters,cursor,q:text,target});
     if(seq!==version)return;
@@ -746,7 +762,7 @@ async function badge(){
   if(seq===work&&access===session())button.toggleAttribute('data-new-messages',response.ok&&data.unread===true);
  }catch{}
 }
-window.FindziaDiscover={show,badge,intent,cardLabels};
+window.FindziaDiscover={show,badge,intent,cardLabels,loadingGrid};
 document.addEventListener('visibilitychange',badge);
 window.addEventListener('pageshow',()=>{checked=0;void badge()});
 setInterval(badge,30000);
