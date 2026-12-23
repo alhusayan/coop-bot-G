@@ -7,7 +7,7 @@ import json
 import os
 import re
 import time
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 
@@ -145,11 +145,14 @@ class Amazon:
             item = obj(record)
             asin, url = item.get('asin'), https_url(item.get('detailPageURL'))
             if (not re.fullmatch('[A-Z0-9]{10}', str(asin)) or urlsplit(url).hostname != host
-                    or asin not in urlsplit(url).path.split('/')):
+                    or asin not in urlsplit(url).path.split('/')
+                    or parse_qs(urlsplit(url).query, keep_blank_values=True).get('tag') != [self.tags[site]]):
                 continue
             prices = {}
             for listing in sequence(obj(item.get('offersV2')).get('listings')):
                 listing = obj(listing)
+                if listing.get('violatesMAP') or obj(listing.get('price')).get('violatesMAP'):
+                    continue
                 kind = str(obj(listing.get('condition')).get('value')).lower()
                 money = obj(obj(listing.get('price')).get('money'))
                 price = amount(money.get('amount'))
@@ -195,7 +198,9 @@ class AliExpress:
         if int(result.get('current_page_no',page)) != page:
             return Page([])
         rows = []
-        for item in sequence(obj(result.get('products')).get('product'))[:20]:
+        products = result.get('products')
+        records = products if isinstance(products, list) else obj(products).get('product')
+        for item in sequence(records)[:20]:
             item = obj(item)
             link = https_url(item.get('promotion_link'))
             host = urlsplit(link).hostname or ''
@@ -204,14 +209,19 @@ class AliExpress:
                 continue
             if not key.isascii() or not key.isdigit() or len(key)>24:
                 continue
+            price, code = item.get('target_sale_price'), item.get('target_sale_price_currency')
+            if not amount(price) or code not in MARKETS.values():
+                # Never pair an original amount with the requested conversion currency.
+                price, code = item.get('sale_price'), item.get('sale_price_currency')
             row = offer('AliExpress', key, item.get('product_title'), link,
-                        item.get('product_main_image_url'), item.get('target_sale_price'),
-                        item.get('target_sale_price_currency'))
+                        item.get('product_main_image_url'), price, code)
             if row:
                 extra = item.get('product_small_image_urls')
                 row['images'] = sequence(obj(extra).get('string') if isinstance(extra, dict) else extra)
                 rows.append(row)
-        return Page(rows, page < int(result.get('total_page_no',page)))
+        total = result.get('total_page_no')
+        more = page < int(total) if total is not None else page * 20 < int(result.get('total_record_count') or 0)
+        return Page(rows, more)
 
 
 class Live:
@@ -270,8 +280,9 @@ class Feed:
         rows = await asyncio.to_thread(search, self.path, query, market, FEED_SIZE+1,
                                        source=self.name, offset=(number-1)*FEED_SIZE)
         items = []
+        label = {'temu':'Temu', 'shein':'SHEIN', 'aliexpress':'AliExpress'}[self.name]
         for product in rows[:FEED_SIZE]:
-            row = offer('Temu' if self.name=='temu' else 'SHEIN', product['id'],
+            row = offer(label, product['id'],
                         product['title'], product['url'], product['image'],
                         product['price'], product['currency'])
             if row:
@@ -280,4 +291,7 @@ class Feed:
 
 
 def providers(path):
-    return (Live(Amazon()), Live(AliExpress()), Feed(path,'temu'), Feed(path,'shein'))
+    # Pick a single source for the entire pagination session. Do not splice
+    # feed offsets into live API pages on a timeout, or make paid requests.
+    ali = Feed(path,'aliexpress') if settings('aliexpress','MODE') == 'feed' else Live(AliExpress())
+    return (Live(Amazon()), ali, Feed(path,'temu'), Feed(path,'shein'))

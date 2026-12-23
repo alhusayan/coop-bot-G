@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import HTTPException, Request
 from experiment.findzia_market_evidence import MerchantMarkets
-from findzia_merchant_catalog import MARKETS, PARTNER_FEEDS, https_url, search, tokens
+from findzia_merchant_catalog import MARKETS, PARTNER_FEEDS, PARTNER_PARAMS, https_url, search, tokens
 from findzia_market_partners import PARTNERS, MAX_PAGE, amazon_search, providers
 from findzia_discover_rank import Demand
 from findzia_market_providers import (EBAY_PAGE_SIZE, EBAY_RESULT_LIMIT, EbayBrowse,
@@ -131,8 +131,8 @@ def offers(path, market, query):
     try:
         with closing(sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=1)) as db:
             db.row_factory=sqlite3.Row
-            rows=db.execute("""SELECT title,merchant,price,currency,url,image FROM merchant_products
-                          WHERE market=? AND expires_at>? AND source NOT IN (?,?)
+            rows=db.execute(f"""SELECT title,merchant,price,currency,url,image FROM merchant_products
+                          WHERE market=? AND expires_at>? AND source NOT IN {PARTNER_PARAMS}
                           ORDER BY expires_at LIMIT 60""", (market,int(time.time()),*PARTNER_FEEDS)).fetchall()
             # Round-robin the current shops to avoid showing just one seller.
             shops={}
@@ -432,10 +432,16 @@ def install(app, store, currencies, reply, catalog):
         for group in groups:
             demand.rank(group, counts)
         rows = [row for batch in zip_longest(*groups) for row in batch if row is not None]
-        items,seen=[],set()
+        items,seen,partner_ids=[],set(),set()
         for row in rows:
             if row['url'] in seen or not https_url(row['url']) or not https_url(row['image']):
                 continue
+            # A partner may issue a different tracking URL for the same product.
+            partner_id = row.get('partner_id')
+            if partner_id:
+                if partner_id in partner_ids:
+                    continue
+                partner_ids.add(partner_id)
             seen.add(row['url'])
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope',
                 'partner_id','used_price','price_time','export_market') if k in row})

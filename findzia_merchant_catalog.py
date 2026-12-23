@@ -15,7 +15,8 @@ from urllib.parse import urlsplit
 
 MARKETS = dict(KW='KWD', SA='SAR', AE='AED', QA='QAR', BH='BHD', OM='OMR', US='USD', GB='GBP', DE='EUR', FR='EUR', IT='EUR', ES='EUR', NL='EUR', CA='CAD', AU='AUD', JP='JPY', KR='KRW', IN='INR', TR='TRY', SG='SGD', EG='EGP', BR='BRL', MX='MXN')
 MAX_ROWS = 100000
-PARTNER_FEEDS = ('temu','shein')
+PARTNER_FEEDS = ('temu','shein','aliexpress')
+PARTNER_PARAMS = '(' + ','.join('?' for _ in PARTNER_FEEDS) + ')'
 STOP = set('a an the buy find for with in and new used shop shopping please ابي ابحث عن في من شراء جديد مستعمل'.split())
 ALIASES = {**dict.fromkeys(('sofa','sofas','couch','couches','كنب','كنبه','اريكه'), 'sofa'), **dict.fromkeys(('chair','chairs','كرسي','كراسي'), 'chair'), **dict.fromkeys(('phone','phones','جوال','موبايل','هاتف','هواتف'), 'phone'), **dict.fromkeys(('laptop','laptops','لابتوب'), 'laptop'), **dict.fromkeys(('iphone','ايفون'), 'iphone'), **dict.fromkeys(('watch','watches','ساعه','ساعات'), 'watch'), **dict.fromkeys(('table','tables','طاوله','طاولات'), 'table'), **dict.fromkeys(('shoe','shoes','حذاء','احذيه'), 'shoe'), **dict.fromkeys(('bag','bags','شنطه','حقيبه'), 'bag'), **dict.fromkeys(('blue','ازرق','زرقاء'), 'blue'), **dict.fromkeys(('black','اسود','سوداء'), 'black'), **dict.fromkeys(('white','ابيض','بيضاء'), 'white'), **dict.fromkeys(('brown','بني','بنيه'), 'brown'), **dict.fromkeys(('red','احمر','حمراء'), 'red')}
 
@@ -54,6 +55,26 @@ def https_url(value):
 def normalize(row, source, market, merchant, now, expires):
     def field(*names):
         return next((row[n] for n in names if row.get(n)), '')
+    if source == 'aliexpress':
+        # Only explicitly destination-scoped, licensed affiliate exports.
+        if not row.get('ship_to_country') or not field('promotion_link','affiliate_url'):
+            return None
+        key = field('product_id','id')
+        if not re.fullmatch(r'[0-9]{1,24}', key):
+            return None
+        if row.get('target_sale_price'):
+            price, currency = row['target_sale_price'], field('target_sale_price_currency')
+        elif row.get('sale_price'):
+            price, currency = row['sale_price'], field('sale_price_currency')
+        else:
+            price, currency = field('price'), field('currency')
+        if not price or not re.fullmatch(r'[A-Za-z]{3}', currency):
+            return None
+        row = dict(row, id=key, title=field('product_title','title'),
+                   affiliate_url=field('promotion_link','affiliate_url'),
+                   image_link=field('product_main_image_url','image_link'),
+                   price=price, currency=currency)
+        merchant = 'AliExpress'
     key = clean(field('id','product_id','merchant_product_id','aw_product_id'), 200)
     title = clean(field('title','product_name','name'), 300)
     seller = clean(merchant or field('merchant','merchant_name','advertiser_name'), 100)
@@ -74,7 +95,7 @@ def normalize(row, source, market, merchant, now, expires):
     if source in PARTNER_FEEDS:
         host = urlsplit(link).hostname or ''
         domain = source + '.com'
-        if not (host == domain or host.endswith('.'+domain) or host == 'www.awin1.com'):
+        if not (host == domain or host.endswith('.'+domain) or (source != 'aliexpress' and host == 'www.awin1.com')):
             return None
         if availability == '' or (row.get('ship_to_country') or market).upper() != market:
             return None
@@ -156,7 +177,7 @@ def search(db_path, query, country, limit=12, now=None, *, source=None, offset=0
                 clause = ' AND p.source=?'
                 params.append(source)
             elif exclude_partners:
-                clause = ' AND p.source NOT IN (?,?)'
+                clause = ' AND p.source NOT IN ' + PARTNER_PARAMS
                 params.extend(PARTNER_FEEDS)
             params.extend((max(1,min(24,int(limit))), max(0,min(MAX_ROWS,int(offset)))))
             rows = db.execute('''SELECT p.id,p.title,p.merchant,p.price,p.currency,p.url,p.image,p.updated_at

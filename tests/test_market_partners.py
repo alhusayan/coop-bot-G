@@ -231,3 +231,83 @@ class PartnerTests(unittest.IsolatedAsyncioTestCase):
         for value in ['~fz2:11,1,2,3:', '~fz2:2,2,3:', '~fz2:2,1,0,2:~fz1:3:', '~fz2:2,3,4,-1:']:
             with self.assertRaises(HTTPException):
                 discover.market_positions(value)
+
+    async def test_aliexpress_export_is_opt_in_and_destination_scoped(self):
+        filename = self.root/'ali.csv'
+        header = ('product_id,product_title,promotion_link,product_main_image_url,'
+                  'target_sale_price,target_sale_price_currency,availability,ship_to_country\n')
+        def line(i, country='KW', host='s.click.aliexpress.com', code='USD'):
+            return f'{i},Shoes,https://{host}/e/{i},https://ae01.alicdn.com/{i},10.50,{code},in_stock,{country}\n'
+        filename.write_text(header + ''.join(line(i) for i in range(1,14))
+                            + line(14,'US') + line(15,'') + line(16,host='www.awin1.com')
+                            + line(17,code='USDxx') + line('invalid'))
+        with self.assertRaises(ValueError):
+            replace_feed(self.db,filename,source='aliexpress',market='KW',ttl_hours=1)
+        self.assertEqual(replace_feed(self.db,filename,source='aliexpress',market='KW',
+                                      authorized=True,ttl_hours=1),13)
+        with patch.dict(os.environ,config('ALIEXPRESS',MARKETS='KW'),clear=True):
+            self.assertFalse(providers(self.db)[1].sites)
+            os.environ['FINDZIA_MARKET_ALIEXPRESS_MODE']='feed'
+            p = providers(self.db)[1]
+            first = await p.page('shoes','KW','en',1)
+            last = await p.page('shoes','KW','en',2)
+            self.assertTrue(first.more)
+            self.assertFalse(last.more)
+            self.assertEqual(len({i['partner_id'] for i in first.items+last.items}),13)
+            self.assertEqual(first.items[0]['merchant'],'AliExpress')
+            self.assertFalse((await p.page('shoes','US','en',1)).items)
+            self.assertFalse(discover.offers(self.db,'KW','shoes'))
+            self.assertFalse(discover.offers(self.db,'KW',''))
+            with patch('findzia_merchant_catalog.time.time',return_value=4000000000):
+                self.assertFalse((await p.page('shoes','KW','en',1)).items)
+
+    def test_four_market_sources_in_kuwait(self):
+        env = {**amazon(AGGREGATION_APPROVED='1',EXPORT_KW='US'),
+               **config('ALIEXPRESS',APP_KEY='test',APP_SECRET='test',TRACKING_ID='sample')}
+        amazon_url = 'https://www.amazon.com/dp/B012345678?tag=example-20'
+        ali_url = 'https://s.click.aliexpress.com/e/sample'
+        image = 'https://img.example/shoe.jpg'
+        other = 'https://img.example/side.jpg'
+        async def fake(client,url,**kwargs):
+            if url.endswith('/token'):
+                return dict(access_token='test',expires_in=3600)
+            if url.endswith('/searchItems'):
+                listing = dict(condition=dict(value='New'),availability=dict(type='IN_STOCK'),
+                               price=dict(money=dict(amount=29,currency='USD')))
+                item = dict(asin='B012345678',detailPageURL=amazon_url,
+                            images=dict(primary=dict(large=dict(url=image)),variants=[dict(large=dict(url=other))]),
+                            itemInfo=dict(title=dict(displayValue='Shoes')),
+                            offersV2=dict(listings=[listing]))
+                wrong = dict(item,asin='B012345679',detailPageURL='https://www.amazon.com/dp/B012345679?tag=other')
+                hidden = dict(item,asin='B012345670',detailPageURL=amazon_url.replace('78?', '70?'),
+                              offersV2=dict(listings=[dict(listing,violatesMAP=True)]))
+                return dict(searchResult=dict(items=[wrong,hidden,item,dict(item,detailPageURL=amazon_url+'&ref=x')]))
+            self.assertEqual(kwargs['data']['ship_to_country'],'KW')
+            item = dict(product_id=123,product_title='Shoes',product_main_image_url=image,
+                        product_small_image_urls=dict(string=[other]),promotion_link=ali_url,
+                        target_sale_price_currency='KWD',sale_price='10.25',sale_price_currency='USD')
+            result = dict(products=[item,dict(item,promotion_link=ali_url+'2')],total_record_count=21)
+            return dict(aliexpress_affiliate_product_query_response=dict(resp_result=dict(resp_code=200,result=result)))
+        def row(name):
+            return dict(title='Shoes',merchant=name,price='10',currency='USD',image=image,
+                        url=f'https://{name}.example/shoe',scope='global')
+        async def ebay(q,market,offset):
+            return EbayPage([row('ebay')])
+        async def shop(q,market,lang,cursor=''):
+            return dict(status='ok',items=[dict(row('shop'),store='shop',in_stock=True,
+                                                destination_country='KW',price_amount='10')])
+        app = FastAPI()
+        with patch.dict(os.environ,env,clear=True), patch('findzia_market_partners.post',fake), \
+             patch.object(discover,'EbayBrowse',return_value=SimpleNamespace(
+                 auth=SimpleNamespace(enabled=True),search=ebay)):
+            discover.install(app,SimpleNamespace(path=self.db),{'kw':'KWD'},lambda x:x,
+                             SimpleNamespace(enabled=lambda:True,discover=shop))
+            with TestClient(app) as client:
+                data = client.get('/api/listings/discover',params=dict(country='KW',q='shoes')).json()
+        self.assertNotIn('amazon_search',data)
+        self.assertEqual([i['merchant'] for i in data['items']],['shop','ebay','Amazon','AliExpress'])
+        a,b = data['items'][2:]
+        self.assertEqual((a['url'],b['url']),(amazon_url,ali_url))
+        self.assertEqual((a['images'],b['images']),([image,other],[image,other]))
+        self.assertEqual((b['price'],b['currency']),('10.25','USD'))
+        self.assertEqual(discover.market_positions(data['cursor'])[2],[0,2,0,0])
