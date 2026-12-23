@@ -69,6 +69,7 @@
     #fz-offer-preview .op-go{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:30px;background:var(--accent);color:var(--on);min-height:52px;text-decoration:none;font-weight:700}
     #fz-offer-preview .op-note{font-size:12px;color:var(--sub);margin-top:6px}
     #fz-offer-preview :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+    #fz-offer-preview .op-bar:focus{outline:none}
     @media(max-width:540px){#fz-offer-preview{margin:auto 0 0;width:100%;border-radius:26px 26px 0 0;max-height:93dvh}}
     @media(prefers-reduced-motion:no-preference){#fz-offer-preview[open]{animation:fzOfferIn .19s ease-out}
       @keyframes fzOfferIn{from{opacity:0;transform:translateY(22px)}}}
@@ -219,7 +220,9 @@
       const style=document.createElement('style');style.id='fz-offer-style';style.textContent=css;document.head.append(style);
     }
     const bar=node('div','bar'), x=node('button','x','×');
-    x.type='button';x.autofocus=true;x.setAttribute('aria-label',close);x.onclick=()=>dialog.close();
+    // Start on the header so the close button only shows focus when tabbed to.
+    bar.tabIndex=-1;bar.autofocus=true;
+    x.type='button';x.setAttribute('aria-label',close);x.onclick=()=>dialog.close();
     const host=node('div','domain',domain);host.title=url.hostname;bar.append(x,host);
     const content=node('div','content');
     gallery(a,content,dialog,heading);
