@@ -142,9 +142,11 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    setMarket(code);groups=[];load();
   }catch{}
  }
- async function load(append=false){
+ async function load(append=false,submitted=false){
   clearTimeout(delay);delay=null;
   if(panel.hidden)return;
+  // Resolve the new scope before writing the URL or saving a return path.
+  if(!append&&isHome())discovery.search(search.value.trim(),submitted);
   const version=++revision,query=filterParams();
   lastPath='/marketplace?'+query;
   // Keep the homepage and campaign parameters intact until a search or filter is applied.
@@ -161,7 +163,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    discover.hidden=!home;listings.hidden=home;panel.scrollTop=0;
    entries.clear();grid.replaceChildren();status.replaceChildren();
    grid.removeAttribute('aria-busy');more.hidden=true;
-   if(home){discovery.search(search.value.trim());return}
+   if(home)return;
    title.textContent=t(search.value.trim()?'results':'allAds');
    back.hidden=false;filters();
   }
@@ -221,10 +223,16 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  });
  more.onclick=()=>load(true);
  const suggestions=$('market-suggestions');
- function hideSuggestions(){suggestions.hidden=true;suggestions.replaceChildren()}
+ function hideSuggestions(){
+  suggestions.hidden=true;suggestions.replaceChildren();
+  discover.hidden=!isHome();
+ }
+ function cancelDraft(){
+  hideSuggestions();search.value=discovery.selection().term;
+ }
  function submit(){
   if(search.value.trim())window.dispatchEvent(new Event('fz-market-submit'));
-  hideSuggestions();search.blur();load();
+  hideSuggestions();search.blur();load(false,true);
  }
  search.form.onsubmit=e=>{
   e.preventDefault();
@@ -238,6 +246,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  search.oninput=()=>{
   clearTimeout(delay);delay=null;hideSuggestions();
   if(!isHome()){
+   if((section||category)&&search.value.trim()!==(new URLSearchParams(location.search).get('q')||''))section=category='';
    revision++;more.hidden=true;delay=setTimeout(()=>load(),260);return;
   }
   const text=search.value.trim();
@@ -247,15 +256,15 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   action.type='button';action.onclick=submit;suggestions.append(action);
   for(const match of discovery.suggest(text)){
    const b=el('button',match.text);b.type='button';
-   b.onclick=()=>{search.value='';match.open();submit()};
+   b.onclick=()=>{hideSuggestions();search.value='';match.open();submit()};
    suggestions.append(b);
   }
   suggestions.hidden=false;
+  // Hide previous results while editing. Dismissing the draft restores them.
+  discover.hidden=discover.hasAttribute('data-refining');
  };
  panel.addEventListener('pointerdown',e=>{
-  if(!suggestions.hidden&&!e.target.closest('.market-tools')){
-   hideSuggestions();search.value=new URLSearchParams(location.search).get('q')||'';
-  }
+  if(!suggestions.hidden&&!e.target.closest('.market-tools'))cancelDraft();
  });
  async function refreshCards(path,active,render){
   for(const delay of [1500,2500,4000,6500,10000,15000,20000]){
@@ -298,6 +307,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    if(markets.includes(value)&&country!==value){setMarket(value);groups=[];home();}
   },
   leave(){
+   if(!suggestions.hidden)cancelDraft();
    if(delay){clearTimeout(delay);delay=null;lastPath=''}
    document.title='Findzia';
   },

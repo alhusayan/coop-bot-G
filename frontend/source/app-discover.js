@@ -328,10 +328,7 @@ function show(lang,country,currency,prefill){
  const input=$('market-query');
  let currentPath=[],order=new Map(),term='';
  const prompt=()=>{
-  const last=currentPath.at(-1);
-  const pair=currentPath.slice(-2).map(name).join(' · ');
-  const place=pair.length<=20?pair:last&&name(last).length<=20?name(last):'';
-  const hint=place?(ar?'ابحث في ':'Search in ')+place:(ar?'ابحث مجانًا في السوق':'Search Marketplace for free');
+  const hint=ar?'ابحث مجانًا في السوق':'Search Marketplace for free';
   input.placeholder=hint;input.setAttribute('aria-label',hint);
  };
  const picks=new Map();
@@ -593,11 +590,12 @@ function show(lang,country,currency,prefill){
    term=value;select(path,true,undefined,true);
   },
   shelf,
-  search(value){
+  search(value,submitted=false){
    prompt();
-   if(value===term)return;
+   // Restoring a saved branch is different from submitting free text in it.
+   if(value===term&&!(submitted&&value&&currentPath.length))return;
    term=value;
-   select(currentPath,true,fields.querySelector('[aria-pressed=true]')?.dataset.field,true);
+   select([],false,undefined,true);
   },
   suggest(text){
    const norm=v=>v.toLowerCase().replace(/[أإآ]/g,'ا').replace(/[ً-ْـ]/g,'').replace(/ة/g,'ه')
@@ -614,8 +612,7 @@ function show(lang,country,currency,prefill){
      if(item.children)visit(item.children,next);
     }
    }
-   const children=currentPath.at(-1)?.children;
-   if(!currentPath.length||children)visit(children||departments,currentPath);
+   visit(departments,[]);
    const unique=new Map();
    for(const {path} of matches.sort((a,b)=>a.score-b.score||a.path.length-b.path.length)){
     const key=norm(path.at(-1).query);
