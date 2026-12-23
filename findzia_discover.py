@@ -22,6 +22,7 @@ from findzia_market_providers import (EBAY_PAGE_SIZE, EBAY_RESULT_LIMIT, EbayBro
                                       EbayPage, marketplace_catalog)
 from findzia_market_language import MarketLanguage
 import findzia_store_review
+from findzia_offer_album import Albums, photos
 
 
 def _topics(tree, prefix=''):
@@ -206,7 +207,8 @@ class MarketPages:
                     continue
                 rows.append(dict(title=item['title'], merchant=item['store'], url=item['url'],
                     image=item['image'], price=item['price_amount'], currency=item['currency'],
-                    scope=item.get('market_scope', 'unknown')))
+                    scope=item.get('market_scope', 'unknown'), shopify=True,
+                    images=item.get('images', [])))
             return dict(items=rows, status=page.get('status', 'ok'), cursor=page.get('cursor', ''))
         except (TimeoutError, KeyError, ValueError, TypeError, OSError, httpx.HTTPError, AttributeError):
             return {'status': 'unavailable', 'items': []}
@@ -313,6 +315,13 @@ def install(app, store, currencies, reply, catalog):
     evidence = getattr(catalog, 'markets', None) or MerchantMarkets(MARKETS)
     display_rates = DisplayRates()
     screen = findzia_store_review.install(app, store, reply)
+
+    albums = Albums()
+
+    @app.get('/api/listings/discover/album')
+    async def album(request: Request, key: str):
+        admit(request, 'album')
+        return reply({'images': await albums.get(key) if len(key) == 24 else []})
 
     @app.get('/api/listings/discover/rates')
     async def rates():
@@ -430,6 +439,15 @@ def install(app, store, currencies, reply, catalog):
             seen.add(row['url'])
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope',
                 'partner_id','used_price','price_time','export_market') if k in row})
+            item = items[-1]
+            if isinstance(row.get('images'), list):
+                gallery = photos(row['image'], row['images'])
+                if len(gallery) > 1:
+                    item['images'] = gallery
+            if row.get('shopify'):
+                key = albums.register(row['url'])
+                if key:
+                    item['album_key'] = key
         for item in items:
             item['scope'] = display_scope(item, market)
         items = screen(items)

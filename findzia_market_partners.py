@@ -128,7 +128,7 @@ class Amazon:
         host = 'www.amazon.' + AMAZON[site]
         body = dict(marketplace=host, partnerTag=self.tags[site], keywords=query,
                     itemPage=page, itemCount=10, condition='Any',
-                    resources=['itemInfo.title', 'images.primary.large', 'offersV2.listings.price',
+                    resources=['itemInfo.title', 'images.primary.large', 'images.variants.large', 'offersV2.listings.price',
                                'offersV2.listings.availability', 'offersV2.listings.condition'])
         for language in AMAZON_LANGUAGES.get(site, ()):
             if language.split('_')[0] == lang:
@@ -163,6 +163,8 @@ class Amazon:
                         used_price=prices.get('used'), export_market=site if site!=market else '',
                         price_time=datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC'))
             if row:
+                variants = sequence(obj(item.get('images')).get('variants'))
+                row['images'] = [obj(obj(v).get('large')).get('url') for v in variants]
                 rows.append(row)
         return Page(rows, bool(result.get('items')) and page*10 < int(result.get('totalResultCount',0)))
 
@@ -206,6 +208,8 @@ class AliExpress:
                         item.get('product_main_image_url'), item.get('target_sale_price'),
                         item.get('target_sale_price_currency'))
             if row:
+                extra = item.get('product_small_image_urls')
+                row['images'] = sequence(obj(extra).get('string') if isinstance(extra, dict) else extra)
                 rows.append(row)
         return Page(rows, page < int(result.get('total_page_no',page)))
 

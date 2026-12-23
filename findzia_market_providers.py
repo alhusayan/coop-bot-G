@@ -177,6 +177,11 @@ def ebay_items(data):
         # seller location. A cross-border marketplace is not a local seller.
         rows.append(dict(title=title.strip()[:300], merchant='eBay', price=amount,
                          currency=currency, url=url, image=photo, scope='unknown'))
+        extra = item.get('additionalImages')
+        if isinstance(extra, list):
+            rows[-1]['images'] = [entry['imageUrl'] for entry in extra if isinstance(entry, dict)
+                                  and https_url(entry.get('imageUrl'))
+                                  and urlsplit(entry['imageUrl']).hostname == 'i.ebayimg.com']
     return rows
 
 

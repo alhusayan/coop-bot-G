@@ -8,7 +8,7 @@ import json
 import re
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from experiment.findzia_shopify_catalog import ShopifyCatalog, normalize_products, plain, url_key
+from experiment.findzia_shopify_catalog import ShopifyCatalog, normalize_products, plain, safe_url, url_key
 from experiment.findzia_market_evidence import MerchantMarkets
 
 
@@ -28,6 +28,10 @@ def one_products(products, country, visual=False, origin_country=''):
             if not rows or rows[0]['money']['amount_minor'] <= 0:
                 continue
             row = rows[0]
+            media = (variant.get('media') or []) + (product.get('media') or [])
+            row['images'] = list(dict.fromkeys(
+                m['url'] for m in media if isinstance(m, dict) and m.get('type') == 'image'
+                and safe_url(m.get('url'))))[:250]
             # A base product link must select the variant whose price we show.
             if not variant.get('url'):
                 variant_id = re.fullmatch(r'gid://shopify/ProductVariant/(\d+)', str(variant.get('id') or ''))

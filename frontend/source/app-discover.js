@@ -145,6 +145,10 @@ function offerCard(item,lang,seen,currency,listing=false){
    seen.add(key);
    const a=node('a','');a.href=item.url;if(!listing){a.target='_blank';a.rel='noopener noreferrer'}
    if(item.partner_id)a.rel+=' sponsored';
+   if(!listing){
+    if(Array.isArray(item.images))a.dataset.offerImages=JSON.stringify(item.images);
+    if(item.album_key)a.dataset.albumKey=item.album_key;
+   }
    const image=new Image();image.loading='lazy';image.alt='';image.referrerPolicy='no-referrer';image.src=item.image;
    const title=node('strong',item.display_title||item.title);title.lang=lang;title.dir=['ar','ur'].includes(lang)?'rtl':'ltr';
    if(item.display_title)title.title=item.title;

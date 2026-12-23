@@ -166,6 +166,8 @@ def assess(items, feeds):
         if not host or listed(host, feeds) or ('image' in row and listed(host_of(row['image']), feeds)):
             continue
         item = dict(row, host=host)
+        if item.get('images'):
+            item['images'] = [url for url in item['images'] if not listed(host_of(url), feeds)]
         for key in ('trust', 'evidence', 'price_check'):
             item.pop(key, None)
         visible.append(item)
