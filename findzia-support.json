@@ -236,6 +236,20 @@
       ]
     },
     {
+      "id": "team_contact",
+      "en": {
+        "question": "How do I contact the Findzia team?",
+        "answer": "Open Help & support and choose Contact us. Select a topic, enter your reply email and message, then send. Keep the reference number. The team replies by email. You can also email info@findzia.com. The form is separate from the AI chat and does not include your chat history. Never share passwords, verification codes or card details."
+      },
+      "ar": {
+        "question": "شلون أتواصل مع فريق فايندزيا؟",
+        "answer": "من «المساعدة والدعم» اختر «تواصل معنا». حدّد الموضوع، واكتب بريدك ورسالتك، ثم أرسلها واحتفظ برقم الطلب. يردّ عليك الفريق بالبريد. تقدر أيضًا تراسل info@findzia.com مباشرة. محادثتك مع المساعد الذكي ما تنرسل مع الطلب. لا ترسل كلمة المرور أو رموز التحقق أو بيانات البطاقة."
+      },
+      "actions": [
+        "contact"
+      ]
+    },
+    {
       "id": "assistant",
       "en": {
         "question": "What can the assistant do?",
@@ -253,11 +267,11 @@
       "id": "privacy",
       "en": {
         "question": "What happens to my data?",
-        "answer": "Saved products, search history and notification preferences stay in this browser. Guest trial access uses a random browser identifier and guest token; clearing browser data may lose that access. Eligible remaining trial credits link to your account on sign-in. Search requests and uploaded images are sent to Findzia to retrieve offers. Support questions and recent chat context are sent to Findzia’s AI provider to generate replies; this chat stays only in the current page session and clears on reload or account change. Do not send passwords, card details or verification codes. See Privacy Policy for details."
+        "answer": "Saved products, search history and notification preferences stay in this browser. Guest trial access uses a random browser identifier and guest token; clearing browser data may lose that access. Eligible remaining trial credits link to your account on sign-in. Search requests and uploaded images are sent to Findzia to retrieve offers. AI assistant questions and recent chat context are sent to Findzia’s AI provider to generate replies; this chat stays only in the current page session and clears on reload or account change. Do not send passwords, card details or verification codes. See Privacy Policy for details."
       },
       "ar": {
         "question": "شلون تتعاملون مع بياناتي؟",
-        "answer": "المحفوظات وسجل البحث وتفضيلات الإشعارات تبقى في هالمتصفح. رصيد الضيف يستخدم معرّف متصفح عشوائي ومفتاح وصول؛ مسح بيانات المتصفح ممكن يفقدك الوصول له. عند الدخول نربط المتبقي المؤهل بحسابك. طلبات البحث والصور تُرسل إلى Findzia لجلب العروض. أسئلة الدعم وسياق المحادثة الأخير تُرسل إلى مزوّد الذكاء الاصطناعي لإعداد الرد. المحادثة تبقى في جلسة الصفحة الحالية وتنمسح عند تحديث الصفحة أو تغيير الحساب. لا ترسل كلمات مرور أو بيانات بطاقة أو رموز تحقق. راجع سياسة الخصوصية للتفاصيل."
+        "answer": "المحفوظات وسجل البحث وتفضيلات الإشعارات تبقى في هالمتصفح. رصيد الضيف يستخدم معرّف متصفح عشوائي ومفتاح وصول؛ مسح بيانات المتصفح ممكن يفقدك الوصول له. عند الدخول نربط المتبقي المؤهل بحسابك. طلبات البحث والصور تُرسل إلى Findzia لجلب العروض. أسئلة المساعد الذكي وسياق المحادثة الأخير تُرسل إلى مزوّد الذكاء الاصطناعي لإعداد الرد. المحادثة تبقى في جلسة الصفحة الحالية وتنمسح عند تحديث الصفحة أو تغيير الحساب. لا ترسل كلمات مرور أو بيانات بطاقة أو رموز تحقق. راجع سياسة الخصوصية للتفاصيل."
       },
       "actions": [
         "privacy"

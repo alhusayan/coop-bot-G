@@ -659,9 +659,60 @@ const insights=(()=>{
    if(current===version){authToken=null;if(pending)message(t('تعذّر التأكد من صلاحية الحساب.','Could not verify access.'),t('إعادة المحاولة','Try again'),()=>sync(true))}
   });
  }
+ async function inbox(closed=false,offset=0){
+  if(!allowed||!authToken||accountToken()!==authToken){sync(true);return}
+  clearTimeout(refreshTimer);
+  const seq=++requestId,token=authToken,live=()=>dialog.open&&allowed&&seq===requestId&&token===accountToken();
+  shell();dialog.scrollTop=0;
+  dialog.querySelector('#fz-report-heading').textContent=t('طلبات الدعم','Support inbox');
+  const controls=el('div',null,'fi-controls'),refresh=()=>inbox(closed,offset);
+  controls.append(btn(t('الإحصائيات','Insights'),open));
+  const active=btn(t('مفتوحة','Open'),()=>inbox()),resolved=btn(t('مغلقة','Closed'),()=>inbox(true));
+  active.setAttribute('aria-pressed',String(!closed));resolved.setAttribute('aria-pressed',String(closed));
+  controls.append(active,resolved,btn(t('تحديث','Refresh'),refresh));
+  const note=el('p',t('جارٍ التحميل…','Loading…'));note.setAttribute('role','status');
+  dialog.append(controls,note);
+  function failure(err){
+   if(!live())return;
+   if(['401','403','409'].includes(err.message)){sync(true);return}
+   note.textContent=t('تعذّر تحديث الطلبات. حاول مجددًا.','Could not update tickets. Please retry.');dialog.scrollTop=0;
+  }
+  try{
+   const data=await api('tickets?closed='+closed+'&offset='+offset,token);
+   if(!live())return;
+   if(!data.items.length&&offset){inbox(closed,Math.max(0,offset-20));return}
+   active.textContent+=' ('+data.open+')';
+   note.textContent=data.items.length?t('تُحفظ الطلبات ٣٠ يومًا. عناوين البريد غير موثّقة. اختر بريد فايندزيا عند الرد، ولا تشارك بيانات الحساب.','Requests are kept for 30 days. Addresses are unverified. Reply from Findzia email and keep account data private.'):t('لا توجد طلبات هنا.','No requests here.');
+   const labels={account:t('الحساب','Account'),payments:t('الدفع والرصيد','Payments'),listings:t('الإعلانات','Listings'),technical:t('مشكلة تقنية','Technical'),search:t('البحث','Search'),other:t('أخرى','Other')};
+   for(const item of data.items){
+    const card=el('article',null,'fi-ticket'),actions=el('div',null,'fi-controls');
+    const when=new Date(item.created*1000).toLocaleString(ar()?'ar-KW':'en-GB',{timeZone:'Asia/Kuwait',dateStyle:'medium',timeStyle:'short'});
+    const title=el('strong',labels[item.topic]+' · '+item.ref),email=el('div',item.email),body=el('div',item.message,'fi-text');
+    email.dir='ltr';body.dir='auto';
+    const reply=el('a',t('الرد بالبريد','Reply by email'));
+    reply.href='mailto:'+encodeURIComponent(item.email).replace('%40','@')+'?subject='+encodeURIComponent('Findzia · '+item.ref);
+    const change=btn(closed?t('إعادة فتح','Reopen'):t('إغلاق الطلب','Close ticket'),async()=>{
+     if(!live())return;change.disabled=true;
+     try{await api('tickets/'+encodeURIComponent(item.ref)+'/status?closed='+!closed,token);if(live())refresh()}
+     catch(err){change.disabled=false;failure(err)}
+    });
+    actions.append(reply,change);card.append(title,el('small',when),email,body,actions);dialog.append(card);
+   }
+   const pages=el('div',null,'fi-controls');
+   if(offset)pages.append(btn(t('الأحدث','Newer'),()=>inbox(closed,offset-20)));
+   if(data.more)pages.append(btn(t('الأقدم','Older'),()=>inbox(closed,offset+20)));
+   dialog.append(pages);
+  }catch(err){failure(err)}
+ }
  function open(){
   if(!allowed||!authToken||accountToken()!==authToken){pending=true;sync(true);return}
-  dismiss();shell();
+  dismiss();shell();dialog.scrollTop=0;
+  const ticketButton=btn(t('طلبات الدعم','Support inbox'),()=>inbox());
+  ticketButton.className='fi-inbox';dialog.append(ticketButton);
+  const token=authToken;
+  api('tickets?count_only=true',token).then(data=>{
+   if(ticketButton.isConnected&&accountToken()===token)ticketButton.textContent+=' ('+data.open+')';
+  }).catch(()=>{});
   const controls=el('div',null,'fi-controls');
   for(const [n,a,b] of [[1,'اليوم','Today'],[7,'٧ أيام','7 days'],[30,'٣٠ يوم','30 days']]){
    const period=btn(t(a,b),()=>{days=n;open()});period.setAttribute('aria-pressed',String(days===n));controls.append(period);

@@ -63,6 +63,7 @@ for (const name of ['findzia-services-catalog.js','findzia-services-state.js','f
   if(name==='findzia-services.css')bytes=Buffer.from(bytes.toString().replaceAll('__FINDZIA_SECTION__',section));
   if(name==='findzia-store-scene.js'){const art=JSON.parse(read('findzia-store-art.json'));bytes=Buffer.from(bytes.toString().replace('/* STORE_ART */ null',()=>JSON.stringify(Object.fromEntries(Object.entries(art).map(([key,value])=>[key,value.src])))));}
   if(name==='findzia-support.js')bytes=Buffer.from(bytes.toString().replace('/* SUPPORT_KNOWLEDGE */ null',()=>JSON.stringify(JSON.parse(read('findzia-support.json').toString('utf8')))));
+  if(name==='findzia-support.js')bytes=Buffer.concat([read('findzia-contact.js'),Buffer.from('\n'),bytes]);
   if(name==='findzia-i18n.js')bytes=Buffer.from(bytes.toString().replace('/* UI_TRANSLATIONS */ null',()=>JSON.stringify(uiLocales)));
   const ext=name.split('.').at(-1), file='assets/'+name.replace('.'+ext,'.'+hash(bytes).slice(0,16)+'.'+ext);
   assets.set(name,emit('/'+file,file,bytes,ext,true));
@@ -157,7 +158,7 @@ for (const [slug,title] of policies) {
 }
 // Share the website FAQ with in-app Help. Pack prices are supplied by the live assistant.
 const webFAQ=JSON.parse(read('findzia-support.json').toString()).topics.filter(t=>t.id!=='packs');
-const supportPage=read('support.html').toString().replace('/* SUPPORT_WEB */[]',()=>JSON.stringify(webFAQ).replaceAll('<','\\u003c'));
+const supportPage=read('support.html').toString().replace('/* CONTACT_FORM */',()=>read('findzia-contact.js').toString()).replace('/* SUPPORT_WEB */[]',()=>JSON.stringify(webFAQ).replaceAll('<','\\u003c'));
 emit('/support','support.html',supportPage,'html');
 routes['/support/']=routes['/support'];
 emit('/404.html','404.html',page('<main class="legal"><h1>Page not found</h1><p><a href="/">Back to Findzia</a></p></main>','Page not found — Findzia','/',legalCSS),'html');

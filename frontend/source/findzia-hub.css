@@ -274,3 +274,9 @@ html[data-theme=dark] #fz-insights{background:#111d18;--fi-ink:#f2f5ec;--fi-sub:
  #fz-insights .fi-controls button{font-size:13px;padding:8px 10px}
  #fz-insights .fi-line{font-size:13px}
 }
+
+#fz-insights .fi-inbox{display:block;background:var(--fi-accent);color:#fff;padding:12px 20px;margin-bottom:16px}
+#fz-insights .fi-ticket{padding:16px;border:1px solid var(--fi-line);border-radius:18px;background:var(--fi-panel);margin:12px 0;overflow-wrap:anywhere;text-align:start}
+#fz-insights .fi-ticket small{display:block}
+#fz-insights .fi-ticket .fi-text{white-space:pre-wrap;unicode-bidi:plaintext;margin:14px 0;line-height:1.6}
+#fz-insights .fi-ticket a{color:inherit;text-decoration:underline;text-underline-offset:4px;font-weight:650;padding:10px 0}

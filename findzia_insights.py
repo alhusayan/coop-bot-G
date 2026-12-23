@@ -196,6 +196,9 @@ def install_insights(app, accounts, store):
         member = await asyncio.to_thread(accounts.member, accounts.token(request))
         return owner(member)
 
+    from findzia_contact import install_contact
+    install_contact(app, path.with_name('findzia-contact.sqlite3'), accounts.origins, identify, reply)
+
     @app.post('/api/insights/access')
     async def access(request: Request):
         if request.headers.get('origin') not in accounts.origins:
