@@ -141,7 +141,7 @@ html[data-writing] #app-landing #app-camera{color:var(--ink);background:none}
  #app-post .listing-soon{padding-inline:5px}
 }
 
-/* The tabs occupy their own flex row and already include the safe area. */
+/* Framed results keep a separate tab row with its own safe area. */
 html[data-section-results] .project-content{padding-bottom:0}
 /* Other steps, such as choosing a service area, still use the composer. */
 html[data-section-workspace]:not([data-section-results]):is([data-active-project=shop],[data-active-project=services]):not([data-query-focus]):not([data-project-overlay]) #header-search{
@@ -149,14 +149,39 @@ html[data-section-workspace]:not([data-section-results]):is([data-active-project
  top:calc(var(--frame-bottom,var(--hub-height)) - 12px);box-shadow:0 3px 18px #192d2214;
 }
 
-/* The market scrolls independently between the shared masthead and tab bar. */
+/* Let the grid run behind the pill all the way to the viewport edge.
+   Only the end of the list needs space to clear the floating controls. */
+html[data-active-project=market] #project-layer{
+ --tabs-gap:max(16px,env(safe-area-inset-bottom));
+ --tabs-clearance:calc(var(--tabs-height,76px) + var(--tabs-gap) + 12px)
+}
+@media(min-width:800px){
+ html[data-active-project=market] #project-layer{--tabs-gap:max(28px,env(safe-area-inset-bottom))}
+}
+@media(max-height:540px){
+ html[data-active-project=market] #project-layer{--tabs-gap:max(5px,env(safe-area-inset-bottom))}
+}
+html[data-active-project=market] #experience-nav.app-tabs{
+ position:absolute;inset:auto 0 var(--tabs-gap);margin:0 auto;z-index:5;
+ box-shadow:0 6px 22px #07171033,0 1px 4px #0717101c
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ html[data-active-project=market] #experience-nav.app-tabs{
+  background:color-mix(in srgb,var(--surface) 89%,transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(145%);backdrop-filter:blur(20px) saturate(145%)
+ }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ html[data-active-project=market] #experience-nav.app-tabs{background:var(--surface)}
+}
+html[data-active-project=market] #market .market-inner{padding-bottom:var(--tabs-clearance)}
 html[data-active-project=market] #project-layer[open]{
  inset:var(--header-height) 0 auto;width:100%;max-width:none;margin:0;
  height:calc(var(--section-bottom,100dvh) - var(--header-height));
  border-radius:0;box-shadow:none;animation:none;background:var(--paper)
 }
 html[data-active-project=market] #project-content{display:none}
-#market{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin-bottom:8px;line-height:1.5}
+#market{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;isolation:isolate;scroll-padding-bottom:var(--tabs-clearance);line-height:1.5}
 .market-inner{max-width:1020px;margin:auto;padding:8px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
 #market-title{font-size:clamp(1.55rem,5vw,2rem);margin:0;line-height:1.4;text-align:start}
 #market-query{width:100%;min-width:0;min-height:46px;font:inherit;font-size:1rem;color:inherit}

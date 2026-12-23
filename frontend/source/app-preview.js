@@ -124,6 +124,13 @@
   return change;
  }
  const changeFinder=createFinder($('.app-emblem'));
+ // Translated labels, larger text and credit notices can change the pill height.
+ if(window.ResizeObserver){
+  const tabs=$('#experience-nav'),layer=$('#project-layer');
+  new ResizeObserver(()=>{
+   if(tabs.offsetHeight)layer.style.setProperty('--tabs-height',tabs.offsetHeight+'px');
+  }).observe(tabs);
+ }
  // A second tap on the selected tab replays the reveal without reloading its frame.
  $('#experience-nav').addEventListener('click',event=>{
   const tab=event.target.closest('button[data-experience]');
