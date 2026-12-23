@@ -38,16 +38,30 @@
     #fz-offer-preview .op-x{font:400 30px/1 system-ui;width:44px;height:44px;border:0;border-radius:50%;color:var(--ink);background:var(--soft);cursor:pointer;padding:0}
     #fz-offer-preview .op-domain{font-weight:700;text-align:center;direction:ltr;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
     #fz-offer-preview .op-content{padding:0 20px;overflow:auto;overscroll-behavior:contain;min-height:0;overflow-wrap:anywhere}
-    #fz-offer-preview .op-photo{display:block;background:white;width:100%;height:clamp(135px,34dvh,316px);object-fit:contain;border-radius:18px;margin:0 0 14px}
-    #fz-offer-preview .op-gallery{position:relative;margin-bottom:14px}
+    #fz-offer-preview .op-gallery{
+      position:relative;direction:ltr;margin-bottom:14px;--rail:clamp(48px,16%,70px);--space:0px}
+    #fz-offer-preview .op-gallery[data-album]{--space:calc(var(--rail) + 8px)}
     #fz-offer-preview .op-gallery [hidden],#fz-offer-preview .op-gallery[hidden]{display:none!important}
-    #fz-offer-preview .op-gallery .op-photo{margin:0;touch-action:pan-y pinch-zoom;user-select:none}
-    #fz-offer-preview .op-count{position:absolute;inset-inline-end:10px;top:10px;border-radius:20px;padding:3px 10px;background:#11251fd9;color:#fff;direction:ltr;font:600 12px/1.55 system-ui;font-variant-numeric:tabular-nums}
-    #fz-offer-preview .op-thumbs{display:flex;gap:7px;padding:9px 1px 3px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
-    #fz-offer-preview .op-thumb{flex:0 0 clamp(44px,calc((100% - 43px)/7),55px);aspect-ratio:1;height:auto;align-self:flex-start;margin:0;padding:2px;min-width:0;min-height:0;border:2px solid transparent;border-radius:11px;background:#fff;cursor:pointer;overflow:hidden}
-    #fz-offer-preview .op-thumb[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px #124c39}
-    #fz-offer-preview .op-thumb:focus-visible{outline-offset:-3px}
-    #fz-offer-preview .op-mini{display:block;width:100%;height:100%;object-fit:contain;border-radius:7px;background:white}
+    /* Size the stage once per album, independent of which thumbnail is active. */
+    #fz-offer-preview .op-gallery::before{content:"";display:block;width:calc(100% - var(--space));
+      aspect-ratio:var(--shape,1);max-height:clamp(150px,46dvh,380px)}
+    #fz-offer-preview .op-photo{display:block;position:absolute;top:0;left:0;margin:0;
+      width:calc(100% - var(--space));height:100%;object-fit:contain;border-radius:16px;
+      touch-action:pan-y pinch-zoom;user-select:none;background:transparent}
+    #fz-offer-preview .op-count{position:absolute;right:0;top:0;width:var(--rail);height:24px;
+      border-radius:14px;background:var(--soft);color:var(--ink);text-align:center;
+      font:650 12px/24px system-ui;font-variant-numeric:tabular-nums}
+    #fz-offer-preview .op-thumbs{position:absolute;top:29px;bottom:0;right:0;width:var(--rail);
+      display:flex;flex-direction:column;gap:5px;overflow-x:hidden;overflow-y:auto;
+      overscroll-behavior-y:contain;scrollbar-width:none;touch-action:pan-y pinch-zoom}
+    #fz-offer-preview .op-thumbs::-webkit-scrollbar{display:none}
+    #fz-offer-preview .op-thumb{position:relative;flex:0 1 auto;width:100%;height:auto;aspect-ratio:1;
+      margin:0;padding:0;min-width:0;min-height:44px;border:0;border-radius:10px;background:var(--soft);
+      cursor:pointer;overflow:hidden}
+    #fz-offer-preview .op-thumb[aria-pressed=true]::after{content:"";position:absolute;inset:0;
+      border-radius:inherit;box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 0 3px #124c39}
+    #fz-offer-preview .op-thumb:focus-visible{outline-offset:-4px}
+    #fz-offer-preview .op-mini{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
     #fz-offer-preview .op-title{font:inherit;font-size:18px;font-weight:650;margin:4px 0 8px}
     #fz-offer-preview .op-price{font-size:22px;font-weight:750;display:flex;flex-wrap:wrap;gap:10px}
     #fz-offer-preview .op-meta{font-size:14px;color:var(--sub);margin:5px 0}
@@ -79,6 +93,20 @@
     const controller=new AbortController();
     dialog.addEventListener('close',()=>controller.abort(),{once:true});
     let selected;
+    photo.onload=()=>{
+      if(!box.style.getPropertyValue('--shape')&&photo.naturalHeight){
+        const ratio=photo.naturalWidth/photo.naturalHeight;
+        box.style.setProperty('--shape',String(Math.min(1.8,Math.max(.78,ratio))));
+      }
+      reveal();
+    };
+    function reveal(){
+      const entry=keys.get(selected);
+      if(!entry||strip.hidden)return;
+      const r=entry.button.getBoundingClientRect(), rail=strip.getBoundingClientRect();
+      if(r.top<rail.top)strip.scrollTop+=r.top-rail.top;
+      else if(r.bottom>rail.bottom)strip.scrollTop+=r.bottom-rail.bottom;
+    }
     function identity(url){
       // Shopify often supplies the same file via both the store and its CDN.
       const path=url.pathname.match(/\/(?:cdn\/shop|s\/files\/[\d/]+)\/(files|products)\/([^/]+)$/i);
@@ -93,15 +121,12 @@
       entry.button.setAttribute('aria-pressed','true');
       if(photo.src!==entry.src)photo.src=entry.src;
       count.textContent=([...keys.keys()].indexOf(key)+1)+' / '+keys.size;
-      if(scroll&&!strip.hidden){
-        const r=entry.button.getBoundingClientRect(), rail=strip.getBoundingClientRect();
-        if(r.left<rail.left)strip.scrollLeft+=r.left-rail.left;
-        if(r.right>rail.right)strip.scrollLeft+=r.right-rail.right;
-      }
+      if(scroll)reveal();
     }
     function update(){
       box.hidden=!keys.size;
       count.hidden=strip.hidden=keys.size<2;
+      box.toggleAttribute('data-album',keys.size>1);
       let i=0;
       for(const entry of keys.values())entry.button.setAttribute('aria-label',(++i)+' / '+keys.size);
       if(keys.size)choose(keys.has(selected)?selected:keys.keys().next().value,false);
@@ -144,7 +169,7 @@
     function move(delta){
       const order=[...keys.keys()];
       if(order.length<2)return;
-      choose(order[(order.indexOf(selected)+(rtl?-delta:delta)+order.length)%order.length]);
+      choose(order[(order.indexOf(selected)+delta+order.length)%order.length]);
     }
     let touch;
     photo.ontouchstart=e=>{touch=e.touches.length===1?e.touches[0]:null};
@@ -153,11 +178,13 @@
       if(!touch)return;
       const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;
       touch=null;
-      if(Math.abs(dx)>35&&Math.abs(dx)>1.4*Math.abs(dy))move(dx<0?1:-1);
+      if(Math.abs(dx)>35&&Math.abs(dx)>1.4*Math.abs(dy))move((dx<0?1:-1)*(rtl?-1:1));
     };
     dialog.addEventListener('keydown',e=>{
-      if(keys.size<2||e.altKey||e.metaKey||e.ctrlKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
-      e.preventDefault();move(e.key==='ArrowRight'?1:-1);
+      if(keys.size<2||e.altKey||e.metaKey||e.ctrlKey)return;
+      const delta={ArrowLeft:rtl?1:-1,ArrowRight:rtl?-1:1,ArrowUp:-1,ArrowDown:1}[e.key];
+      if(!delta||(!strip.contains(e.target)&&['ArrowUp','ArrowDown'].includes(e.key)))return;
+      e.preventDefault();move(delta);
       if(strip.contains(e.target))keys.get(selected).button.focus({preventScroll:true});
     });
     add([src]);
