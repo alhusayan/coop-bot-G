@@ -65,51 +65,34 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 #mine-link{padding-block:10px;font-weight:600;font-size:.86rem;line-height:1.35;max-width:31%;text-align:center;text-decoration:none;color:var(--accent)}
 body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 #compose{padding:0;border:none;background:none}
-#compose[data-stage=photo]{min-height:calc(100svh - 180px);display:flex;flex-direction:column;justify-content:center;align-items:center}
-#photo-start,#compose[data-stage=photo] #ad-form{width:min(100%,396px);text-align:center}
-#photo-start{padding-inline:6px}
-.capture-mark{display:block;width:90px;height:62px;margin:0 auto 12px;color:var(--ink)}
-.capture-arm{transform-origin:17px 36px}
-.capture-flash{transform-origin:51px 17px}
+#photo-start{text-align:center}
+.capture-mark{display:block;width:clamp(156px,48vw,212px);height:auto;margin:0 auto 18px}
+#compose[data-kind=service] .capture-product,#compose[data-kind=product] .capture-service{display:none}
+.capture-flash,.capture-camera{transform-box:fill-box;transform-origin:center}
 @media(prefers-reduced-motion:no-preference){
- .capture-arm,.capture-flash{animation-duration:3.6s;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
- .capture-arm{animation-name:raise-camera}
- .capture-flash{animation-name:shutter-glint}
- @keyframes raise-camera{
-  0%,16%,86%,100%{transform:rotate(21deg)}
-  38%,70%{transform:rotate(0)}
- }
- @keyframes shutter-glint{
-  0%,43%,59%,100%{opacity:0;transform:scale(.5)}
-  48%,51%{opacity:1;transform:scale(1)}
-  58%{opacity:0;transform:scale(1.15)}
- }
+ .capture-camera{animation:camera-click 2.2s ease-in-out}
+ .capture-flash{animation:shutter-glint 2.2s ease-in-out}
+ @keyframes camera-click{0%,36%,54%,100%{transform:scale(1)}44%{transform:scale(.96)}}
+ @keyframes shutter-glint{0%,32%{transform:scale(.45);opacity:0}48%{transform:scale(1.25);opacity:1}66%,100%{transform:scale(1)}}
 }
-#photo-heading{font-family:-apple-system,BlinkMacSystemFont,'DM Sans','Cairo',sans-serif;font-size:clamp(30px,8.65vw,34px);font-weight:600;line-height:1.16;letter-spacing:-.035em;text-wrap:balance;max-width:8em;margin:0 auto 25px}
-#photo-heading:lang(ar){max-width:none;font-family:Cairo,sans-serif;letter-spacing:0;line-height:1.45;font-weight:700}
-.photo-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.photo-actions :is(.primary,.secondary){position:relative;min-height:54px;padding:10px 8px;gap:9px;border-radius:27px;cursor:pointer;font-size:16px;font-weight:600;line-height:1.35;box-shadow:0 2px 5px #162d2208;touch-action:manipulation}
-.photo-actions .icon{width:22px;height:22px;stroke-width:1.8;flex:none}
-.photo-actions .secondary{background:var(--surface);color:var(--accent)}
+#photo-heading{font-size:clamp(27px,7.5vw,36px);font-weight:700;line-height:1.16;letter-spacing:-.035em;white-space:pre-line;text-wrap:balance;margin:0 auto 26px;color:var(--accent)}
+#photo-heading::first-line{color:var(--ink)}
+#photo-heading:lang(ar){font-family:Cairo,sans-serif;letter-spacing:0;line-height:1.42}
+.photo-actions{width:min(100%,352px);margin:auto}
+#photo-start .photo-actions .primary{position:relative;min-height:56px;padding:12px 18px;gap:10px;border-radius:40px;cursor:pointer;font-size:17px;font-weight:700;line-height:1.4;box-shadow:0 5px 12px #15392814;touch-action:manipulation}
+.photo-actions .icon{width:23px;height:23px;stroke-width:1.8;flex:none}
 .photo-actions input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.photo-actions label:focus-within{outline:3px solid var(--orange);outline-offset:3px}
-.photo-actions :is(label,button):active{transform:scale(.98)}
+.photo-actions label:has(:focus-visible){outline:3px solid var(--orange);outline-offset:3px}
+.photo-actions label:active{transform:scale(.98)}
 #change-kind{font-size:.88rem;font-weight:600;margin:0;min-height:44px;justify-self:center;text-decoration:none}
 #compose[data-stage=photo] #change-kind{margin-top:10px}
 #change-kind:hover{text-decoration:underline}
 #photo-heading:focus,#form-title:focus{outline:none}
-@media(min-width:800px){.logo{font-size:46px;letter-spacing:-2.5px}#photo-heading{font-size:38px}}
-@media(max-width:400px){.photo-actions :is(.primary,.secondary){font-size:15px;gap:7px}}
-@media(max-width:345px){
- #photo-start{padding:0}
- .photo-actions{gap:8px}
- .photo-actions :is(.primary,.secondary){font-size:14px;gap:6px;padding-inline:6px}
- .photo-actions .icon{width:20px;height:20px}
-}
-@media(max-height:570px){
- #listing-app{margin-block:10px}
- #photo-heading{font-size:24px;margin-bottom:12px}
- #compose[data-stage=photo]{min-height:calc(100svh - 118px)}
+@media(min-width:800px){.logo{font-size:46px;letter-spacing:-2.5px}}
+@media(max-height:620px){
+ .capture-mark{width:135px;margin-bottom:8px}
+ #photo-heading{font-size:24px;margin-bottom:16px}
+ #compose[data-stage=photo] #stepbar{margin-bottom:10px}
 }
 /* The picture stays visible as the listing is filled in. */
 #ad-details,#publish{display:grid;gap:16px;min-width:0;padding:0;border:0;margin:0}
@@ -208,8 +191,6 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 .gallery-dot{border:0;background:none;padding:13px 8px}
 .gallery-dot:after{content:'';display:block;width:8px;height:8px;background:var(--line);border-radius:9px}
 .gallery-dot[aria-pressed=true]:after{background:var(--accent);width:20px}
-/* Use the same photographer for a tradesperson's portfolio. */
-#compose[data-kind=service] .capture-product,#compose[data-kind=product] .capture-service{display:none}
 #skip-photo{margin-top:12px;color:var(--accent);min-height:44px}
 #rewrite-cover{width:100%;margin-bottom:12px}
 #compose[data-stage=service] #copy-inputs{margin:0}
@@ -259,7 +240,7 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 #compose[data-stage]{width:100%;max-width:520px;margin:auto;min-height:0;display:block}
 #compose #ad-form,#compose #ad-details,.step-fields,#compose #publish,#step-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 #compose[data-stage=photo] #ad-form,#compose #photo-start{width:100%;margin:auto}
-#compose #photo-start{padding-block:clamp(30px,8svh,82px) 6px}
+#compose #photo-start{padding-block:clamp(16px,calc(20svh - 114px),70px) 4px}
 #stepbar{margin-bottom:24px}
 .step-heading,.summary-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .step-heading{min-height:44px;font-size:.9rem;font-weight:650;color:var(--accent)}

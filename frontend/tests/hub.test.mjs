@@ -594,12 +594,15 @@ test('listing creation is open from the tab, drawer and direct links',async()=>{
 
 test('both composers offer camera or library, and only services can skip photos',async()=>{
  const html=await (await get('/sell?kind=product')).text();
- assert.match(html,/id="take-photo" accept="image\/\*" capture="environment"/);
- assert.match(html,/id="pick-photo"/);
+ const actions=html.split('<div class="photo-actions">')[1].split('</div>')[0];
+ assert.equal([...actions.matchAll(/<(?:button|input)\b/g)].length,1);
+ assert.match(actions,/id="take-photo" accept="image\/\*" multiple/);
+ assert.doesNotMatch(actions,/<input[^>]*\bcapture\b/);
+ assert.match(actions,/data-t="startPhoto">أضف صورة/);
  const code=read('../source/findzia-listings.js');
- const nodes={}, node=id=>nodes[id]??={dataset:{},value:'',append(){},prepend(){},querySelector:()=>({toggleAttribute(){}}),removeAttribute(){}};
+ const nodes={}, node=id=>nodes[id]??={dataset:{},value:'',append(){},prepend(){},closest(){return this},querySelector:()=>({toggleAttribute(){}}),removeAttribute(){}};
  const ctx={$:node,fields:new Proxy({},{get:(_,key)=>node(key)}),photo:'',preparing:false,
-  t:key=>key,previewCopy(){},renderPhotos(){},renderPhone(){},show(){}};
+  t:key=>key,previewCopy(){},renderPhotos(){},renderPhone(){},show(){},goStep(){}};
  const configure=vm.runInNewContext('('+code.slice(code.indexOf('function configure('),code.indexOf('function clearForm('))+')',ctx);
  for(const [kind,photo,first,skip] of [['product','',true],['product','image',false],['service','',true],
     ['service','image',false],['service','',false,true],['product','',true,true]]){

@@ -49,38 +49,70 @@
  <div id="step-track" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 </div>
 <div id="photo-start" hidden>
-<svg class="capture-mark" viewBox="0 0 90 62" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
- <g fill="var(--accent)">
-  <circle cx="15" cy="17" r="9"/>
-  <path d="M3 51V40a11 11 0 0 1 22 0v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>
- </g>
- <g class="capture-arm">
-  <path d="m17 36 13 7 9-16" fill="none" stroke="var(--page)" stroke-width="13"/>
-  <g fill="currentColor" stroke="var(--page)" stroke-width="2">
-   <path d="M26 13h3l1-3h8l2 3h4v16H26a2 2 0 0 1-2-2V15a2 2 0 0 1 2-2Z"/>
-   <path d="m44 16 7-2v14l-7-2Z"/>
+<svg class="capture-mark" viewBox="0 0 232 150" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
+ <defs>
+  <linearGradient id="camera-body" x2="0" y2="1"><stop stop-color="#356452"/><stop offset="1" stop-color="#193e32"/></linearGradient>
+  <linearGradient id="camera-metal" x2=".15" y2="1"><stop stop-color="#fff5df"/><stop offset="1" stop-color="#d7cbb4"/></linearGradient>
+  <linearGradient id="camera-glass" x2=".8" y2="1"><stop stop-color="#659a84"/><stop offset=".6" stop-color="#142f2b"/><stop offset="1" stop-color="#315b51"/></linearGradient>
+  <linearGradient id="bag-leather" x2=".1" y2="1"><stop stop-color="#db9864"/><stop offset="1" stop-color="#9b4b26"/></linearGradient>
+ </defs>
+ <ellipse cx="116" cy="134" rx="79" ry="5" fill="#152f22" opacity=".12"/>
+ <g class="capture-prints">
+  <g transform="rotate(-15 66 64)">
+   <rect x="32" y="20" width="68" height="86" rx="6" fill="#fffefa" stroke="#dedcd1"/>
+   <rect x="37" y="25" width="58" height="66" rx="3" fill="#f5deca"/>
+   <g class="capture-service">
+    <rect x="46" y="38" width="34" height="14" rx="4" fill="url(#bag-leather)"/>
+    <path d="M80 45h5v10l-22 5v12" stroke="#874226" stroke-width="4"/>
+   </g>
+   <g class="capture-product">
+   <path d="M56 55v-9a10 10 0 0 1 20 0v9" stroke="#a8562e" stroke-width="3"/>
+   <path d="M47 52q0-3 4-3h30q4 0 4 3l3 21q0 3-4 3H48q-4 0-4-3Z" fill="url(#bag-leather)"/>
+   <path d="M47 53q19 16 38 0" stroke="#934621" stroke-width="1.5"/>
+   <rect x="63" y="58" width="6" height="6" rx="1.5" fill="#ffe6a5"/>
+   </g>
   </g>
-  <circle cx="30" cy="18.5" r="2.3" fill="var(--orange)"/>
-  <path d="m17 36 13 7 9-16" fill="none" stroke="var(--accent)" stroke-width="8"/>
+  <g transform="rotate(15 166 64)">
+   <rect x="132" y="20" width="68" height="86" rx="6" fill="#fffefa" stroke="#dedcd1"/>
+   <rect x="137" y="25" width="58" height="66" rx="3" fill="#d4e4d9"/>
+   <use class="capture-service" href="#tool" x="145" y="32" width="44" height="44" stroke="#244f3f" stroke-width="2"/>
+   <g class="capture-product">
+   <path d="M147 60v-5a19 19 0 0 1 38 0v5" stroke="#203e35" stroke-width="5"/>
+   <path d="M147 57v6m38-6v6" stroke="#a59579" stroke-width="3"/>
+   <g stroke="#17382d" fill="#366353" stroke-width="2">
+    <rect x="144" y="56" width="11" height="19" rx="5" transform="rotate(-14 149 65)"/>
+    <rect x="177" y="56" width="11" height="19" rx="5" transform="rotate(14 182 65)"/>
+   </g>
+   </g>
+  </g>
  </g>
- <g class="capture-flash" stroke="var(--orange)" stroke-width="3">
-  <path d="m54 10 4-5m0 10 6-2m-8 8 4 2"/>
+ <g class="capture-camera">
+  <path d="M76 65v-5h13v5" stroke="#153b2e" stroke-width="3" fill="#edab70"/>
+  <path d="M65 80V72Q65 64 73 64H93L100 53Q101 51 105 51H127Q131 51 132 53L139 64H159Q167 64 167 72V80Z" fill="url(#camera-metal)" stroke="#214235" stroke-width="2.5"/>
+  <rect x="105" y="56" width="22" height="8" rx="2" fill="#244439"/>
+  <path d="M109 60h14" stroke="#fffcf1" stroke-width="3"/>
+  <path d="M65 78H167V121Q167 130 158 130H74Q65 130 65 121Z" fill="url(#camera-body)" stroke="#17382e" stroke-width="2.5"/>
+  <path d="M69 79h10q4 0 4 5v39" stroke="#193d31" stroke-width="3"/>
+  <path d="M73 85v32m5-32v32" stroke="#a3b8a4" opacity=".5" stroke-width="1.6"/>
+  <circle cx="154" cy="71" r="3.6" fill="#c27138"/>
+  <circle cx="116" cy="99" r="30" fill="#142f27"/>
+  <circle cx="116" cy="97" r="28" fill="url(#camera-metal)" stroke="#112e25" stroke-width="2"/>
+  <circle cx="116" cy="97" r="22.5" fill="#132c26" stroke="#496858" stroke-width="2"/>
+  <circle cx="116" cy="97" r="17" fill="url(#camera-glass)" stroke="#739281" stroke-width="1.2"/>
+  <circle cx="116" cy="97" r="9" fill="#0c231f"/>
+  <path d="M105 94q2-7 9-8" stroke="#edf6e8" stroke-width="3"/>
+  <circle cx="123" cy="104" r="2.5" fill="#bbdccc"/>
  </g>
- <g class="capture-product">
-  <path d="M61 29h22l2 21a2 2 0 0 1-2 2H61a2 2 0 0 1-2-2Z" fill="var(--accent)"/>
-  <path d="M66 33v-7a6 6 0 0 1 12 0v7" stroke="var(--orange)" stroke-width="3.6" fill="none"/>
- </g>
- <g class="capture-service" transform="translate(56 25)">
-  <rect y="6" width="32" height="22" rx="4" fill="var(--accent)"/>
-  <path d="M10 6V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" stroke="var(--accent)" stroke-width="3" fill="none"/>
-  <path d="M1 15h30" stroke="var(--page)" stroke-width="2"/>
-  <rect x="13" y="12" width="6" height="7" rx="1" fill="var(--orange)"/>
+ <g fill="var(--orange)">
+  <path class="capture-flash" d="M115 7Q117 24 130 25Q117 27 115 43Q113 27 100 25Q113 24 115 7Z"/>
+  <path d="M18 78q1 9 9 10-8 1-9 10-1-9-9-10 8-1 9-10Zm196-42q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8Z"/>
  </g>
 </svg>
-<h1 id="photo-heading" tabindex="-1" data-t="photoHeading">ماذا تريد أن تبيع؟</h1>
+<h1 id="photo-heading" tabindex="-1" data-t="photoHeading">صوّر منتجك،
+والباقي علينا</h1>
 <div class="photo-actions">
- <label class="primary"><input type="file" id="take-photo" accept="image/*" capture="environment"><svg class="icon" aria-hidden="true"><use href="#photo"/></svg><span data-t="takePhoto">التقاط صورة</span></label>
- <button type="button" id="pick-photo" class="secondary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="3" width="16" height="14.5" rx="3"/><path d="m6 14 4-4 3.5 3.5 2.5-2.5 5 5M2 7.5V18a3 3 0 0 0 3 3h12"/><circle cx="16.5" cy="7.5" r="1"/></svg><span data-t="pickPhoto">اختيار صورة</span></button>
+ <!-- Leave capture unset so the native picker can offer both camera and library. -->
+ <label class="primary"><input type="file" id="take-photo" accept="image/*" multiple><svg class="icon" aria-hidden="true"><use href="#photo"/></svg><span data-t="startPhoto">أضف صورة</span></label>
 </div>
 <button type="button" class="text-btn" id="skip-photo" hidden data-t="skipPhoto"></button>
 </div>

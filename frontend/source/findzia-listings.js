@@ -25,7 +25,7 @@ const messages = {
   browse:'تصفّح السوق',
   workHeading:'أضف صورة من شغلك',skipPhoto:'المتابعة بدون صورة',rewriteCover:'إعادة كتابة التفاصيل من الصورة',
   draftingService:'نجهّز وصف الخدمة…',serviceEmpty:'ما قدرنا نحدّد الخدمة من الصورة. اكتب وصفاً قصيراً.',
-  photoHeading:'ماذا تريد أن تبيع؟', takePhoto:'التقاط صورة', pickPhoto:'اختيار صورة',
+  photoHeading:'صوّر منتجك،\nوالباقي علينا', startPhoto:'أضف صورة',
   soon:'إضافة الإعلانات قريبًا',
   sellerLabel:'المعلن', sellerInfo:'معلومات البائع', showName:'عرض اسمي', showEmail:'عرض بريدي الإلكتروني',
  callShort:'اتصال', smsShort:'رسالة', emailShort:'إيميل',
@@ -83,7 +83,7 @@ const messages = {
   browse:'Browse marketplace',
   workHeading:'Show your work',skipPhoto:'Continue without a photo',rewriteCover:'Rewrite from photo',
   draftingService:'Preparing your service description…',serviceEmpty:'We couldn’t identify the service. Add a short description.',
-  photoHeading:'What are you selling?', takePhoto:'Take photo', pickPhoto:'Choose photo',
+  photoHeading:'Snap a photo.\nWe’ll do the rest.', startPhoto:'Add a photo',
   soon:'Add listing coming soon',
   sellerLabel:'Advertiser', sellerInfo:'Seller details', showName:'Show my name', showEmail:'Show my email',
  callShort:'Call', smsShort:'Text', emailShort:'Email',
@@ -547,7 +547,6 @@ $('delete-photo').onclick=()=>{
  const list=images();list.splice(selectedPhoto,1);
  $('photo-editor').close();note('photo-feedback','');updatePhotos(list);
 };
-$('pick-photo').onclick=()=>$('photo-file').click();
 $('take-photo').onchange=$('photo-file').onchange=$('replace-file').onchange=async event=>{
  const input=event.target, files=Array.from(input.files), replace=input.id==='replace-file';
  input.value='';
