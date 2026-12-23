@@ -52,7 +52,7 @@
     #fz-offer-preview .op-gallery [hidden],#fz-offer-preview .op-gallery[hidden]{display:none!important}
     /* Size the stage once per album, independent of which thumbnail is active. */
     #fz-offer-preview .op-gallery::before{content:"";display:block;width:calc(100% - var(--space));
-      aspect-ratio:var(--shape,1);max-height:clamp(150px,46dvh,380px)}
+      aspect-ratio:var(--shape,1);max-height:min(clamp(150px,46dvh,380px),var(--op-room,380px))}
     #fz-offer-preview .op-photo{display:block;position:absolute;top:0;left:0;margin:0;
       width:calc(100% - var(--space));height:100%;object-fit:contain;border-radius:16px;
       touch-action:pan-y pinch-zoom;user-select:none;background:transparent}
@@ -94,6 +94,16 @@
     #fz-offer-preview .op-contact svg{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     #fz-offer-preview .op-contact:focus-visible{outline:2px solid var(--on);outline-offset:-5px;border-radius:22px}
     #fz-offer-preview .op-contact:is(:hover,:active){background:#80808033}
+    #fz-offer-preview .op-listing-body{display:flow-root}
+    #fz-offer-preview .op-facts{display:flex;align-items:center;justify-content:space-between;gap:0 10px;flex-wrap:wrap;color:var(--sub);font-size:14px}
+    #fz-offer-preview .op-place{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+    #fz-offer-preview .op-date{white-space:nowrap}
+    #fz-offer-preview .op-more{display:inline-flex;gap:8px;align-items:center;justify-content:center;font:inherit;font-weight:650;
+      background:none;border:0;color:var(--accent);min-height:44px;cursor:pointer;padding:0 3px}
+    #fz-offer-preview .op-more::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:translateY(-2px) rotate(45deg)}
+    #fz-offer-preview .op-more[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+    #fz-offer-preview .op-full[hidden]{display:none}
+    #fz-offer-preview .op-full{padding:6px 0;border-top:1px solid var(--soft)}
     #fz-offer-preview .op-description{white-space:pre-line;font-size:15px;margin:12px 0 6px}
     #fz-offer-preview .op-report{display:inline-flex;align-items:center;min-height:40px;color:var(--sub);font-size:13px;text-decoration:underline;text-underline-offset:3px}
     #fz-offer-preview .op-status{text-align:center;padding:28px 0;color:var(--sub)}
@@ -294,7 +304,20 @@
   function listingBody(a,id,dialog,content,footer,lang,direct){
     const [,,,report,missing,retry]=listingCopy[lang]||listingCopy.en;
     const endpoint='https://api.findzia.com/api/listings/'+id;
-    const body=node('div','listing-body');
+    const body=node('div','listing-body'),full=node('div','full');
+    full.hidden=true;full.id='op-listing-details';
+    const adjust=()=>{
+      const cap=parseFloat(getComputedStyle(dialog).maxHeight);
+      const room=cap-dialog.querySelector('.op-bar').offsetHeight-footer.offsetHeight-body.offsetHeight-17;
+      if(Number.isFinite(room))content.style.setProperty('--op-room',Math.max(135,Math.floor(room))+'px');
+    };
+    if(window.ResizeObserver){
+      const observer=new ResizeObserver(adjust);
+      [dialog,body,footer].forEach(el=>observer.observe(el));
+      dialog.addEventListener('close',()=>observer.disconnect(),{once:true});
+    }
+    window.addEventListener('resize',adjust);
+    dialog.addEventListener('close',()=>window.removeEventListener('resize',adjust),{once:true});
     const status=node('div','status','…');status.setAttribute('role','status');
     content.append(status);
     let timer,request,loaded=false,refresh=0;
@@ -308,17 +331,17 @@
           const photos=Array.from({length:count},(_,i)=>endpoint+'/photo'+(i?'?position='+i:''));
           gallery(a,content,dialog,ad.title,photos);
         }
-        content.append(body);
+        content.append(body,full);
       }
       dialog.setAttribute('aria-label',ad.title);
       if(direct)document.title=ad.title+' · Findzia';
       const photo=content.querySelector('.op-photo');
       if(photo)photo.alt=ad.title;
-      body.replaceChildren();
-      const line=(kind,value)=>{
+      body.replaceChildren();full.replaceChildren();
+      const line=(kind,value,parent=body)=>{
         if(!value)return;
         const el=node(kind==='title'?'h2':'div',kind,value);
-        el.dir='auto';el.style.textAlign=dialog.dir==='rtl'?'right':'left';body.append(el);
+        el.dir='auto';el.style.textAlign=dialog.dir==='rtl'?'right':'left';parent.append(el);
       };
       line('title',ad.title);
       if(Number(ad.price)>0&&Number.isFinite(Number(ad.price))&&/^[A-Z]{3}$/.test(ad.currency)){
@@ -326,17 +349,32 @@
       }
       let country=ad.country;
       try{country=new Intl.DisplayNames([lang],{type:'region'}).of(ad.country.toUpperCase())}catch{}
-      line('meta',[ad.seller_name,ad.area,country].filter(Boolean).join(' · '));
-      if(typeof listingDates==='function')line('meta',listingDates(ad,lang));
-      line('description',ad.description);
+      const row=node('div','facts'),place=node('div','place');
+      if(country)place.append(node('bdi','country',country));
+      if(ad.published){
+        const date=new Intl.DateTimeFormat(lang+'-u-ca-gregory',{day:'numeric',month:'short',year:'numeric'}).format(new Date(ad.published*1000));
+        place.append(node('span','date',(country?'· ':'')+date));
+      }
+      const more=node('button','more',({ar:'التفاصيل',fr:'Détails',es:'Detalles',pt:'Detalhes',it:'Dettagli',
+        tr:'Detaylar',ru:'Подробнее',zh:'详情',ja:'詳細',ko:'상세 정보',hi:'विवरण',ur:'تفصیلات',id:'Detail',ms:'Butiran'})[lang]||'Details');
+      more.type='button';more.setAttribute('aria-controls',full.id);
+      more.setAttribute('aria-expanded',String(!full.hidden));
+      more.onclick=()=>{
+        full.hidden=!full.hidden;more.setAttribute('aria-expanded',String(!full.hidden));
+        content.scrollTop=full.hidden?0:content.scrollTop+row.getBoundingClientRect().top-content.getBoundingClientRect().top;
+      };
+      row.append(place,more);body.append(row);
+      line('description',ad.description,full);
+      line('meta',[ad.seller_name,ad.area].filter(Boolean).join(' · '),full);
+      if(ad.offer_until&&typeof listingDates==='function')line('meta',listingDates(ad,lang,true),full);
       if(lang!=='en'&&ad.english){
         const translation=[ad.english.title,ad.english.description].filter(Boolean).join('\n');
-        if(translation&&translation!==[ad.title,ad.description].filter(Boolean).join('\n'))line('meta',translation);
+        if(translation&&translation!==[ad.title,ad.description].filter(Boolean).join('\n'))line('meta',translation,full);
       }
       const flag=node('a','report',report);
       flag.href='mailto:info@findzia.com?subject='+encodeURIComponent(report+' · '+id);
-      body.append(flag);
-      listingContacts(footer,ad,id,lang);
+      full.append(flag);
+      listingContacts(footer,ad,id,lang);adjust();
       loaded=true;
     }
     async function load(){

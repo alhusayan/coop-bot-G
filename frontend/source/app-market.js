@@ -123,6 +123,11 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
  function filterParams(){
   const query=new URLSearchParams({country});
   if(allAds)query.set('view','latest');
+  else if(isHome()){
+   const {path,filters}=discovery.selection();
+   if(path.length)query.set('branch',path.map(x=>x.id).join('.'));
+   if(filters.length)query.set('filters',filters.map(pair=>pair.join(':')).join(','));
+  }
   if(section)query.set('section',section);
   if(category)query.set('category',category);
   if(search.value.trim())query.set('q',search.value.trim());
@@ -176,7 +181,12 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    const path='/browse?'+query;
    const result=await request(path);
    if(version!==revision)return;
-   if(!append){groups=result.groups;filters();}
+   if(!append){
+    groups=result.groups;filters();
+    const q=search.value.trim();
+    if(section||category||q)window.FindziaDrawer?.records?.market(country,
+     [section,category,q].filter(Boolean).join(' · '),{view:'latest',section,category,q});
+   }
    const cards=new Map();
    for(const ad of result.items){
     if(entries.has(ad.id))continue;
@@ -280,6 +290,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
    search.value=(params.get('q')||'').slice(0,100);
    section=params.get('section')||'';category=params.get('category')||'';
    allAds=params.get('view')==='latest'||!!section||!!category;
+   if(!allAds&&params.get('branch'))discovery.restore(params.get('branch'),params.get('filters'),search.value.trim());
    groups=[];panel.scrollTop=0;load();
    if(!chosen)void locate(revision);
   },

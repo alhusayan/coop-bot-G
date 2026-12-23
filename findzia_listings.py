@@ -108,7 +108,7 @@ def seller_contacts(payload, member):
     return result
 
 
-def prepare(payload, currencies, decimals):
+def prepare(payload, currencies, decimals, originals=()):
     kind = payload.get('kind')
     country = payload.get('country')
     if kind not in ('product', 'service') or not isinstance(country, str) or country.lower() not in currencies:
@@ -134,21 +134,24 @@ def prepare(payload, currencies, decimals):
             price = f'{amount:.{places}f}'
         except (ValueError, InvalidOperation):
             raise HTTPException(422, 'price') from None
-    photo = None
-    if payload.get('photo'):
+    def image(value):
+        # Keep existing JPEGs byte-for-byte. References are scoped to the owner's current ad.
+        if isinstance(value, dict):
+            index = value.get('original')
+            if type(index) is int and 0 <= index < len(originals):
+                return originals[index]
+            raise HTTPException(422, 'photo')
         try:
-            photo = base64.b64decode(normalize_photo(payload['photo']), validate=True)
+            return base64.b64decode(normalize_photo(value), validate=True)
         except ValueError:
             raise HTTPException(422, 'photo') from None
+    photo = image(payload['photo']) if payload.get('photo') else None
     if kind == 'product' and not photo:
         raise HTTPException(422, 'photo')
     extras = payload.get('extra_photos', [])
     if not isinstance(extras, list) or len(extras) > 4 or (extras and not photo):
         raise HTTPException(422, 'photo')
-    try:
-        extras = [base64.b64decode(normalize_photo(item), validate=True) for item in extras]
-    except ValueError:
-        raise HTTPException(422, 'photo') from None
+    extras = [image(item) for item in extras]
     until = payload.get('offer_until', '')
     return dict(offer_until=until, expires_at=findzia_bulk.expiry(until, country),
                 extra_photos=extras, kind=kind, country=country, title=title, description=description, area=area,
@@ -264,7 +267,35 @@ class Listings:
             db.executemany("""INSERT OR IGNORE INTO terms SELECT kind,country,?,id FROM listings WHERE id=?""",
                 ((term,key) for term in words(' '.join(market_tree.terms(path)))))
 
-    def submit(self, owner, ad, *, bulk=False, ig_key=''):
+    @staticmethod
+    def edit_revision(row):
+        # Duplicate detection ignores casing and some optional contact settings.
+        # Include them here so an older editor cannot restore a removed contact.
+        fields = ('fingerprint','title','description','area','keywords','whatsapp','seller_name','seller_email')
+        return hashlib.sha256(json.dumps([row[k] for k in fields]).encode()).hexdigest()
+
+    def edit_data(self, owner, key, *, encoded=False):
+        with closing(self.connect()) as db:
+            db.execute('BEGIN')
+            row = db.execute("""SELECT kind,country,title,description,keywords,area,price,phone,whatsapp,
+                seller_name,seller_email,offer_until,fingerprint,photo FROM listings
+                WHERE id=? AND owner=? AND state IN ('approved','queued','changes','rejected')
+                AND (expires_at=0 OR expires_at>unixepoch())""", (key, owner)).fetchone()
+            if not row:
+                raise HTTPException(404, 'missing')
+            draft = dict(row)
+            cover = draft.pop('photo')
+            photos = [cover] if cover else []
+            photos.extend(r[0] for r in db.execute(
+                'SELECT photo FROM listing_photos WHERE listing=? ORDER BY position', (key,)))
+        if not encoded:
+            return photos
+        images = [base64.b64encode(raw).decode('ascii') for raw in photos]
+        draft['revision'] = self.edit_revision(draft)
+        del draft['fingerprint']
+        return dict(draft, photo=images[0] if images else '', extra_photos=images[1:])
+
+    def submit(self, owner, ad, *, bulk=False, ig_key='', edit_id=None, revision=None):
         if ig_key!='' and (not bulk or not isinstance(ig_key,str) or not re.fullmatch('[a-f0-9]{64}',ig_key)):
             raise HTTPException(422,'invalid')
         if bulk and (ad['kind']!='product' or ad.get('extra_photos')):
@@ -286,8 +317,19 @@ class Listings:
                 raise HTTPException(422, 'offer_date')
             db.execute("""UPDATE listings SET state='expired',fingerprint=id,lease='' WHERE phone=?
                 AND state IN ('queued','approved') AND expires_at>0 AND expires_at<=?""", (ad['phone'],now))
+            if edit_id is not None:
+                before = db.execute("""SELECT fingerprint,kind,bulk,title,description,area,keywords,
+                    whatsapp,seller_name,seller_email FROM listings WHERE owner=? AND id=?
+                    AND state IN ('approved','queued','changes','rejected')
+                    AND (expires_at=0 OR expires_at>?)""", (owner,edit_id,now)).fetchone()
+                if not before:
+                    raise HTTPException(404,'missing')
+                if before['kind'] != ad['kind'] or self.edit_revision(before) != revision:
+                    raise HTTPException(409,'edit_changed')
             existing = db.execute(f"SELECT owner,{OWNER_FIELDS} FROM listings WHERE fingerprint=? AND state!='withdrawn'", (fingerprint,)).fetchone()
-            if existing:
+            if existing and edit_id is not None and existing['id'] != edit_id:
+                raise HTTPException(409, 'duplicate')
+            if existing and edit_id is None:
                 if existing['owner'] != owner:
                     raise HTTPException(409, 'duplicate')
                 result = dict(existing)
@@ -299,16 +341,39 @@ class Listings:
                     (owner,ig_key)).fetchone():
                 raise HTTPException(409,'duplicate')
             # A price or WhatsApp toggle cannot turn the same active advert into a second offer.
-            comparable = db.execute("SELECT title,description,area FROM listings WHERE phone=? AND kind=? AND country=? AND state IN ('queued','approved')",
+            comparable = db.execute("SELECT id,title,description,area FROM listings WHERE phone=? AND kind=? AND country=? AND state IN ('queued','approved')",
                                     (ad['phone'], ad['kind'], ad['country']))
             identity = tuple(words(ad['title']))
             for previous in comparable:
+                if previous['id'] == edit_id:
+                    continue
                 if tuple(words(previous['title'])) != identity:
                     continue
                 if ad['kind'] == 'service' and set(words(previous['description'])) != set(words(ad['description'])):
                     continue
                 if previous['area'].casefold() == ad['area'].casefold():
                     raise HTTPException(409, 'duplicate')
+            if edit_id is not None:
+                # Invalidate old review leases and all derived content in the same transaction.
+                attempts = db.execute("""SELECT count(*),count(CASE WHEN created>? THEN 1 END)
+                    FROM listing_import_usage WHERE owner=? AND action='edit' AND created>?""",
+                    (now-600,owner,now-DAY)).fetchone()
+                if attempts[0]>= (100 if before['bulk'] else 20) or attempts[1]>= (100 if before['bulk'] else 5):
+                    raise HTTPException(429,'slow_down')
+                db.execute("INSERT INTO listing_import_usage VALUES(?, 'edit', ?)", (owner,now))
+                db.execute("""UPDATE listings SET fingerprint=:fingerprint,country=:country,title=:title,
+                    description=:description,keywords=:keywords,area=:area,price=:price,currency=:currency,
+                    phone=:phone,whatsapp=:whatsapp,seller_name=:seller_name,seller_email=:seller_email,
+                    photo=:photo,offer_until=:offer_until,expires_at=:expires_at,due=:now,
+                    state='queued',reason='',attempts=0,lease='',areas='',signature='',thumbnail=NULL,
+                    card_photo=NULL,section_en='',section_ar='',category_en='',category_ar='',
+                    market_path='',classification_attempts=0 WHERE id=:key AND owner=:owner""",
+                    dict(ad,key=edit_id,owner=owner,now=now,fingerprint=fingerprint))
+                for table in ('terms','listing_copy','listing_photos'):
+                    db.execute(f'DELETE FROM {table} WHERE listing=?', (edit_id,))
+                db.executemany("INSERT INTO listing_photos VALUES(?,?,?)",
+                               ((edit_id,i,image) for i,image in enumerate(extras,1)))
+                return dict(db.execute(f'SELECT {OWNER_FIELDS} FROM listings WHERE id=?', (edit_id,)).fetchone(), is_new=False)
             n, recent = db.execute("SELECT count(*),count(CASE WHEN created>? THEN 1 END) FROM listings WHERE owner=? AND created>?",
                                    (now-600, owner, now-DAY)).fetchone()
             if bulk:
@@ -508,7 +573,8 @@ class Listings:
                     continue
                 db.execute("""UPDATE listing_copy SET title=?,description=?,area=?,pending=0
                     WHERE listing=? AND lang=? AND pending=1 AND EXISTS
-                    (SELECT 1 FROM listings WHERE id=? AND state='approved')""", (*values,key,lang,key))
+                    (SELECT 1 FROM listings WHERE id=? AND state='approved' AND title=? AND description=? AND area=?)""",
+                    (*values,key,lang,key,ad['title'],ad['description'],ad['area']))
         return True
 
     def localized(self, items, lang, *, cards=False, missing_cards=None):
@@ -987,6 +1053,21 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
                 return reply({'suggestion':suggestion})
             except Exception:
                 raise HTTPException(503, 'draft_unavailable') from None
+
+    @app.get('/api/listings/{key}/edit')
+    async def editable_listing(key: str, request: Request):
+        return reply(await asyncio.to_thread(store.edit_data, await owner(request), key, encoded=True))
+
+    @app.post('/api/listings/{key}/edit')
+    async def edit_listing(key: str, request: Request):
+        member = await account(request, True)
+        data = await read_body(request)
+        originals = await asyncio.to_thread(store.edit_data, member['id'], key)
+        ad = await asyncio.to_thread(prepare, data, currencies, decimals, originals)
+        ad.update(seller_contacts(data, member))
+        result = await asyncio.to_thread(store.submit, member['id'], ad, edit_id=key, revision=data.get('revision'))
+        wake.set()
+        return reply(result, 202)
 
     @app.get('/api/listings/{key}/draft')
     async def draft(key: str, request: Request):

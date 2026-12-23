@@ -21,7 +21,7 @@
     rows.onerror=()=>{sessionOnly=true;resolve()};
     rows.onsuccess=()=>{
      for(const row of rows.result){
-      if(!row?.id||dirty.has(row.id)||!['shop','space','services'].includes(row.section))continue;
+      if(!row?.id||dirty.has(row.id)||!['shop','space','services','market'].includes(row.section))continue;
       if(row.section!=='space'&&!Array.isArray(row.items))continue;
       recent.set(row.id,{...row,at:stamp(row.at)});
      }
@@ -92,7 +92,21 @@
   for(const k of ['website','link','instagram','instagram_source','whatsapp','whatsapp_source'])copy[k]=url(row[k]);
   return copy;
  }
+ const historyKey='findzia-account-v1-history';
+ function historyRows(){
+  const rows=read(historyKey,[]);
+  return Array.isArray(rows)?rows.filter(x=>x&&typeof x.query==='string'&&Number.isFinite(x.at)&&now()-x.at<90*day):[];
+ }
+ function market(country,title,options){
+  if(!enabled()||!title)return;
+  const query=new URLSearchParams({country});
+  for(const [key,value] of Object.entries(options))if(value)query.set(key,value);
+  const params=query.toString(),id='market:'+params;
+  const entry={id,kind:'market',country,query:title,params,at:now()};
+  try{localStorage.setItem(historyKey,JSON.stringify([entry,...historyRows().filter(x=>x.id!==id)].slice(0,limit)))}catch{}
+ }
  const records={
+  market,
   enabled,
   save(item){
    if(!enabled()||!item?.id||suppressed.has(item.id)||!['shop','services'].includes(item.section))return;
@@ -153,7 +167,7 @@
    if(!clock.has(lang))clock.set(lang,new Intl.DateTimeFormat(lang,{hour:'numeric',minute:'2-digit'}));
    return clock.get(lang).format(ms);
   };
-  const label=key=>({shop:window.FindziaHomeCopy.get(html.lang,'shop'),services:tr('Services','الخدمات'),space:tr('Design','التصميم')})[key];
+  const label=key=>({market:tr('Marketplace','السوق'),shop:window.FindziaHomeCopy.get(html.lang,'shop'),services:tr('Services','الخدمات'),space:tr('Design','التصميم')})[key];
   const node=(tag,cls,copy)=>{
    const el=document.createElement(tag);el.className=cls;
    if(tag==='button')el.type='button';
@@ -205,6 +219,7 @@
    menu.querySelectorAll('[data-go]').forEach(button=>button.toggleAttribute('data-current',button.dataset.go===current()));
   }
   async function launch(row,button){
+   if(row.section==='market'){location.assign('/marketplace?'+new URLSearchParams(row.params));return}
    if(opening)return;
    const ticket=epoch;
    const valid=()=>menu.open&&ticket===epoch;
@@ -231,7 +246,9 @@
    }finally{button.removeAttribute('aria-busy');if(ticket===epoch)opening=false}
   }
   function bookmark(row){
-   if(row.favorite){
+   if(row.section==='market'){
+    set(row.id,row.saved?null:{...row,saved:true});
+   }else if(row.favorite){
     const shop=section('shop')?.contentDocument?.querySelector('.fz-home')?.fzRefineBridge;
     shop?.accountRemoveSaved?.(row.items[0].url);
     for(const key of ['findzia-saved-products-v1','findzia-saved-v1']){
@@ -252,7 +269,7 @@
    const wrap=node('div','drawer-row'),main=node('button','drawer-result'),action=node('button','drawer-mark');
    const image=row.image||row.items?.[0]?.image;
    const art=node('span','drawer-art');art.dataset.kind=row.section;
-   art.append(icon(row.section));
+   art.append(icon(row.section==='market'?'shop':row.section));
    if(image){
     const img=node('img','');img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
     img.onerror=()=>img.remove();img.src=image;art.append(img);
@@ -277,7 +294,9 @@
     if(opening)return;
     try{
      if(deleting){
-      if(row.section==='space'){row.hidden=true;set(row.id,{id:row.id,section:'space',hidden:true,saved:row.saved,at:row.at,index:row.index})}
+      if(row.section==='market'){
+       localStorage.setItem(historyKey,JSON.stringify(historyRows().filter(x=>x.id!==row.id)));
+      }else if(row.section==='space'){row.hidden=true;set(row.id,{id:row.id,section:'space',hidden:true,saved:row.saved,at:row.at,index:row.index})}
       else {suppressed.add(row.id);set(row.id,row.saved?{...row,hidden:true}:null)}
      }else bookmark(row);
      await flush();render();
@@ -288,7 +307,12 @@
   }
   function render(){
    configure();
-   const recentRows=Array.from(recent.values()).filter(x=>x.section!=='space');
+   const markets=historyRows().filter(x=>x.kind==='market').map(x=>({
+    section:'market',id:x.id,market:x.country,title:x.query,params:x.params,at:x.at,items:[],saved:!!recent.get(x.id)?.saved
+   }));
+   const ids=new Set(markets.map(row=>row.id));
+   const recentRows=Array.from(recent.values()).filter(x=>x.section!=='space'&&!ids.has(x.id))
+    .map(x=>x.section==='market'?{...x,hidden:true}:x).concat(markets);
    const filter=query.value.trim().toLowerCase();
    const showHistory=enabled();
    const rows=[...recentRows,...rooms,...favorites()].filter(row=>{

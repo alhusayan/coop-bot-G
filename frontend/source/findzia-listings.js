@@ -67,7 +67,7 @@ const messages = {
   serviceMisleading:'راجع وصف الخدمة وتأكد أن المعلومات والوعود فيه تطابق العمل الذي تقدّمه.',
   serviceUnclear:'وضّح نوع الخدمة واذكر مثالاً على العمل الذي تنفّذه للعميل.',
   servicePhoto:'احذف الصورة أو استبدلها بصورة واضحة لعملك من دون بيانات شخصية.',
-  publicLink:'فتح الإعلان', edit:'تعديل الإعلان', withdraw:'سحب الإعلان', confirmWithdraw:'سحب هذا الإعلان من البحث؟',
+  publicLink:'فتح الإعلان', edit:'تعديل', withdraw:'سحب الإعلان', confirmWithdraw:'سحب هذا الإعلان من البحث؟',
   cancel:'إلغاء', yesWithdraw:'نعم، اسحب الإعلان', empty:'ما عندك إعلانات إلى الآن.', sign:'تسجيل الدخول',
   signNote:'سجّل الدخول إلى Findzia لمتابعة إعلاناتك.', signDraft:'سجّل الدخول للمتابعة. حفظنا بيانات إعلانك.',
   refresh:'إعادة المحاولة', missing:'هذا الإعلان غير متاح.', unavailable:'تعذّر الاتصال. حاول مرة أخرى.',
@@ -125,7 +125,7 @@ const messages = {
   serviceMisleading:'Check that the description and any claims match the work you offer.',
   serviceUnclear:'Name the service and give an example of the work you do for customers.',
   servicePhoto:'Remove the photo or replace it with a clear photo of your work without personal details.',
-  publicLink:'View listing', edit:'Revise listing', withdraw:'Withdraw listing', confirmWithdraw:'Withdraw this listing from search?',
+  publicLink:'View listing', edit:'Edit', withdraw:'Withdraw listing', confirmWithdraw:'Withdraw this listing from search?',
   cancel:'Cancel', yesWithdraw:'Yes, withdraw', empty:'You have no listings yet.', sign:'Sign in',
   signNote:'Sign in to Findzia to manage your listings.', signDraft:'Sign in to continue. Your draft is saved.',
   refresh:'Try again', missing:'This listing is unavailable.', unavailable:'Could not connect. Please try again.',
@@ -169,6 +169,10 @@ root.dataset.lang = language;
 root.dataset.theme = document.documentElement.dataset.findziaTheme || 'light';
 document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
 const panels = ['choose','compose','receipt','manage','contact-edit','detail','messages'];
+let editId=params.get('view')==='edit'&&/^[a-f0-9]{32}$/.test(params.get('id')||'')?params.get('id'):'';
+let revision='',originals=[];
+messages.ar.edit_changed='تغيّر الإعلان. افتحه من إعلاناتي مرة ثانية.';
+messages.en.edit_changed='This listing has changed. Reopen it from My listings.';
 const draftKey = 'findzia-listing-login-draft';
 let kind = '', photo = '', photoVersion = 0, preparing = false, sending = false, timer, view = '', activeId = '';
 const markets = /* FINDZIA_MARKETS */ {};
@@ -265,7 +269,7 @@ function post(path,data){
  return request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)},true);
 }
 function saveDraft(intent='edit', strict=false){
- if(kind==='bulk')return true;
+ if(kind==='bulk'||editId)return true;
  try{sessionStorage.setItem(draftKey,JSON.stringify({ad:payload(),generated:generatedFields(),pending:drafting,lastDraftAt,at:Date.now(),intent,marketPreference:manualCountry}));return true;}
  catch{if(strict)message('authStorage');return false;}
 }
@@ -293,6 +297,7 @@ function renderPhone(){
  $('request-code').classList.toggle('resending',!!challenge);
  $('sms-notice').hidden=!!challenge;
  $('confirm-code').disabled=phoneBusy;
+ $('phone-code').readOnly=phoneBusy;
  $('phone-feedback').parentElement.dataset.verified=String(phoneVerified);
  stepButtons();
  if(seconds)resendTimer=setTimeout(renderPhone,1000);
@@ -302,7 +307,7 @@ const socialLabel=()=>sayFlow('الدخول بحساب Google أو Apple','Sign 
 $('social-login').textContent=socialLabel();
 $('social-login').onclick=()=>signForDraft('contact');
 async function phoneAction(confirming=false){
- if(paused&&!verificationOnly)return;
+ if((paused&&!verificationOnly)||(confirming&&(!challenge||phoneVerified)))return;
  if(phoneBusy||preparing||drafting)return;
  if(!fields.country.value){fields.country.reportValidity();return;}
  if(!fields.phone.reportValidity())return;
@@ -330,6 +335,7 @@ async function phoneAction(confirming=false){
    countryTouched=true;
    note('phone-feedback',confirming?'otpVerified':'otpAlreadyVerified');
    $('phone-code').value='';message('');
+   if(verificationOnly&&editId){location.reload();return;}
    if(verificationOnly&&params.get('view')!=='verify'){
     loginPanel.hidden=true;
     if(params.get('view')==='messages')void startChat();
@@ -345,6 +351,7 @@ async function phoneAction(confirming=false){
   if(revision!==phoneRevision)return;
   if(e.status===401){root.fzAccount.expire();resetPhone();message('verify_phone');return;}
   if(e.code==='otp_expired'){challenge='';}
+  if(confirming&&e.code==='otp_invalid')$('phone-code').value='';
   if(!confirming&&e.retryAfter>0)resendAt=Date.now()+e.retryAfter*1000;
   note('phone-feedback',e.code==='otp_unavailable'&&(!saved||verificationOnly)?'unavailable':errorText(e));
  }finally{
@@ -353,6 +360,14 @@ async function phoneAction(confirming=false){
 }
 $('request-code').onclick=()=>phoneAction();
 $('confirm-code').onclick=()=>phoneAction(true);
+function checkCompletedCode(event){
+ const input=$('phone-code');
+ if(event.isComposing||phoneBusy||!challenge||phoneVerified)return;
+ input.value=input.value.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16));
+ if(/^[0-9]{6}$/.test(input.value))void phoneAction(true);
+}
+$('phone-code').addEventListener('input',checkCompletedCode);
+$('phone-code').addEventListener('compositionend',checkCompletedCode);
 $('phone-code').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();void phoneAction(true);}};
 fields.phone.addEventListener('input',resetPhone);
 function setDrafting(active){
@@ -621,9 +636,17 @@ async function submit() {
  if(!token()){resetPhone();goStep(contactStep());message('verify_phone');return;}
  sending=true;stepButtons();$('ad-details').inert=true;$('submit-listing').disabled=true;$('change-kind').disabled=true;message('checking');
  try{
-  const data=await request(extras.length?'/gallery':'',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload())},true);
-  sellerStats.received(data,kind);
-  try{sessionStorage.removeItem(draftKey);}catch{}
+  const body=payload();
+  if(editId){
+   if(!revision)throw {code:'edit_changed'};
+   const ref=photo=>{const index=originals.indexOf(photo);return index<0?photo:{original:index}};
+   body.revision=revision;body.photo=ref(photo);body.extra_photos=extras.map(ref);
+  }
+  const data=await post(editId?'/'+editId+'/edit':extras.length?'/gallery':'',body);
+  if(!editId){
+   sellerStats.received(data,kind);
+   try{sessionStorage.removeItem(draftKey);}catch{}
+  }
   history.replaceState(null,'','/sell?id='+encodeURIComponent(data.id));
   showReceipt(data);
  }catch(e){
@@ -642,13 +665,21 @@ async function submit() {
 }
 form.addEventListener('change',e=>{if(e.target!==$('phone-code')&&e.target.type!=='file'&&view==='compose')saveDraft();});
 form.onsubmit=e=>{e.preventDefault();if(step!==4){stepForward();return;}void submit();};
-async function revise(id) {
+async function editListing(){
+ show('manage');manageMessage('loading');
+ if(!token()){$('manage').hidden=true;showVerification();return;}
  try{
-  const ad=await request('/'+id+'/draft',{},true);
-  if(activeId===id && photo){ad.photo=photo;ad.extra_photos=extras;}
-  history.replaceState(null,'','/sell');fill(ad);
+  const ad=await request('/'+editId+'/edit',{},true);
+  revision=ad.revision;
+  originals=[ad.photo,...ad.extra_photos].filter(Boolean);
+  if(!ad.photo&&activeId===editId&&photo){ad.photo=photo;ad.extra_photos=extras;}
+  fill(ad);
+  $('submit-listing').textContent=sayFlow('حفظ وإرسال للمراجعة','Save and submit for review');
   if(ad.kind==='product'&&!ad.photo)message('draftPhoto');
- }catch(e){manageMessage(errorText(e));}
+ }catch(e){
+  manageMessage(errorText(e));
+  $('my-items').replaceChildren(link('mine','/sell?view=mine'));
+ }
 }
 function reviewReason(ad) {
  if(ad.kind==='service'){
@@ -669,7 +700,10 @@ function showReceipt(ad, initial=true) {
  $('receipt-detail').textContent=ad.reason?reviewReason(ad):t(({queued:'queuedNote',approved:'approvedNote'})[ad.state]);
  const actions=$('receipt-actions');actions.replaceChildren();
  if(ad.state==='approved')actions.append(link('publicLink','/listing?id='+id,'primary'));
- if(!paused&&['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>revise(id),'primary'));
+ if(!paused&&ad.state==='approved')actions.append(link('edit','/sell?view=edit&id='+id));
+ if(!paused&&['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>{
+  editId=id;history.replaceState(null,'','/sell?view=edit&id='+id);void editListing();
+ },'primary'));
  actions.append(link('mine','/sell?view=mine'));
 
 }
@@ -727,7 +761,7 @@ async function manage() {
    const actions=el('div','','actions');
    if(ad.state==='approved')actions.append(link('publicLink','/listing?id='+ad.id));
    if(['approved','queued'].includes(ad.state))actions.append(button('contactOptions',()=>editContacts(ad)));
-   if(!paused&&['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>revise(ad.id)));
+   if(!paused&&['approved','queued','changes','rejected'].includes(ad.state))actions.append(link('edit','/sell?view=edit&id='+ad.id));
    actions.append(button('withdraw',()=>withdraw(ad,actions)));
    row.append(h,el('p',t(ad.state)+(ad.reason?' · '+reviewReason(ad):'')),actions);
    if(ad.published||ad.offer_until)actions.before(el('small',listingDates(ad,language)));box.append(row);
@@ -878,6 +912,11 @@ async function start() {
  if(!paused&&params.get('kind')==='bulk'&&!params.has('view')){
   await account;if(callback&&token())root.fzAccount.close();startBulk();return;
  }
+ if(editId&&!paused){
+  show('manage');manageMessage('loading');await account;
+  if(callback&&token())root.fzAccount.close();
+  await editListing();return;
+ }
  if(params.get('view')==='mine')show('manage');
  else if(!paused&&draft&&!params.get('id')&&(!params.has('kind')||draft.kind===params.get('kind'))){
   fill(draft,generated);
@@ -943,7 +982,7 @@ function goStep(target){
  $('step-label').textContent=t(bulk?'bulk':kind);
  [...$('step-track').children].forEach((segment,i)=>segment.classList.toggle('done',i<step));
  $('step-back').hidden=step===1;
- $('change-kind').hidden=step!==1;
+ $('change-kind').hidden=!!editId||step!==1;
  $('form-top').hidden=first;
  $('photo-start').hidden=!first;
  $('photo-field').hidden=bulk||first||step>2;
@@ -968,6 +1007,7 @@ function goStep(target){
   step===1?t('photos'):t(kind==='product'?'productTitle':'serviceTitle');
  if(step===4)renderSummary();
  stepButtons();message('');
+ if(editId&&step===2)$('form-title').textContent=sayFlow('تعديل الإعلان','Edit listing');
  heading.tabIndex=-1;heading.focus({preventScroll:true});
  window.scrollTo(0,0);
 }

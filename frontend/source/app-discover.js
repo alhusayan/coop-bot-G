@@ -367,7 +367,7 @@ function show(lang,country,currency,prefill){
   let items=departments;
   const path=[];
   for(const id of key.split('.')){
-   const entry=items?.[id];
+   const entry=items&&Object.hasOwn(items,id)&&items[id];
    if(!entry)return [];
    path.push({...entry,id});items=entry.children;
   }
@@ -582,6 +582,16 @@ function show(lang,country,currency,prefill){
  view={
   country,
   selection:()=>({path:currentPath,term,filters:[...picks]}),
+  restore(key,filters,value){
+   const path=lookup(key);
+   if(!path.length)return;
+   picks.clear();
+   for(const pair of (filters||'').split(',')){
+    const [field,id]=pair.split(':');
+    if(path.at(-1).route?.includes(field)&&Object.hasOwn(facets[field].values,id))picks.set(field,id);
+   }
+   term=value;select(path,true,undefined,true);
+  },
   shelf,
   search(value){
    prompt();
@@ -628,6 +638,8 @@ function show(lang,country,currency,prefill){
  function results(seq,topic,label,filters,text,waiting){
   const signal=controller.signal,seen=new Set(),typed=term,target=lang;
   const branch=currentPath.map(entry=>entry.id).join('.');
+  const title=[...currentPath.map(name),...Array.from(picks,([key,id])=>name(facets[key].values[id])),typed].filter(Boolean).join(' · ');
+  window.FindziaDrawer?.records?.market(country,title,{q:typed,branch,filters});
   const listingQuery=value=>[value,...Array.from(picks,([key,id])=>facets[key].values[id].en)]
    .filter(Boolean).join(' ').slice(0,100);
   const listingText=listingQuery(typed);
