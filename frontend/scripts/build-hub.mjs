@@ -30,7 +30,7 @@ for(const [key,path] of Object.entries(files)){
  const combine=names=>Buffer.concat(names.flatMap(name=>[readFileSync(resolve(source,name)),Buffer.from('\n')]));
  if(key==='findzia-hub.css')body=combine(['findzia-palette.css',path,'app-drawer.css','market-home.css','listing-picker.css']);
  if(key==='findzia-listings.css')body=combine(['findzia-palette.css',path,'listing-chat.css','listing-picker.css']);
- if(key==='findzia-listings.js')body=combine(['app-idle.js','listing-dates.js',path,'listing-chat.js','listing-bulk.js']);
+ if(key==='findzia-listings.js')body=combine(['app-idle.js','listing-dates.js','offer-preview.js',path,'listing-chat.js','listing-bulk.js']);
  if(key==='findzia-hub.js'){
   const topics=JSON.parse(readFileSync(resolve(source,'discover-topics.json'),'utf8'));
   const options=JSON.parse(readFileSync(resolve(source,'discover-options.json'),'utf8'));
@@ -38,7 +38,7 @@ for(const [key,path] of Object.entries(files)){
   body=Buffer.from(code.replace('/* FINDZIA_DISCOVER_TOPICS */ {}',()=>JSON.stringify(topics))
    .replace('/* FINDZIA_DISCOVER_OPTIONS */ {}',()=>JSON.stringify(options)));
  }
- if(key==='findzia-hub-bridge.js')body=combine(['offer-preview.js','app-packs.js','app-products.js','app-room.js',path]);
+ if(key==='findzia-hub-bridge.js')body=combine(['listing-dates.js','offer-preview.js','app-packs.js','app-products.js','app-room.js',path]);
  if(key==='findzia-hub-bridge.css')body=combine(['findzia-palette.css','app-interiors.css',path]);
  if(key==='findzia-listings.js'||key==='findzia-hub.js')body=Buffer.from(body.toString().replace('/* FINDZIA_MARKETS */ {}',JSON.stringify(siteMarkets)));
  if(key==='findzia-hub-bridge.css')body=Buffer.concat([body,readFileSync(resolve(source,'findzia-experience.css'))]);if(key.endsWith('.css'))body=Buffer.from(body.toString().replace(/__ASSET_(.*?)__/g,(_,name)=>{if(!assets[name])throw Error('Missing CSS asset '+name);return assets[name]}));const ext=key.split('.').at(-1),file='assets/'+key.replace('.'+ext,'.'+hash(body).slice(0,16)+'.'+ext);

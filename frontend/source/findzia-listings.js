@@ -781,6 +781,14 @@ async function detail() {
   }
  } const status=$('detail-status');status.textContent=t('loading');
  const id=params.get('id');if(!/^[a-f0-9]{32}$/.test(id||'')){status.textContent=t('missing');return;}
+ // Shared links use the same sheet as cards. Keep the standalone fallback for older browsers.
+ if(window.FindziaPublicListing?.(root,id,()=>{
+  const home=document.querySelector('.listing-header .home');
+  if(home.onclick)home.click();else location.replace('/marketplace');
+ })){
+  $('detail').hidden=true;
+  return;
+ }
  try{
   const path='/'+id+'?lang='+language;
   const ad=await request(path);
