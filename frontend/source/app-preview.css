@@ -388,21 +388,33 @@ html[dir=rtl] #discover .market-offer small{margin-right:0;margin-left:36px}
 .report-dialog .store-report button{border-radius:22px;font-weight:650;background:var(--fz-ui-action);color:var(--fz-ui-on-action)}
 .report-dialog[dir=rtl] bdi{margin-left:auto;text-align:right}
 
-/* Keep the refill action readable even while the paid icons are muted. */
-:is(#experience-nav.app-tabs,#hub-menu) button[data-credit-needed] {
+/* Keep the full localized credit notice in the drawer and in each tab's
+   accessible name. Share the icon cell so the tab bar never gains a third row. */
+#hub-menu button[data-credit-needed],#experience-nav.app-tabs button[data-credit-needed]{
  color:var(--quiet);background:transparent
 }
-:is(#experience-nav.app-tabs,#hub-menu) button[data-credit-needed] svg{opacity:.46}
-:is(#experience-nav.app-tabs,#hub-menu) .credit-needed{
- color:var(--active);font-size:10px;line-height:1.25;font-weight:650;text-wrap:balance;overflow-wrap:anywhere
+#hub-menu button[data-credit-needed] svg{opacity:.46}
+#hub-menu .credit-needed{
+ margin-inline-start:auto;color:var(--active);font-size:12px;line-height:1.25;
+ font-weight:650;text-wrap:balance;overflow-wrap:anywhere
 }
-#experience-nav.app-tabs button[data-credit-needed]{row-gap:2px}
-#experience-nav.app-tabs .credit-needed{grid-column:1/-1;max-width:100%}
-#experience-nav.app-tabs .credit-needed:lang(ar){font-size:11px;line-height:1.45}
-#hub-menu .credit-needed{margin-inline-start:auto;font-size:12px}
+#experience-nav.app-tabs button[data-credit-needed] > svg{grid-area:1/1;opacity:.72}
+#experience-nav.app-tabs .credit-needed{
+ grid-area:1/1;place-self:center;position:relative;pointer-events:none;
+ width:16px;height:16px;border-radius:50%;background:var(--surface);
+ color:color-mix(in srgb,var(--copper) 82%,var(--active));
+ transform:translate(12px,-7px);overflow:hidden;white-space:nowrap;text-indent:200%
+}
+#experience-nav.app-tabs .credit-needed::before,
+#experience-nav.app-tabs .credit-needed::after{
+ content:"";position:absolute;box-sizing:border-box;left:50%;transform:translateX(-50%)
+}
+#experience-nav.app-tabs .credit-needed::before{
+ top:2.5px;width:7px;height:7px;border:1.6px solid currentColor;border-radius:5px 5px 0 0
+}
+#experience-nav.app-tabs .credit-needed::after{
+ top:7px;width:10px;height:6.5px;border-radius:2px;background:currentColor
+}
 @media(max-height:540px) and (min-width:512px){
- #experience-nav.app-tabs .credit-needed{grid-column:2}
+ #experience-nav.app-tabs .credit-needed{transform:translate(9px,-8px)}
 }
-#experience-nav.app-tabs:has([data-credit-needed]) button:not([data-credit-needed]){align-content:center}
-#experience-nav.app-tabs:lang(en):has([data-credit-needed]){grid-template-columns:.9fr 1fr 1.26fr .84fr}
-#experience-nav.app-tabs .credit-needed:lang(en){font-size:clamp(9px,2.45vw,10px)}
