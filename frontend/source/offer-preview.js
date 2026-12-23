@@ -44,7 +44,7 @@
     #fz-offer-preview .op-gallery .op-photo{margin:0;touch-action:pan-y pinch-zoom;user-select:none}
     #fz-offer-preview .op-count{position:absolute;inset-inline-end:10px;top:10px;border-radius:20px;padding:3px 10px;background:#11251fd9;color:#fff;direction:ltr;font:600 12px/1.55 system-ui;font-variant-numeric:tabular-nums}
     #fz-offer-preview .op-thumbs{display:flex;gap:7px;padding:9px 1px 3px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
-    #fz-offer-preview .op-thumb{flex:0 0 clamp(44px,calc((min(100vw,450px) - 85px)/7),55px);height:clamp(44px,calc((min(100vw,450px) - 85px)/7),55px);margin:0;padding:2px;min-width:0;min-height:0;border:2px solid transparent;border-radius:11px;background:#fff;cursor:pointer;overflow:hidden}
+    #fz-offer-preview .op-thumb{flex:0 0 clamp(44px,calc((100% - 43px)/7),55px);aspect-ratio:1;height:auto;align-self:flex-start;margin:0;padding:2px;min-width:0;min-height:0;border:2px solid transparent;border-radius:11px;background:#fff;cursor:pointer;overflow:hidden}
     #fz-offer-preview .op-thumb[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px #124c39}
     #fz-offer-preview .op-thumb:focus-visible{outline-offset:-3px}
     #fz-offer-preview .op-mini{display:block;width:100%;height:100%;object-fit:contain;border-radius:7px;background:white}
