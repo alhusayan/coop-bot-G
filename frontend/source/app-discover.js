@@ -153,6 +153,7 @@ function offerCard(item,lang,seen,currency,listing=false){
    const title=node('strong',item.display_title||item.title);title.lang=lang;title.dir=['ar','ur'].includes(lang)?'rtl':'ltr';
    if(item.display_title)title.title=item.title;
    const shop=node('small',item.merchant+(listing?'':' ↗︎'));shop.dir='auto';
+   shop.className='discover-merchant';
    const money=(amount,code)=>new Intl.NumberFormat(lang,{style:'currency',currency:code,minimumFractionDigits:0}).format(amount);
    const original=node('bdi',money(price,item.currency));
    const prices=node('div','','discover-price');prices.append(original);
@@ -169,13 +170,19 @@ function offerCard(item,lang,seen,currency,listing=false){
    if(item.partner_id)a.append(node('small',labels.affiliate));
    if(listing&&(item.published||item.offer_until))a.append(node('small',listingDates(item,lang,true)));
    if(currency&&item.currency!==currency&&!item.price_time){
+    // Keep the numeric amounts for the preview, independent of the card's locale.
+    original.dataset.amount=price;
+    original.dataset.currency=item.currency;
     displayRates().then(rates=>{
      const value=price*rates[currency]/rates[item.currency];
      if(!(value>0)||!Number.isFinite(value)||!a.isConnected)return;
      const estimate=node('bdi','≈ '+money(value,currency));
+     estimate.dataset.amount=value;
+     estimate.dataset.currency=currency;
      estimate.setAttribute('aria-label',labels.approx+' '+money(value,currency));
      original.className='discover-original';
      prices.prepend(estimate);
+     prices.dispatchEvent(new Event('offerconversion'));
     });
    }
    return a;

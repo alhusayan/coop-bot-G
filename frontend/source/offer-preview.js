@@ -23,6 +23,14 @@
     id:['Tutup','Kunjungi toko','Buka di tab baru'],
     ms:['Tutup','Lawati kedai','Dibuka dalam tab baharu']
   };
+  const priceCopy = {
+    en:['approx.','Store price'],ar:['تقريبًا','سعر المتجر'],nl:['ca.','Winkelprijs'],
+    fr:['env.','Prix boutique'],de:['ca.','Shoppreis'],es:['aprox.','Precio en tienda'],
+    it:['circa','Prezzo in negozio'],pt:['aprox.','Preço na loja'],tr:['yaklaşık','Mağaza fiyatı'],
+    ru:['примерно','Цена в магазине'],zh:['约','商家售价'],ja:['約','店舗価格'],
+    ko:['약','판매가'],hi:['लगभग','स्टोर की कीमत'],ur:['تقریباً','دکان کی قیمت'],
+    id:['sekitar','Harga toko'],ms:['anggaran','Harga kedai']
+  };
   const css = `
     html[data-offer-open],html[data-offer-open] body{overflow:hidden!important;overscroll-behavior:none}
     #fz-offer-preview{--paper:#fff;--ink:#162820;--sub:#52645d;--accent:#12523b;--on:#fff;--soft:#f0f4f2;
@@ -64,6 +72,15 @@
     #fz-offer-preview .op-mini{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
     #fz-offer-preview .op-title{font:inherit;font-size:18px;font-weight:650;margin:4px 0 8px}
     #fz-offer-preview .op-price{font-size:22px;font-weight:750;display:flex;flex-wrap:wrap;gap:10px}
+    #fz-offer-preview .op-local,#fz-offer-preview .op-store-line{
+      display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;color:var(--sub);
+      font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+    #fz-offer-preview .op-amount{color:var(--accent);font-size:27px;line-height:1.25;font-weight:750}
+    #fz-offer-preview .op-unit{font-size:.65em;font-weight:650}
+    #fz-offer-preview .op-approx{font-size:13px;font-weight:500}
+    #fz-offer-preview .op-store-line{margin-top:4px}
+    #fz-offer-preview .op-source{font-weight:650;color:var(--ink)}
+    #fz-offer-preview .op-seller{min-width:0;padding-inline-start:9px;border-inline-start:1px solid var(--sub);line-height:1.1}
     #fz-offer-preview .op-meta{font-size:14px;color:var(--sub);margin:5px 0}
     #fz-offer-preview .op-footer{padding:15px 20px max(18px,env(safe-area-inset-bottom));text-align:center;flex:none}
     #fz-offer-preview .op-go{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:30px;background:var(--accent);color:var(--on);min-height:52px;text-decoration:none;font-weight:700}
@@ -201,6 +218,51 @@
       }).catch(()=>{}); // The catalog photos remain usable while offline.
     }
   }
+  function marketPrice(a,content,dialog,lang){
+    const prices=a.querySelector('.discover-price');
+    const merchant=a.querySelector('.discover-merchant');
+    const block=node('div','pricing');
+    content.append(block);
+    const render=()=>{
+      const source=prices?.querySelector('.discover-original');
+      const local=prices?.querySelector('bdi:not(.discover-original)');
+      const name=merchant?.textContent.replace(/\s*↗︎?\s*$/,'').trim();
+      block.replaceChildren();
+      if(!source?.dataset.currency || !local?.dataset.currency){
+        for(const item of [local,source])if(item)block.append(node('div',item===local?'price':'meta',item.textContent));
+        if(name)block.append(node('div','meta',name));
+        return;
+      }
+      const [approx,label]=priceCopy[lang]||priceCopy.en;
+      const row=node('div','local'),amount=node('bdi','amount');
+      amount.dir=dialog.dir;
+      const formatter=el=>new Intl.NumberFormat(lang==='ar'&&el.dataset.currency==='USD'?'en':lang,
+        {style:'currency',currency:el.dataset.currency});
+      for(const part of formatter(local).formatToParts(Number(local.dataset.amount))){
+        amount.append(part.type==='currency'?node('span','unit',part.value):part.value);
+      }
+      const hint=node('span','approx',approx);
+      if(['zh','ja','ko','hi','ur','tr','ru','id','ms'].includes(lang))row.append(hint,amount);
+      else row.append(amount,hint);
+      const details=node('div','store-line'),store=node('span','store',label);
+      const original=node('bdi','source',formatter(source).format(Number(source.dataset.amount)));
+      original.dir=dialog.dir;
+      store.append(' ',original);
+      details.append(store);
+      if(name){
+        const seller=node('span','seller');
+        seller.append(node('bdi','merchant',name));
+        details.append(seller);
+      }
+      block.append(row,details);
+    };
+    render();
+    // A fast tap can open the sheet before the card's exchange rate arrives.
+    if(prices?.querySelector('bdi[data-amount]')&&!prices.querySelector('.discover-original')){
+      prices.addEventListener('offerconversion',render,{once:true});
+      dialog.addEventListener('close',()=>prices.removeEventListener('offerconversion',render),{once:true});
+    }
+  }
   function preview(a,url) {
     const doc=document.documentElement;
     const lang=(a.closest('.fz-home')?.dataset.lang||doc.lang||'en').split('-')[0];
@@ -231,11 +293,11 @@
       const el=node(name==='title'?'h2':'div',name,value);el.dir='auto';el.style.textAlign=dialog.dir==='rtl'?'right':'left';content.append(el);
     };
     line('title',heading);
-    const amounts=Array.from(a.querySelectorAll('.discover-price bdi'),el=>el.textContent.trim());
-    line('price',amounts.join('  ·  ')||get('.fz-tile-price,.fz-quick-price,.fz-saved-price'));
     if(market){
-      for(const el of a.querySelectorAll('small,.price-alert'))line('meta',el.textContent.replace(/\s*↗︎?\s*$/,''));
+      marketPrice(a,content,dialog,lang);
+      for(const el of a.querySelectorAll('small:not(.discover-merchant),.price-alert'))line('meta',el.textContent.replace(/\s*↗︎?\s*$/,''));
     } else {
+      line('price',get('.fz-tile-price,.fz-quick-price,.fz-saved-price'));
       line('meta',get('.fz-medium-store,.fz-tile-store,.fz-saved-store'));
       line('meta',get('.fz-medium-description'));
     }
