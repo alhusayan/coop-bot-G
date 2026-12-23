@@ -37,7 +37,8 @@ html[dir=rtl] .spot-art::before{transform:scaleX(-1)}
 }
 .spot-copy{position:relative;z-index:1;display:grid;font-weight:750;font-size:6.2cqw;line-height:1.09;letter-spacing:-.05em}
 .spot-copy span+span{color:#ffb675}
-.spot-copy:lang(ar){font-size:7.25cqw;letter-spacing:0;font-weight:800;line-height:1.42}
+.spot-copy:lang(ar){font-size:5cqw;letter-spacing:0;font-weight:800;line-height:1.52;text-align:start}
+.spot-copy:lang(ar) span:first-child{font-size:1.15em}
 .spot-cta{
  position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 4.15cqw;min-height:max(36px,9.9cqw);
  font-size:max(13px,3.64cqw);font-weight:700;background:#fff8e8;color:#153a29;border-radius:999px;line-height:1.4

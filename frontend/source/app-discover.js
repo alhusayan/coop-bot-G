@@ -279,7 +279,7 @@ function loadingGrid(ar){
 }
 
 const spotAction={
- ar:'صوّره',en:'Snap it',fr:'Photographie-le',de:'Mach ein Foto',es:'Toma una foto',
+ ar:'صوّرها',en:'Snap it',fr:'Photographie-le',de:'Mach ein Foto',es:'Toma una foto',
  it:'Scatta una foto',pt:'Tire uma foto',tr:'Fotoğrafını çek',ru:'Сделай фото',
  zh:'拍张照',ja:'写真を撮る',ko:'사진 찍기',hi:'फ़ोटो खींचें',ur:'تصویر کھینچیں',
  id:'Ambil foto',ms:'Ambil gambar',nl:'Maak een foto'
@@ -381,7 +381,7 @@ function show(lang,country,currency,prefill){
  sell.href='/sell?kind=product&from=market'+(ar?'&lang=ar':'');
  sell.dataset.marketAction='sell';
  const copy=node('span','','spot-copy');
- copy.append(node('span',ar?'عندك شي':'Got something'),node('span',ar?'تبي تبيعه؟':'to sell?'));
+ copy.append(node('span',ar?'أغراضك الزائدة..':'Got something'),node('span',ar?'حوّلها لكاش بلقطة!':'to sell?'));
  const cta=node('span','','spot-cta');
  cta.innerHTML='<svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>';
  cta.append(node('span',spotAction[lang]||spotAction.en));
