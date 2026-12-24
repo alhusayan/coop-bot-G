@@ -227,7 +227,7 @@ class EbayBrowse:
 
         async def run():
             try:
-                async with asyncio.timeout(2.6):
+                async with asyncio.timeout(5.5):
                     return await self.fetch(query, market, offset)
             except (TimeoutError, httpx.HTTPError, OSError, sqlite3.Error, ValueError,
                     TypeError, OverflowError, AttributeError, KeyError) as exc:
@@ -242,7 +242,7 @@ class EbayBrowse:
         return await asyncio.shield(self.pending[key])
 
     async def fetch(self, query, market, offset):
-        async with httpx.AsyncClient(transport=self.transport, timeout=2.5,
+        async with httpx.AsyncClient(transport=self.transport, timeout=4.5,
                                      follow_redirects=False) as client:
             token = await self.auth.bearer(client)
             if not token or time.monotonic() < self.blocked:

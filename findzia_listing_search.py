@@ -2,6 +2,7 @@
 import asyncio
 import base64
 import json
+import math
 import sqlite3
 
 from findzia_listings import product_card
@@ -82,12 +83,79 @@ def merge(data, cards):
     return combined
 
 
+async def international(store, query, country, lang):
+    """Only send a product query. Never forward buyer or wallet details."""
+    lookup = getattr(store, 'smart_offers', None)
+    if not lookup or not query or not getattr(store, 'ready', False):
+        return []
+    cards = []
+    try:
+        async with asyncio.timeout(11):
+            rows = await lookup(query, country, lang)
+        for row in rows:
+            amount = float(row['price'])
+            if not math.isfinite(amount) or amount <= 0:
+                continue
+            label = row['merchant']
+            if row.get('partner_id'):
+                label += ' · ' + ('رابط عمولة' if lang.startswith('ar') else 'Affiliate link')
+            photos = row.get('images') or [row['image']]
+            card = dict(title=row.get('display_title') or row['title'], raw_title=row['title'],
+                        url=row['url'], store=label, source=row['source'], cacheable=False,
+                        image=row['image'], thumbnail=row['image'], images=photos[:12],
+                        image_candidates=photos[:4], price=f"{row['price']} {row['currency']}",
+                        price_amount=amount, currency=row['currency'], price_kind='exact',
+                        price_source=row['source'], price_source_url=row['url'],
+                        market='global', market_scope='global', result_group='global',
+                        match_type='similar', destination_country=country.upper())
+            signer = getattr(store, 'offer_signer', None)
+            if signer:
+                card['evaluation_token'] = signer(card)
+            cards.append(card)
+    except Exception as exc:
+        print('SMART CATALOG', type(exc).__name__, flush=True)
+    return cards
+
+
+def with_international(data, cards, seen=()):
+    if not cards or not isinstance(data, dict) or data.get('type') in ('options','recommendations'):
+        return data, []
+    fields = ('results', 'items', 'all_results', 'global_results', 'similar_results')
+    keys = set(seen)
+    for field in fields:
+        keys.update(r.get('url') for r in data.get(field) or [] if isinstance(r,dict))
+    fresh = []
+    for row in cards:
+        if row['url'] not in keys:
+            fresh.append(row)
+            keys.add(row['url'])
+    if not fresh:
+        return data, []
+    out = dict(data)
+    for field in fields:
+        if isinstance(data.get(field), list):
+            out[field] = data[field] + fresh
+    if 'results' not in out and 'event' not in out:
+        out['results'] = fresh
+    out['count'] = max(int(data.get('count') or 0), len(keys - {None}) - len(fresh)) + len(fresh)
+    for field in ('global_count', 'similar_count'):
+        if field in out:
+            out[field] = int(data[field] or 0) + len(fresh)
+    out.pop('shopper_empty_message', None)
+    return out, fresh
+
+
 async def add_results(store, result, query, country, lang, image=''):
     cards = await asyncio.to_thread(_cards, store, query, country, lang, image)
     if image and _identity(result):
         matched=await asyncio.to_thread(_cards,store,_identity(result),country,lang,'')
         cards.extend(_extend(cards,matched))
-    return merge(result, cards)
+    merged = merge(result, cards)
+    if (image or not isinstance(merged, dict) or merged.get('error') or merged.get('ok') is False
+            or merged.get('type') in ('options','recommendations')):
+        return merged
+    extra = await international(store, query, country, lang)
+    return with_international(merged, extra)[0]
 
 
 def line(event):
@@ -97,6 +165,12 @@ def line(event):
 async def supplement(source, store, query, country, lang, image):
     lookup = asyncio.create_task(asyncio.to_thread(_cards, store, query, country, lang, image))
     cards, tasks, pending = [], [lookup], [lookup]
+    # Photo alternatives require the separate visual match gate. Do not
+    # advertise keyword matches as verified photos.
+    extra = None if image else asyncio.create_task(international(store, query, country, lang))
+    if extra:
+        tasks.append(extra)
+    seen = set()
     identified=False
     try:
         async for chunk in source:
@@ -126,6 +200,22 @@ async def supplement(source, store, query, country, lang, image):
                         for card in _extend(cards,await task):
                             cards.append(card)
                             yield line({'event':'result','market':'local','item':card})
+                if kind in ('result','upsert'):
+                    seen.add((event.get('item') or {}).get('url'))
+                elif kind == 'remove':
+                    seen.discard(event.get('url'))
+                elif kind == 'snapshot':
+                    seen.update(row.get('url') for row in event.get('results') or
+                                event.get('all_results') or [] if isinstance(row, dict))
+                if kind in ('recommendations', 'options') and extra:
+                    extra.cancel()
+                    extra = None
+                if kind == 'done' and extra and event.get('ok') is not False and not event.get('error'):
+                    finished, offers = with_international(merge(event, cards), await extra, seen)
+                    for card in offers:
+                        yield line({'event':'result','market':'global','item':card})
+                    yield line(finished)
+                    continue
                 if not cards:
                     yield line(ranked(event)) if kind in ('snapshot', 'done') else raw
                 elif kind in ('snapshot', 'done'):

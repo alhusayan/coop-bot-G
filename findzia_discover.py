@@ -7,6 +7,7 @@ import json
 from itertools import zip_longest
 import math
 import os
+import re
 from pathlib import Path
 import sqlite3
 import time
@@ -318,6 +319,47 @@ def install(app, store, currencies, reply, catalog):
 
     albums = Albums()
 
+    async def smart_offers(text, country, lang):
+        """First-page supplement inside an admitted search. No loopback or second wallet call."""
+        market = country.upper()
+        text = ' '.join(text.split())
+        if (market not in MARKETS or market.lower() not in currencies or not 2 <= len(text) <= 100
+                or not text.isprintable() or re.search(r'@|://|www\.|\d{8,}', text, re.I)):
+            return []
+        language = lang.lower().split('-')[0]
+        if not text.isascii():
+            text = await translator.interpret(text, market, '')
+        wanted = set(tokens(text))
+        if not wanted or not text or len(text)>100 or re.search(r'@|://|www\.|\d{8,}', text, re.I):
+            return []
+        payload = await collect(market, text, language, '', '', '', text,
+                                '', None, smart=True)
+        result, seen, per_source = [], set(), {}
+        for row in payload['items']:
+            if row.get('price_check') or row['scope'] != 'global':
+                continue
+            terms = set(tokens(row['title'] + ' ' + row['merchant']))
+            # Keep explicit model numbers and require most of the product description.
+            if (not all(t in terms for t in wanted if any(c.isdigit() for c in t))
+                    or 3 * len(wanted & terms) < 2 * len(wanted)):
+                continue
+            key = row['url'].split('?')[0]
+            source = row['source']
+            if key in seen or per_source.get(source, 0) >= 10:
+                continue
+            seen.add(key)
+            per_source[source] = per_source.get(source, 0) + 1
+            result.append(row)
+        if language != 'en' and result:
+            try:
+                await asyncio.wait_for(translator.titles(result, language), 2.0)
+            except (TimeoutError, httpx.HTTPError, ValueError):
+                pass
+        return result
+
+    store.smart_offers = smart_offers
+    store.offer_signer = getattr(catalog, 'signer', None)
+
     @app.get('/api/listings/discover/album')
     async def album(request: Request, key: str):
         admit(request, 'album')
@@ -359,7 +401,16 @@ def install(app, store, currencies, reply, catalog):
             query = ' '.join([query] + [w for w in q.split() if w.casefold() not in known]).strip()
         if query:
             admit(request)
-        if cursor:
+        payload = await collect(market, query, lang, topic, filters, cursor, q, target,
+                                (shop_cursor, ebay_offset, positions))
+        return reply(payload)
+
+    async def collect(market, query, lang, topic, filters, cursor, q, target, position, *, smart=False):
+        shop_cursor, ebay_offset, positions = position or market_positions('')
+        if smart:
+            rows, counts = [], {}
+            positions = [int(name == 'aliexpress') for name in PARTNERS]
+        elif cursor:
             rows, counts = [], await asyncio.to_thread(demand.read, store, market)
         else:
             rows, counts = await asyncio.gather(asyncio.to_thread(offers,path,market,query),
@@ -372,7 +423,7 @@ def install(app, store, currencies, reply, catalog):
         enabled=bool(catalog and catalog.enabled())
         # No paid search provider, wallet or Smart Shopping call.
         wait = 0
-        use_ebay = ebay_offset is not None and ebay.auth.enabled
+        use_ebay = enabled and ebay_offset is not None and ebay.auth.enabled
         use_shop = enabled and (not cursor or bool(shop_cursor))
         active = [i for i,p in enumerate(partners) if positions[i] and market in p.sites]
         groups = []
@@ -399,8 +450,12 @@ def install(app, store, currencies, reply, catalog):
             if isinstance(ebay_result, Exception):
                 print('MARKET eBay', type(ebay_result).__name__, flush=True)
                 ebay_result = None
-            ebay_rows = ebay_result.items if ebay_result else []
             shop_busy = page['status'] not in ('ok', 'empty')
+            # An empty successful Shopify page is valid. On an outage keep the
+            # paired page for retry instead of silently switching to eBay alone.
+            if shop_busy and use_shop:
+                ebay_result = None
+            ebay_rows = ebay_result.items if ebay_result else []
             # On a partial failure keep only the failed provider at its
             # current position so a retry never rewinds the other source.
             shop_next = shop_cursor if shop_busy else page.get('cursor', '')
@@ -446,17 +501,22 @@ def install(app, store, currencies, reply, catalog):
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope',
                 'partner_id','used_price','price_time','export_market') if k in row})
             item = items[-1]
+            if smart:
+                item['source'] = ('shopify_catalog' if row.get('shopify') else
+                                  'aliexpress' if partner_id else 'ebay')
             if isinstance(row.get('images'), list):
                 gallery = photos(row['image'], row['images'])
                 if len(gallery) > 1:
                     item['images'] = gallery
-            if row.get('shopify'):
+            if not smart and row.get('shopify'):
                 key = albums.register(row['url'])
                 if key:
                     item['album_key'] = key
         for item in items:
             item['scope'] = display_scope(item, market)
         items = screen(items)
+        if smart:
+            return {'items': items}
         # Only enrich the public response, never mutate cached provider rows.
         if query and target:
             # Amazon supplies localized titles directly. Keep its content out of external AI calls.
@@ -475,6 +535,6 @@ def install(app, store, currencies, reply, catalog):
                 payload['retry_after'] = wait
         if not query:
             payload['order'] = demand.order(counts)
-        return reply(payload)
+        return payload
 
     return translator

@@ -143,9 +143,8 @@ class Providers(unittest.IsolatedAsyncioTestCase):
                 return client.get('/api/listings/discover',params=dict(country='KW',lang='ar',
                     topic='outdoors.bbq.grills',filters='outdoor:foldable',**extra)).json()
             result=get()
-            self.assertEqual(result['items'][0]['merchant'],'eBay')
-            self.assertEqual(result['items'][0]['scope'],'global')
-            self.assertNotIn('retry',result)
+            self.assertEqual(result['items'], [])
+            self.assertTrue(result['retry'])
             self.assertNotIn('cursor',result)
             params = self.requests[-1].url.params
             self.assertEqual(params['q'],'barbecue grill Foldable')
@@ -271,7 +270,7 @@ class Providers(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(findzia_discover.HTTPException):
                 findzia_discover.split_cursor(bad)
 
-    def test_ebay_independent_of_shopify_cache_and_configuration(self):
+    def test_ebay_shares_shopify_availability_but_not_its_cache(self):
         for enabled_shop in (True, False):
             ebay = self.ebay()
             self.requests.clear()
@@ -289,9 +288,9 @@ class Providers(unittest.IsolatedAsyncioTestCase):
                 for _ in range(2):
                     result = client.get('/api/listings/discover?country=KW&topic=outdoors.bbq.grills').json()
                     self.assertEqual([r['merchant'] for r in result['items']],
-                                     ['Shop','eBay'] if enabled_shop else ['eBay'])
+                                     ['Shop','eBay'] if enabled_shop else [])
             self.assertEqual(len(calls), int(enabled_shop))
-            self.assertEqual(len([r for r in self.requests if r.method=='GET']), 2)
+            self.assertEqual(len([r for r in self.requests if r.method=='GET']), 2 if enabled_shop else 0)
 
     async def test_token_scoped_to_market_only(self):
         def handle(request):
