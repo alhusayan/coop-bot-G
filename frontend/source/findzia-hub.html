@@ -31,6 +31,7 @@ __ANALYTICS__
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.7 14.3A9.1 9.1 0 0 1 9.7 3.2a9 9 0 1 0 11 11.1Z"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
 <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="2.8" y="5" width="18.4" height="14" rx="3.4"/><path d="m3.7 6.6 7 5.4a2.2 2.2 0 0 0 2.6 0l7-5.4"/></symbol>
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M5 6h14M5 12h10M5 18h14"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
 <symbol id="i-camera" viewBox="0 0 24 24"><path d="M8 5.5 9.5 3.5h5L16 5.5h3A2.5 2.5 0 0 1 21.5 8v10a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 18V8A2.5 2.5 0 0 1 5 5.5Z"/><circle cx="12" cy="12.5" r="4"/></symbol>
@@ -44,7 +45,8 @@ __ANALYTICS__
 <header class="site-header" id="main-header">
 <div class="header-inner">
 <div class="header-row">
-<div class="header-start"><button id="open-menu" class="icon-button round-button" type="button" aria-label="القائمة" aria-haspopup="dialog" aria-controls="hub-menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+<div class="header-start"><button id="open-menu" class="icon-button round-button" type="button" aria-label="القائمة" aria-haspopup="dialog" aria-controls="hub-menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+<a id="header-inbox" class="icon-button round-button" href="/sell?view=messages" aria-label="رسائلي"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg><b class="mail-count" dir="ltr" aria-hidden="true" hidden></b></a></div>
 <a id="home-link" class="wordmark" href="/" dir="ltr" aria-label="Findzia — الرئيسية">Findz<span class="brand-i">ı</span>a</a>
 <div class="header-actions"><a id="iphone-desktop-link" class="iphone-desktop-link" aria-haspopup="dialog" aria-controls="iphone-download" href="https://apps.apple.com/app/id6843628069"><svg class="icon" aria-hidden="true"><use href="#i-iphone"/></svg><span data-t="iphoneApp">تطبيق الآيفون</span></a><button id="open-preferences" class="icon-button round-button market-button" type="button" aria-label="الدولة واللغة والمظهر" aria-haspopup="dialog"><span id="market-flag" aria-hidden="true">🇰🇼</span></button><button data-account class="icon-button round-button account-button" type="button" aria-label="حسابي"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><i class="account-dot" hidden></i></button></div>
 </div>
@@ -82,6 +84,7 @@ __ANALYTICS__
   <nav>
    <button type="button" id="classic-home">الرئيسية</button>
    <button type="button" id="classic-account">حسابي</button>
+   <button type="button" id="classic-inbox"><span>رسائلي</span><b class="mail-count" dir="ltr" aria-hidden="true" hidden></b></button>
    <button type="button" id="classic-activity">نشاطي</button>
    <button type="button" id="classic-plans">الباقات</button>
    <button type="button" id="classic-settings">الإعدادات</button>
@@ -108,7 +111,7 @@ __ANALYTICS__
     <button type="button" data-go="market"><span data-label="market">Marketplace</span></button>
     <button type="button" data-go="shop"><span data-label="shop">التسوق الذكي</span></button>
     <button type="button" data-go="services"><span data-label="pros">خدمات</span></button>
-    <a id="menu-messages" href="/sell?view=messages"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17a8 8 0 0 1-2-5.5C3 6.8 7 3 12 3s9 3.8 9 8.5S17 20 12 20c-1.3 0-2.5-.2-3.6-.7L3 21zM8 10h8m-8 4h5"/></svg><span data-label="inbox"></span></a>
+    <a id="menu-messages" href="/sell?view=messages"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg><span>رسائلي</span><b class="mail-count" dir="ltr" aria-hidden="true" hidden></b></a>
     <a class="space-link" href="/design" target="_blank" rel="noopener">
      <svg class="icon" aria-hidden="true"><use href="#i-home-design"/></svg>
      <span><strong data-label="homeDesign"></strong><small dir="ltr" lang="en">Findzia Space <svg aria-hidden="true" class="icon"><use href="#i-arrow"/></svg></small></span>

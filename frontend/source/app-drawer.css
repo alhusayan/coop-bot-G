@@ -92,7 +92,7 @@ html[data-iphone-unavailable] #hub-menu .menu-iphone-link{display:none}
 /* Classic menu. Keep recent results and their controls in My activity. */
 #hub-menu:not([data-activity]){
  inset:0 0 4dvh;margin:auto;width:min(480px,calc(100vw - 56px));
- height:min(556px,calc(var(--hub-height) - 48px));max-height:calc(var(--hub-height) - 48px);
+ height:min(604px,calc(var(--hub-height) - 48px));max-height:calc(var(--hub-height) - 48px);
  overflow:auto;overscroll-behavior:contain;background:#fff;color:#101c18;
  border:1px solid #dce1dd;border-radius:36px;box-shadow:0 24px 28px -13px #08140f80,0 3px 9px #08140f12;
  font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;animation:none;

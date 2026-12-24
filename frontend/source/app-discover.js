@@ -806,25 +806,48 @@ function show(lang,country,currency,prefill){
  }
  return view;
 }
-let last='',checked=0,work=0;
+let last='',checked=0,work=0,unreadCount=0;
+const inboxNames={ar:'رسائلي',en:'Messages',fr:'Messages',de:'Nachrichten',es:'Mensajes',it:'Messaggi',
+ pt:'Mensagens',tr:'Mesajlar',ru:'Сообщения',zh:'消息',ja:'メッセージ',ko:'메시지',hi:'संदेश',ur:'پیغامات',
+ id:'Pesan',ms:'Mesej',nl:'Berichten'};
+function paintInbox(){
+ const lang=document.documentElement.lang,name=inboxNames[lang]||inboxNames.en;
+ const label=unreadCount?name+' · '+(lang==='ar'?'محادثات غير مقروءة: '+unreadCount:
+  lang==='en'?unreadCount+(unreadCount===1?' unread conversation':' unread conversations'):unreadCount):name;
+ for(const id of ['header-inbox','classic-inbox','menu-messages']){
+  const link=$(id);
+  if(!link)continue;
+  const count=link.querySelector('.mail-count'),title=link.querySelector('span');
+  if(title)title.textContent=name;
+  else link.title=label;
+  link.setAttribute('aria-label',label);
+  count.hidden=!unreadCount;
+  count.textContent=unreadCount>99?'99+':unreadCount?String(unreadCount):'';
+ }
+}
 function session(){
  try{const s=JSON.parse(sessionStorage.getItem('findzia-account-v1-session'));return s?.expires_at*1000>Date.now()?s.access_token:''}catch{return ''}
 }
 async function badge(){
- const button=$('open-menu');
- if(!button||document.hidden)return;
  const access=session();
- if(access!==last){button.removeAttribute('data-new-messages');last=access;checked=0}
- if(!access||Date.now()-checked<20000)return;
+ if(access!==last){
+  ++work;last=access;checked=0;unreadCount=0;paintInbox();
+ }
+ if(!access||document.hidden||Date.now()-checked<20000)return;
  checked=Date.now();const seq=++work;
  try{
   const response=await fetch(api+'/chat/unread',{headers:{Authorization:'Bearer '+access},credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(8000)});
-  const data=await response.json();
-  if(seq===work&&access===session())button.toggleAttribute('data-new-messages',response.ok&&data.unread===true);
+  if(!response.ok&&![401,403].includes(response.status))return;
+  const data=response.ok?await response.json():{};
+  if(seq!==work||access!==session())return;
+  unreadCount=Number.isSafeInteger(data.count)&&data.count>0?data.count:0;
+  paintInbox();
  }catch{}
 }
-window.FindziaDiscover={show,badge,intent,cardLabels,loadingGrid};
-document.addEventListener('visibilitychange',badge);
-window.addEventListener('pageshow',()=>{checked=0;void badge()});
+window.FindziaDiscover={show,badge,paintInbox,intent,cardLabels,loadingGrid};
+function refreshInbox(){checked=0;void badge()}
+document.addEventListener('visibilitychange',refreshInbox);
+window.addEventListener('pageshow',refreshInbox);
+window.addEventListener('pagehide',()=>{++work;unreadCount=0;paintInbox()});
 setInterval(badge,30000);
 })();

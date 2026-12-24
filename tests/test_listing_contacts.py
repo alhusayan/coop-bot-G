@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from fastapi import HTTPException
 from findzia_listings import Listings, seller_contacts, service_card
-from findzia_messages import history, change
+from findzia_messages import history, change, unread, inbox
 
 
 class ContactTests(unittest.TestCase):
@@ -59,6 +59,24 @@ class ContactTests(unittest.TestCase):
         draft = self.store.edit_data('seller', self.key, encoded=True)
         self.store.submit('seller', self.ad, edit_id=self.key, revision=draft['revision'])
         self.assertFalse(self.store.mine('seller')[0]['allow_call'])
+
+    def test_inbox_badge_is_private_and_counts_threads(self):
+        connect = self.store.connect
+        def send(buyer):
+            return change(connect, buyer, dict(action='send', listing=self.key, body='hello', nonce=uuid.uuid4().hex))['thread']
+        first = send('buyer')
+        send('buyer')
+        second = send('another')
+        self.assertEqual(unread(connect, 'seller'), dict(unread=True, count=2))
+        self.assertEqual(unread(connect, 'buyer'), dict(unread=False, count=0))
+        items = history(connect, 'seller', first, '', 'ar', 0, 0)['items']
+        for item, remaining in zip(items, [2, 1]):
+            change(connect, 'seller', dict(action='read', thread=first, through=item['id']))
+            self.assertEqual(unread(connect, 'seller')['count'], remaining)
+        self.assertEqual(unread(connect, 'seller')['count'], 1)
+        self.assertEqual(len(inbox(connect, 'seller', 'ar', 0)['items']), 2)
+        self.assertEqual([r['thread'] for r in inbox(connect, 'seller', 'ar', 0, True)['items']], [second])
+        self.assertFalse(inbox(connect, 'another', 'en', 0, True)['items'])
 
     def test_chat_closed(self):
         send = dict(action='send', body='hello', listing=self.key, nonce=uuid.uuid4().hex)

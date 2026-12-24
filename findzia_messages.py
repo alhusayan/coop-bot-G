@@ -74,12 +74,13 @@ def info(db, member, chat, lang):
                 writable=ad['active'] and ad['allow_chat'] and not blocked and not block_state(db,other,member))
 
 
-def inbox(connect, member, lang, before):
+def inbox(connect, member, lang, before, unread_only=False):
     with closing(connect()) as db:
         db.execute('BEGIN')
         rows=db.execute("""SELECT c.*,m.body,m.created,m.sender,m.unread FROM listing_chats c
             JOIN chat_messages m ON m.id=c.last_id WHERE (c.buyer=? OR c.seller=?) AND c.last_id<?
-            ORDER BY c.last_id DESC LIMIT 31""",(member,member,before or 2**63-1)).fetchall()
+            AND (?=0 OR (m.unread=1 AND m.recipient=?))
+            ORDER BY c.last_id DESC LIMIT 31""",(member,member,before or 2**63-1,unread_only,member)).fetchall()
         items=[dict(info(db,member,r,lang),preview=r['body'],created=r['created'],
                     unread=bool(r['unread'] and r['sender']!=member)) for r in rows[:30]]
         return dict(items=items,next=rows[29]['last_id'] if len(rows)>30 else 0)
@@ -87,8 +88,10 @@ def inbox(connect, member, lang, before):
 
 def unread(connect, member):
     with closing(connect()) as db:
-        return dict(unread=bool(db.execute(
-            'SELECT 1 FROM chat_messages WHERE recipient=? AND unread=1 LIMIT 1',(member,)).fetchone()))
+        # Count conversations, using the partial unread index. No previews leave this endpoint.
+        count=db.execute('SELECT COUNT(DISTINCT chat) FROM chat_messages WHERE recipient=? AND unread=1',
+                         (member,)).fetchone()[0]
+        return dict(unread=count>0,count=count)
 
 
 def history(connect, member, thread, listing, lang, before, after):
@@ -184,8 +187,8 @@ def install(app, store, owner, reply):
         return reply(await asyncio.to_thread(unread,store.connect,await owner(request)))
 
     @app.get('/api/listings/chat/inbox')
-    async def threads(request:Request,lang:str='',before:int=0):
-        return reply(await asyncio.to_thread(inbox,store.connect,await owner(request),lang,cursor(before)))
+    async def threads(request:Request,lang:str='',before:int=0,unread_only:bool=False):
+        return reply(await asyncio.to_thread(inbox,store.connect,await owner(request),lang,cursor(before),unread_only))
 
     @app.get('/api/listings/chat/history')
     async def messages(request:Request,thread:str='',listing:str='',lang:str='',before:int=0,after:int=0):

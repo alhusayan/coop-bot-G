@@ -256,9 +256,18 @@ html[data-active-project=space] .space-identity{
 }
 .space-identity small{font-size:12px;border-radius:14px;padding:3px 10px;background:var(--ink-soft)}
 #market-title:focus{outline:none}
-#open-menu{position:relative}
-#open-menu[data-new-messages]::after,html:has(#open-menu[data-new-messages]) #menu-messages::after{content:'';display:block;background:var(--fz-ui-copper);border-radius:50%;width:10px;height:10px}
-#open-menu[data-new-messages]::after{position:absolute;inset-inline-end:0;top:0}
+#header-inbox{position:relative;text-decoration:none}
+.mail-count{
+ display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+ min-width:21px;height:21px;padding:0 5px;border-radius:20px;letter-spacing:0;
+ background:var(--fz-ui-action);color:var(--fz-ui-on-action);font:700 12px/1 'DM Sans',system-ui,sans-serif;
+ font-variant-numeric:tabular-nums;pointer-events:none
+}
+#header-inbox .mail-count{position:absolute;right:-5px;top:-6px;box-shadow:0 0 0 2px var(--bg);font-size:11px;min-width:18px;height:18px;padding:0 4px}
+#classic-inbox .mail-count{margin-inline:8px}
+#menu-messages .mail-count{margin-left:auto}
+[dir=rtl] #menu-messages .mail-count{margin-left:0;margin-right:auto}
+@media(max-width:340px){#home-link{font-size:30px}}
 #hub-menu #menu-messages{display:flex;gap:13px;align-items:center;min-height:43px;padding:6px 13px;font-size:15px;font-weight:500}
 #discover{margin:0 auto}
 #market .discover-heading{margin-bottom:4px}

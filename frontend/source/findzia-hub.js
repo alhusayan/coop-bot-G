@@ -203,7 +203,7 @@ function showMarket(){
  marketplace().show(lang,read('findzia_manual_market_v1')||read('findzia-market-country-v1'));
 }
 function preferences(){renderMarkets();if(active==='market'&&marketCountry)$('#hub-country').value=marketCountry;$('#hub-theme').value=read('findzia-appearance-v1')||'auto';$('#hub-preferences').showModal()}
-function render(){syncAppMarket();paintAccess();html.lang=lang;html.dir=['ar','ur'].includes(lang)?'rtl':'ltr';all('[data-t]').forEach(el=>el.textContent=t(el.dataset.t));all('[data-language]').forEach(el=>{el.value=lang;el.setAttribute('aria-label',t('language'))});all('[data-language-name]').forEach(el=>el.textContent=languages[lang]);all('[data-account]').forEach(el=>el.setAttribute('aria-label',t('account')));renderThemeControls();if(active)$('#layer-title').textContent=active==='account'?t('account'):projects[active].title;
+function render(){syncAppMarket();paintAccess();html.lang=lang;window.FindziaDiscover?.paintInbox?.();html.dir=['ar','ur'].includes(lang)?'rtl':'ltr';all('[data-t]').forEach(el=>el.textContent=t(el.dataset.t));all('[data-language]').forEach(el=>{el.value=lang;el.setAttribute('aria-label',t('language'))});all('[data-language-name]').forEach(el=>el.textContent=languages[lang]);all('[data-account]').forEach(el=>el.setAttribute('aria-label',t('account')));renderThemeControls();if(active)$('#layer-title').textContent=active==='account'?t('account'):projects[active].title;
  const workspace=!!active&&active!=='account'&&!sectionLanding;
  const hideActions=!active||active==='account'||overlayOpen;
  $('#experience-nav').hidden=hideActions||active==='space'||(workspace&&!sectionResults);
@@ -510,6 +510,10 @@ function classicMenu(){
  animateMenu();
 }
 $('#open-menu').addEventListener('click',classicMenu);
+$('#classic-inbox').addEventListener('click',()=>{
+ menu.close();
+ location.assign($('#header-inbox').href);
+});
 $('#classic-home').addEventListener('click',()=>{menu.close();goHome()});
 function activityTools(){
  if(!drawer)return classicMenu();

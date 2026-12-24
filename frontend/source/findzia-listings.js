@@ -1024,7 +1024,14 @@ function showVerification(){
  panel.append(el('h1',heading),form);
  if(!token()){
   const alternate=stepAction(socialLabel(),()=>root.fzAccount?.open('signin'));
-  panel.append(el('p',sayFlow('إذا أعلنت بحساب Google أو Apple، ادخل بنفس الحساب.','For listings created with Google or Apple, use the same account.'),'inline-note'),alternate);
+  if(params.get('view')==='messages'){
+   panel.classList.add('inbox-login');
+   alternate.className='primary';
+   const phoneLogin=el('details'),prompt=el('summary',sayFlow('الدخول برقم الهاتف','Sign in with phone'));
+   phoneLogin.append(prompt,form);
+   panel.prepend(contactIcon('email'));
+   panel.append(el('p',chatLabels().login),alternate,phoneLogin);
+  }else panel.append(el('p',sayFlow('إذا أعلنت بحساب Google أو Apple، ادخل بنفس الحساب.','For listings created with Google or Apple, use the same account.'),'inline-note'),alternate);
  }
  root.prepend(panel);
  resetPhone();
