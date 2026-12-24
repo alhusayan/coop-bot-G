@@ -45,30 +45,42 @@ test('guest sellers verify in place and can return with a fresh SMS code', async
     await page.fill('[name=phone]','٦٠٠٠٠٠٠٢');
     await page.click('#request-code');
     await page.fill('#phone-code','١٢٣٤٥٦');
-    await page.click('#confirm-code');
     await page.waitForFunction(()=>document.getElementById('listing-app').fzAccount?.member()?.provider==='phone');
     assert.equal(await page.locator('dialog[open]').count(),0);
   }
   await page.goto(base+'kind=service');
-  await page.click('#skip-photo');
+  await page.waitForSelector('#service-fields');
+  assert.equal(await page.locator('#photo-start, #photo-field, #step-back').filter({visible:true}).count(),0);
+  assert.equal(await page.locator('#step-track i:visible').count(),3);
+  assert.ok(await page.isVisible('#change-kind'));
   await page.fill('[name=title]','صيانة');
   await page.fill('[name=description]','صيانة أجهزة منزلية');
   await page.fill('[name=area]','السالمية');
   await page.click('#step-next');
+  await page.click('#step-back');
+  await page.waitForSelector('#service-fields');
+  assert.equal(await page.locator('#step-track i.done').count(),1);
+  assert.equal(await page.inputValue('[name=description]'),'صيانة أجهزة منزلية');
+  await page.click('#step-next');
+  await page.check('#listing-channels [name=whatsapp]');
   await verify();
   await page.waitForSelector('#step-summary');
-  assert.equal(calls.find(c=>c.path.endsWith('/login/request')).data.sms_consent,'listing-vonage-login-v1');
+  assert.equal(await page.locator('#step-track i.done').count(),3);
+  assert.ok(!calls.some(c=>c.path.endsWith('/service-draft')));
+  assert.equal(calls.find(c=>c.path.endsWith('/login/request')).data.sms_consent,'listing-firebase-vonage-login-v2');
   assert.equal(calls.find(c=>c.path.endsWith('/login/request')).data.phone,'60000002');
   assert.ok(!calls.some(c=>c.path==='/api/listings'));
   await page.check('[name=consent]');
   await page.click('#submit-listing');
   await page.waitForSelector('#receipt');
+  assert.equal(calls.find(c=>c.path==='/api/listings').data.photo,'');
   assert.equal(calls.find(c=>c.path==='/api/listings').auth,'Bearer fixture');
   await page.goto(base+'view=mine');
   await page.waitForFunction(()=>document.getElementById('listing-app').fzAccount?.member());
   await page.waitForSelector('#manage-message');
   assert.ok(calls.some(c=>c.path.endsWith('/mine')&&c.auth==='Bearer fixture'));
   await page.goto(base+'kind=bulk');
+  await page.check('#listing-channels [name=whatsapp]');
   await page.waitForFunction(()=>document.querySelector('[name=phone]').value==='+96560000002');
   await page.click('#request-code');
   await page.waitForSelector('#compose[data-step="2"]');
@@ -76,6 +88,8 @@ test('guest sellers verify in place and can return with a fresh SMS code', async
   for(const [query,selector] of [['view=mine','#manage'],['kind=bulk','#compose[data-step="2"]'],['view=messages','#messages']]){
     await page.evaluate(()=>sessionStorage.clear());
     await page.goto(base+query);
+    if(query==='view=messages')await page.click('.inbox-login summary');
+    if(query==='kind=bulk')await page.check('#listing-channels [name=whatsapp]');
     await verify();
     await page.waitForSelector(selector);
   }

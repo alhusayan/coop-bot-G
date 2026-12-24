@@ -23,9 +23,9 @@ const messages = {
  ar: {
   photos:'الصور',cover:'الغلاف',setCover:'اختيار كغلاف',addMore:'إضافة',addPhotos:'إضافة صور',removePhoto:'حذف',photoLimit:'أضفنا الصور حتى الحد الأقصى، ٥ صور.',close:'إغلاق',
   browse:'تصفّح السوق',
-  workHeading:'أضف صورة من شغلك',skipPhoto:'المتابعة بدون صورة',rewriteCover:'إعادة كتابة التفاصيل من الصورة',
+  library:'اختر من الألبوم',libraryHint:'حتى ٥ صور للمنتج',rewriteCover:'إعادة كتابة التفاصيل من الصورة',
   draftingService:'نجهّز وصف الخدمة…',serviceEmpty:'ما قدرنا نحدّد الخدمة من الصورة. اكتب وصفاً قصيراً.',
-  photoHeading:'صوّر منتجك،\nوالباقي علينا', startPhoto:'أضف صورة',
+  photoHeading:'صوّر منتجك،\nوالباقي علينا', startPhoto:'افتح الكاميرا',
   soon:'إضافة الإعلانات قريبًا',
   sellerLabel:'المعلن', sellerInfo:'معلومات البائع', showName:'عرض اسمي', showEmail:'عرض بريدي الإلكتروني',
  callShort:'اتصال', smsShort:'SMS', emailShort:'إيميل',
@@ -81,9 +81,9 @@ const messages = {
  en: {
   photos:'Photos',cover:'Cover',setCover:'Make cover',addMore:'Add',addPhotos:'Add photos',removePhoto:'Remove',photoLimit:'Added photos up to the five-photo limit.',close:'Close',
   browse:'Browse marketplace',
-  workHeading:'Show your work',skipPhoto:'Continue without a photo',rewriteCover:'Rewrite from photo',
+  library:'Choose from library',libraryHint:'Up to 5 photos per product',rewriteCover:'Rewrite from photo',
   draftingService:'Preparing your service description…',serviceEmpty:'We couldn’t identify the service. Add a short description.',
-  photoHeading:'Snap a photo.\nWe’ll do the rest.', startPhoto:'Add a photo',
+  photoHeading:'Snap a photo.\nWe’ll write the ad.', startPhoto:'Take photo',
   soon:'Add listing coming soon',
   sellerLabel:'Advertiser', sellerInfo:'Seller details', showName:'Show my name', showEmail:'Show my email',
  callShort:'Call', smsShort:'Text', emailShort:'Email',
@@ -486,14 +486,11 @@ async function writeDraft(rewrite=false){
 }
 $('write-draft').onclick=()=>writeDraft();
 $('rewrite-cover').onclick=()=>{$('photo-editor').close();void writeDraft(true);};
-$('skip-photo').onclick=()=>{if(!preparing)configure('service',true,true);};
-function configure(nextKind, focus=true, skipPhoto=false) {
+function configure(nextKind) {
  kind=nextKind;
  const product=kind==='product';
- const first=!photo&&(product||!skipPhoto);
+ const first=product&&!photo;
  $('compose').dataset.kind=kind;
- $('photo-heading').textContent=t(product?'photoHeading':'workHeading');
- $('skip-photo').hidden=product;
  $('service-fields').hidden=product;
  if(product){
   $('copy-inputs').prepend($('name-field'));
@@ -594,7 +591,7 @@ function updatePhotos(list){
   $('submit-listing').disabled=preparing;
   $('copy-details').open=true;
  }
- if(first||!photo)configure(kind,false,true);else renderPhotos();
+ if(first||!photo)configure(kind);else renderPhotos();
  $('draft-assist').hidden=!photo;
  if(changed&&photo&&suggestedFields().some(key=>!fields[key].value.trim()))void writeDraft();
  else renderPhone();
@@ -611,7 +608,7 @@ $('delete-photo').onclick=()=>{
  const list=images();list.splice(selectedPhoto,1);
  $('photo-editor').close();note('photo-feedback','');updatePhotos(list);
 };
-$('take-photo').onchange=$('photo-file').onchange=$('replace-file').onchange=async event=>{
+$('snap-camera').onchange=$('take-photo').onchange=$('photo-file').onchange=$('replace-file').onchange=async event=>{
  const input=event.target, files=Array.from(input.files), replace=input.id==='replace-file';
  input.value='';
  if(!files.length||sending||preparing)return;
@@ -619,8 +616,8 @@ $('take-photo').onchange=$('photo-file').onchange=$('replace-file').onchange=asy
  const revision=++uploadRevision, list=images(), room=replace?1:maxPhotos-list.length;
  const feedback=key=>$('photo-field').hidden?message(key):note('photo-feedback',key);
  preparing=true;$('submit-listing').disabled=true;renderPhone();
- const photoLabel=$('photo-start').querySelector('[data-t="startPhoto"]');
- if(input.id==='take-photo'){
+ const photoLabel=input.closest('#photo-start label')?.querySelector('[data-t]');
+ if(photoLabel){
   message('');input.disabled=true;showAction(photoLabel,t('preparing'));
  }else feedback('preparing');
  try{
@@ -633,7 +630,7 @@ $('take-photo').onchange=$('photo-file').onchange=$('replace-file').onchange=asy
   updatePhotos(list);
   if(files.length>room)feedback('photoLimit');
  }catch{if(revision===uploadRevision)feedback('tryPhoto');}
- finally{if(input.id==='take-photo'){clearAction(photoLabel);input.disabled=false;}
+ finally{if(photoLabel){clearAction(photoLabel);input.disabled=false;}
  if(revision===uploadRevision){preparing=false;$('submit-listing').disabled=drafting;renderPhone();}}
 };
 function gallery(ad,id){
@@ -742,7 +739,7 @@ function fill(ad,generated=[]) {
  clearForm();const chosen=(ad.country||'').toUpperCase();if(markets[chosen]){countryTouched=true;countries(chosen);}photo=ad.photo||'';extras=photo&&Array.isArray(ad.extra_photos)?ad.extra_photos.slice(0,4):[];
  for(const name of [...copyFields,'price','area','phone'])fields[name].value=ad[name]||'';
  profileChoices($('seller-choices'),ad);showDialPrefix();setChannels(form,ad);fields.consent.checked=!!ad.consent;
- configure(ad.kind,true,true);
+ configure(ad.kind);
  // Earlier browser drafts did not record which product fields came from the cover.
  const keys=Array.isArray(generated)?generated:ad.kind==='product'&&photo?copyFields:[];
  for(const key of suggestedFields())if(keys.includes(key))lastSuggestion[key]=fields[key].value;
@@ -1099,7 +1096,7 @@ async function start() {
   if(resumeContact)goStep(3);
   if(pending&&photo)void writeDraft();
  }
- else if(!paused&&['product','service'].includes(params.get('kind')))configure(params.get('kind'),false);
+ else if(!paused&&['product','service'].includes(params.get('kind')))configure(params.get('kind'));
  await account;
  renderPhone();
  profileChoices($('seller-choices'),draft?.kind===kind?draft:{});
@@ -1149,21 +1146,28 @@ function goStep(target){
  const bulk=kind==='bulk', contact=contactStep();
  if(target>contact&&!contactReady())target=contact;
  if(target===4&&bulk&&!batchFlow?.count())target=2;
- const first=!bulk&&target===1&&!photo;
+ // Services start with details. Keep shared contact and review state IDs for sign-in resumes.
+ const offset=kind==='service'?1:0;
+ target=Math.max(1+offset,target);
+ const current=target-offset, total=4-offset;
+ const first=kind==='product'&&target===1&&!photo;
  step=target;
  const heading=first?$('photo-heading'):$('form-title');
  const wrap=$('compose');
  wrap.dataset.stage=first?'photo':kind;
  wrap.dataset.step=String(step);
  $('stepbar').hidden=false;
- $('step-count').textContent=sayFlow('الخطوة '+flowCount(step)+' من ٤','Step '+step+' of 4');
+ $('step-count').textContent=sayFlow('الخطوة '+flowCount(current)+' من '+flowCount(total),'Step '+current+' of '+total);
  $('step-label').textContent=t(bulk?'bulk':kind);
- [...$('step-track').children].forEach((segment,i)=>segment.classList.toggle('done',i<step));
- $('step-back').hidden=step===1;
- $('change-kind').hidden=!!editId||step!==1;
+ [...$('step-track').children].forEach((segment,i)=>{
+  segment.hidden=i>=total;
+  segment.classList.toggle('done',i<current);
+ });
+ $('step-back').hidden=current===1;
+ $('change-kind').hidden=!!editId||current!==1;
  $('form-top').hidden=first;
  $('photo-start').hidden=!first;
- $('photo-field').hidden=bulk||first||step>2;
+ $('photo-field').hidden=bulk||first||step>2||(kind==='service'&&!photo);
  $('ad-details').hidden=first;
  $('ad-details').disabled=first;
  $('single-fields').hidden=bulk||step!==2;
@@ -1274,7 +1278,7 @@ function stepForward(){
  if(step<4)goStep(step+1);
 }
 $('step-back').textContent=sayFlow('رجوع','Back');
-$('step-back').onclick=()=>{if(!sending&&!phoneBusy&&step>1)goStep(step-1);};
+$('step-back').onclick=()=>{if(!sending&&!phoneBusy&&!$('step-back').hidden)goStep(step-1);};
 $('step-next').onclick=stepForward;
 $('edit-number').textContent=sayFlow('تغيير الرقم','Change number');
 $('edit-number').onclick=()=>{if(!phoneBusy){resetPhone();fields.phone.focus();}};

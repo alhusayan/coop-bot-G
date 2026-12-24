@@ -596,23 +596,22 @@ test('listing creation is open from the tab, drawer and direct links',async()=>{
  assert.match(await (await get('/sms/verify')).text(),/delivery-v2\.js/);
 });
 
-test('both composers offer camera or library, and only services can skip photos',async()=>{
+test('products open the camera or library while services start at details',async()=>{
  const html=await (await get('/sell?kind=product')).text();
  const actions=html.split('<div class="photo-actions">')[1].split('</div>')[0];
  assert.equal([...actions.matchAll(/<(?:button|input)\b/g)].length,1);
  assert.match(actions,/id="take-photo" accept="image\/\*" multiple/);
  assert.doesNotMatch(actions,/<input[^>]*\bcapture\b/);
- assert.match(actions,/data-t="startPhoto">أضف صورة/);
+ assert.match(html,/id="snap-camera" accept="image\/\*" capture="environment"/);
  const code=read('../source/findzia-listings.js');
  const nodes={}, node=id=>nodes[id]??={dataset:{},value:'',append(){},prepend(){},closest(){return this},querySelector:()=>({toggleAttribute(){}}),removeAttribute(){}};
  const ctx={$:node,fields:new Proxy({},{get:(_,key)=>node(key)}),photo:'',preparing:false,
   t:key=>key,previewCopy(){},renderPhotos(){},renderPhone(){},show(){},goStep(){}};
  const configure=vm.runInNewContext('('+code.slice(code.indexOf('function configure('),code.indexOf('function clearForm('))+')',ctx);
- for(const [kind,photo,first,skip] of [['product','',true],['product','image',false],['service','',true],
-    ['service','image',false],['service','',false,true],['product','',true,true]]){
+ for(const [kind,photo,first] of [['product','',true],['product','image',false],['service','',false],
+    ['service','image',false]]){
   ctx.photo=photo;
-  configure(kind,false,skip);
-  assert.equal(node('skip-photo').hidden,kind==='product');
+  configure(kind);
   assert.equal(node('service-fields').hidden,kind==='product');
   assert.equal(node('photo-start').hidden,!first);
   assert.equal(node('ad-details').hidden,first);
@@ -639,7 +638,7 @@ test('only cover changes invalidate generated copy and request a new suggestion'
  const nodes={},node=id=>nodes[id]??={value:''};
  const previews=[],requests=[];
  const ctx={$:node,fields:new Proxy({},{get:(_,key)=>node(key)}),kind:'product',photo:'bin',photoVersion:1,
-  preparing:false,note(){},renderPhotos(){},renderPhone(){},configure(){},saveDraft(){},
+  preparing:false,setDrafting(){},note(){},renderPhotos(){},renderPhone(){},configure(){},saveDraft(){},
   previewCopy(){previews.push([node('title').value,node('description').value,node('keywords').value])},
   writeDraft(){requests.push(ctx.photo)}};
  vm.runInNewContext(code.slice(code.indexOf('const copyFields='),code.indexOf('function previewCopy('))+
