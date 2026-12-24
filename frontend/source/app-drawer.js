@@ -196,7 +196,7 @@
    el.prepend(icon(name));
   }
   decorate($('#menu-home'),'house');
-  for(const btn of menu.querySelectorAll('[data-go]'))decorate(btn,btn.dataset.go);
+  for(const btn of menu.querySelectorAll('.project-nav [data-go]'))decorate(btn,btn.dataset.go);
   decorate(menu.querySelector('.menu-add-listing'),'plus');
   decorate($('#section-options'),'more');
   decorate($('#menu-preferences'),'prefs');
@@ -206,7 +206,7 @@
   function configure(){
    for(const tab of tabs){
     const saved=tab.dataset.shelf==='saved';
-    tab.replaceChildren(icon(saved?'save':'time'),document.createTextNode(saved?tr('Saved','المحفوظات'):tr('History','السجل')));
+    tab.replaceChildren(icon(saved?'save':'time'),document.createTextNode(saved?tr('Saved','المحفوظات'):tr('Search history','سجل البحث')));
     tab.setAttribute('aria-pressed',String(tab.dataset.shelf===shelf));
    }
    edit.textContent=editing?tr('Done','تم'):tr('Edit','تعديل');
@@ -335,9 +335,9 @@
    if(!rows.length){
     const hint=node('div','drawer-none');
     hint.append(icon(shelf==='saved'?'save':'time'),node('p','',filter?tr('No matches','ما لقينا نتائج'):
-     shelf==='saved'?tr('Use the bookmark next to a result to save it here.','اضغط علامة الحفظ يم النتيجة عشان تلقاها هني.'):
+     shelf==='saved'?tr('Use the bookmark next to a result to save it here.','اضغط علامة الحفظ بجانب النتيجة لتظهر هنا.'):
      !enabled()?tr('History is off in your settings.','السجل متوقف من الإعدادات.'):
-     tr('Your searches and designs will appear here.','نتائج بحثك وتصاميمك بتظهر هني.')));
+     tr('Your searches and designs will appear here.','ستظهر عمليات البحث والتصاميم هنا.')));
     content.append(hint);
    }
    list.replaceChildren(content);
@@ -382,10 +382,10 @@
    if((menu.dataset.side==='right'?x:-x)>75&&Math.abs(x)>Math.abs(y)*2)menu.close();
    swipe=null;
   },{passive:true});
-  return {open(){
+  return {open(initial){
    const trigger=$('#open-menu').getBoundingClientRect();
    menu.dataset.side=trigger.left>window.innerWidth/2?'right':'left';
-   field.hidden=true;editing=false;query.value='';shelf='recent';announce();configure();
+   field.hidden=true;editing=false;query.value='';shelf=initial==='saved'?'saved':'recent';announce();configure();
    menu.showModal();panel.scrollTop=0;refresh();
   }};
  }

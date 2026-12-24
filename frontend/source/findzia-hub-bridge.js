@@ -19,6 +19,14 @@ if(embedded){
  if(project==='account')document.documentElement.dataset.hubAccountOnly='true';
  window.FindziaHubBridge={
   records:parent.FindziaDrawer?.records,
+  observeInbox(update){
+   const badge=parent.document.getElementById('header-inbox')?.querySelector('.mail-count');
+   if(!badge)return;
+   const sync=()=>update(badge.hidden?'':badge.textContent);
+   const observer=new MutationObserver(sync);
+   observer.observe(badge,{childList:true,attributes:true,attributeFilter:['hidden']});
+   sync();return ()=>observer.disconnect();
+  },
   walletHost:parent===window.top&&parent.FindziaHubWallet?parent:undefined,
   composer(mode='query'){
    // Same-origin direct focus retains iOS keyboard activation from the tap.
@@ -156,7 +164,7 @@ function mount(){
   root.addEventListener('fz:account-closed',event=>{
    // Opening checkout closes the plans sheet. It must not reset its frame.
    if(root.hasAttribute?.('data-wallet-active')||document.querySelector('dialog[data-paddle-wallet][open]'))return;
-   if(['menu-return','activity-tools'].includes(event?.detail?.destination))post({type:event.detail.destination});
+   if(['menu-return','activity-tools'].includes(event?.detail?.destination))post({type:event.detail.destination,shelf:event.detail.shelf==='saved'?'saved':'recent'});
    else if(project==='account'||accountFromHub)post({type:'close'});
    accountFromHub=false;
   });

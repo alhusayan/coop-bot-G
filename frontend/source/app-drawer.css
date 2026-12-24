@@ -89,45 +89,52 @@ html[data-iphone-unavailable] #hub-menu .menu-iphone-link{display:none}
 @media(max-width:380px){#hub-menu .drawer-tabs button{padding-inline:9px;font-size:13px}#hub-menu .drawer-tabs .icon{width:15px;height:15px}}
 @media(max-height:670px){#hub-menu .drawer-top{padding-top:5px}#hub-menu .project-nav :is(button,.menu-add-listing){min-height:40px}#hub-menu .drawer-inner{height:100%}}
 
-/* Classic menu. Keep recent results and their controls in My activity. */
-#hub-menu:not([data-activity]){
- inset:0 0 4dvh;margin:auto;width:min(480px,calc(100vw - 56px));
- height:min(604px,calc(var(--hub-height) - 48px));max-height:calc(var(--hub-height) - 48px);
- overflow:auto;overscroll-behavior:contain;background:#fff;color:#101c18;
- border:1px solid #dce1dd;border-radius:36px;box-shadow:0 24px 28px -13px #08140f80,0 3px 9px #08140f12;
- font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;animation:none;
- --nav-soft:#f7f8f7;--nav-muted:#5c6761;
-}
-:root[data-theme=dark] #hub-menu:not([data-activity]){
- background:#1e2823;color:#f6f7f4;--nav-soft:#28332c;--nav-muted:#c0c8c1;
- border-color:#425044;box-shadow:0 24px 28px -13px #000a,0 3px 9px #0003
-}
-#hub-menu:not([data-activity])::backdrop{background:rgba(17,25,21,.23);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
-#hub-menu:not([data-activity]) .drawer-inner,#hub-menu[data-activity] .classic-menu{display:none}
-.classic-menu{display:flex;flex-direction:column;min-height:100%;padding:22px;text-align:center}
-#hub-menu .classic-close{display:grid;place-items:center;flex:none;width:40px;height:40px;margin-left:auto;position:relative;color:var(--nav-muted)}
-#hub-menu .classic-close::before{content:"";position:absolute;inset:4px;border:1px solid currentColor;border-radius:8px}
-#hub-menu .classic-close .icon{width:18px;height:18px;stroke-width:1.4}
-.classic-menu nav{display:flex;flex-direction:column;justify-content:center;flex:1 0 auto;padding:20px 0}
-#hub-menu .classic-menu nav button{
- display:block;flex:none;width:100%;text-align:center;min-height:47px;border-radius:8px;padding:0 2px;
- font:400 clamp(26px,8vw,32px)/1.29 'Helvetica Neue',Helvetica,Arial,sans-serif;letter-spacing:-1.45px;
- overflow-wrap:anywhere;text-wrap:balance;transition:color 120ms ease
-}
-#hub-menu .classic-menu:dir(rtl) nav button{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;letter-spacing:0;line-height:1.44;font-size:28px}
-#hub-menu .classic-menu nav button[aria-current=page]{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
-@media(hover:hover){#hub-menu .classic-menu nav button:hover{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}}
-.classic-menu footer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:100px;background:var(--nav-soft);padding:12px;border-radius:12px}
-.classic-menu strong{font:500 17px/1.25 'Helvetica Neue',Helvetica,Arial,sans-serif;letter-spacing:-.5px}
-.classic-menu footer div{font-size:14px;line-height:1.45;color:var(--nav-muted)}
-.classic-menu:dir(rtl) footer div{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif}
-#hub-menu[data-activity] #menu-title{font-size:clamp(22px,7vw,30px);min-width:0}
+/* Shared menu and the focused results drawer. */
 html:has(#hub-menu[open]),body:has(#hub-menu[open]){overflow:hidden}
-@media(max-height:620px){
- #hub-menu:not([data-activity]){inset:0;max-height:calc(var(--hub-height) - 24px);height:calc(var(--hub-height) - 24px);border-radius:28px}
- .classic-menu{padding:12px 16px}
- .classic-menu nav{padding:12px 0}
- #hub-menu .classic-menu nav button{min-height:44px}
- .classic-menu footer{padding:8px;min-height:84px}
+#hub-menu:not([data-activity]){
+ inset:0;margin:auto;width:min(440px,calc(100vw - 24px));height:fit-content;
+ max-height:calc(var(--hub-height) - 26px);overflow:auto;overscroll-behavior:contain;
+ border-radius:26px;box-shadow:0 20px 68px #11261b38;animation:none;scrollbar-width:thin;
+ background:var(--surface);color:var(--ink);--wash:color-mix(in srgb,var(--ink) 5%,var(--surface))
 }
-@media(prefers-reduced-motion:reduce){#hub-menu .classic-menu nav button{transition:none}}
+#hub-menu:not([data-activity])::backdrop{background:#10241e63;-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+#hub-menu:not([data-activity]) .drawer-inner,#hub-menu[data-activity] :is(.classic-menu,.project-nav){display:none}
+#hub-menu[data-activity] #menu-title{font-size:clamp(22px,7vw,30px);min-width:0}
+#hub-menu[data-activity] .drawer-history{border:0;padding-top:0;margin-top:0}
+.classic-menu{padding:0 clamp(14px,4.6vw,22px) 12px}
+.nav-top{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--surface);padding:14px 0;z-index:1}
+.nav-top .wordmark{font-size:34px;letter-spacing:-1.9px}
+#hub-menu .classic-close{display:grid;place-items:center;width:44px;height:44px;background:var(--wash);border-radius:50%}
+#hub-menu .classic-menu nav :is(a,button){
+ display:flex;align-items:center;gap:10px;min-height:48px;
+ font-family:inherit;font-size:15px;font-weight:600;line-height:1.45;padding:8px 10px;
+ text-decoration:none;overflow-wrap:anywhere;transition:background-color .15s
+}
+.classic-menu .nav-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#hub-menu .nav-entry button{border-radius:28px;justify-content:center;border:1px solid var(--line)}
+#hub-menu .nav-entry #classic-post{background:var(--fz-ui-action);color:var(--fz-ui-on-action);border:0}
+#hub-menu .nav-entry button[hidden]{display:none}
+#hub-menu .nav-projects{margin:12px 0 0;padding:0 0 9px;border-bottom:1px solid var(--line);row-gap:2px}
+#hub-menu .nav-projects [aria-current=page]{color:var(--accent);background:var(--wash)}
+#hub-menu .nav-projects a .icon:last-child{width:14px;height:14px;margin-inline-start:-6px;color:var(--quiet)}
+#hub-menu .nav-projects [data-credit-needed] .credit-needed{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#hub-menu .nav-projects [data-credit-needed] .nav-glyph{position:relative}
+#hub-menu .nav-projects [data-credit-needed] .nav-glyph:after{content:'+';position:absolute;right:-5px;top:-5px;background:var(--surface);color:var(--copper);border-radius:50%;font:bold 14px/14px sans-serif;width:14px;text-align:center}
+#hub-menu #classic-activity{font-size:14px;color:var(--quiet);font-weight:700;padding-inline:4px;gap:4px}
+#hub-menu .nav-shortcuts :is(button,a){background:var(--wash);min-height:54px;padding-inline:13px}
+#hub-menu .nav-shortcuts .icon,#hub-menu .nav-options .icon:first-child{color:var(--accent)}
+#hub-menu #classic-inbox .mail-count{margin:0;margin-inline-start:auto}
+.nav-options{margin-top:12px}
+#hub-menu .nav-options button{width:100%;font-weight:500;padding-block:10px;gap:14px}
+#hub-menu .nav-options button+button{border-top:1px solid var(--line);border-radius:0}
+#hub-menu :is(.nav-options button,#classic-activity) .icon:last-child{width:16px;height:16px;color:var(--quiet)}
+#hub-menu .nav-options .icon:last-child{margin-inline-start:auto}
+#hub-menu:dir(rtl) :is(.nav-options button,#classic-activity) .icon:last-child{transform:scaleX(-1)}
+#hub-menu .classic-menu nav :is(button,a):active{opacity:.72}
+@media(hover:hover){#hub-menu .classic-menu nav :is(button,a):hover{background:var(--soft)}}
+@media(max-width:420px){
+ #hub-menu .classic-menu nav :is(button,a){font-size:14px;gap:6px;padding-inline:8px}
+ #hub-menu .nav-grid{column-gap:6px}
+ #hub-menu .nav-grid .icon{width:19px;height:19px}
+}
+@media(max-height:645px){.nav-top{padding:8px 0}#hub-menu .classic-menu nav :is(button,a){min-height:44px}.nav-options{margin-top:6px}}

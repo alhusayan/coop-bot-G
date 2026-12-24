@@ -427,7 +427,7 @@ window.addEventListener('message',event=>{
  }
  if(event.source!==frame?.contentWindow){if(data.type==='ready')known.ready=true;return}if(data.type==='menu-return'||data.type==='activity-tools'){
   if(active==='account')goHome();
-  if(data.type==='activity-tools')activityTools();else classicMenu();
+  if(data.type==='activity-tools')activityTools(data.shelf);else classicMenu();
   return;
  }
  if(data.type==='close'){goHome();return}if(!ensureProjectFrame())return;if(data.type==='ready')known.ready=true;
@@ -459,35 +459,28 @@ const drawer=window.FindziaDrawer?.mount({
 });
 const menu=$('#hub-menu');
 const menuCopy={
- ar:'الرئيسية|حسابي|نشاطي|الباقات|الإعدادات|المساعدة|عن Findzia|اكتشافك القادم يبدأ هنا.|ابحث. قارن. اكتشف.',
- en:'Home|My account|My activity|Plans|Settings|Help|About Findzia|Find your next favourite.|Search. Compare. Discover.',
- fr:'Accueil|Mon compte|Mon activité|Forfaits|Paramètres|Aide|À propos de Findzia|Trouvez votre prochain coup de cœur.|Cherchez. Comparez. Découvrez.',
- de:'Startseite|Mein Konto|Meine Aktivitäten|Tarife|Einstellungen|Hilfe|Über Findzia|Finde dein nächstes Lieblingsstück.|Suchen. Vergleichen. Entdecken.',
- es:'Inicio|Mi cuenta|Mi actividad|Planes|Ajustes|Ayuda|Acerca de Findzia|Encuentra tu próximo favorito.|Busca. Compara. Descubre.',
- it:'Home|Il mio account|Le mie attività|Piani|Impostazioni|Aiuto|Info su Findzia|Trova il tuo prossimo preferito.|Cerca. Confronta. Scopri.',
- pt:'Início|Minha conta|Minha atividade|Planos|Configurações|Ajuda|Sobre a Findzia|Encontre seu próximo favorito.|Pesquise. Compare. Descubra.',
- tr:'Ana sayfa|Hesabım|Etkinliğim|Paketler|Ayarlar|Yardım|Findzia hakkında|Yeni favorini bul.|Ara. Karşılaştır. Keşfet.',
- ru:'Главная|Мой аккаунт|Моя активность|Тарифы|Настройки|Помощь|О Findzia|Найдите то, что вам понравится.|Ищите. Сравнивайте. Открывайте.',
- zh:'首页|我的账户|我的活动|套餐|设置|帮助|关于 Findzia|找到你的下一个心头好。|搜索。比较。发现。',
- ja:'ホーム|マイアカウント|アクティビティ|プラン|設定|ヘルプ|Findzia について|次のお気に入りを見つけよう。|検索。比較。発見。',
- ko:'홈|내 계정|내 활동|요금제|설정|도움말|Findzia 소개|마음에 드는 상품을 찾아보세요.|검색. 비교. 발견.',
- hi:'होम|मेरा खाता|मेरी गतिविधि|प्लान|सेटिंग्स|सहायता|Findzia के बारे में|अपनी अगली पसंद खोजें।|खोजें। तुलना करें। जानें।',
- ur:'ہوم|میرا اکاؤنٹ|میری سرگرمی|پیکیجز|ترتیبات|مدد|Findzia کے بارے میں|اپنی اگلی پسند تلاش کریں۔|تلاش کریں۔ موازنہ کریں۔ دریافت کریں۔',
- id:'Beranda|Akun saya|Aktivitas saya|Paket|Pengaturan|Bantuan|Tentang Findzia|Temukan favorit baru Anda.|Cari. Bandingkan. Temukan.',
- ms:'Utama|Akaun saya|Aktiviti saya|Pelan|Tetapan|Bantuan|Tentang Findzia|Cari kegemaran baharu anda.|Cari. Bandingkan. Terokai.',
- nl:'Home|Mijn account|Mijn activiteit|Abonnementen|Instellingen|Hulp|Over Findzia|Vind je nieuwe favoriet.|Zoek. Vergelijk. Ontdek.'
+ ar:'حسابي|نشاطي|باقات الرصيد|الإعدادات|المساعدة والدعم|عن Findzia|إعلاناتي|المحفوظات|سجل البحث',
+ en:'My account|My activity|Credit packs|Settings|Help & support|About Findzia|My listings|Saved|Search history',
+ fr:'Mon compte|Mon activité|Packs de crédits|Paramètres|Aide|À propos de Findzia|Mes annonces|Favoris|Historique',
+ de:'Mein Konto|Meine Aktivitäten|Guthaben kaufen|Einstellungen|Hilfe|Über Findzia|Meine Anzeigen|Gespeichert|Suchverlauf',
+ es:'Mi cuenta|Mi actividad|Paquetes de créditos|Ajustes|Ayuda|Acerca de Findzia|Mis anuncios|Guardados|Historial',
+ it:'Il mio account|Le mie attività|Pacchetti di crediti|Impostazioni|Aiuto|Info su Findzia|I miei annunci|Preferiti|Cronologia',
+ pt:'Minha conta|Minha atividade|Pacotes de créditos|Configurações|Ajuda|Sobre a Findzia|Meus anúncios|Salvos|Histórico',
+ tr:'Hesabım|Etkinliğim|Kredi paketleri|Ayarlar|Yardım|Findzia hakkında|İlanlarım|Kaydedilenler|Arama geçmişi',
+ ru:'Мой аккаунт|Моя активность|Пакеты кредитов|Настройки|Помощь|О Findzia|Мои объявления|Сохранённое|История поиска',
+ zh:'我的账户|我的活动|点数套餐|设置|帮助|关于 Findzia|我的广告|收藏|搜索记录',
+ ja:'マイアカウント|アクティビティ|クレジットパック|設定|ヘルプ|Findzia について|自分の掲載情報|保存済み|検索履歴',
+ ko:'내 계정|내 활동|크레딧 팩|설정|도움말|Findzia 소개|내 광고|저장됨|검색 기록',
+ hi:'मेरा खाता|मेरी गतिविधि|क्रेडिट पैक|सेटिंग्स|सहायता|Findzia के बारे में|मेरे विज्ञापन|सहेजे गए|खोज इतिहास',
+ ur:'میرا اکاؤنٹ|میری سرگرمی|کریڈٹ پیکیج|ترتیبات|مدد|Findzia کے بارے میں|میرے اشتہارات|محفوظ کردہ|تلاش کی سرگزشت',
+ id:'Akun saya|Aktivitas saya|Paket kredit|Pengaturan|Bantuan|Tentang Findzia|Iklan saya|Disimpan|Riwayat pencarian',
+ ms:'Akaun saya|Aktiviti saya|Pakej kredit|Tetapan|Bantuan|Tentang Findzia|Iklan saya|Disimpan|Sejarah carian',
+ nl:'Mijn account|Mijn activiteit|Tegoedpakketten|Instellingen|Hulp|Over Findzia|Mijn advertenties|Opgeslagen|Zoekgeschiedenis'
 };
-// Match the account menu's original Findzia Motion choreography.
 function animateMenu(){
  if(!menu.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- const r=menu.getBoundingClientRect(),b=$('#open-menu').getBoundingClientRect();
- const x=b.left+b.width/2-r.left-r.width/2,y=b.top+b.height/2-r.top-r.height/2;
- menu.animate([{opacity:.15,transform:'translate('+x+'px,'+y+'px) scale(.12)'},{opacity:1,transform:'translate(0,0) scale(1)'}],
-  {duration:520,easing:'cubic-bezier(.22,1,.36,1)'});
- const reveal=(el,offset,duration,delay)=>el.animate([{opacity:0,translate:'0 '+offset+'px'},{opacity:1,translate:'0 0'}],
-  {duration,delay,easing:'cubic-bezier(.25,0,.4,1)',fill:'backwards'});
- all('.classic-menu nav button').forEach((el,i)=>reveal(el,5,260,80+45*i));
- reveal($('.classic-menu footer'),4,220,310);
+ menu.animate([{opacity:0,transform:'translateY(-8px) scale(.97)'},{opacity:1,transform:'none'}],
+  {duration:205,easing:'cubic-bezier(.2,.75,.2,1)'});
 }
 function stopMenuMotion(){
  menu.getAnimations?.({subtree:true}).forEach(a=>a.cancel());
@@ -499,9 +492,15 @@ menu.addEventListener('close',()=>{
 });
 function classicMenu(){
  const labels=(menuCopy[lang]||menuCopy.en).split('|');
- ['home','account','activity','plans','settings','help','about','tagline','note'].forEach((key,i)=>$('#classic-'+key).textContent=labels[i]);
+ ['account','activity','plans','settings','help','about','mine','saved','history'].forEach((key,i)=>{
+  const link=$('#classic-'+key);
+  (link.firstElementChild?link.querySelector('span'):link).textContent=labels[i];
+ });
  menu.setAttribute('aria-label',copy('menu'));
- $('#classic-home').setAttribute('aria-current',active===homeProject?'page':'false');
+ $('#classic-home').setAttribute('aria-current',active==='market'?'page':'false');
+ for(const button of all('.nav-projects [data-go]'))button.setAttribute('aria-current',active===button.dataset.go?'page':'false');
+ $('#classic-post').hidden=!!$('#app-post').disabled;
+ window.FindziaDiscover?.badge();
  stopMenuMotion();
  menu.toggleAttribute('data-activity',false);
  menu.scrollTop=0;
@@ -514,13 +513,16 @@ $('#classic-inbox').addEventListener('click',()=>{
  menu.close();
  location.assign($('#header-inbox').href);
 });
-$('#classic-home').addEventListener('click',()=>{menu.close();goHome()});
-function activityTools(){
+$('#classic-home').addEventListener('click',()=>{menu.close();if(homeProject==='market')goHome();else openProject('market')});
+$('#classic-post').addEventListener('click',()=>{menu.close();$('#app-post').click()});
+$('#classic-history').addEventListener('click',()=>activityTools('recent'));
+$('#classic-saved').addEventListener('click',()=>activityTools('saved'));
+function activityTools(shelf){
  if(!drawer)return classicMenu();
  stopMenuMotion();
  menu.toggleAttribute('data-activity',true);
  menu.setAttribute('aria-label',$('#classic-activity').textContent);
- drawer.open();
+ drawer.open(shelf);
  $('#drawer-search').focus();
 }
 function menuAccount(page){
@@ -609,7 +611,7 @@ const insights=(()=>{
  function removeMenu(){menuButtons.splice(0).forEach(n=>n.remove())}
  function addMenu(){
   removeMenu();
-  for(const key of ['#classic-account','#menu-home']){
+  for(const key of ['#classic-about','#menu-home']){
    const target=$(key);if(!target)continue;
    const b=btn(t('إحصائيات الموقع','Site insights'),()=>{$('#hub-menu')?.close();open()});
    b.className='fz-owner-link';target.after(b);menuButtons.push(b);

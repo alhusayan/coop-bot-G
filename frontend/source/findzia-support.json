@@ -5,11 +5,11 @@
       "id": "listing",
       "en": {
         "question": "How do I sell an item from a photo?",
-        "answer": "Choose Add listing, then Sell a product. Take a clear photo or select one from your device. You can add up to five photos. Check the suggested title, description and keywords, enter your price and contact details, then verify your phone if prompted. Review the listing before submitting it."
+        "answer": "Choose Add listing, then Sell a product. Add up to five photos, review the suggested details and set a price. Choose how buyers can reach you. If you choose only Findzia messages, sign in without a phone number. For WhatsApp, calls or SMS, verify your number if prompted. Review your listing and submit it."
       },
       "ar": {
         "question": "شلون أبيع غرض من صورة؟",
-        "answer": "اضغط «أضف إعلانك» واختر «بيع منتج». صوّر الغرض أو اختر صورة من جهازك، وتقدر تضيف لغاية ٥ صور. راجع الاسم والوصف وكلمات البحث اللي يقترحها لك Findzia، وحط السعر وبيانات التواصل. أكّد رقمك إذا طُلب منك وراجع الإعلان قبل الإرسال."
+        "answer": "اختر «أضف إعلانك» ثم «بيع منتج». أضف حتى ٥ صور، وراجع التفاصيل المقترحة وحدّد السعر. اختر طرق التواصل. تكفيك رسائل فايندزيا مع تسجيل الدخول دون رقم هاتف. للواتساب أو المكالمات أو الرسائل النصية، أكّد رقمك عند الطلب. راجع الإعلان ثم أرسله."
       },
       "actions": [
         "post",
@@ -49,11 +49,11 @@
       "id": "messages",
       "en": {
         "question": "Where are my listings and messages?",
-        "answer": "Open the menu and choose My activity. Select My listings to check an ad or Messages to open your conversations. Sign in with the same account you used for the listing or chat. When contacting a seller, use the options shown on that listing."
+        "answer": "Open Messages or My listings directly from the menu or My account. Sign in with the account you used for the conversation or listing. To contact a seller, open the listing and choose Message seller if available. Once the seller replies, you can rate response speed and reliability in that conversation for 30 days after their last reply."
       },
       "ar": {
         "question": "وين ألقى إعلاناتي ورسايلي؟",
-        "answer": "افتح القائمة واختر «نشاطي». اضغط «إعلاناتي» لمتابعة إعلانك أو «الرسائل» عشان تفتح محادثاتك. ادخل بنفس الحساب اللي استخدمته للإعلان أو المراسلة. إذا تبي تكلم بائع، افتح إعلانه وشوف طرق التواصل المتاحة."
+        "answer": "افتح «رسائلي» أو «إعلاناتي» من القائمة أو «حسابي». ادخل بنفس حساب المراسلة أو الإعلان. للتواصل مع معلن، اختر «راسل البائع» من إعلانه إذا كانت متاحة. بعد ردّه، يمكنك تقييم سرعة الرد والمصداقية من المحادثة خلال ٣٠ يومًا من آخر رد له."
       },
       "actions": [
         "mine",
@@ -79,11 +79,11 @@
       "id": "credits",
       "en": {
         "question": "When do I use credits?",
-        "answer": "Browsing Marketplace and asking Help questions do not use search credits. Smart Shopping searches can use your free allowance or paid credits. Check My account for your remaining balance. Credit packs are one-time purchases with no automatic renewal. Paid credits do not expire."
+        "answer": "Marketplace browsing and Help are free. Smart Shopping, Services and Home design can use your allowance or credits. Open My account and choose Balance details to check what is available. Credit packs are one-time purchases. Paid credits do not expire."
       },
       "ar": {
         "question": "متى ينخصم من رصيدي؟",
-        "answer": "تصفّح «السوق» وأسئلة المساعدة ما يخصمون من رصيد البحث. البحث في «التسوق الذكي» ممكن يستخدم بحث مجاني متاح لك أو يخصم من رصيدك. شوف المتبقي في «حسابي». تشتري الباقة مرة وحدة، والرصيد المدفوع ما تنتهي صلاحيته وما فيه تجديد تلقائي."
+        "answer": "تصفّح السوق واستخدام المساعدة مجانيان. قد يستهلك التسوق الذكي والخدمات والتصميم المنزلي من حصتك المجانية أو رصيدك. افتح «حسابي» ثم «تفاصيل الرصيد» لمعرفة المتاح. تشتري الباقة مرة واحدة دون تجديد تلقائي، والرصيد المدفوع لا تنتهي صلاحيته."
       },
       "actions": [
         "usage",
@@ -108,11 +108,11 @@
       "id": "status",
       "en": {
         "question": "Why isn’t my listing visible?",
-        "answer": "Check the listing status under My activity, then My listings. A submission can still be under review. If changes are requested, read the feedback, edit the listing and resubmit. If it is published, check the selected market and filters. Support can help if the status is unclear."
+        "answer": "Open My listings from the menu or My account. Check the review status and any requested edits. If the listing is published, check the selected market and search filters. A listing stays live for 30 days from publication. You can edit it or withdraw it earlier from My listings."
       },
       "ar": {
         "question": "ليش إعلاني ما ظهر؟",
-        "answer": "افتح «نشاطي» ثم «إعلاناتي» وشوف حالة الإعلان. إذا كان قيد المراجعة، انتظر النتيجة. إذا طلبوا تعديل، اقرأ الملاحظة وعدّل الإعلان وأرسله مرة ثانية. إذا كان منشور، تأكد من الدولة والفلاتر اللي اخترتها."
+        "answer": "افتح «إعلاناتي» من القائمة أو «حسابي». راجع حالة الإعلان وأي تعديلات مطلوبة. إذا كان منشورًا، تأكد من السوق المحدد وفلاتر البحث. يظهر الإعلان لمدة ٣٠ يومًا من تاريخ النشر، ويمكنك تعديله أو سحبه قبل انتهاء المدة من «إعلاناتي»."
       },
       "actions": [
         "mine",
@@ -152,11 +152,11 @@
       "id": "saved",
       "en": {
         "question": "Where are saved products and past searches?",
-        "answer": "Open My activity. Saved products contains items you bookmarked. History shows recent searches. Choose View previous results there to reopen available results. Use the same browser and device. Clearing browser data can remove local items. You can turn off search history in Settings."
+        "answer": "From the menu or My account, open Saved for bookmarked products and results, or Search history to revisit recent searches and designs. Use the same browser and device. Clearing browser data may remove these items. You can pause or clear search history in Settings."
       },
       "ar": {
         "question": "وين المحفوظات ونتائج البحث السابقة؟",
-        "answer": "من «نشاطي» افتح «المحفوظات» للمنتجات اللي حفظتها، أو «السجل» لعمليات البحث الأخيرة. داخل السجل اضغط «عرض النتائج السابقة» عشان ترجع للنتائج المتاحة. استخدم نفس المتصفح والجهاز، لأن مسح بيانات المتصفح ممكن يحذف اللي حفظته. تقدر توقف سجل البحث من الإعدادات."
+        "answer": "من القائمة أو «حسابي»، افتح «المحفوظات» للمنتجات والنتائج التي حفظتها، أو «سجل البحث» للعودة إلى عمليات البحث والتصاميم الأخيرة. استخدم نفس المتصفح والجهاز. مسح بيانات المتصفح قد يحذف هذه العناصر. يمكنك إيقاف سجل البحث أو مسحه من «الإعدادات»."
       },
       "actions": [
         "activity",
@@ -181,11 +181,11 @@
       "id": "packs",
       "en": {
         "question": "Which credit packs are available?",
-        "answer": "Open Plans, select a pack and sign in if asked. Check the final total at checkout. Current packs: {packs}."
+        "answer": "Open Credit packs in the menu or select Buy credits in My account. Choose a pack, sign in if asked and check the final total before paying. Available packs include {packs}."
       },
       "ar": {
         "question": "شنو باقات الرصيد المتاحة؟",
-        "answer": "افتح «باقات الرصيد»، اختَر الباقة وسجّل الدخول إذا طُلب منك. راجع المبلغ النهائي قبل الدفع. الباقات المتاحة حاليًا: {packs}."
+        "answer": "افتح «باقات الرصيد» من القائمة أو «شراء رصيد» من «حسابي». اختر باقتك وسجّل الدخول إذا طُلب منك، وراجع المبلغ قبل الدفع. الباقات المتاحة تشمل {packs}."
       },
       "actions": [
         "plans"
@@ -225,11 +225,11 @@
       "id": "account",
       "en": {
         "question": "How do I sign in?",
-        "answer": "Open My account and choose one of the sign-in options shown. If your balance or listings are missing, check that you used the original account. Verifying a phone for a listing is a separate step when prompted. Never share passwords or SMS codes with support."
+        "answer": "Browse Marketplace without signing in. To use Findzia messages, open My account and sign in with Google or Apple. If listings, messages or credits are missing, check that you used the same account as before. Phone verification is only needed for phone-based contact options when prompted."
       },
       "ar": {
         "question": "شلون أدخل حسابي؟",
-        "answer": "افتح «حسابي» واختَر طريقة الدخول المتاحة لك. إذا ما لقيت رصيدك أو إعلاناتك، تأكد إنك داخل بنفس الحساب. ممكن يُطلب منك تأكيد رقم التواصل للإعلان بخطوة منفصلة. لا تعطي أحد كلمة المرور أو رمز التحقق."
+        "answer": "تصفّح السوق دون تسجيل دخول. لاستخدام رسائل فايندزيا، افتح «حسابي» وسجّل الدخول عبر Google أو Apple. إذا لم تظهر إعلاناتك أو رسائلك أو رصيدك، تأكد من استخدام نفس الحساب السابق. يُطلب تأكيد الرقم عند الحاجة لوسائل التواصل المرتبطة بالهاتف."
       },
       "actions": [
         "home"
