@@ -106,3 +106,32 @@ class TestRouting(unittest.TestCase):
             self.assertEqual(self.call('delivery',challenge=key,failure='sdk-unavailable').status_code,422)
         self.post.assert_not_called()
         self.login.assert_not_called()
+
+    def test_ios_single_use(self):
+        r=self.call('request',ios_delivery=True).json()
+        self.assertNotIn('phone',r)
+        key=r['challenge']
+        def handoff(step,ticket,**kw):
+            return self.client.post(self.root+'ios/'+step,json=dict(ticket=ticket,**kw))
+        self.assertEqual(self.call('delivery',challenge=key,failure='sdk-unavailable').status_code,422)
+        self.assertEqual(handoff('finish',r['ticket'],verification_id='test').status_code,422)
+        start=handoff('start',r['ticket']).json()
+        self.assertEqual(start['phone'],self.data['phone'])
+        self.assertEqual(handoff('start',r['ticket']).status_code,422)
+        self.assertEqual(handoff('finish',start['ticket'],verification_id='abc').json(),{'sent':True})
+        self.assertEqual(handoff('finish',start['ticket'],failure='sdk-unavailable').status_code,422)
+        self.post.assert_not_called()
+        self.login.assert_not_called()
+        self.post.return_value=Mock(status_code=200,json=lambda:dict(localId='x',idToken='y',phoneNumber=self.data['phone']))
+        self.assertTrue(self.call('confirm',challenge=key,code='123456').json()['verified'])
+        self.login.assert_called_once()
+
+    def test_ios_fallback(self):
+        self.path=''
+        r=self.call('request',ios_delivery=True,sms_consent=ROUTED_SMS).json()
+        start=self.client.post(self.root+'ios/start',json=dict(ticket=r['ticket'])).json()
+        self.post.return_value=Mock(status_code=202,json=lambda:dict(request_id=str(uuid4())))
+        data=dict(ticket=start['ticket'],failure='sdk-unavailable')
+        self.assertEqual(self.client.post(self.root+'ios/finish',json=data).json(),{'sent':True})
+        self.assertEqual(self.client.post(self.root+'ios/finish',json=data).status_code,422)
+        self.post.assert_called_once()

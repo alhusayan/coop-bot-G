@@ -993,12 +993,24 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
             raise HTTPException(422, 'otp_consent')
         try:
             return reply(await asyncio.to_thread(checks.request, uid, phone, data.get('language'),
-                                                 data.get('captcha'), data.get('browser_delivery') is True, login_peer=login_peer, routed=routed))
+                                                 data.get('captcha'), data.get('browser_delivery') is True, login_peer=login_peer,
+                                                 routed=routed, ios_delivery=data.get('ios_delivery') is True))
         except HTTPException as exc:
             delay = (exc.headers or {}).get('Retry-After')
             if delay is None:
                 raise
             return reply({'detail':exc.detail, 'retry_after':int(delay)}, exc.status_code)
+
+    @app.post('/api/listings/phone/ios/start')
+    @app.post('/api/listings/phone/ios/finish')
+    async def ios_sms(request: Request):
+        if not login_available():
+            raise HTTPException(503,'otp_unavailable')
+        accounts.allow_request(request)
+        data = await accounts.body(request)
+        finish = request.url.path.endswith('/finish')
+        result = await asyncio.to_thread(checks.ios_step,data,finish=finish)
+        return reply({'sent':True} if finish else result)
 
     @app.post('/api/listings/phone/login/delivery')
     @app.post('/api/listings/phone/delivery')

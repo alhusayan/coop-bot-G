@@ -14,3 +14,18 @@ test('dispatch once and distinguish pre-send failures from ambiguous sends',asyn
   assert.equal((await dispatch('auth/'+code)).failure,expected);
  }
 });
+test('app callback contains only state and status',async()=>{
+ const {deliverToApp}=await import('../source/sms-delivery-v2.js');
+ const state='m'.repeat(43),ticket='0'.repeat(64);
+ const post=async(step,data)=>{
+  if(step==='start')return {firebase:{},phone:'private-number',ticket:'rotated'};
+  assert.deepEqual(data,{ticket:'rotated',language:'ar',verification_id:'session'});
+  return {sent:true};
+ };
+ const fragment=ticket+'.'+state+'.ar';
+ assert.equal(await deliverToApp(fragment,post,async()=>({verification_id:'session'})),
+  'findzia-ios://sms/complete?state='+state+'&result=sent');
+ assert.equal(await deliverToApp('invalid',post),null);
+ assert.equal(await deliverToApp(fragment,async()=>{throw {detail:'otp_expired'}}),
+  'findzia-ios://sms/complete?state='+state+'&result=otp_expired');
+});

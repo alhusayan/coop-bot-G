@@ -23,7 +23,7 @@ const files={
 };
 const assets={};
 emit('/sms/delivery-v2.js','sms/delivery-v2.js',readFileSync(resolve(source,'sms-delivery-v2.js')),'js');
-emit('/sms/verify','sms/verify.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Findzia SMS</title><meta name="viewport" content="width=device-width,initial-scale=1"><script type="module" src="/sms/delivery-v2.js"></script></html>','html');
+emit('/sms/verify','sms/verify.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Findzia</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#f7f6f0;color:#20362d;text-align:center;font:17px system-ui;margin:24vh auto;padding:1rem}h1{font:600 42px Georgia,serif;letter-spacing:-2px}a{display:inline-block;margin:1rem auto;padding:.85rem 1.5rem;border-radius:2rem;background:#24533f;color:white;text-decoration:none}a[hidden]{display:none}</style><main><h1>Findzia</h1><p role="status" id="sms-status">…</p><a hidden id="sms-return">Return to Findzia</a></main><script type="module" src="/sms/delivery-v2.js"></script></html>','html');
 const siteMarkets=JSON.parse(readFileSync(resolve(source,'findzia-markets.json'),'utf8'));
 for(const [key,path] of Object.entries(files)){
  let body=readFileSync(resolve(source,path));

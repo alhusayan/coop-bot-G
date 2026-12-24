@@ -181,7 +181,7 @@ class PhoneChecks:
         # Only used for an unexpired WhatsApp code issued just before the SMS switch.
         self.legacy_secret = secret if secret is not None else (os.getenv('FINDZIA_OTP_SECRET') or os.getenv('WHATSAPP_TOKEN') or '').encode()
 
-    def request(self, owner, phone, language, captcha=None, browser_delivery=False, *, login_peer='', routed=False):
+    def request(self, owner, phone, language, captcha=None, browser_delivery=False, *, login_peer='', routed=False, ios_delivery=False):
         now, key = int(time.time()), secrets.token_hex(16)
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -232,7 +232,13 @@ class PhoneChecks:
             if routed:
                 notice = ROUTED_LOGIN if login_peer else ROUTED_SMS
             db.execute('INSERT INTO listing_sms_consent VALUES(?,?,?,?,?)',(key,owner,phone,now,notice))
+            if primary and ios_delivery:
+                ticket = secrets.token_hex(32)
+                db.execute('UPDATE listing_phone_checks SET digest=? WHERE id=?',
+                           ('ios:'+hashlib.sha256(ticket.encode()).hexdigest(),key))
         pending = {'verified':False, 'challenge':key, 'retry_after':RESEND_DELAY, 'expires_in':CODE_LIFETIME}
+        if primary and ios_delivery:
+            return {**pending, 'provider':'firebase', 'ticket':ticket}
         if primary:
             return {**pending, 'provider':'firebase', 'phone':phone, 'firebase':self.firebase.web_config()}
         if browser_delivery:
@@ -264,7 +270,30 @@ class PhoneChecks:
             raise HTTPException(429, 'otp_limit')
         return pending
 
-    def delivery(self, owner, phone, data, *, login=False):
+    def ios_step(self, data, *, finish=False):
+        """Exchange a short-lived iOS capability. No account session travels through Safari."""
+        ticket = data.get('ticket')
+        if not isinstance(ticket,str) or not re.fullmatch('[a-f0-9]{64}',ticket):
+            raise HTTPException(422,'otp_invalid')
+        if not self.firebase or not self.firebase.ready:
+            raise HTTPException(503,'otp_unavailable')
+        digest = ('return:' if finish else 'ios:') + hashlib.sha256(ticket.encode()).hexdigest()
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute("""SELECT id,owner,phone,login_peer FROM listing_phone_checks
+                WHERE digest=? AND state='browser_sending' AND sent=0 AND created>?""",
+                (digest,int(time.time())-(180 if finish else 120))).fetchone()
+            if not row:
+                raise HTTPException(422,'otp_expired')
+            if not finish:
+                new_ticket = secrets.token_hex(32)
+                db.execute('UPDATE listing_phone_checks SET digest=? WHERE id=?',
+                           ('return:'+hashlib.sha256(new_ticket.encode()).hexdigest(),row['id']))
+                return dict(phone=row['phone'],firebase=self.firebase.web_config(),ticket=new_ticket)
+        return self.delivery(row['owner'],row['phone'],{**data,'challenge':row['id']},
+                             login=bool(row['login_peer']),digest=digest)
+
+    def delivery(self, owner, phone, data, *, login=False, digest=''):
         """Finish one SDK attempt, or claim its reservation once for Vonage."""
         key = data.get('challenge')
         if not isinstance(key, str) or not re.fullmatch(r'[0-9a-f]{32}', key):
@@ -280,20 +309,20 @@ class PhoneChecks:
             row = db.execute("""SELECT c.created FROM listing_phone_checks c
                 JOIN listing_sms_consent s ON s.request_id=c.id
                 WHERE c.id=? AND c.owner=? AND c.phone=? AND c.state='browser_sending'
-                AND c.sent=0 AND c.tries=0 AND s.notice=? AND c.created>?""",
-                (key,owner,phone,ROUTED_LOGIN if login else ROUTED_SMS,int(time.time())-CODE_LIFETIME)).fetchone()
+                AND c.sent=0 AND c.tries=0 AND c.digest=? AND s.notice=? AND c.created>?""",
+                (key,owner,phone,digest,ROUTED_LOGIN if login else ROUTED_SMS,int(time.time())-CODE_LIFETIME)).fetchone()
             if not row:
                 raise HTTPException(422,'otp_expired')
             if session:
                 sid = 'firebase:' + session
                 if db.execute('SELECT 1 FROM listing_phone_checks WHERE provider_sid=?',(sid,)).fetchone():
                     raise HTTPException(422,'otp_expired')
-                db.execute("UPDATE listing_phone_checks SET state='pending',sent=1,provider_sid=? WHERE id=?",(sid,key))
+                db.execute("UPDATE listing_phone_checks SET state='pending',sent=1,digest='',provider_sid=? WHERE id=?",(sid,key))
                 db.execute("""UPDATE listing_phone_checks SET state='closed' WHERE owner=? AND phone=?
                     AND state='pending' AND id!=?""",(owner,phone,key))
                 return {**pending,'provider':'firebase'}
-            switch = reason in FAILOVER and self.sender.ready
-            db.execute('UPDATE listing_phone_checks SET state=? WHERE id=?',('sending' if switch else 'closed',key))
+            switch = isinstance(reason,str) and reason in FAILOVER and self.sender.ready
+            db.execute("UPDATE listing_phone_checks SET state=?,digest='' WHERE id=?",('sending' if switch else 'closed',key))
         if not switch:
             detail = reason if reason in ('otp_captcha','otp_limit','otp_mobile','otp_network','otp_route') else 'otp_unavailable'
             raise HTTPException(429 if detail=='otp_limit' else 422, detail, headers={'Retry-After':str(RESEND_DELAY)})
