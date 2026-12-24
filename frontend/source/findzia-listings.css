@@ -114,6 +114,8 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 #seller-choices{margin:0}
 .phone-check,#code-entry{width:100%;min-width:0}
 .phone-check{margin:0;gap:10px;justify-items:stretch}
+/* Attribution is in the SMS notice. Only hide the floating badge, never a challenge. */
+.grecaptcha-badge{visibility:hidden!important}
 #sms-notice{font-size:.81rem;line-height:1.5;text-align:center;margin:0}
 .sms-link{font-weight:650;color:var(--accent);white-space:nowrap}
 #request-code,#confirm-code,#submit-listing{min-height:52px;border-radius:28px;font-weight:700}
