@@ -10,6 +10,9 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,t
 .text-btn{background:none;border:0;text-decoration:underline;text-underline-offset:4px;color:var(--muted);font-weight:600;padding:8px 0;display:inline-block}
 #listing-app{max-width:620px;margin:clamp(24px,6vw,64px) auto;padding:0 16px max(30px,env(safe-area-inset-bottom))}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,4vw,36px)}
+.inbox-login .fza-login{--a-surface:var(--page);--a-line:var(--line);--a-ink:var(--ink);--a-accent:var(--accent);--a-muted:var(--muted);margin:0}
+.inbox-login .fza-provider{min-width:0;font-family:inherit}
+.inbox-login .fza-inline-status:not(:empty){margin-top:12px;color:var(--muted)}
 h1{font-size:clamp(1.6rem,5vw,2.25rem);line-height:1.35;letter-spacing:-.035em;margin:0 0 1.15rem}[dir=rtl] h1{letter-spacing:0}
 form,.actions{display:grid;gap:14px}
 label{display:grid;gap:5px;font-size:1rem;font-weight:600}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pair label{min-width:0}

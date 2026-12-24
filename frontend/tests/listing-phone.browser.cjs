@@ -79,6 +79,7 @@ test('guest sellers verify in place and can return with a fresh SMS code', async
   await page.waitForFunction(()=>document.getElementById('listing-app').fzAccount?.member());
   await page.waitForSelector('#manage-message');
   assert.ok(calls.some(c=>c.path.endsWith('/mine')&&c.auth==='Bearer fixture'));
+  assert.equal(await page.locator('.inbox-login').count(),0);
   await page.goto(base+'kind=bulk');
   await page.check('#listing-channels [name=whatsapp]');
   await page.waitForFunction(()=>document.querySelector('[name=phone]').value==='+96560000002');
@@ -88,11 +89,70 @@ test('guest sellers verify in place and can return with a fresh SMS code', async
   for(const [query,selector] of [['view=mine','#manage'],['kind=bulk','#compose[data-step="2"]'],['view=messages','#messages']]){
     await page.evaluate(()=>sessionStorage.clear());
     await page.goto(base+query);
-    if(query==='view=messages')await page.click('.inbox-login summary');
+    if(query==='view=mine'||query==='view=messages'){
+      await page.waitForSelector('.inbox-login summary');
+      assert.equal(await page.isVisible('[name=phone]'),false);
+      if(query==='view=mine'){
+        for(const provider of ['google','apple'])await page.waitForSelector('[data-account-provider="'+provider+'"]:enabled');
+      }
+      await page.click('.inbox-login summary');
+    }
     if(query==='kind=bulk')await page.check('#listing-channels [name=whatsapp]');
     await verify();
     await page.waitForSelector(selector);
   }
   assert.ok(!calls.some(c=>c.path.includes('/auth/start')));
   assert.deepEqual(errors,[]);
+});
+
+test('My listings offers Google and Apple without SMS, then returns to the owner list',async t=>{
+  const {createServer}=await import('../server.mjs');
+  const site=createServer();
+  await new Promise(resolve=>site.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>site.close(resolve)));
+  const mine='http://127.0.0.1:'+site.address().port+'/sell?view=mine';
+  const browser=await chromium.launch({executablePath:process.env.FINDZIA_TEST_CHROME});
+  t.after(()=>browser.close());
+  for(const [provider,locale,host] of [['google','ar','accounts.google.com'],['apple','en','appleid.apple.com']]){
+    const page=await browser.newPage({isMobile:true,locale,viewport:{width:375,height:760}});
+    page.setDefaultTimeout(5000);
+    const calls=[],errors=[];
+    const member={id:'owner',provider};
+    let start;
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',route=>{
+      const req=route.request(),url=new URL(req.url());
+      if(url.hostname==='127.0.0.1')return route.continue();
+      if(url.hostname===host)return route.fulfill({contentType:'text/html',body:'Mock provider'});
+      if(url.hostname!=='api.findzia.com')return route.abort();
+      calls.push(url.pathname);
+      if(url.pathname==='/api/account/auth/start')start=req.postDataJSON();
+      const responses={
+        '/api/geo':{country:'KW'},
+        '/api/account/config':{ok:true,providers:{google:true,apple:true}},
+        '/api/account/auth/start':{ok:true,authorize_url:'https://'+host+'/authorize'},
+        '/api/account/auth/exchange':{ok:true,member,access_token:'fixture',expires_at:Date.now()/1000+600},
+        '/api/account/me':{ok:true,member},
+        '/api/listings/mine':{items:[{id:'a'.repeat(32),title:'Test listing',state:'approved',kind:'product'}]}
+      };
+      return route.fulfill({json:responses[url.pathname]||{},headers:{'access-control-allow-origin':'*'}});
+    });
+    await page.goto(mine);
+    await page.waitForSelector('[data-account-provider="'+provider+'"]:enabled');
+    assert.equal(await page.isVisible('[name=phone]'),false);
+    assert.ok(!calls.includes('/api/listings/mine'));
+    await page.click('[data-account-provider="'+provider+'"]');
+    await page.waitForURL('https://'+host+'/authorize');
+    assert.equal(start.provider,provider);
+    assert.equal(start.return_to,mine);
+    await page.goto(mine+'#findzia-login=fixture&flow='+start.flow);
+    await page.waitForSelector('#my-items article');
+    assert.equal(page.url(),mine);
+    await page.reload();
+    await page.waitForSelector('#my-items article');
+    assert.equal(await page.locator('.inbox-login:visible,dialog[open]').count(),0);
+    assert.ok(!calls.some(path=>path.includes('/phone/')));
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
 });

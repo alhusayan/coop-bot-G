@@ -50,8 +50,11 @@ back.append(icon('back'));back.dataset.accountBack='';title.id=dialog.id+'-title
 const body=node('div','fza-body'),live=node('p','fza-toast');live.setAttribute('role','status');live.setAttribute('aria-live','polite');dialog.append(header,body,live);root.append(dialog);
 function button(label,fn,cls='fza-button'){const b=node('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;}
 function write(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(_){toast(t('storageError'));return false;}}
-function clearToast(){clearTimeout(toastTimer);live.classList.remove('is-visible');live.textContent='';}
-function toast(message){clearToast();live.textContent=message;live.classList.add('is-visible');toastTimer=setTimeout(clearToast,5000);}
+let inlineLogin,inlineStatus;
+function clearToast(){clearTimeout(toastTimer);if(inlineStatus)inlineStatus.textContent='';live.classList.remove('is-visible');live.textContent='';}
+function toast(message){clearToast();
+ if(!dialog.open&&inlineStatus){inlineStatus.textContent=message;toastTimer=setTimeout(clearToast,5000);return;}
+ live.textContent=message;live.classList.add('is-visible');toastTimer=setTimeout(clearToast,5000);}
 function row(name,symbol,target,note,tail){const b=button('',typeof target==='function'?target:()=>open(target),'fza-row');b.dataset.accountNav=typeof target==='function'?name:target;const i=node('span','fza-row-icon');i.append(icon(symbol));const text=node('span','fza-row-copy');text.append(node('strong','',t(name)));if(note)text.append(node('small','',note));b.append(i,text);if(tail!==undefined)b.append(node('span','fza-row-tail',tail));b.append(icon('chevron'));return b;}
 function block(...children){const div=node('div','fza-group');div.append(...children);return div;}
 function heading(label,note){const box=node('div','fza-page-intro');box.append(node('h3','',label));if(note)box.append(node('p','',note));body.append(box);}
@@ -295,7 +298,17 @@ function buildMenu(){
 }
 
 async function request(path,payload,token=session?.access_token){if(!api)throw Error('unavailable');const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),path==='/config'?15000:8000);try{const headers={Accept:'application/json'};if(token)headers.Authorization='Bearer '+token;if(payload!==undefined)headers['Content-Type']='application/json';const res=await fetch(api+'/api/account'+path,{method:payload===undefined?'GET':'POST',headers,body:payload===undefined?undefined:JSON.stringify(payload),credentials:'omit',signal:ctl.signal});const data=await res.json();if(!res.ok||!data.ok){const e=Error(data.error||data.detail||'account');e.code=res.status;throw e;}return data;}finally{clearTimeout(timer);}}
-function refreshProviderUI(){if(dialog.open&&!member)body.querySelectorAll('.fza-login').forEach(updateProviderSection);}
+function mountSignIn(host){
+ inlineLogin=providerButtons();
+ inlineStatus=node('div','fza-inline-status');inlineStatus.setAttribute('role','status');
+ inlineLogin.append(inlineStatus);host.append(inlineLogin);
+ void loadConfig();
+}
+function loginVisible(){return dialog.open||!!inlineLogin?.getClientRects().length;}
+function refreshProviderUI(){
+ if(inlineLogin)updateProviderSection(inlineLogin);
+ if(dialog.open&&!member)body.querySelectorAll('.fza-login').forEach(updateProviderSection);
+}
 function configNeedsRecovery(){return !config||configError||!config.providers.google||!config.providers.apple;}
 async function loadConfig({force=false,automatic=false}={}){
  if(closed)return config;
@@ -318,10 +331,10 @@ async function loadConfig({force=false,automatic=false}={}){
     refreshProviderUI();
     // At most two automatic retries per open/manual recovery, only while visible.
     // No auth/start, callback, exchange or payment mutation is automatically retried.
-    if(configNeedsRecovery()&&configAttempts<3&&dialog.open&&!document.hidden){
+    if(configNeedsRecovery()&&configAttempts<3&&loginVisible()&&!document.hidden){
      configRetryTimer=setTimeout(()=>{
       configRetryTimer=null;
-      if(dialog.open&&!document.hidden)loadConfig({force:true,automatic:true});
+      if(loginVisible()&&!document.hidden)loadConfig({force:true,automatic:true});
      },configAttempts*2000);
     }
    }
@@ -331,7 +344,7 @@ async function loadConfig({force=false,automatic=false}={}){
  refreshProviderUI();
  return configFlight;
 }
-function recoverConfig(){if(dialog.open&&!document.hidden&&configNeedsRecovery())loadConfig({force:true});}
+function recoverConfig(){if(loginVisible()&&!document.hidden&&configNeedsRecovery())loadConfig({force:true});}
 window.addEventListener('online',recoverConfig);
 document.addEventListener('visibilitychange',recoverConfig);
 function random(){const bytes=crypto.getRandomValues(new Uint8Array(32));return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
@@ -378,7 +391,7 @@ dialog.addEventListener('close',()=>{if(dialog.open)return;root.fzSupport?.detac
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 const onStorage=e=>{if(e.storageArea===sessionStorage&&(e.key===sessionKey||e.key===null))syncTabSession();if(e.key===historyKey){const value=read(historyKey,[]);if(Array.isArray(value))history=value.slice(0,60);}if(e.key===usageKey)usage=read(usageKey,{});if(e.key===prefsKey)prefs={...prefs,...read(prefsKey,{})};if(dialog.open)render();};window.addEventListener('storage',onStorage);
 const cleanup=e=>{if(!e.target?.contains(root))return;closed=true;clearTimeout(configRetryTimer);window.removeEventListener('online',recoverConfig);document.removeEventListener('visibilitychange',recoverConfig);observer.disconnect();menuObserver?.disconnect();if(mainMenu)window.FindziaModalScroll?.unlock(mainMenu);root.removeEventListener('click',capture,true);window.removeEventListener('storage',onStorage);window.removeEventListener('pageshow',restoreTabSession);delete root.fzAccountRequest;delete root.fzAccountComplete;dialog.close();dialog.remove();clearTimeout(toastTimer);document.removeEventListener('shopify:section:unload',cleanup);};document.addEventListener('shopify:section:unload',cleanup);
-root.fzAccount={openMenuPage,acceptPhoneLogin,session:()=>session,member:()=>member,open,close:()=>dialog.close(),render,refreshBilling,dismissCreditLimit:()=>{if(dialog.open&&view==='creditLimit')dialog.close();},expire:expireSession};
+root.fzAccount={openMenuPage,mountSignIn,acceptPhoneLogin,session:()=>session,member:()=>member,open,close:()=>dialog.close(),render,refreshBilling,dismissCreditLimit:()=>{if(dialog.open&&view==='creditLimit')dialog.close();},expire:expireSession};
 root.fzAccount.ready=resumeLogin();
 root.dispatchEvent(new Event('fz:account-ready'));
 }

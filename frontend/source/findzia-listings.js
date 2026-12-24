@@ -1044,8 +1044,16 @@ async function detail() {
  }catch(e){status.textContent=t(e.status===404?'missing':'unavailable');if(e.status!==404)status.append(' ',button('refresh',detail));}
 }
 // Standalone check uses the regular authenticated endpoints and never restores or submits a draft.
+// Recheck the current tab's session when returning from the browser's page cache.
+if(params.get('view')==='mine'){
+ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
+}
 function showVerification(){
- if(loginPanel){loginPanel.hidden=false;resetPhone();return;}
+ if(loginPanel){
+  const phoneLogin=loginPanel.querySelector('details');
+  if(phoneLogin)phoneLogin.open=false;
+  loginPanel.hidden=false;resetPhone();return;
+ }
  verificationOnly=true;
  countries(preferredCountry);
  $('choose').hidden=true;
@@ -1062,13 +1070,21 @@ function showVerification(){
  panel.append(el('h1',heading),form);
  if(!token()){
   const alternate=stepAction(socialLabel(),()=>root.fzAccount?.open('signin'));
-  if(params.get('view')==='messages'){
+  const inbox=params.get('view')==='messages';
+  if(inbox||params.get('view')==='mine'){
    panel.classList.add('inbox-login');
-   alternate.className='primary';
    const phoneLogin=el('details'),prompt=el('summary',sayFlow('الدخول برقم الهاتف','Sign in with phone'));
    phoneLogin.append(prompt,form);
-   panel.prepend(contactIcon('email'));
-   panel.append(el('p',chatLabels().login),alternate,phoneLogin);
+   if(inbox){
+    alternate.className='primary';
+    panel.prepend(contactIcon('email'));
+    panel.append(el('p',chatLabels().login),alternate);
+   }else{
+    panel.append(el('p',sayFlow('سجّل الدخول بنفس الحساب اللي نشرت فيه إعلانك.','Sign in with the account you used to post your listing.')));
+    if(root.fzAccount?.mountSignIn)root.fzAccount.mountSignIn(panel);
+    else panel.append(stepAction(t('refresh'),()=>location.reload()));
+   }
+   panel.append(phoneLogin);
   }else panel.append(el('p',sayFlow('إذا أعلنت بحساب Google أو Apple، ادخل بنفس الحساب.','For listings created with Google or Apple, use the same account.'),'inline-note'),alternate);
  }
  root.prepend(panel);
