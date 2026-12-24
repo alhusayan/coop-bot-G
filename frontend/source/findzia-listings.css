@@ -378,7 +378,7 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
  #compose[data-drafting] .photo-tile:first-child img,.batch-cover img{animation:focus-cover 3.6s ease-in-out infinite alternate}
  #compose[data-drafting] .photo-tile:first-child:after,.batch-cover:after{
   content:"";pointer-events:none;position:absolute;inset:0;
-  background:linear-gradient(0deg,transparent 22%,#52efb65c 45%,#d4fff3 49%,#fff8db 50%,#84ffdc52 53%,transparent 59%);
+  background:linear-gradient(0deg,transparent 22%,#69dbb337 44%,#d4fff3a8 49%,#fffde7d4 50%,#9cead039 53%,transparent 59%);
   animation:scan-cover 2.5s cubic-bezier(.45,0,.55,1) infinite
  }
  #compose[data-drafting] #draft-assist:before{animation:draft-light 3.1s ease-in-out infinite alternate}
@@ -393,8 +393,18 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
  #keywords-field [data-writing]{animation-delay:.36s}
  [dir=rtl] #copy-inputs [data-writing]:not(:focus){animation-direction:reverse}
 }
-@keyframes focus-cover{to{transform:scale(1.13)}}
+@keyframes focus-cover{to{transform:scale(1.04)}}
 @keyframes scan-cover{0%{transform:translateY(-70%)}80%,100%{transform:translateY(85%)}}
 @keyframes draft-light{from{transform:translateX(-14%) rotate(-8deg)}to{transform:translateX(24%) rotate(13deg)}}
 @keyframes draft-spark{from{transform:scale(.72) rotate(-12deg);opacity:.6}to{transform:scale(1.03) rotate(10deg)}}
 @keyframes ink-flow{from{background-position:100% 0}to{background-position:0 0}}
+
+/* A pending action keeps the contrast and touch target of the original control. */
+#listing-app [data-activity]{display:inline-flex;align-items:center;justify-content:center;gap:.6em;opacity:1;cursor:progress}
+#listing-app [data-activity]::before{content:"";box-sizing:border-box;flex:none;width:1.1em;height:1.1em;border:.14em solid currentColor;border-right-color:transparent;border-radius:50%}
+#listing-app [data-activity=done]::before{width:.55em;height:.95em;transform:translateY(-.1em) rotate(45deg);border:solid currentColor;border-width:0 .15em .15em 0;border-radius:1px}
+#photo-start .primary:has([data-activity]) .icon{display:none}
+@media(prefers-reduced-motion:no-preference){
+ #listing-app [data-activity=busy]::before{animation:fz-turn .8s linear infinite}
+}
+@keyframes fz-turn{to{transform:rotate(1turn)}}

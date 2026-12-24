@@ -273,9 +273,35 @@ function saveDraft(intent='edit', strict=false){
  try{sessionStorage.setItem(draftKey,JSON.stringify({ad:payload(),generated:generatedFields(),pending:drafting,lastDraftAt,at:Date.now(),intent,marketPreference:manualCountry}));return true;}
  catch{if(strict)message('authStorage');return false;}
 }
+// Keep the label on the action even when the resend countdown re-renders.
+let phoneActionButton=null;
+function showAction(button,label,done=false){
+ if(!button.hasAttribute('data-activity'))button.dataset.restLabel=button.textContent;
+ button.dataset.activity=done?'done':'busy';
+ button.setAttribute('aria-live','polite');
+ button.setAttribute('aria-busy',String(!done));
+ button.textContent=label;
+}
+function clearAction(button){
+ if(!button?.hasAttribute('data-activity'))return;
+ button.removeAttribute('aria-live');
+ button.removeAttribute('aria-busy');
+ button.textContent=button.dataset.restLabel;
+ delete button.dataset.activity;
+ delete button.dataset.restLabel;
+}
+async function showDone(button,label){
+ showAction(button,label,true);
+ await new Promise(resolve=>setTimeout(resolve,450));
+}
+function finishPhoneAction(){
+ clearAction(phoneActionButton);
+ phoneActionButton=null;
+ phoneBusy=false;
+}
 function resetPhone(){
  showDialPrefix();
- phoneRevision++;phoneBusy=false;phoneVerified=false;challenge='';resendAt=0;
+ phoneRevision++;finishPhoneAction();phoneVerified=false;challenge='';resendAt=0;
  $('phone-code').value='';note('phone-feedback','');renderPhone();
 }
 function renderPhone(){
@@ -292,7 +318,7 @@ function renderPhone(){
  }
  $('request-code').hidden=phoneVerified;
  $('request-code').disabled=preparing||drafting||phoneBusy||seconds>0;
- $('request-code').textContent=t(challenge?'resendCode':'sendCode')+(seconds?' ('+seconds+')':'');
+ if(phoneActionButton!==$('request-code'))$('request-code').textContent=t(challenge?'resendCode':'sendCode')+(seconds?' ('+seconds+')':'');
  $('code-entry').hidden=!challenge||phoneVerified;
  $('request-code').classList.toggle('resending',!!challenge);
  $('sms-notice').hidden=!!challenge;
@@ -314,6 +340,7 @@ async function requestSMS(path,target,login,revision){
  const sdk=await import('/sms/delivery-v2.js').catch(()=>null);
  const delivery=sdk ? await sdk.sendFirebase(start.firebase,start.phone,language,active) : {failure:'sdk-unavailable'};
  if(!active())throw Object.assign(new Error(),{code:'session_changed'});
+ if(delivery.verification_id)showAction(phoneActionButton,sayFlow('جارٍ تأكيد الإرسال…','Finishing up…'));
  return post(path+'/delivery',{...target,challenge:start.challenge,...delivery});
 }
 async function phoneAction(confirming=false){
@@ -329,7 +356,11 @@ async function phoneAction(confirming=false){
  if(confirming&&!/^[0-9٠-٩۰-۹]{6}$/.test($('phone-code').value)){note('phone-feedback','otp_invalid');$('phone-code').focus();return;}
  const revision=phoneRevision, target={country:fields.country.value,phone:typedPhone(),language:get(localStorage,'findzia-lang')||''};
  const saved=verificationOnly||saveDraft();
- phoneBusy=true;renderPhone();note('phone-feedback',confirming?'otpChecking':'otpSending');
+ phoneBusy=true;
+ phoneActionButton=$(confirming?'confirm-code':'request-code');
+ note('phone-feedback','');
+ showAction(phoneActionButton,t(confirming?'otpChecking':'otpSending'));
+ renderPhone();
  try{
   const result=confirming
    ? await post(path+'/confirm',{...target,challenge,code:$('phone-code').value})
@@ -338,6 +369,10 @@ async function phoneAction(confirming=false){
   if(login&&result.verified){
    if(!confirming||!root.fzAccount.acceptPhoneLogin(result)){resetPhone();message('unavailable');return;}
    if(!verificationOnly)profileChoices($('seller-choices'));
+  }
+  if(result.verified===true||(!confirming&&result.challenge)){
+   await showDone(phoneActionButton,result.verified===true?sayFlow('تم التحقق','Verified'):sayFlow('تم إرسال الرمز','Code sent'));
+   if(revision!==phoneRevision)return;
   }
   phoneVerified=result.verified===true;challenge=phoneVerified?'':result.challenge;
   resendAt=phoneVerified?0:Date.now()+result.retry_after*1000;
@@ -365,7 +400,7 @@ async function phoneAction(confirming=false){
   if(!confirming&&e.retryAfter>0)resendAt=Date.now()+e.retryAfter*1000;
   note('phone-feedback',e.code==='otp_unavailable'&&(!saved||verificationOnly)?'unavailable':errorText(e));
  }finally{
-  if(revision===phoneRevision){phoneBusy=false;renderPhone();if(challenge&&!confirming)$('phone-code').focus();}
+  if(revision===phoneRevision){finishPhoneAction();renderPhone();if(challenge&&!confirming)$('phone-code').focus();}
  }
 }
 $('request-code').onclick=()=>phoneAction();
@@ -396,13 +431,14 @@ async function writeDraft(rewrite=false){
  const version=photoVersion, service=kind==='service', keys=suggestedFields();
  const before=Object.fromEntries(keys.map(key=>[key,fields[key].value]));
  setDrafting(true);$('submit-listing').disabled=true;renderPhone();
- $('write-draft').hidden=true;note('draft-feedback',service?'draftingService':'drafting');
+ $('write-draft').hidden=true;note('draft-feedback','preparing');
  try{
   // The API admits one photo per five seconds. Only the current cover may use the next slot.
   const wait=Math.min(5300,lastDraftAt+5300-Date.now());
   if(wait>0)await new Promise(resolve=>setTimeout(resolve,wait));
   if(version!==photoVersion)return;
   lastDraftAt=Date.now();
+  note('draft-feedback',service?'draftingService':'drafting');
   const {suggestion}=await post(service?'/service-draft':'/product-draft',{photo,language});
   if(version!==photoVersion)return;
   if(!suggestion){
@@ -564,7 +600,11 @@ $('take-photo').onchange=$('photo-file').onchange=$('replace-file').onchange=asy
  if(replace)$('photo-editor').close();
  const revision=++uploadRevision, list=images(), room=replace?1:maxPhotos-list.length;
  const feedback=key=>$('photo-field').hidden?message(key):note('photo-feedback',key);
- preparing=true;$('submit-listing').disabled=true;renderPhone();feedback('preparing');
+ preparing=true;$('submit-listing').disabled=true;renderPhone();
+ const photoLabel=$('photo-start').querySelector('[data-t="startPhoto"]');
+ if(input.id==='take-photo'){
+  message('');input.disabled=true;showAction(photoLabel,t('preparing'));
+ }else feedback('preparing');
  try{
   for(const file of files.slice(0,room)){
    const data=await shrink(file);
@@ -575,7 +615,8 @@ $('take-photo').onchange=$('photo-file').onchange=$('replace-file').onchange=asy
   updatePhotos(list);
   if(files.length>room)feedback('photoLimit');
  }catch{if(revision===uploadRevision)feedback('tryPhoto');}
- finally{if(revision===uploadRevision){preparing=false;$('submit-listing').disabled=drafting;renderPhone();}}
+ finally{if(input.id==='take-photo'){clearAction(photoLabel);input.disabled=false;}
+ if(revision===uploadRevision){preparing=false;$('submit-listing').disabled=drafting;renderPhone();}}
 };
 function gallery(ad,id){
  const rail=$('gallery'),dots=$('gallery-dots'),count=1+(ad.extra_count||0);
@@ -643,7 +684,9 @@ async function submit() {
  if(!form.reportValidity())return;
  if(kind==='product'&&!photo){message('photo');$('take-photo').focus();return;}
  if(!token()){resetPhone();goStep(contactStep());message('verify_phone');return;}
- sending=true;stepButtons();$('ad-details').inert=true;$('submit-listing').disabled=true;$('change-kind').disabled=true;message('checking');
+ sending=true;stepButtons();$('ad-details').inert=true;$('submit-listing').disabled=true;$('change-kind').disabled=true;message('');
+ const action=$('submit-listing');
+ showAction(action,editId?sayFlow('جارٍ إرسال التعديلات…','Sending changes…'):t('checking'));
  try{
   const body=payload();
   if(editId){
@@ -657,6 +700,7 @@ async function submit() {
    try{sessionStorage.removeItem(draftKey);}catch{}
   }
   history.replaceState(null,'','/sell?id='+encodeURIComponent(data.id));
+  if(data.id&&['approved','queued'].includes(data.state))await showDone(action,sayFlow('تم الاستلام','Received'));
   showReceipt(data);
  }catch(e){
   $('ad-details').inert=false;
@@ -670,7 +714,7 @@ async function submit() {
    }
    message(errorText(e));
   }
- }finally{sending=false;$('ad-details').inert=false;stepButtons();$('submit-listing').disabled=false;$('change-kind').disabled=false;}
+ }finally{clearAction(action);sending=false;$('ad-details').inert=false;stepButtons();$('submit-listing').disabled=false;$('change-kind').disabled=false;}
 }
 form.addEventListener('change',e=>{if(e.target!==$('phone-code')&&e.target.type!=='file'&&view==='compose')saveDraft();});
 form.onsubmit=e=>{e.preventDefault();if(step!==4){stepForward();return;}void submit();};
@@ -746,11 +790,13 @@ $('edit-contacts').onsubmit=async event=>{
  const editor=event.currentTarget, save=editor.querySelector('[type=submit]');
  if(save.disabled||!editingAd)return;
  save.disabled=true;$('cancel-contacts').disabled=true;
+ showAction(save,sayFlow('جارٍ الحفظ…','Saving…'));
  try{
   await post('/'+editingAd.id+'/contacts',{whatsapp:editor.elements.whatsapp.checked,...selectedContacts(editor)});
+  await showDone(save,sayFlow('تم الحفظ','Saved'));
   await manage();
  }catch(error){note('edit-note',errorText(error));}
- finally{save.disabled=false;$('cancel-contacts').disabled=false;}
+ finally{clearAction(save);save.disabled=false;$('cancel-contacts').disabled=false;}
 };
 function manageMessage(key){const node=view==='receipt'?$('receipt-detail'):$('manage-message');node.textContent=t(key);}
 async function withdraw(ad, actions) {
@@ -1200,4 +1246,5 @@ function sellerAnalytics(){
  }catch{return noop;}
 }
 const sellerStats=sellerAnalytics();
-void start();
+document.documentElement.setAttribute('data-listing-start','');
+void start().finally(()=>document.documentElement.removeAttribute('data-listing-start'));

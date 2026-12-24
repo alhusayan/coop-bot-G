@@ -79,11 +79,15 @@ async function appFlow(){
   if(!response.ok)throw result;
   return result;
  });
+ status.removeAttribute('aria-busy');
  if(!callback){
   status.textContent=ar?'اطلب الرمز من التطبيق.':'Request your code from the Findzia app.';
   return;
  }
- status.textContent=ar?'تابع في تطبيق فايندزيا.':'Continue in the Findzia app.';
+ if(new URL(callback).searchParams.get('result')==='sent'){
+  status.classList.add('sent');
+  status.textContent=ar?'تم إرسال الرمز':'Code sent';
+ }else status.textContent=ar?'تابع في تطبيق فايندزيا.':'Continue in the Findzia app.';
  link.href=callback;link.hidden=false;
  location.replace(callback);
 }

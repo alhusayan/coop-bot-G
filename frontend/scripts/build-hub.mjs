@@ -23,7 +23,7 @@ const files={
 };
 const assets={};
 emit('/sms/delivery-v2.js','sms/delivery-v2.js',readFileSync(resolve(source,'sms-delivery-v2.js')),'js');
-emit('/sms/verify','sms/verify.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Findzia</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#f7f6f0;color:#20362d;text-align:center;font:17px system-ui;margin:24vh auto;padding:1rem}h1{font:600 42px Georgia,serif;letter-spacing:-2px}a{display:inline-block;margin:1rem auto;padding:.85rem 1.5rem;border-radius:2rem;background:#24533f;color:white;text-decoration:none}a[hidden]{display:none}.grecaptcha-badge{visibility:hidden!important}small{display:block;margin-top:1rem;color:#52645b;font-size:13px}html:lang(ar) [lang=en],html:not(:lang(ar)) [lang=ar]{display:none}</style><main><h1>Findzia</h1><p role="status" id="sms-status">…</p><a hidden id="sms-return">Return to Findzia</a><small><span lang="en">This site is protected by reCAPTCHA.</span><span lang="ar">هذا الموقع محمي بواسطة <bdi>reCAPTCHA</bdi>.</span></small></main><script type="module" src="/sms/delivery-v2.js"></script></html>','html');
+emit('/sms/verify','sms/verify.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Findzia</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#f7f6f0;color:#20362d;text-align:center;font:17px system-ui;margin:24vh auto;padding:1rem}h1{font:600 42px Georgia,serif;letter-spacing:-2px}a{display:inline-block;margin:1rem auto;padding:.85rem 1.5rem;border-radius:2rem;background:#24533f;color:white;text-decoration:none}a[hidden]{display:none}.grecaptcha-badge{visibility:hidden!important}#sms-status{display:flex;align-items:center;justify-content:center;gap:.6rem}#sms-status[aria-busy=true]:before{content:"";width:1rem;height:1rem;border:2px solid #24533f;border-right-color:transparent;border-radius:50%}#sms-status.sent:before{content:"✓";color:#24533f}@media(prefers-reduced-motion:no-preference){#sms-status[aria-busy=true]:before{animation:turn .8s linear infinite}}@keyframes turn{to{transform:rotate(1turn)}}small{display:block;margin-top:1rem;color:#52645b;font-size:13px}html:lang(ar) [lang=en],html:not(:lang(ar)) [lang=ar]{display:none}</style><main><h1>Findzia</h1><p role="status" id="sms-status" aria-busy="true">…</p><a hidden id="sms-return">Return to Findzia</a><small><span lang="en">This site is protected by reCAPTCHA.</span><span lang="ar">هذا الموقع محمي بواسطة <bdi>reCAPTCHA</bdi>.</span></small></main><script type="module" src="/sms/delivery-v2.js"></script></html>','html');
 const siteMarkets=JSON.parse(readFileSync(resolve(source,'findzia-markets.json'),'utf8'));
 for(const [key,path] of Object.entries(files)){
  let body=readFileSync(resolve(source,path));
@@ -47,7 +47,8 @@ for(const [key,path] of Object.entries(files)){
  assets[key]=emit('/'+file,file,body,ext,true);
 }
 const fonts='<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Cairo:wght@400..800&display=swap" rel="stylesheet">';
-const bridgeTags=`${fonts}<script src="${assets['findzia-home-copy.js']}"></script><script defer src="${assets['findzia-home-focus.js']}"></script><link rel="stylesheet" href="${assets['findzia-hub-bridge.css']}"><script src="${assets['findzia-hub-bridge.js']}"></script>`;
+const pageActivity=readFileSync(resolve(source,'page-activity.html'),'utf8');
+const bridgeTags=pageActivity+`${fonts}<script src="${assets['findzia-home-copy.js']}"></script><script defer src="${assets['findzia-home-focus.js']}"></script><link rel="stylesheet" href="${assets['findzia-hub-bridge.css']}"><script src="${assets['findzia-hub-bridge.js']}"></script>`;
 manifest.hubBridge={fonts,script:assets['findzia-hub-bridge.js'],style:assets['findzia-hub-bridge.css'],copy:assets['findzia-home-copy.js'],focus:assets['findzia-home-focus.js']};
 // Keep original account and billing modules in each project.
 const originalEntry=manifest.routes['/'];
@@ -74,7 +75,7 @@ html=html.replace('<html ','<html data-home-project="market" ')
  .replace(/<link rel="preload" as="image"[^>]+>/,'')
  .replace(/<section class="home-hero"[^]*?<\/section>/,'')
  .replace(/<nav hidden id="experience-nav"[^]*?<\/nav>/,()=>trialModule('html'))
- .replace('</head>',()=>'<style>'+trialModule('css')+'</style></head>')
+ .replace('</head>',()=>pageActivity+'<style>'+trialModule('css')+'</style></head>')
  .replace('</body>',()=>'<script>'+trialModule('js')+'</script></body>');
 if(!listingCreationEnabled){
  const badge='<small class="listing-soon" data-label="soon">Soon</small>';
@@ -92,6 +93,7 @@ manifest.routes[trialPath+'/']=manifest.routes[trialPath];
 const accountScript = Object.keys(manifest.routes).find(path => /^\/assets\/findzia-account\.[a-f0-9]+\.js$/.test(path));
 if (!accountScript) throw Error('Missing account module for listings');
 let listingPage = readFileSync(resolve(source,'findzia-listings.html'),'utf8')
+  .replace('</head>',()=>pageActivity+'</head>')
   .replace('__ACCOUNT__',accountScript).replace(/__ASSET_(.*?)__/g,(_,name)=>assets[name]);
 if(!listingCreationEnabled){
  listingPage=listingPage.replace('id="listing-app"','id="listing-app" data-creation-paused')
