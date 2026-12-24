@@ -69,6 +69,7 @@ function fixture(lang,pages,storage=new Map(),back=false){
     replaceChildren(...nodes){this.children=[];this.append(...nodes)}
     get childElementCount(){return this.children.length}
     getClientRects(){return []}
+    contains(n){return this===n||this.children.some(child=>child.contains?.(n))}
   }
   const area=new Element('div'),window={addEventListener(){},performance:{getEntriesByType:()=>[{type:back?'back_forward':'navigate'}]}};
   const document={createElement:tag=>new Element(tag),addEventListener(){},
@@ -91,11 +92,36 @@ function fixture(lang,pages,storage=new Map(),back=false){
   const shops=()=>results.children.find(x=>x.className==='discover-cards').children;
   const ads=()=>results.children.find(x=>x.tag==='section').children[1].children;
   const names=()=>shops().map(x=>new URL(x.children[0].href).pathname.slice(1));
-  return {view,requests,results,shops,ads,names};
+  const rail=area.children.find(x=>x.className==='discover-topics');
+  return {view,requests,results,shops,ads,names,rail};
 }
 const tick=()=>new Promise(setImmediate);
 const item=(id,scope,merchant=id,title=id)=>({id,scope,merchant,title,price:10,currency:'SAR',has_photo:true,kind:'product',
   url:'https://example.com/'+id,image:'https://example.com/photo.jpg'});
+
+for(const lang of ['ar','en'])test('Department photos stay in place on late demand, return and reload in '+lang,async()=>{
+  const pages=()=>({items:[]});
+  const {view,rail}=fixture(lang,pages);
+  const tiles=r=>r.children.filter(b=>b.className==='market-tile');
+  const snapshot=r=>tiles(r).map(b=>[b.children[1].textContent,b.children[0].style.backgroundPosition]);
+  const original=tiles(rail), initial=snapshot(rail);
+  assert.equal(original.length,21);
+  const check=()=>{
+    assert.deepEqual(snapshot(rail),initial);
+    tiles(rail).forEach((button,i)=>assert.equal(button,original[i]));
+    assert.equal(rail.children.at(-1),view.shelf);
+  };
+  view.order(['crafts','electronics','appliances']);
+  check();
+  view.restore('crafts','','');
+  await tick();
+  view.order(['phones','auto','pets']);
+  view.close();
+  check();
+  assert.deepEqual(snapshot(fixture(lang,pages).rail),initial);
+  assert.deepEqual(initial.slice(0,6).map(row=>row[0]),
+    ['fashion','beauty','sports','electronics','home','kitchen'].map(id=>departments[id][lang]));
+});
 
 for(const lang of ['ar','en'])test('Local precedes global and unknown across pages in '+lang,async()=>{
   const {view,names,requests,results,shops}=fixture(lang,(ads,cursor)=>ads?{items:[]}:cursor?

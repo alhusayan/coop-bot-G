@@ -61,8 +61,9 @@ function buildDepartments(topics,routes){
  group('crafts',['handmade','collectibles']);
  group('entertainment',['media','music','instruments'],
   {ar:'ترفيه',en:'Film & Music',icon:'media',query:'movies and music'});
- const order=['electronics','fashion','home','beauty','kitchen','appliances',
-  'sports','outdoors','garden','auto','gaming','toys','baby','grocery','wellness',
+ // Keep the home grid in the same order from first paint through navigation.
+ const order=['fashion','beauty','sports','electronics','home','kitchen',
+  'appliances','outdoors','garden','auto','gaming','toys','baby','grocery','wellness',
   'pets','tools','office','books','crafts','entertainment'];
  return Object.fromEntries([...new Set([...order,...Object.keys(tree)])].map(id=>[id,tree[id]]));
 }
@@ -426,8 +427,7 @@ function show(lang,country,currency,prefill){
  panel.append(trail,chosen,fields,groups);
  area.replaceChildren(head,rail,panel,cards);
  const roots=Object.entries(departments).map(([id,entry])=>({...entry,id}));
- // The photo coordinates and image indices stay tied to the products, even
- // when the market's department order changes. No provider calls on render.
+ // These IDs follow the photo sprite sheets, independently of the grid order.
  const tileIds=['electronics','fashion','home','beauty','kitchen','appliances',
   'sports','outdoors','garden','auto','gaming','toys','baby','grocery','wellness',
   'pets','tools','office','books','crafts','entertainment'];
@@ -528,9 +528,7 @@ function show(lang,country,currency,prefill){
   recent.append(row,strip);
  }
  function drawRoots(){
-  const priority=root=>Math.min(...(root.members||[root.id]).map(rank));
-  const sorted=[...roots].sort((a,b)=>priority(a)-priority(b));
-  const tiles=sorted.map(root=>{
+  const tiles=roots.map(root=>{
    const b=button('','market-tile',()=>select([root]));
    b.dataset.marketAction='department';
    b.append(tile(root.id),node('span',name(root),'tile-title'));
@@ -633,7 +631,6 @@ function show(lang,country,currency,prefill){
   head.hidden=!active;
   heading.hidden=!!current;
   if(current)branch(path,field);
-  else if(!term)drawRoots();
   cards.replaceChildren();
   if(!initial&&!submitted){
    const focus=current?trail.lastElementChild:term?heading:$('market-title');
@@ -656,6 +653,7 @@ function show(lang,country,currency,prefill){
   term=previous.term;
   for(const [field,id] of previous.filters)picks.set(field,id);
  }
+ drawRoots();
  select(previous?.path||[],true);initial=false;
  view={
   country,
@@ -706,7 +704,6 @@ function show(lang,country,currency,prefill){
   },
   order(keys){
    order=new Map(keys.map((key,i)=>[key,i]));
-   if(!term&&!currentPath.length&&!rail.contains(document.activeElement))drawRoots();
   },
   close(){
    if(currentPath.length||term){term='';initial=true;select([]);initial=false;}

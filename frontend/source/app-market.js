@@ -64,7 +64,7 @@ window.FindziaMarket={mount({countries,initialCountry,onCountry}){
   const view=onCountry(country);
   discovery=view;
   if(view.shelf&&!view.shelf.hasAttribute('data-requested'))void localPicks(view);
-  // Rank the categories by market demand without running any topic searches.
+  // Demand ranks subcategories and filters only. The home grid stays fixed.
   request('/discover?'+new URLSearchParams({country,lang:language})).then(data=>{
    if(discovery===view)view.order(data.order||[]);
   }).catch(()=>{});
