@@ -74,13 +74,17 @@ def info(db, member, chat, lang):
                 writable=ad['active'] and ad['allow_chat'] and not blocked and not block_state(db,other,member))
 
 
-def inbox(connect, member, lang, before, unread_only=False):
+def inbox(connect, member, lang, before, unread_only=False, listing=''):
+    if listing:
+        check_id(listing)
     with closing(connect()) as db:
         db.execute('BEGIN')
         rows=db.execute("""SELECT c.*,m.body,m.created,m.sender,m.unread FROM listing_chats c
             JOIN chat_messages m ON m.id=c.last_id WHERE (c.buyer=? OR c.seller=?) AND c.last_id<?
             AND (?=0 OR (m.unread=1 AND m.recipient=?))
-            ORDER BY c.last_id DESC LIMIT 31""",(member,member,before or 2**63-1,unread_only,member)).fetchall()
+            AND (?='' OR (c.listing=? AND c.seller=?))
+            ORDER BY c.last_id DESC LIMIT 31""",
+            (member,member,before or 2**63-1,unread_only,member,listing,listing,member)).fetchall()
         items=[dict(info(db,member,r,lang),preview=r['body'],created=r['created'],
                     unread=bool(r['unread'] and r['sender']!=member)) for r in rows[:30]]
         return dict(items=items,next=rows[29]['last_id'] if len(rows)>30 else 0)
@@ -104,7 +108,7 @@ def history(connect, member, thread, listing, lang, before, after):
             if not ad['active'] or not ad['allow_chat']:
                 raise HTTPException(404,'missing')
             if member==seller:
-                return dict(own=True)
+                return dict(own=True,ad=ad)
             chat=db.execute('SELECT * FROM listing_chats WHERE listing=? AND buyer=?',(listing,member)).fetchone()
             if not chat:
                 return dict(thread='',ad=ad,selling=False,items=[],blocked=block_state(db,member,seller),
@@ -187,8 +191,8 @@ def install(app, store, owner, reply):
         return reply(await asyncio.to_thread(unread,store.connect,await owner(request)))
 
     @app.get('/api/listings/chat/inbox')
-    async def threads(request:Request,lang:str='',before:int=0,unread_only:bool=False):
-        return reply(await asyncio.to_thread(inbox,store.connect,await owner(request),lang,cursor(before),unread_only))
+    async def threads(request:Request,lang:str='',before:int=0,unread_only:bool=False,listing:str=""):
+        return reply(await asyncio.to_thread(inbox,store.connect,await owner(request),lang,cursor(before),unread_only,listing))
 
     @app.get('/api/listings/chat/history')
     async def messages(request:Request,thread:str='',listing:str='',lang:str='',before:int=0,after:int=0):

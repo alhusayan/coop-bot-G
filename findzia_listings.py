@@ -760,7 +760,7 @@ class Listings:
         next_page = f"{rows[23]['created']}-{rows[23]['id']}" if len(rows)>24 else ''
         return {'items':[dict(r) for r in rows[:24]], 'groups':groups, 'next':next_page}
 
-    def public(self, key, photo=False, position=0, small=False):
+    def public(self, key, photo=False, position=0, small=False, *, viewer=None):
         with closing(self.connect()) as db:
             if photo and position:
                 row = db.execute("""SELECT p.photo FROM listing_photos p JOIN listings l ON l.id=p.listing
@@ -769,7 +769,12 @@ class Listings:
                 fields = PUBLIC_FIELDS + ', (SELECT count(*) FROM listing_photos WHERE listing=listings.id) extra_count'
                 if photo:
                     fields = 'coalesce(card_photo,photo) AS photo' if small else 'photo'
-                row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND state='approved' AND (expires_at=0 OR expires_at>unixepoch())", (key,)).fetchone()
+                # Only return a comparison, never the seller's account identifier.
+                params = (key,)
+                if viewer and not photo:
+                    fields += ', owner=? AS own'
+                    params = (viewer, key)
+                row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND state='approved' AND (expires_at=0 OR expires_at>unixepoch())", params).fetchone()
         if not row or photo and not row['photo']:
             raise HTTPException(404, 'missing')
         return row['photo'] if photo else dict(row)
@@ -1215,10 +1220,17 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
         return reply(page)
 
     @app.get('/api/listings/{key}')
-    async def detail(key: str, lang: str=''):
+    async def detail(key: str, request: Request, lang: str=''):
         if not store.ready:
             raise HTTPException(503, 'unavailable')
-        ad = await asyncio.to_thread(store.public, key)
+        viewer = None
+        if request.headers.get('authorization'):
+            try:
+                viewer = await owner(request)
+            except HTTPException as exc:
+                if exc.status_code not in (401, 403):
+                    raise
+        ad = await asyncio.to_thread(store.public, key, viewer=viewer)
         if await localize([ad], lang):
             ad['translating'] = True
         return reply(ad)

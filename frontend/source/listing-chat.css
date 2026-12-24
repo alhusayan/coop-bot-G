@@ -53,6 +53,9 @@ body:has(#messages.room) .logo{white-space:nowrap}
 body:has(#messages.room){height:var(--chat-screen,100dvh)}
 
 #messages:not(.room) .chat-heading{display:block}
+#messages .own-listing{border:0;padding:6px 0 0;align-items:start}
+#messages .own-listing .chat-snippet>*{white-space:normal}
+#messages .own-listing+.text-btn{display:inline-block;margin-top:8px;color:var(--accent);font-size:14px}
 .inbox-filters{display:flex;background:var(--tint);border-radius:25px;padding:4px;margin:16px 0 6px}
 .inbox-filters button{border:0;flex:1;border-radius:22px;background:transparent;font-size:14px;min-height:40px;font-weight:650;color:var(--muted)}
 .inbox-filters button[aria-pressed=true]{color:var(--accent);background:var(--surface);box-shadow:0 1px 5px #132f221a}

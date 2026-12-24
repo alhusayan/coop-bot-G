@@ -290,6 +290,10 @@
       icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
       icon.innerHTML=icons[key];link.prepend(icon);row.append(link);
     }
+    if(ad.own && (ad.allow_chat??true)){
+      channel('chat',lang==='ar'?'رسائل إعلاني':'Listing messages','/sell?view=messages&listing='+id,window===window.top?'':'_top');
+      footer.replaceChildren(row);return;
+    }
     if(ad.allow_chat??true)channel('chat',chat,'/sell?view=messages&listing='+id,window===window.top?'':'_top');
     const phone=String(ad.contact_phone||ad.phone||'').trim();
     if(/^\+[1-9]\d{6,14}$/.test(phone)){
@@ -390,7 +394,12 @@
       }
       let unavailable=false;
       try{
-        const res=await fetch(endpoint+'?lang='+lang,{cache:'no-store',credentials:'omit',signal:request.signal});
+        const headers={};
+        try{
+          const session=JSON.parse(sessionStorage.getItem('findzia-account-v1-session'));
+          if(session?.access_token && session.expires_at*1000>Date.now())headers.Authorization='Bearer '+session.access_token;
+        }catch{}
+        const res=await fetch(endpoint+'?lang='+lang,{headers,redirect:'error',cache:'no-store',credentials:'omit',signal:request.signal});
         unavailable=[403,404,410].includes(res.status);
         if(!res.ok)throw Error('listing');
         const ad=await res.json();

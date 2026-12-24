@@ -1,5 +1,6 @@
 // Included in the listings module. No message content goes into a URL or browser storage.
 function chatLabels(){return language==='ar'?{
+ ownTitle:'رسائل إعلاني',ownHint:'هذا إعلانك. هنا تظهر استفسارات المشترين عنه.',ownEmpty:'لا توجد استفسارات بعد',edit:'تعديل الإعلان',
  welcome:'ابدأ المحادثة',hint:'اختر سؤالًا جاهزًا أو اكتب رسالتك أدناه.',inbox:'رسائلي',all:'الكل',unread:'غير المقروءة',clear:'قرأت كل رسائلك',empty:'لا توجد رسائل بعد',chat:'راسل البائع',seller:'البائع',buyer:'مشتري',older:'رسائل أقدم',more:'عرض المزيد',
  prompt:'اكتب رسالة…',send:'إرسال',hello:'مرحبًا، هل ما زال متوفرًا؟',price:'هل السعر قابل للتفاوض؟',
  service:'مرحبًا، متى أقرب موعد؟',details:'ممكن تفاصيل أكثر؟',closed:'المحادثة غير متاحة للإرسال.',
@@ -8,6 +9,7 @@ function chatLabels(){return language==='ar'?{
  login:'سجّل دخولك للمراسلة ومتابعة الردود.',retry:'تعذّر الاتصال. حاول مرة ثانية.',slow:'انتظر شوي قبل إرسال رسالة ثانية.',
  block:'حظر المستخدم',unblock:'رفع الحظر',report:'الإبلاغ عن المحادثة',tools:'خيارات المحادثة',new:'جديد'
 }:{
+ ownTitle:'Listing messages',ownHint:'This is your listing. Questions from buyers will appear here.',ownEmpty:'No enquiries about this listing yet',edit:'Edit listing',
  welcome:'Start a conversation',hint:'Choose a question or write your own message below.',inbox:'Messages',all:'All',unread:'Unread',clear:'You’re all caught up',empty:'No messages yet',chat:'Message seller',seller:'Seller',buyer:'Buyer',older:'Earlier messages',more:'Show more',
  prompt:'Write a message…',send:'Send',hello:'Hi, is this still available?',price:'Is the price negotiable?',
  service:'Hi, when are you available?',details:'Could you share more details?',closed:'Messaging is unavailable.',
@@ -33,7 +35,7 @@ async function startChat(){
  let thread=params.get('thread')||'',busy=false,pending=false,stopped=false,unreadThrough=0;
  let oldest=0,latest=0,nonce='',attempt='',more=false,next=0,initial=true;
  const inboxUrl='/sell?view=messages',urlFor=id=>inboxUrl+'&thread='+id;
- const room=!!(thread||listing);
+ let room=!!(thread||listing),ownListing=false;
  if(room&&window.visualViewport){
   const resize=()=>{document.body.style.setProperty('--chat-screen',Math.round(visualViewport.height)+'px')};
   visualViewport.addEventListener('resize',resize);resize();
@@ -101,8 +103,18 @@ async function startChat(){
   box.classList.add('room');list.setAttribute('role','log');list.setAttribute('aria-live','polite');
   older.hidden=true;list.append(older,intro);older.onclick=()=>load(true);
   controls.append(quick,composer,closed,el('small',c.note));controls.hidden=true;
- }else{
-  heading.append(el('h1',c.inbox),filters);
+ }else setupInbox();
+ function setupInbox(ad){
+  heading.append(el('h1',ad?c.ownTitle:c.inbox));
+  if(ad){
+   document.title=c.ownTitle+' · Findzia';
+   const details=summary({ad},true);
+   const edit=el('a',c.edit,'text-btn');edit.href='/sell?view=edit&id='+encodeURIComponent(listing);
+   details.querySelector('.chat-snippet span').textContent=c.ownHint;
+   details.classList.add('own-listing');
+   heading.append(details,edit);
+  }
+  heading.append(filters);
   const choices=[c.all,c.unread].map((name,i)=>{
    const tab=el('button',name);
    tab.type='button';tab.setAttribute('aria-pressed',String(i===0));
@@ -142,7 +154,7 @@ async function startChat(){
   busy=true;clearTimeout(timer);const version=filterVersion;
   try{
    if(!room){
-    const page=await request('/chat/inbox?lang='+language+'&before='+(earlier?next:0)+(unreadOnly?'&unread_only=true':''),{},true);
+    const page=await request('/chat/inbox?lang='+language+'&before='+(earlier?next:0)+(unreadOnly?'&unread_only=true':'')+(ownListing?'&listing='+encodeURIComponent(listing):''),{},true);
     if(!valid()||version!==filterVersion)return;
     const signature=JSON.stringify(page);
     if(earlier||seenInbox!==signature){
@@ -150,8 +162,8 @@ async function startChat(){
      seenInbox=signature;paged=earlier;next=page.next;controls.replaceChildren();
      if(!page.items.length&&!earlier){
       const empty=el('div','','inbox-empty');
-      empty.append(contactIcon('email'),el('strong',unreadOnly?c.clear:c.empty));
-      if(!unreadOnly){
+      empty.append(contactIcon('email'),el('strong',unreadOnly?c.clear:ownListing?c.ownEmpty:c.empty));
+      if(!unreadOnly&&!ownListing){
        const shop=el('a',c.browse,'primary');shop.href='/';empty.append(el('p',c.none),shop);
       }
       list.append(empty);
@@ -165,7 +177,13 @@ async function startChat(){
      ...(earlier?{before:oldest}:{after:latest})});
    const r=await request('/chat/history?'+query,{},true);
    if(!valid()||pending||document.hidden||thread&&!query.get('thread')&&r.thread!==thread)return;
-   if(r.own){location.replace(inboxUrl);return}
+   if(r.own){
+    // A seller can receive enquiries on this listing, but cannot start a thread with themselves.
+    room=false;ownListing=true;box.classList.remove('room');
+    list.removeAttribute('role');list.removeAttribute('aria-live');
+    list.replaceChildren();controls.replaceChildren();controls.hidden=false;
+    setupInbox(r.ad||{id:listing,active:true});++filterVersion;return;
+   }
    if(r.thread)thread=r.thread;
    const stick=list.scrollHeight-list.scrollTop-list.clientHeight<70;
    const fragment=document.createDocumentFragment(),height=list.scrollHeight;

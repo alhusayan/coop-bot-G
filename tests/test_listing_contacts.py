@@ -78,6 +78,34 @@ class ContactTests(unittest.TestCase):
         self.assertEqual([r['thread'] for r in inbox(connect, 'seller', 'ar', 0, True)['items']], [second])
         self.assertFalse(inbox(connect, 'another', 'en', 0, True)['items'])
 
+    def test_message_seller_distinguishes_owners_and_scopes_enquiries(self):
+        connect=self.store.connect
+        self.assertNotIn('own',self.store.public(self.key))
+        self.assertNotIn('owner',self.store.public(self.key,viewer='buyer'))
+        self.assertTrue(self.store.public(self.key,viewer='seller')['own'])
+        self.assertFalse(self.store.public(self.key,viewer='buyer')['own'])
+        own=history(connect,'seller','',self.key,'ar',0,0)
+        self.assertTrue(own['own'])
+        self.assertEqual(own['ad']['id'],self.key)
+        start=history(connect,'buyer','',self.key,'ar',0,0)
+        self.assertTrue(start['writable'])
+        self.assertEqual(start['items'],[])
+        def send(key,member):
+            return change(connect,member,dict(action='send',listing=key,body='hello',nonce=uuid.uuid4().hex))['thread']
+        with self.assertRaises(HTTPException) as e:
+            send(self.key,'seller')
+        self.assertEqual(e.exception.status_code,403)
+        other=self.store.submit('seller',dict(self.ad,title='Another service',description='Another listing'))['id']
+        with closing(connect()) as db, db:
+            db.execute("UPDATE listings SET state='approved' WHERE id=?", (other,))
+        first=send(self.key,'buyer')
+        send(other,'buyer')
+        self.assertEqual(history(connect,'buyer','',self.key,'ar',0,0)['thread'],first)
+        self.assertEqual(len(inbox(connect,'seller','ar',0)['items']),2)
+        self.assertEqual([r['thread'] for r in inbox(connect,'seller','ar',0,True,self.key)['items']],[first])
+        for user in ['buyer','unrelated']:
+            self.assertEqual(inbox(connect,user,'ar',0,False,self.key)['items'],[])
+
     def test_chat_closed(self):
         send = dict(action='send', body='hello', listing=self.key, nonce=uuid.uuid4().hex)
         thread = change(self.store.connect, 'buyer', send)['thread']
