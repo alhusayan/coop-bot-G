@@ -1,19 +1,19 @@
 // Included in the listings module. No message content goes into a URL or browser storage.
 function chatLabels(){return language==='ar'?{
- welcome:'ابدأ المحادثة',hint:'اختر سؤالًا جاهزًا أو اكتب رسالتك أدناه.',inbox:'الرسائل',chat:'دردش مع البائع',seller:'البائع',buyer:'مشتري',older:'رسائل أقدم',more:'عرض المزيد',
+ welcome:'ابدأ المحادثة',hint:'اختر سؤالًا جاهزًا أو اكتب رسالتك أدناه.',inbox:'الرسائل',chat:'راسل البائع',seller:'البائع',buyer:'مشتري',older:'رسائل أقدم',more:'عرض المزيد',
  prompt:'اكتب رسالة…',send:'إرسال',hello:'مرحبًا، هل ما زال متوفرًا؟',price:'هل السعر قابل للتفاوض؟',
  service:'مرحبًا، متى أقرب موعد؟',details:'ممكن تفاصيل أكثر؟',closed:'المحادثة غير متاحة للإرسال.',
  missing:'الإعلان غير متاح',none:'هني تلقى محادثاتك مع المشترين والبائعين.',browse:'تصفّح المنتجات',
  note:'تُحفظ الرسائل لمدة ٩٠ يومًا. لا تشارك رموز التحقق أو بيانات بطاقتك.',
- login:'سجّل دخولك للدردشة ومتابعة الردود.',retry:'تعذّر الاتصال. حاول مرة ثانية.',slow:'انتظر شوي قبل إرسال رسالة ثانية.',
+ login:'سجّل دخولك للمراسلة ومتابعة الردود.',retry:'تعذّر الاتصال. حاول مرة ثانية.',slow:'انتظر شوي قبل إرسال رسالة ثانية.',
  block:'حظر المستخدم',unblock:'رفع الحظر',report:'الإبلاغ عن المحادثة',tools:'خيارات المحادثة',new:'جديد'
 }:{
- welcome:'Start a conversation',hint:'Choose a question or write your own message below.',inbox:'Messages',chat:'Chat with seller',seller:'Seller',buyer:'Buyer',older:'Earlier messages',more:'Show more',
+ welcome:'Start a conversation',hint:'Choose a question or write your own message below.',inbox:'Messages',chat:'Message seller',seller:'Seller',buyer:'Buyer',older:'Earlier messages',more:'Show more',
  prompt:'Write a message…',send:'Send',hello:'Hi, is this still available?',price:'Is the price negotiable?',
  service:'Hi, when are you available?',details:'Could you share more details?',closed:'Messaging is unavailable.',
  missing:'Listing unavailable',none:'Your conversations with buyers and sellers will appear here.',browse:'Browse products',
  note:'Messages are kept for 90 days. Never share verification codes or card details.',
- login:'Sign in to chat and see replies.',retry:'Could not connect. Please try again.',slow:'Please wait before sending another message.',
+ login:'Sign in to send messages and see replies.',retry:'Could not connect. Please try again.',slow:'Please wait before sending another message.',
  block:'Block user',unblock:'Unblock user',report:'Report conversation',tools:'Conversation options',new:'New'
 }}
 function chatIcon(){
@@ -42,7 +42,7 @@ async function startChat(){
  const heading=el('div','','chat-heading'),list=el('div','','chat-list'),controls=el('div','','chat-controls');
  const notice=text=>{note.textContent=text;note.hidden=!text};
  const headingLink=$('mine-link');
- if(room){headingLink.textContent=c.inbox;headingLink.href=inboxUrl}
+ if(room){headingLink.hidden=false;headingLink.textContent=c.inbox;headingLink.href=inboxUrl}
  show('messages');document.title=c.inbox+' · Findzia';
  box.replaceChildren(heading,list,note,controls);
  root.fzRefineBridge={api,context:()=>({country:preferredCountry}),accountSaved:()=>[],newSearch:()=>location.assign('/')};

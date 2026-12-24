@@ -24,7 +24,7 @@
 </svg>
 <header class="listing-header">
 <a class="home" href="/" aria-label="Findzia"><span class="logo" dir="ltr">Findz<span>ı</span>a</span></a>
-<a id="mine-link" href="/sell?view=mine" data-t="mine">إعلاناتي</a>
+<a id="mine-link" hidden></a>
 </header>
 <main id="listing-app" class="fz-home" data-account-src="__ACCOUNT__">
 <section id="choose" class="panel">
@@ -150,17 +150,17 @@
 <p id="description-preview" dir="auto" hidden></p>
 <div class="pair" id="service-fields" hidden></div>
 <label id="price-wrap"><span data-t="price">السعر</span><span class="amount"><input name="price" type="text" inputmode="decimal" maxlength="15" dir="ltr"><bdi id="currency"></bdi></span></label>
-<label id="offer-field"><span data-t="offerUntil"></span><input type="date" name="offer_until"></label>
+
 </div>
 <div id="contact-fields" class="step-fields">
 <div id="phone-fields" class="step-fields">
-<label><span data-t="phone">رقم الهاتف للتحقق</span><span class="phone-number" dir="ltr"><bdi id="dial-prefix" hidden></bdi><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></span></label>
 <details id="listing-options"><summary data-t="options">خيارات الإعلان</summary><div class="edit-fields">
 <div class="pair" id="market-fields"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
 <label id="area-field"><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
 <div id="seller-options" hidden><div id="seller-choices" class="edit-fields"></div></div>
 </div></details>
 <div id="listing-channels"></div>
+<label hidden><span data-t="phone">رقم الهاتف للتحقق</span><span class="phone-number" dir="ltr"><bdi id="dial-prefix" hidden></bdi><input name="phone" disabled type="tel" maxlength="32" autocomplete="tel" dir="ltr"></span></label>
 </div>
 <p id="contact-heading" hidden></p>
 <button type="button" id="edit-number" class="text-btn" hidden></button>
@@ -174,7 +174,8 @@
 </div>
 <div id="step-summary" hidden></div>
 <div id="publish" hidden>
-<label class="check"><input type="checkbox" required name="consent"><span data-t="consent">أملك حق نشر الإعلان وأوافق على عرض وسائل التواصل التي اخترتها.</span></label>
+<p class="inline-note" data-t="listingTerm"></p>
+<label class="check"><input type="checkbox" required name="consent"><span><span data-t="consent"></span> <a href="/policies/terms-of-service" target="_blank" rel="noopener" data-t="termsLabel"></a> <span data-t="and"></span><a href="/policies/privacy-policy" target="_blank" rel="noopener" data-t="privacyLabel"></a></span></label>
 <details><summary data-t="rulesTitle">ما شروط النشر؟</summary><p data-t="rules"></p></details>
 <button id="submit-listing" class="primary" data-t="submit" type="submit">إرسال للمراجعة</button>
 </div>

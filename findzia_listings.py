@@ -122,6 +122,11 @@ def seller_contacts(payload, member):
     return result
 
 
+def number_free(payload):
+    # Older clients that omit channel choices still need a verified phone.
+    return all(payload.get(key) is False for key in ('whatsapp', 'allow_call', 'allow_sms'))
+
+
 def prepare(payload, currencies, decimals, originals=()):
     kind = payload.get('kind')
     country = payload.get('country')
@@ -133,7 +138,7 @@ def prepare(payload, currencies, decimals, originals=()):
     title = field(payload, 'title', 2, 90)
     description = field(payload, 'description', 2 if kind == 'service' else 0, 300)
     area = field(payload, 'area', 2 if kind == 'service' else 0, 72)
-    phone = contact_number(payload.get('phone'), country, markets=currencies)
+    phone = '' if number_free(payload) else contact_number(payload.get('phone'), country, markets=currencies)
     price, currency = '', ''
     if kind == 'product':
         currency = currencies[country]
@@ -166,8 +171,8 @@ def prepare(payload, currencies, decimals, originals=()):
     if not isinstance(extras, list) or len(extras) > 4 or (extras and not photo):
         raise HTTPException(422, 'photo')
     extras = [image(item) for item in extras]
-    until = payload.get('offer_until', '')
-    return dict(offer_until=until, expires_at=findzia_bulk.expiry(until, country),
+    # The first approval starts the term. A client cannot set or extend it.
+    return dict(offer_until='', expires_at=0,
                 extra_photos=extras, kind=kind, country=country, title=title, description=description, area=area,
                 keywords=search_keywords(payload) if kind == 'product' else '', phone=phone, whatsapp=int(payload.get('whatsapp') is True),
                 price=price, currency=currency, photo=photo)
@@ -258,6 +263,8 @@ class Listings:
                 if 'offer_until' not in columns:
                     db.execute("ALTER TABLE listings ADD COLUMN offer_until TEXT NOT NULL DEFAULT ''")
                 db.execute('CREATE INDEX IF NOT EXISTS listing_expiry ON listings(expires_at) WHERE expires_at>0')
+                # Give legacy listings without an end date a full term from rollout.
+                db.execute("UPDATE listings SET expires_at=unixepoch()+? WHERE state='approved' AND expires_at=0", (30*DAY,))
                 if 'classification_attempts' not in columns:
                     db.execute('ALTER TABLE listings ADD COLUMN classification_attempts INTEGER NOT NULL DEFAULT 0')
                 if 'card_photo' not in columns:
@@ -324,6 +331,8 @@ class Listings:
         if bulk and (ad['kind']!='product' or ad.get('extra_photos')):
             raise HTTPException(422, 'invalid')
         data = {key: value for key, value in ad.items() if key not in ('photo', 'extra_photos', 'seller_name', 'seller_email', 'expires_at', *CHANNELS) and (key not in ('keywords','offer_until') or value)}
+        if not ad['phone']:
+            data['owner'] = owner
         digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).casefold().encode())
         digest.update(ad['photo'] or b'')
         extras = ad.get('extra_photos', [])
@@ -334,14 +343,14 @@ class Listings:
             db.execute('BEGIN IMMEDIATE')
             if db.execute('SELECT 1 FROM listing_erased_owners WHERE owner_hash=?',(hashlib.sha256(owner.encode()).hexdigest(),)).fetchone():
                 raise HTTPException(401,'session_expired')
-            if not verified(db, owner, ad['phone'], now):
+            if ad['phone'] and not verified(db, owner, ad['phone'], now):
                 raise HTTPException(403, 'verify_phone')
             if ad.get('expires_at') and ad['expires_at']<=now:
                 raise HTTPException(422, 'offer_date')
-            db.execute("""UPDATE listings SET state='expired',fingerprint=id,lease='' WHERE phone=?
-                AND state IN ('queued','approved') AND expires_at>0 AND expires_at<=?""", (ad['phone'],now))
+            db.execute("""UPDATE listings SET state='expired',fingerprint=id,lease='' WHERE (owner=? OR (phone<>'' AND phone=?))
+                AND state IN ('queued','approved') AND expires_at>0 AND expires_at<=?""", (owner,ad['phone'],now))
             if edit_id is not None:
-                before = db.execute("""SELECT fingerprint,kind,bulk,title,description,area,keywords,
+                before = db.execute("""SELECT fingerprint,kind,bulk,title,description,area,keywords,expires_at,offer_until,
                     whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email FROM listings WHERE owner=? AND id=?
                     AND state IN ('approved','queued','changes','rejected')
                     AND (expires_at=0 OR expires_at>?)""", (owner,edit_id,now)).fetchone()
@@ -350,7 +359,11 @@ class Listings:
                 if before['kind'] != ad['kind'] or self.edit_revision(before) != revision:
                     raise HTTPException(409,'edit_changed')
             ad = {**{k: before[k] if edit_id is not None else 1 for k in CHANNELS}, **ad}
+            if edit_id is not None:
+                ad.update(expires_at=before['expires_at'], offer_until=before['offer_until'])
             require_contact(ad, ad['whatsapp'], ad.get('seller_email'))
+            if not ad['phone'] and (ad['allow_call'] or ad['allow_sms'] or ad['whatsapp']):
+                raise HTTPException(403, 'verify_phone')
             existing = db.execute(f"SELECT owner,{OWNER_FIELDS} FROM listings WHERE fingerprint=? AND state!='withdrawn'", (fingerprint,)).fetchone()
             if existing and edit_id is not None and existing['id'] != edit_id:
                 raise HTTPException(409, 'duplicate')
@@ -366,8 +379,8 @@ class Listings:
                     (owner,ig_key)).fetchone():
                 raise HTTPException(409,'duplicate')
             # A price or WhatsApp toggle cannot turn the same active advert into a second offer.
-            comparable = db.execute("SELECT id,title,description,area FROM listings WHERE phone=? AND kind=? AND country=? AND state IN ('queued','approved')",
-                                    (ad['phone'], ad['kind'], ad['country']))
+            comparable = db.execute("SELECT id,title,description,area FROM listings WHERE (owner=? OR (phone<>'' AND phone=?)) AND kind=? AND country=? AND state IN ('queued','approved')",
+                                    (owner, ad['phone'], ad['kind'], ad['country']))
             identity = tuple(words(ad['title']))
             for previous in comparable:
                 if previous['id'] == edit_id:
@@ -403,8 +416,8 @@ class Listings:
             n, recent = db.execute("SELECT count(*),count(CASE WHEN created>? THEN 1 END) FROM listings WHERE owner=? AND created>?",
                                    (now-600, owner, now-DAY)).fetchone()
             if bulk:
-                by_phone=db.execute('SELECT count(*) FROM listings WHERE phone=? AND created>?',
-                                    (ad['phone'],now-DAY)).fetchone()[0]
+                by_phone = db.execute('SELECT count(*) FROM listings WHERE phone=? AND created>?',
+                                      (ad['phone'],now-DAY)).fetchone()[0] if ad['phone'] else 0
                 if max(n,by_phone)>=100:
                     raise HTTPException(429, 'bulk_daily')
             elif n >= 20 or recent >= 5:
@@ -426,7 +439,7 @@ class Listings:
     def mine(self, owner):
         with closing(self.connect()) as db:
             return [dict(row) for row in db.execute(
-                f"SELECT {OWNER_FIELDS},whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email FROM listings WHERE owner=? AND state!='withdrawn' ORDER BY created DESC, rowid DESC LIMIT 100", (owner,))]
+                f"SELECT {OWNER_FIELDS},phone<>'' AS has_phone,whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email FROM listings WHERE owner=? AND state!='withdrawn' ORDER BY created DESC, rowid DESC LIMIT 100", (owner,))]
 
     def owned(self, owner, key, draft=False):
         fields = 'kind,country,title,description,keywords,area,price,phone,whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email,offer_until' if draft else OWNER_FIELDS
@@ -440,13 +453,15 @@ class Listings:
     def update_contacts(self, owner, key, whatsapp, seller_name, seller_email, **choices):
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            row = db.execute("SELECT state,seller_name,allow_chat,allow_call,allow_sms FROM listings WHERE id=? AND owner=? AND state IN ('approved','queued')",
+            row = db.execute("SELECT state,seller_name,phone,allow_chat,allow_call,allow_sms FROM listings WHERE id=? AND owner=? AND state IN ('approved','queued') AND (expires_at=0 OR expires_at>unixepoch())",
                              (key, owner)).fetchone()
             if not row:
                 raise HTTPException(404, 'missing')
             state = row['state']
             flags = {key: choices.get(key, row[key]) for key in CHANNELS}
             require_contact(flags, whatsapp, seller_email)
+            if not row['phone'] and (whatsapp or flags['allow_call'] or flags['allow_sms']):
+                raise HTTPException(403, 'verify_phone')
             if row['seller_name'] != seller_name and (seller_name or state == 'queued'):
                 # A new public display name is reviewed like other seller-written text.
                 state = 'queued'
@@ -481,10 +496,10 @@ class Listings:
                 guest_total = db.execute("SELECT count(*) FROM listing_draft_usage WHERE owner LIKE 'guest-draft:%' AND created>?", (now-3600,)).fetchone()[0]
                 if guest_total >= 100:
                     raise HTTPException(429, 'draft_limit')
-            if batch_phone and (guest or not verified(db,owner,batch_phone,now)):
+            if batch_phone is not None and (guest or (batch_phone and not verified(db,owner,batch_phone,now))):
                 raise HTTPException(403,'verify_phone')
-            limit = 100 if batch_phone else (8 if guest else 20)
-            if count >= limit or (not batch_phone and latest and now-latest < 5) or total >= 300:
+            limit = 100 if batch_phone is not None else (8 if guest else 20)
+            if count >= limit or (batch_phone is None and latest and now-latest < 5) or total >= 300:
                 raise HTTPException(429, 'draft_limit')
             db.execute('INSERT INTO listing_draft_usage VALUES(?,?)', (owner, now))
 
@@ -549,11 +564,13 @@ class Listings:
                            (int(time.time())+delay, key, lease))
             return True
         with closing(self.connect()) as db, db:
-            updated = db.execute("""UPDATE listings SET published=CASE WHEN ?='approved' THEN unixepoch() ELSE 0 END,state=?,reason=?,lease='',signature=?,thumbnail=?,areas=?,
+            updated = db.execute("""UPDATE listings SET published=CASE WHEN ?='approved' AND published=0 THEN unixepoch() ELSE published END,
+                    expires_at=CASE WHEN ?='approved' AND expires_at=0 THEN unixepoch()+? ELSE expires_at END,
+                    state=?,reason=?,lease='',signature=?,thumbnail=?,areas=?,
                     section_en=?,section_ar=?,category_en=?,category_ar=?,market_path=?,card_photo=?,
                     photo=CASE WHEN ?='approved' THEN photo ELSE NULL END
                     WHERE id=? AND state='queued' AND lease=?""",
-                                 (state, state, reason, signature, thumbnail, '|'.join(areas), *labels, path, card_photo, state, key, lease))
+                                 (state, state, 30*DAY, state, reason, signature, thumbnail, '|'.join(areas), *labels, path, card_photo, state, key, lease))
             if updated.rowcount and state != 'approved':
                 db.execute('DELETE FROM listing_photos WHERE listing=?', (key,))
             if updated.rowcount and state == 'approved':
@@ -964,7 +981,14 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
             raise HTTPException(422, 'market')
         return contact_number(data.get('phone'), country, markets=currencies)
 
-    findzia_bulk.install(app,store,account,read_body,phone_input,reply)
+    def batch_contact(data):
+        if not number_free(data):
+            return phone_input(data)
+        if str(data.get('country')).lower() not in currencies:
+            raise HTTPException(422, 'market')
+        return ''
+
+    findzia_bulk.install(app,store,account,read_body,batch_contact,reply)
 
     def login_available():
         return bool(firebase and (firebase.ready or sender.ready) and store.ready and getattr(accounts,'available',False))
@@ -1102,7 +1126,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
                 image = await asyncio.to_thread(normalize_photo, data.get('photo'))
             except ValueError:
                 raise HTTPException(422, 'photo') from None
-            batch_phone=phone_input(data) if data.get('bulk') is True and not service else None
+            batch_phone=batch_contact(data) if data.get('bulk') is True and not service else None
             await asyncio.to_thread(store.use_draft, member, batch_phone)
             try:
                 result = await asyncio.to_thread(suggest, image, language)

@@ -254,8 +254,8 @@
   }
   // Public listing data is requested only when the shopper opens an ad.
   const listingCopy={
-    en:['Chat','Call','Email','Report listing','Listing unavailable','Try again','Listing price'],
-    ar:['دردشة','اتصال','بريد','الإبلاغ عن الإعلان','الإعلان غير متاح','حاول مرة ثانية','سعر الإعلان'],
+    en:['Message','Call','Email','Report listing','Listing unavailable','Try again','Listing price'],
+    ar:['مراسلة','اتصال','بريد','الإبلاغ عن الإعلان','الإعلان غير متاح','حاول مرة ثانية','سعر الإعلان'],
     fr:['Chat','Appeler','E-mail','Signaler l’annonce','Annonce indisponible','Réessayer','Prix affiché'],
     de:['Chat','Anrufen','E-Mail','Anzeige melden','Anzeige nicht verfügbar','Erneut versuchen','Angebotspreis'],
     es:['Chat','Llamar','Correo','Denunciar anuncio','Anuncio no disponible','Reintentar','Precio del anuncio'],
@@ -295,10 +295,13 @@
     if(/^\+[1-9]\d{6,14}$/.test(phone)){
       if(ad.whatsapp===true||ad.whatsapp===1)channel('wa',lang==='ar'?'واتساب':'WhatsApp','https://wa.me/'+phone.slice(1),'_blank');
       if(ad.allow_call??true)channel('call',call,'tel:'+phone);
-      if(ad.allow_sms??true)channel('sms',lang==='ar'?'رسالة':'SMS','sms:'+phone);
+      if(ad.allow_sms??true)channel('sms','SMS','sms:'+phone);
     }
     if(/^[^\s@]+@[^\s@]+$/.test(ad.seller_email||'')){
       channel('email',email,'mailto:'+encodeURIComponent(ad.seller_email).replace('%40','@'));
+    }
+    if(row.childElementCount===1&&row.firstChild.dataset.channel==='chat'&&['ar','en'].includes(lang)){
+      row.firstChild.lastChild.textContent=lang==='ar'?'راسل البائع':'Message seller';
     }
     footer.replaceChildren(row);
   }

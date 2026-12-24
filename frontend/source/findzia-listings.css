@@ -226,7 +226,9 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 #public-ad .text-btn{justify-self:start}
 
 /* Merchant batch review */
-#offer-field input{appearance:none;display:block;max-width:100%}
+#publish .check a{color:var(--accent);text-underline-offset:.18em;text-decoration:underline}
+#publish>.inline-note{font-size:.88rem;text-align:center;line-height:1.55}
+#edit-channels>a{display:block;text-align:center;padding:10px;color:var(--accent);text-decoration:underline}
 #ad-dates,.mine-row small,.batch small{color:var(--muted);line-height:1.55}
 .bulk-intro{margin:0 0 18px}
 .batch,.batch-source,.batch-list,.batch-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}

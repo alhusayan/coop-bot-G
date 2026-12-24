@@ -627,6 +627,10 @@ test('contact controls appear outside collapsed options on creation and in My li
  const form=html.split('id="ad-form"')[1].split('</form>')[0];
  assert.match(form,/id="listing-options"[^]*?<\/details>\s*<div id="listing-channels">[^]*?id="publish"[^]*?required name="consent"/);
  assert.match(html,/id="edit-contacts"><div id="edit-channels">/);
+ assert.doesNotMatch(form,/name="offer_until"|type="date"/);
+ assert.match(form,/id="listing-channels"[^]*?name="phone" disabled/);
+ assert.match(form,/required name="consent"[^]*?href="\/policies\/terms-of-service"[^]*?href="\/policies\/privacy-policy"/);
+ assert.match(html,/id="mine-link" hidden/);
 });
 
 test('only cover changes invalidate generated copy and request a new suggestion',()=>{

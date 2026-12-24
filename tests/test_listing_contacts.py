@@ -70,3 +70,51 @@ class ContactTests(unittest.TestCase):
         for buyer, key in [('buyer', thread), ('new', '')]:
             with self.assertRaises(HTTPException):
                 change(self.store.connect, buyer, dict(send, thread=key, nonce=uuid.uuid4().hex))
+
+    @patch('findzia_listings.verified',return_value=False)
+    def test_inbox_only_and_lifetime(self, verify):
+        from findzia_listings import prepare, DAY
+        data = dict(self.ad, allow_call=False, allow_sms=False, whatsapp=False, allow_chat=True,
+                    consent=True, offer_until='2099-12-31', title='Private listing')
+        def make():
+            return {**prepare(data, {'kw':'KWD'}, {}), **seller_contacts(data,{})}
+        self.assertEqual(make()['phone'],'')
+        key = self.store.submit('first', make())['id']
+        self.assertNotEqual(key, self.store.submit('second', make())['id'])
+        verify.assert_not_called()
+        self.assertFalse(self.store.mine('first')[0]['has_phone'])
+        approve=lambda row: ('approved','',[],[])
+        self.store.review_one(approve)
+        self.store.review_one(approve)
+        ad=self.store.public(key)
+        self.assertEqual(ad['expires_at']-ad['published'],30*DAY)
+        self.assertEqual(ad['offer_until'],'')
+        self.assertFalse(ad['contact_phone'])
+        with self.assertRaises(HTTPException):
+            self.store.update_contacts('first',key,True,'','')
+        with closing(self.store.connect()) as db, db:
+            db.execute("UPDATE listings SET published=published-86400,expires_at=expires_at-86400 WHERE id=?", (key,))
+        draft=self.store.edit_data('first',key,encoded=True)
+        self.store.submit('first',make(),edit_id=key,revision=draft['revision'])
+        self.store.review_one(approve)
+        self.assertEqual(self.store.public(key)['expires_at'],ad['expires_at']-DAY)
+        for flag in ('allow_call','allow_sms','whatsapp'):
+            data[flag]=True
+            with self.assertRaises(HTTPException) as e:
+                self.store.submit('third',make())
+            self.assertEqual(e.exception.detail,'verify_phone')
+            data[flag]=False
+        self.store.withdraw('first',key)
+        with self.assertRaises(HTTPException):
+            self.store.public(key)
+
+    def test_expired_listing_stops_contact(self):
+        with closing(self.store.connect()) as db, db:
+            db.execute("UPDATE listings SET expires_at=unixepoch()-1 WHERE id=?", (self.key,))
+        self.assertEqual(self.store.mine('seller')[0]['state'],'expired')
+        with self.assertRaises(HTTPException):
+            self.store.public(self.key)
+        with self.assertRaises(HTTPException):
+            self.store.update_contacts('seller',self.key,True,'','')
+        with self.assertRaises(HTTPException):
+            change(self.store.connect,'buyer',dict(action='send',body='hello',listing=self.key,nonce=uuid.uuid4().hex))

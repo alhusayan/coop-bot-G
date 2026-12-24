@@ -257,7 +257,7 @@ def install(app,store,account,read_body,phone_input,reply):
         with closing(store.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             now=int(time.time())
-            if not verified(db,owner,phone,now):
+            if phone and not verified(db,owner,phone,now):
                 raise HTTPException(403,'verify_phone')
             owner=hashlib.sha256(owner.encode()).hexdigest()
             db.execute('DELETE FROM listing_import_usage WHERE created<=?',(now-86400,))
@@ -321,7 +321,7 @@ def install(app,store,account,read_body,phone_input,reply):
         with closing(store.connect()) as db,db:
             db.execute('BEGIN IMMEDIATE')
             now=int(time.time())
-            if not verified(db,owner,phone,now):
+            if phone and not verified(db,owner,phone,now):
                 raise HTTPException(403,'verify_phone')
             if create:
                 db.execute('INSERT INTO listing_import_usage VALUES(?,?,?)',(key,tag,now))

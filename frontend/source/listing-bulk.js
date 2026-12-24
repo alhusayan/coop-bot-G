@@ -35,16 +35,13 @@ function startBulk(){
  const progress=el('p','','inline-note'), result=el('p','','inline-note');
  progress.setAttribute('role','status');result.setAttribute('role','status');
  const list=el('div','','batch-list'), review=el('section','','batch');
- const submitButton=$('submit-listing'), end=$('offer-field');
- const options=el('details','','batch-options');
- options.append(el('summary',say('تحديد تاريخ انتهاء للدفعة (اختياري)','Set a batch end date (optional)')),end,
-  el('small',say('ينتهي العرض بنهاية اليوم في بلد الإعلان. يمكنك اختيار تاريخ مختلف لكل منتج.','Offers end at the close of the day in the listing country. Individual dates take priority.')));
+ const submitButton=$('submit-listing');
  const add=stepAction(say('إضافة منتجات أخرى','Add more products'),()=>goStep(2));
  const resume=stepAction('',()=>goStep(3));
  const reviewCount=el('p','','review-count');
  const skipped=el('p','','inline-note');
  skipped.setAttribute('role','status');
- review.append(result,reviewCount,skipped,options,list,add);
+ review.append(result,reviewCount,skipped,list,add);
  const aside=el('div','','batch-progress');aside.setAttribute('role','status');
  const cover=el('div','','batch-cover'),preview=new Image();
  preview.alt='';cover.append(preview);cover.hidden=true;
@@ -59,14 +56,14 @@ function startBulk(){
  file.accept='image/*';file.multiple=true;sheet.accept='.xlsx,.csv';
  const template=el('a',say('تنزيل نموذج CSV','Download CSV template'),'text-btn');
  template.download='Findzia.csv';
- template.href=URL.createObjectURL(new Blob(['\ufefftitle,price,image_url,description,currency,offer_until\r\n'],{type:'text/csv;charset=utf-8'}));
+ template.href=URL.createObjectURL(new Blob(['\ufefftitle,price,image_url,description,currency\r\n'],{type:'text/csv;charset=utf-8'}));
  let mode=0;
  function pick(i){
   mode=i;
   [...tabs.children].forEach((tab,n)=>tab.setAttribute('aria-pressed',String(n===i)));
   const help=[
    say('اختر صور المنتجات من ألبومك. كل صورة إعلان مستقل.','Select photos from your album. Each photo creates one listing.'),
-   say('ضع السعر ورابط صورة HTTPS لكل منتج في أول ورقة. صيغة التاريخ YYYY-MM-DD.','Use the first sheet with a price and HTTPS image link per row. Use YYYY-MM-DD for dates.'),
+   say('ضع السعر ورابط صورة HTTPS لكل منتج في أول ورقة.','Use the first sheet with a price and HTTPS image link per row.'),
   ];
   warn('');
   if(i===2){source.replaceChildren(ig);igControls();checkInstagram();return;}
@@ -227,7 +224,7 @@ function startBulk(){
   count:()=>rows.size,
   display:n=>{box.hidden=n!==2;review.hidden=n!==3;sync();},
   prepare:loadBatch,
-  items:()=>[...rows].map(r=>({title:r.title.value,price:r.price.value,photo:r.photo,until:r.until.value})),
+  items:()=>[...rows].map(r=>({title:r.title.value,price:r.price.value,photo:r.photo})),
   validate(){
    if(!rows.size){goStep(2);return false;}
    if(!validInputs(review))return false;
@@ -246,7 +243,8 @@ function startBulk(){
   if(on){progress.textContent=t('loading');meter.removeAttribute('value');window.scrollTo(0,0);}
  }
  window.addEventListener('beforeunload',e=>{if(rows.size||sending){e.preventDefault();e.returnValue='';}});
- const contact=()=>({country:fields.country.value,phone:typedPhone()});
+ const contact=()=>({country:fields.country.value,phone:needsPhone()?typedPhone():'',
+  allow_call:fields.allow_call.checked,allow_sms:fields.allow_sms.checked,whatsapp:fields.whatsapp.checked});
  const read=data=>post('/bulk/import',{...contact(),rights:check.checked,...data});
  async function run(tasks,work,caption){
   busy(true);
@@ -276,12 +274,8 @@ function startBulk(){
   if(!changed)price.value=product.price||'';
   const desc=el('textarea','');desc.rows=3;desc.dir='auto';desc.maxLength=300;desc.placeholder=t('description');desc.setAttribute('aria-label',t('description'));
   desc.value=(product.description||'').slice(0,300);
-  const until=input('date',t('offerUntil'));until.value=product.offer_until||'';
-  const more=el('details',''), date=el('label','');date.append(el('span',t('offerUntil')),until);
-  more.append(el('summary',t('editDetails')),desc,date);
-  if(product.offer_until&&!until.value){
-   more.open=true;until.required=true;date.prepend(el('small',t('offer_date')+' · '+product.offer_until));
-  }
+  const more=el('details','');
+  more.append(el('summary',t('editDetails')),desc);
   const pic=el('img','');pic.alt='';pic.hidden=true;
   const replace=input('file',t('replace'));replace.accept='image/*';
   const picker=el('label','','batch-photo');picker.append(pic,el('span',say('صورة','Photo')),replace);
@@ -292,7 +286,7 @@ function startBulk(){
   inputs.append(titleLabel,priceLabel);
   if(product.ig_key&&price.value)inputs.append(el('small',say('سعر مقترح من المنشور. تأكّد منه.','Suggested from the post. Check the price.')));
   if(changed)inputs.append(el('small',say('أدخل السعر بالعملة المحلية','Enter a price in local currency')));
-  const row={card,product,pic,title,desc,price,until,keywords:'',photo:'',note};
+  const row={card,product,pic,title,desc,price,keywords:'',photo:'',note};
   const remove=make('button','×',()=>{drop(row);sync();if(!rows.size)goStep(2);},'batch-remove');
   remove.setAttribute('aria-label',say('حذف المنتج','Remove product'));
   replace.onchange=async()=>{
@@ -354,7 +348,7 @@ function startBulk(){
   goStep(3);
  }
  async function loadBatch(){
-  if(sending||!phoneVerified)return;
+  if(sending||!contactReady())return;
   warn('');
   if(mode===2&&!chosen.size){warn(say('اختر صور المنتجات أولاً.','Select product photos first.'));return;}
   if(mode!==2&&!(mode===0?file:sheet).files.length){
@@ -398,7 +392,7 @@ function startBulk(){
   e.preventDefault();
   if(sending)return;
   if(step!==4){stepForward();return;}
-  if(!phoneVerified){goStep(1);return;}
+  if(!contactReady()){goStep(1);return;}
   if(!rows.size||!fields.consent.reportValidity())return;
   const common=payload();
   let verify=false;
@@ -407,11 +401,11 @@ function startBulk(){
    try{
     if(verify)return;
     const ad=await post('/bulk/submit',{...common,kind:'product',ig_key:r.product.ig_key,title:r.title.value.trim(),price:r.price.value.trim(),
-     description:r.desc.value.trim(),keywords:r.keywords,offer_until:r.until.value||common.offer_until,photo:r.photo});
+     description:r.desc.value.trim(),keywords:r.keywords,photo:r.photo});
     if(!['approved','queued'].includes(ad.state)){r.note.textContent=t(ad.state);return;}
     sellerStats.received(ad,'bulk');
     accepted.set(ad.id,ad.state);drop(r);
-   }catch(e){if(e.code==='verify_phone')verify=true;if(e.code==='offer_date'){r.until.closest('details').open=true;options.open=true;}throw e;}
+   }catch(e){if(e.code==='verify_phone')verify=true;throw e;}
   },say('جارٍ إرسال الإعلانات','Sending listings'));
   fields.consent.checked=false;
   if(!rows.size){finish();return;}

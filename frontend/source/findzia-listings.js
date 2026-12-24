@@ -28,7 +28,7 @@ const messages = {
   photoHeading:'صوّر منتجك،\nوالباقي علينا', startPhoto:'أضف صورة',
   soon:'إضافة الإعلانات قريبًا',
   sellerLabel:'المعلن', sellerInfo:'معلومات البائع', showName:'عرض اسمي', showEmail:'عرض بريدي الإلكتروني',
- callShort:'اتصال', smsShort:'رسالة', emailShort:'إيميل',
+ callShort:'اتصال', smsShort:'SMS', emailShort:'إيميل',
   contactOptions:'طرق التواصل', saveContacts:'حفظ', emailLabel:'بريد المعلن', contact_changed:'تغيّرت بيانات حسابك. حدّث الصفحة واختر ما تريد عرضه.',
   reviewName:'نراجع الاسم الجديد قبل ظهوره في الإعلان.',
   keywordLabel:'كلمات البحث', keywordEg:'افصل بين الكلمات بفاصلة', editDetails:'تعديل',options:'خيارات إضافية', keywordError:'أدخل حتى ٨ كلمات أو عبارات، كل منها حتى ٤٠ حرفاً.',
@@ -36,7 +36,7 @@ const messages = {
   confirmCode:'تأكيد', codeLabel:'رمز التأكيد', otpSending:'جارٍ إرسال الرمز…', otpChecking:'جارٍ التحقق…',
   otpSent:'أدخل الرمز خلال ٥ دقائق.',
   otpVerified:'✓ تم تأكيد الرقم', otpAlreadyVerified:'✓ رقمك مؤكّد', verify_phone:'أكّد رقم التواصل قبل إرسال الإعلان.',
-  otp_captcha:'تعذّر إكمال فحص الأمان. حدّث الصفحة وأعد المحاولة.', otp_network:'تعذّر الاتصال بخدمة التحقق. تأكد من اتصالك وحاول مجدداً.', otp_service_config:'تحتاج خدمة الرسائل في Findzia إلى مراجعة إعداداتها. حاول لاحقاً.', otp_quota:'بلغت الخدمة حدّ إرسال الرسائل. حاول لاحقاً.', smsNotice:'بالطلب توافق على إرسال رقمك إلى Google للتحقق وحفظه لمكافحة إساءة الاستخدام، وإلى Vonage عند تعذّر الإرسال. قد تُطبّق رسوم. هذا الموقع محمي بواسطة reCAPTCHA.', smsTerms:'الشروط', smsPrivacy:'الخصوصية',
+  otp_captcha:'تعذّر إكمال فحص الأمان. حدّث الصفحة وأعد المحاولة.', otp_network:'تعذّر الاتصال بخدمة التحقق. تأكد من اتصالك وحاول مجدداً.', otp_service_config:'تحتاج خدمة الرسائل في Findzia إلى مراجعة إعداداتها. حاول لاحقاً.', otp_quota:'بلغت الخدمة حدّ إرسال الرسائل. حاول لاحقاً.', smsNotice:'بطلب الرمز، توافق على أن تتحقق Google من رقمك وتحفظه لمنع إساءة الاستخدام. هذا الموقع محمي بواسطة reCAPTCHA.', smsTerms:'الشروط', smsPrivacy:'الخصوصية',
   otp_consent:'حدّث الصفحة واطلب رمزاً برسالة نصية.', otp_country:'استخدم رقم جوال من إحدى الدول المتاحة في Findzia.', otp_route:'خدمة الرسائل غير متاحة لهذا البلد حالياً.',
   otp_mobile:'أدخل رقم جوال يستقبل الرسائل النصية.',
   otp_wait:'انتظر انتهاء العدّاد قبل طلب رسالة أخرى.', otp_provider_restricted:'تعذّر إرسال الرمز. مزوّد الرسائل يقيّد الإرسال لهذا الرقم حالياً.',
@@ -50,8 +50,8 @@ const messages = {
   report:'إبلاغ عن الإعلان', mine:'إعلاناتي', choose:'شنو تبي تعلن عنه؟', product:'بيع منتج', productHint:'صوّره ونكتب لك الإعلان',
   service:'عرض خدمة', serviceHint:'مهنتك أو نشاطك', changeKind:'تغيير نوع الإعلان',
   price:'السعر', country:'الدولة', phone:'رقم الهاتف للتحقق', contact_required:'اختر وسيلة تواصل واحدة على الأقل.',
-  consent:'أملك حق نشر الإعلان وأوافق على عرض وسائل التواصل التي اخترتها.', rulesTitle:'ما شروط النشر؟',
-  rules:'اكتب عرضاً حقيقياً واستخدم صورة واضحة تملك حق نشرها. نراجع النص والصورة قبل النشر. تُرفض الممنوعات والاحتيال والإعلانات المضللة أو المكررة. تجنّب الوثائق والعناوين الدقيقة وصور الأطفال. ينشر وليّ الأمر إعلان القاصر من حسابه وبرقم تواصله.',
+  consent:'أوافق على', termsLabel:'شروط الاستخدام', and:'و', privacyLabel:'سياسة الخصوصية', listingTerm:'يظهر إعلانك لمدة ٣٠ يومًا من تاريخ النشر، ويمكنك سحبه في أي وقت.', rulesTitle:'ما شروط النشر؟',
+  rules:'اكتب عرضاً حقيقياً واستخدم صورة واضحة تملك حق نشرها. نراجع النص والصورة قبل النشر. تُرفض الممنوعات والاحتيال والإعلانات المضللة أو المكررة. تجنّب الوثائق والعناوين الدقيقة وصور الأطفال. ينشر وليّ الأمر إعلان القاصر من حسابه.',
   submit:'إرسال للمراجعة', again:'إضافة إعلان', productTitle:'تفاصيل المنتج', serviceTitle:'تفاصيل الخدمة',
   nameProduct:'اسم المنتج', nameService:'اسمك أو اسم المحل', trade:'ما الخدمة التي تقدمها؟',
   description:'وصف المنتج', area:'منطقة الخدمة', areaOpt:'المنطقة (اختياري)',
@@ -94,7 +94,7 @@ const messages = {
   confirmCode:'Verify', codeLabel:'Verification code', otpSending:'Sending your code…', otpChecking:'Checking your code…',
   otpSent:'Enter the code within 5 minutes.',
   otpVerified:'✓ Number verified', otpAlreadyVerified:'✓ Number verified', verify_phone:'Verify the contact number before submitting your listing.',
-  otp_captcha:'The security check could not finish. Refresh this page and try again.', otp_network:'Could not connect to the verification service. Check your connection and try again.', otp_service_config:'Findzia’s SMS settings need attention. Please try again later.', otp_quota:'The service has reached its SMS limit. Please try again later.', smsNotice:'By requesting a code you agree that Google receives your number for verification and stores it to prevent abuse. Vonage may deliver the text if Firebase is unavailable. Rates may apply. This site is protected by reCAPTCHA.', smsTerms:'Terms', smsPrivacy:'Privacy',
+  otp_captcha:'The security check could not finish. Refresh this page and try again.', otp_network:'Could not connect to the verification service. Check your connection and try again.', otp_service_config:'Findzia’s SMS settings need attention. Please try again later.', otp_quota:'The service has reached its SMS limit. Please try again later.', smsNotice:'By requesting a code, you agree that Google verifies and stores your number to prevent abuse. This site is protected by reCAPTCHA.', smsTerms:'Terms', smsPrivacy:'Privacy',
   otp_consent:'Refresh the page and request a code by SMS.', otp_country:'Use a mobile number from one of Findzia’s supported countries.', otp_route:'SMS delivery to this country is currently unavailable.',
   otp_mobile:'Enter a mobile number that can receive text messages.',
   otp_wait:'Wait for the countdown before requesting another text.', otp_provider_restricted:'The SMS provider currently restricts delivery to this number.',
@@ -108,8 +108,8 @@ const messages = {
   report:'Report listing', mine:'My listings', choose:'What would you like to list?', product:'Sell a product', productHint:'Snap a photo. We’ll write the ad.',
   service:'Offer a service', serviceHint:'Your skills or business', changeKind:'Change listing type',
   price:'Price', country:'Country', phone:'Phone number for verification', contact_required:'Choose at least one contact method.',
-  consent:'I can post this listing and agree to share my selected contact methods.', rulesTitle:'What can I post?',
-  rules:'Describe a genuine offer and use a clear photo you have permission to share. AI reviews the text and photo before publication. Prohibited goods and services, scams, misleading offers and duplicates are declined. Leave out documents, exact addresses and pictures of children. A parent or guardian should post for a minor using their own account and contact number.',
+  consent:'I agree to the', termsLabel:'Terms of Use', and:'and ', privacyLabel:'Privacy Policy', listingTerm:'Your listing stays live for 30 days from publication. You can withdraw it anytime.', rulesTitle:'What can I post?',
+  rules:'Describe a genuine offer and use a clear photo you have permission to share. AI reviews the text and photo before publication. Prohibited goods and services, scams, misleading offers and duplicates are declined. Leave out documents, exact addresses and pictures of children. A parent or guardian should post for a minor using their own account.',
   submit:'Send for review', again:'Add a listing', productTitle:'Product details', serviceTitle:'Service details',
   nameProduct:'Product name', nameService:'Name or business', trade:'What service do you offer?',
   description:'Product description', area:'Service area', areaOpt:'Area (optional)', productEg:'e.g. Oak dining chair',
@@ -159,8 +159,8 @@ if(actionsByLanguage[language]){
  const [callShort,smsShort,emailShort,report,mine,sellerLabel]=actionsByLanguage[language];
  messages[language]={callShort,smsShort,emailShort,report,mine,sellerLabel,call:callShort,sms:smsShort,emailLabel:emailShort};
 }
-Object.assign(messages.en,{bulk:'Add multiple products',bulkHint:'Photos, Excel, CSV or Instagram',offerUntil:'Offer ends (optional)',expired:'Expired',offer_date:'Choose today or a future date.'});
-Object.assign(messages.ar,{bulk:'إضافة عدة منتجات',bulkHint:'صور، Excel، CSV أو إنستغرام',offerUntil:'انتهاء العرض (اختياري)',expired:'انتهى العرض',offer_date:'اختر تاريخ اليوم أو تاريخاً لاحقاً.'});
+Object.assign(messages.en,{bulk:'Add multiple products',bulkHint:'Photos, Excel, CSV or Instagram',expired:'Expired'});
+Object.assign(messages.ar,{bulk:'إضافة عدة منتجات',bulkHint:'صور، Excel، CSV أو إنستغرام',expired:'انتهى العرض'});
 const t = key => messages[language]?.[key] || messages.en[key] || '';
 document.documentElement.lang = language;
 document.documentElement.dir = ['ar','ur'].includes(language) ? 'rtl' : 'ltr';
@@ -308,17 +308,29 @@ function resetPhone(){
  phoneRevision++;finishPhoneAction();phoneVerified=false;challenge='';resendAt=0;
  $('phone-code').value='';note('phone-feedback','');renderPhone();
 }
+function needsPhone(){
+ return verificationOnly||fields.whatsapp.checked||fields.allow_call.checked||fields.allow_sms.checked;
+}
+function contactReady(){
+ return !!token()&&(!needsPhone()||phoneVerified);
+}
 function renderPhone(){
+ const required=needsPhone();
+ fields.phone.closest('label').hidden=!required;
+ fields.phone.required=required;
+ fields.phone.disabled=!required;
+ $('request-code').closest('.phone-check').hidden=!required;
+ if(!verificationOnly)$('listing-channels').inert=phoneBusy;
  const guest=!token();
  const notice=$('sms-notice').querySelector('[data-t="smsNotice"]');
- const loginText=sayFlow('بالرمز تدخل حسابك أو نفتح لك حساب برقمك. ','The code signs you in or creates an account with this number. ');
+ const loginText=sayFlow('الرمز للدخول أو إنشاء حساب. ','Your code signs you in or creates an account. ');
  notice.textContent=(guest?loginText:'')+t('smsNotice');
  $('social-login').hidden=!guest||!!challenge||phoneBusy||verificationOnly;
  clearTimeout(resendTimer);
  const seconds=Math.max(0,Math.ceil((resendAt-Date.now())/1000));
  if(!verificationOnly){
-  $('publish').hidden=!phoneVerified;
-  fields.consent.disabled=!phoneVerified;
+  $('publish').hidden=!contactReady();
+  fields.consent.disabled=!contactReady();
  }
  $('request-code').hidden=phoneVerified;
  $('request-code').disabled=preparing||drafting||phoneBusy||seconds>0;
@@ -348,6 +360,7 @@ async function requestSMS(path,target,login,revision){
  return post(path+'/delivery',{...target,challenge:start.challenge,...delivery});
 }
 async function phoneAction(confirming=false){
+ if(!needsPhone())return;
  if((paused&&!verificationOnly)||(confirming&&(!challenge||phoneVerified)))return;
  if(phoneBusy||preparing||drafting)return;
  if(!fields.country.value){fields.country.reportValidity();return;}
@@ -643,7 +656,7 @@ function gallery(ad,id){
  requestAnimationFrame(rail.onscroll);
 }
 const channelsList=[
- ['allow_chat','chat',sayFlow('دردشة فايندزيا','Findzia chat')],
+ ['allow_chat','chat',sayFlow('مراسلة عبر فايندزيا','Findzia messages')],
  ['whatsapp','wa',sayFlow('واتساب','WhatsApp')],
  ['allow_call','call',sayFlow('مكالمات هاتفية','Phone calls')],
  ['allow_sms','sms',sayFlow('رسائل نصية','SMS')]
@@ -664,7 +677,10 @@ function buildChannels(box){
  }
  const hint=el('p','','channel-hint');hint.setAttribute('role','status');
  box.append(group,hint);
- group.addEventListener('change',()=>describeChannels(owner));
+ group.addEventListener('change',()=>{
+  describeChannels(owner);
+  if(owner===form)renderPhone();
+ });
  describeChannels(owner);
 }
 function selectedMethods(owner){
@@ -676,7 +692,7 @@ function describeChannels(owner,validate=false){
  const valid=!!methods.length||!!owner.elements.seller_email?.checked;
  hint.classList.toggle('warning',!valid);
  hint.textContent=!valid?t('contact_required'):!publicNumber?
-  sayFlow('رقمك مخفي عن المشترين.','Your phone number stays private.'):
+  sayFlow('لا تحتاج إلى رقم هاتف.','No phone number needed.'):
   owner.elements.allow_call.checked?sayFlow('سيظهر رقمك للمشترين.','Buyers can see your number.'):
   sayFlow('عند تفعيل واتساب أو الرسائل، يظهر رقمك وقد يتصل بك المشتري.','WhatsApp or SMS reveals your number. Buyers may still call you.');
  if(validate&&!valid)owner.elements.allow_chat.focus();
@@ -718,13 +734,13 @@ function selectedContacts(form){
   ...Object.fromEntries(channelsList.map(([key])=>[key,form.elements[key].checked]))};
 }
 function payload() {
- return {kind,offer_until:fields.offer_until.value,country:fields.country.value,title:fields.title.value.trim(),description:fields.description.value.trim(),keywords:kind==='product'?fields.keywords.value.trim():'',
-         ...(kind==='product'?{price:fields.price.value.trim()}:{}),area:fields.area.value.trim(),phone:typedPhone(),
+ return {kind,country:fields.country.value,title:fields.title.value.trim(),description:fields.description.value.trim(),keywords:kind==='product'?fields.keywords.value.trim():'',
+         ...(kind==='product'?{price:fields.price.value.trim()}:{}),area:fields.area.value.trim(),phone:needsPhone()?typedPhone():'',
          ...selectedContacts(form),consent:fields.consent.checked,photo,extra_photos:extras};
 }
 function fill(ad,generated=[]) {
  clearForm();const chosen=(ad.country||'').toUpperCase();if(markets[chosen]){countryTouched=true;countries(chosen);}photo=ad.photo||'';extras=photo&&Array.isArray(ad.extra_photos)?ad.extra_photos.slice(0,4):[];
- for(const name of [...copyFields,'price','area','phone','offer_until'])fields[name].value=ad[name]||'';
+ for(const name of [...copyFields,'price','area','phone'])fields[name].value=ad[name]||'';
  profileChoices($('seller-choices'),ad);showDialPrefix();setChannels(form,ad);fields.consent.checked=!!ad.consent;
  configure(ad.kind,true,true);
  // Earlier browser drafts did not record which product fields came from the cover.
@@ -739,11 +755,10 @@ async function signForDraft(intent='submit') {
 async function submit() {
  if(paused)return;
  if(sending||preparing||drafting||phoneBusy)return;
- if(!phoneVerified){$('request-code').focus();return;}
+ if(!contactReady()){goStep(contactStep());if(!token())void signForDraft('contact');return;}
  if(!describeChannels(form)){goStep(contactStep());describeChannels(form,true);return;}
  if(!form.reportValidity())return;
  if(kind==='product'&&!photo){message('photo');$('take-photo').focus();return;}
- if(!token()){resetPhone();goStep(contactStep());message('verify_phone');return;}
  sending=true;stepButtons();$('ad-details').inert=true;$('submit-listing').disabled=true;$('change-kind').disabled=true;message('');
  const action=$('submit-listing');
  showAction(action,editId?sayFlow('جارٍ إرسال التعديلات…','Sending changes…'):t('checking'));
@@ -764,11 +779,11 @@ async function submit() {
   showReceipt(data);
  }catch(e){
   $('ad-details').inert=false;
-  if(e.status===401){root.fzAccount.expire();resetPhone();goStep(contactStep());message('verify_phone');}
+  if(e.status===401){root.fzAccount.expire();resetPhone();goStep(contactStep());message('signNote');}
   else if(e.code==='verify_phone'){resetPhone();goStep(3);saveDraft();message('verify_phone');$('request-code').focus();}
   else{
-   const name=e.code==='offer_date'?'offer_until':e.code;
-   if(['price','phone',...copyFields,'area','offer_until'].includes(name)){
+   const name=e.code;
+   if(['price','phone',...copyFields,'area'].includes(name)){
     goStep(name==='phone'||(name==='area'&&kind==='product')?3:2);
     const field=fields[name],panel=field.closest('details');if(panel)panel.open=true;field.focus();
    }
@@ -789,6 +804,7 @@ async function editListing(){
   fill(ad);
   $('submit-listing').textContent=sayFlow('حفظ وإرسال للمراجعة','Save and submit for review');
   if(ad.kind==='product'&&!ad.photo)message('draftPhoto');
+  else if(params.get('contact')==='phone')goStep(3);
  }catch(e){
   manageMessage(errorText(e));
   $('my-items').replaceChildren(link('mine','/sell?view=mine'));
@@ -839,6 +855,16 @@ function editContacts(ad){
  editingAd=ad;show('contact-edit');$('editing-title').textContent=ad.title;
  setChannels($('edit-contacts'),ad);
  profileChoices($('edit-choices'),ad);
+ const box=$('edit-channels');
+ box.querySelector('a')?.remove();
+ for(const name of ['allow_call','allow_sms','whatsapp']){
+  $('edit-contacts').elements[name].closest('label').hidden=ad.has_phone===0;
+ }
+ if(ad.has_phone===0){
+  const add=el('a',sayFlow('إضافة رقم هاتف','Add a phone number'));
+  add.href='/sell?view=edit&id='+ad.id+'&contact=phone';
+  box.append(add);
+ }
  note('edit-note','');
  $('edit-contacts').elements.seller_name?.addEventListener('change',event=>{
   note('edit-note',event.target.checked&&event.target.value!==ad.seller_name?'reviewName':'');
@@ -879,7 +905,14 @@ async function manage() {
    if(!paused&&['approved','queued','changes','rejected'].includes(ad.state))actions.append(link('edit','/sell?view=edit&id='+ad.id));
    actions.append(button('withdraw',()=>withdraw(ad,actions)));
    row.append(h,el('p',t(ad.state)+(ad.reason?' · '+reviewReason(ad):'')),actions);
-   if(ad.published||ad.offer_until)actions.before(el('small',listingDates(ad,language)));box.append(row);
+   if(ad.published||ad.offer_until){
+    const dates=[listingDates(ad,language)];
+    if(ad.expires_at&&!ad.offer_until&&ad.state==='approved'){
+     dates.push(sayFlow('ينتهي في ','Expires ')+new Intl.DateTimeFormat(language,{dateStyle:'medium'}).format(ad.expires_at*1000));
+    }
+    actions.before(el('small',dates.join(' · ')));
+   }
+   box.append(row);
   }
   if(items.some(x=>x.state==='queued'))timer=setTimeout(manage,7000);
  }catch(e){
@@ -1055,9 +1088,9 @@ async function start() {
  }
  if(!paused&&draft&&callback&&token()){
   if(intent!=='describe'&&kind==='product'&&photo&&!fields.title.value.trim())void writeDraft();
-  if(intent==='contact'||intent==='verify-sms')goStep(3);
+  if(intent==='contact'||intent==='verify-sms')goStep(!needsPhone()&&describeChannels(form)&&validInputs($('contact-fields'))?4:3);
   else if(intent==='describe')await writeDraft();
-  else if(intent==='submit'){goStep(3);message('verify_phone');$('request-code').focus();}
+  else if(intent==='submit')goStep(3);
  }
 }
 // A single navigation model for individual ads, services and merchant batches.
@@ -1072,12 +1105,13 @@ function stepAction(label,fn){
 function stepButtons(){
  if(!step||verificationOnly)return;
  const contact=step===contactStep(), bulk=kind==='bulk';
- $('step-next').hidden=step===4||(contact&&!phoneVerified)||(bulk&&step===2)||(!bulk&&step===1&&!photo);
+ $('step-next').hidden=step===4||(contact&&needsPhone()&&!phoneVerified)||(bulk&&step===2)||(!bulk&&step===1&&!photo);
  $('step-next').disabled=sending||preparing||drafting||phoneBusy;
  $('step-back').disabled=sending||phoneBusy||preparing;
  $('step-next').textContent=step===3?sayFlow('مراجعة الإعلان','Review listing'):sayFlow('التالي','Continue');
  if(bulk&&step===3)$('step-next').textContent=sayFlow('مراجعة الإعلانات','Review listings');
- $('publish').hidden=step!==4||!phoneVerified;
+ if(contact&&!needsPhone()&&!token())$('step-next').textContent=sayFlow('تسجيل الدخول للمتابعة','Sign in to continue');
+ $('publish').hidden=step!==4||!contactReady();
  $('phone-fields').hidden=!!challenge;
  $('edit-number').hidden=!challenge;
  $('contact-heading').hidden=!challenge;
@@ -1088,7 +1122,7 @@ function stepButtons(){
 }
 function goStep(target){
  const bulk=kind==='bulk', contact=contactStep();
- if(target>contact&&!phoneVerified)target=contact;
+ if(target>contact&&!contactReady())target=contact;
  if(target===4&&bulk&&!batchFlow?.count())target=2;
  const first=!bulk&&target===1&&!photo;
  step=target;
@@ -1147,8 +1181,6 @@ function renderSummary(){
   const copy=el('div',''),title=el('strong',item.title);title.dir='auto';copy.append(title);
   if(item.price)copy.append(el('bdi',markets[fields.country.value]+' '+item.price));
   if(!bulk&&fields.description.value){const desc=el('p',fields.description.value);desc.dir='auto';copy.append(desc);}
-  const end=item.until||fields.offer_until.value;
-  if(end)copy.append(el('small',listingDates({offer_until:end},language)));
   row.append(copy);rows.append(row);
  }
  if(bulk){
@@ -1201,8 +1233,10 @@ function validInputs(container){
 function stepForward(){
  if(sending||preparing||drafting||phoneBusy)return;
  if(step===contactStep()){
-  if(!phoneVerified){void phoneAction(!!challenge);return;}
-  if(!describeChannels(form,true)||!validInputs($('contact-fields')))return;
+  if(!describeChannels(form,true))return;
+  if(needsPhone()&&!phoneVerified){void phoneAction(!!challenge);return;}
+  if(!validInputs($('contact-fields')))return;
+  if(!token()){void signForDraft('contact');return;}
  }else if(kind==='bulk'){
   if(step===2){batchFlow.prepare();return;}
   if(step===3&&!batchFlow.validate())return;
