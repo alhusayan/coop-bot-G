@@ -164,3 +164,89 @@ class ContactTests(unittest.TestCase):
             self.store.update_contacts('seller',self.key,True,'','')
         with self.assertRaises(HTTPException):
             change(self.store.connect,'buyer',dict(action='send',body='hello',listing=self.key,nonce=uuid.uuid4().hex))
+
+    def send_chat(self, user, key=None, thread=None):
+        return change(self.store.connect, user, dict(action='send', listing=key or self.key,
+                      thread=thread, body='Hello', nonce=uuid.uuid4().hex))['thread']
+
+    def rate(self, user, thread, speed=4, credibility=5):
+        return change(self.store.connect, user, dict(action='rate', thread=thread,
+                      speed=speed, credibility=credibility))['rating']
+
+    def test_only_buyer_can_rate_after_a_recent_reply(self):
+        room = self.send_chat('buyer')
+        def rating(user):
+            return history(self.store.connect, user, room, '', 'ar', 0, 0)['rating']
+        self.assertIsNone(rating('buyer'))
+        with self.assertRaises(HTTPException):
+            self.rate('buyer', room)
+        self.send_chat('seller', thread=room)
+        self.assertEqual(rating('buyer'), {})
+        for user, code in [('seller', 403), ('other', 404)]:
+            with self.assertRaises(HTTPException) as err:
+                self.rate(user, room)
+            self.assertEqual(err.exception.status_code, code)
+        for invalid in [True, None, '5', 0, 6, 2.5]:
+            with self.assertRaises(HTTPException):
+                self.rate('buyer', room, invalid)
+        self.assertEqual(self.rate('buyer', room), dict(speed=4, credibility=5))
+        self.assertEqual(rating('buyer'), dict(speed=4, credibility=5))
+        self.assertIsNone(rating('seller'))
+        ad = self.store.public(self.key)
+        self.assertFalse({'owner', 'rating_owner'} & ad.keys())
+        self.assertEqual(ad['seller_rating'], {})
+        with closing(self.store.connect()) as db, db:
+            db.execute("UPDATE chat_messages SET created=created-31*86400")
+        self.assertIsNone(rating('buyer'))
+        with self.assertRaises(HTTPException):
+            self.rate('buyer', room)
+
+    def test_reputation_across_ads_thresholds_edits_and_deletion(self):
+        from findzia_messages import account_key
+        key = self.store.submit('seller', dict(self.ad, title='Another service', description='Another listing'))['id']
+        with closing(self.store.connect()) as db, db:
+            db.execute("UPDATE listings SET state='approved' WHERE id=?", (key,))
+        def summary():
+            return self.store.public(key)['seller_rating']
+        for i in range(5):
+            buyer = 'buyer'+str(i)
+            room = self.send_chat(buyer)
+            self.send_chat('seller', thread=room)
+            self.rate(buyer, room, 4, 1 if i<3 else 5)
+            if i<2:
+                self.assertEqual(summary(), {})
+            elif i<4:
+                self.assertFalse(summary()['caution'])
+        self.assertEqual(summary(), dict(count=5, score=3.3, speed=4, credibility=2.6, caution=True))
+        other = self.send_chat('buyer0', key=key)
+        self.send_chat('seller', thread=other)
+        self.rate('buyer0', other, 4, 5)
+        with closing(self.store.connect()) as db, db:
+            db.execute('DELETE FROM listings WHERE id=?', (self.key,))
+        self.assertEqual(summary(), dict(count=5, score=3.7, speed=4, credibility=3.4, caution=False))
+        with closing(self.store.connect()) as db, db:
+            db.execute('INSERT INTO listing_erased_owners VALUES(?,unixepoch())', (account_key('buyer1'),))
+        self.assertEqual(summary()['count'], 4)
+        with closing(self.store.connect()) as db, db:
+            db.execute('UPDATE seller_ratings SET updated=updated-366*86400')
+        self.assertEqual(summary(), {})
+
+    def test_response_rate_counts_missed_and_late_replies_once_per_buyer(self):
+        for i in range(5):
+            buyer = 'buyer'+str(i)
+            room = self.send_chat(buyer)
+            self.send_chat(buyer, thread=room)
+            if i<3:
+                self.send_chat('seller', thread=room)
+        def summary():
+            return self.store.public(self.key)['seller_rating']
+        self.assertEqual(summary(), {})
+        with closing(self.store.connect()) as db, db:
+            db.execute("UPDATE seller_responses SET asked=asked-86402, answered=answered-86402")
+            db.execute("UPDATE seller_responses SET answered=asked+86401 WHERE thread=?", (room,))
+        self.assertEqual(summary(), dict(reply_percent=60, enquiries=5))
+        self.send_chat('seller', thread=room)
+        self.assertEqual(summary()['reply_percent'], 60)
+        with closing(self.store.connect()) as db, db:
+            db.execute('UPDATE seller_responses SET asked=asked-90*86400')
+        self.assertEqual(summary(), {})

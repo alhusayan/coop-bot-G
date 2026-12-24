@@ -26,10 +26,114 @@ CREATE INDEX IF NOT EXISTS chat_rate ON chat_messages(sender,created);
 CREATE INDEX IF NOT EXISTS chat_expiry ON chat_messages(created);
 CREATE TABLE IF NOT EXISTS chat_blocks(
  member TEXT NOT NULL, blocked TEXT NOT NULL, PRIMARY KEY(member,blocked));
+-- Seller reputation survives listing expiry. No names, numbers, comments or messages.
+CREATE TABLE IF NOT EXISTS seller_ratings(
+ seller TEXT NOT NULL, buyer TEXT NOT NULL, speed INTEGER NOT NULL CHECK(speed BETWEEN 1 AND 5),
+ credibility INTEGER NOT NULL CHECK(credibility BETWEEN 1 AND 5), updated INTEGER NOT NULL,
+ PRIMARY KEY(seller,buyer), CHECK(seller<>buyer)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS ratings_by_buyer ON seller_ratings(buyer,updated);
+CREATE INDEX IF NOT EXISTS ratings_expiry ON seller_ratings(updated);
+CREATE TABLE IF NOT EXISTS seller_responses(
+ seller TEXT NOT NULL, buyer TEXT NOT NULL, thread TEXT NOT NULL, asked INTEGER NOT NULL,
+ answered INTEGER, PRIMARY KEY(seller,buyer), CHECK(seller<>buyer)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS response_buyer ON seller_responses(buyer);
+CREATE INDEX IF NOT EXISTS response_expiry ON seller_responses(asked);
+CREATE TRIGGER IF NOT EXISTS erase_seller_feedback AFTER INSERT ON listing_erased_owners BEGIN
+ DELETE FROM seller_ratings WHERE buyer=NEW.owner_hash OR seller=NEW.owner_hash;
+ DELETE FROM seller_responses WHERE buyer=NEW.owner_hash OR seller=NEW.owner_hash;
+END;
 """
 
 
+DAY = 86400
+RATING_WINDOW = 30 * DAY
+RATING_RETENTION = 365 * DAY
+RESPONSE_WINDOW = 90 * DAY
+
+
+def account_key(member):
+    return hashlib.sha256(member.encode()).hexdigest()
+
+
+def record_response(db, chat, member, now):
+    # One first enquiry per buyer per 90 days, even across multiple ads.
+    pair = (account_key(chat['seller']), account_key(chat['buyer']))
+    if member == chat['buyer']:
+        db.execute("""INSERT INTO seller_responses(seller,buyer,thread,asked) VALUES(?,?,?,?)
+                      ON CONFLICT(seller,buyer) DO UPDATE SET thread=excluded.thread,
+                      asked=excluded.asked,answered=NULL WHERE asked<=?""",
+                   (*pair, chat['id'], now, now-RESPONSE_WINDOW))
+    else:
+        db.execute("""UPDATE seller_responses SET answered=? WHERE seller=? AND buyer=?
+                      AND thread=? AND answered IS NULL""", (now, *pair, chat['id']))
+
+
+def seller_summary(db, owner):
+    now = int(time.time())
+    seller = account_key(owner)
+    row = db.execute("""SELECT count(*) AS n, round(avg(speed),1) AS speed,
+                        round(avg(credibility),1) AS credibility,
+                        round(avg((speed+credibility)*0.5),1) AS score,
+                        sum(credibility<=2) AS low
+                        FROM seller_ratings WHERE seller=? AND updated>?""",
+                     (seller, now-RATING_RETENTION)).fetchone()
+    result = {}
+    if row['n'] >= 3:
+        result.update(count=row['n'], speed=row['speed'], credibility=row['credibility'],
+                      score=row['score'], caution=row['n']>=5 and row['low']*5>=row['n']*3)
+    # Let a full day elapse for every enquiry, including those with fast answers.
+    total, timely = db.execute("""SELECT count(*), count(CASE WHEN answered<=asked+86400 THEN 1 END)
+                                  FROM seller_responses WHERE seller=? AND asked>? AND asked<=?""",
+                               (seller, now-RESPONSE_WINDOW, now-DAY)).fetchone()
+    if total >= 5:
+        result.update(reply_percent=round(100*timely/total), enquiries=total)
+    return result
+
+
+def buyer_rating(db, chat, member):
+    """Only the actual buyer can read or submit their own rating after a reply."""
+    if member != chat['buyer'] or member == chat['seller']:
+        return None
+    now = int(time.time())
+    exchanged = db.execute("""SELECT 1 FROM chat_messages r WHERE r.chat=? AND r.sender=?
+                              AND r.created>? AND EXISTS(SELECT 1 FROM chat_messages q
+                              WHERE q.chat=r.chat AND q.sender=? AND q.id<r.id) LIMIT 1""",
+                           (chat['id'], chat['seller'], now-RATING_WINDOW, member)).fetchone()
+    if not exchanged:
+        return None
+    previous = db.execute("""SELECT speed,credibility FROM seller_ratings
+                             WHERE seller=? AND buyer=? AND updated>?""",
+                          (account_key(chat['seller']), account_key(member), now-RATING_RETENTION)).fetchone()
+    return dict(previous) if previous else {}
+
+
+def save_rating(db, chat, member, data):
+    previous = buyer_rating(db, chat, member)
+    if previous is None:
+        raise HTTPException(403,'rating_unavailable')
+    seller, buyer = account_key(chat['seller']), account_key(member)
+    if db.execute('SELECT 1 FROM listing_erased_owners WHERE owner_hash=?',(seller,)).fetchone():
+        raise HTTPException(403,'rating_unavailable')
+    speed, credibility = data.get('speed'), data.get('credibility')
+    if any(type(n) is not int or not 1 <= n <= 5 for n in (speed, credibility)):
+        raise HTTPException(422,'invalid')
+    vote = dict(speed=speed,credibility=credibility)
+    if previous == vote:
+        return dict(rating=vote)
+    now = int(time.time())
+    if not previous and db.execute('SELECT COUNT(*) FROM seller_ratings WHERE buyer=? AND updated>?',
+                                   (buyer,now-DAY)).fetchone()[0] >= 10:
+        raise HTTPException(429,'slow')
+    db.execute("""INSERT INTO seller_ratings(seller,buyer,speed,credibility,updated) VALUES(?,?,?,?,?)
+                  ON CONFLICT(seller,buyer) DO UPDATE SET speed=excluded.speed,
+                  credibility=excluded.credibility,updated=excluded.updated""",
+               (seller,buyer,speed,credibility,now))
+    return dict(rating=vote)
+
+
 def cleanup(db, now):
+    db.execute('DELETE FROM seller_ratings WHERE updated<=?', (now-RATING_RETENTION,))
+    db.execute('DELETE FROM seller_responses WHERE asked<=?', (now-RESPONSE_WINDOW,))
     db.execute('DELETE FROM chat_messages WHERE created<?', (now-90*86400,))
     db.execute('DELETE FROM listing_chats WHERE NOT EXISTS(SELECT 1 FROM chat_messages WHERE chat=listing_chats.id)')
 
@@ -117,7 +221,7 @@ def history(connect, member, thread, listing, lang, before, after):
         rows=db.execute(f"""SELECT id,sender,body,created FROM chat_messages WHERE chat=? AND id<? AND id>?
                          ORDER BY id {order} LIMIT 51""",(chat['id'],before or 2**63-1,after)).fetchall()
         batch=rows[:50] if after else reversed(rows[:50])
-        return dict(info(db,member,chat,lang),more=len(rows)>50,
+        return dict(info(db,member,chat,lang),rating=buyer_rating(db,chat,member),more=len(rows)>50,
                     items=[dict(id=r['id'],mine=r['sender']==member,body=r['body'],created=r['created']) for r in batch])
 
 
@@ -132,6 +236,8 @@ def change(connect, member, data):
         if chat:
             other=chat['buyer'] if member==chat['seller'] else chat['seller']
             key=chat['id']
+            if action=='rate':
+                return save_rating(db,chat,member,data)
             if action=='read':
                 upto=data.get('through')
                 if type(upto) is not int or not 0<upto<=chat['last_id']:
@@ -160,7 +266,8 @@ def change(connect, member, data):
             other=seller
             db.execute('INSERT OR IGNORE INTO listing_chats(id,listing,buyer,seller) VALUES(?,?,?,?)',
                        (uuid.uuid4().hex,listing,member,seller))
-            key=db.execute('SELECT id FROM listing_chats WHERE listing=? AND buyer=?',(listing,member)).fetchone()[0]
+            chat=db.execute('SELECT * FROM listing_chats WHERE listing=? AND buyer=?',(listing,member)).fetchone()
+            key=chat['id']
         if block_state(db,member,other) or block_state(db,other,member):
             raise HTTPException(403,'closed')
         old=db.execute('SELECT * FROM chat_messages WHERE sender=? AND nonce=?',(member,nonce)).fetchone()
@@ -175,6 +282,7 @@ def change(connect, member, data):
                 raise HTTPException(429,'slow')
         message=db.execute("""INSERT INTO chat_messages(chat,sender,recipient,body,created,nonce)
                                VALUES(?,?,?,?,?,?)""",(key,member,other,body,now,nonce)).lastrowid
+        record_response(db,chat,member,now)
         db.execute('UPDATE listing_chats SET last_id=? WHERE id=?',(message,key))
         db.execute('UPDATE chat_messages SET unread=0 WHERE chat=? AND recipient=? AND unread=1',(key,member))
         return dict(thread=key,id=message)

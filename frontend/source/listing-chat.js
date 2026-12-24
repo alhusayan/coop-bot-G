@@ -50,7 +50,7 @@ async function startChat(){
  root.fzRefineBridge={api,context:()=>({country:preferredCountry}),accountSaved:()=>[],newSearch:()=>location.assign('/')};
  const sign=()=>{
   stopped=true;clearTimeout(timer);box.classList.remove('room');
-  box.hidden=true;
+  box.querySelector('.rate-dialog')?.close();box.hidden=true;
   showVerification();void locateCountry();
  };
  const callback=location.hash.includes('findzia-login');
@@ -127,14 +127,106 @@ async function startChat(){
    filters.append(tab);return tab;
   });
  }
+ const ar=language==='ar';
+ const labels=ar?{
+  rate:'قيّم البائع',edit:'تقييمك',title:'كيف كان تعاملك مع البائع؟',close:'إغلاق',
+  speed:'سرعة الرد',credibility:'المصداقية',speedHint:'ما مدى سرعة ردّه على رسائلك؟',
+  credibilityHint:'هل كانت معلوماته دقيقة والتزم بما اتفقتما عليه؟',
+  note:'قيّم تجربتك في المراسلة. لن يظهر اسمك أو تقييمك الفردي.',
+  save:'إرسال التقييم',update:'تحديث التقييم',saving:'جارٍ الحفظ…',done:'شكرًا، حُفظ تقييمك',
+  invalid:'ينتهي التقييم بعد ٣٠ يومًا من آخر رد للبائع.',limit:'بلغت حد التقييمات اليوم. حاول غدًا.',
+  choose:'اختر تقييمًا لكل بند',out:'من ٥',levels:['ضعيف جدًا','ضعيف','مقبول','جيد','ممتاز']
+ }:{
+  rate:'Rate seller',edit:'Your rating',title:'How was your experience?',close:'Close',
+  speed:'Response speed',credibility:'Reliability',speedHint:'How quickly did the seller reply?',
+  credibilityHint:'Was the information accurate and did the seller keep their word?',
+  note:'Rate your conversation. Your name and individual rating stay private.',
+  save:'Submit rating',update:'Update rating',saving:'Saving…',done:'Thanks, your rating was saved',
+  invalid:'Ratings close 30 days after the seller’s last reply.',limit:'Daily rating limit reached. Try again tomorrow.',
+  choose:'Select a rating for both items',out:'out of 5',levels:['Very poor','Poor','Fair','Good','Excellent']
+ };
+ const rate=el('button','','rate-seller');
+ rate.type='button';
+ const confirmation=el('span','','rate-confirmation');
+ confirmation.setAttribute('role','status');
+ let currentRating=null,confirmationTimer;
+ function renderRate(value){
+  currentRating=value;
+  const saved=value?.speed;
+  const star=el('span',saved?'★':'☆');star.setAttribute('aria-hidden','true');
+  rate.replaceChildren(star,document.createTextNode(saved?labels.edit:labels.rate));
+ }
+ rate.onclick=()=>{
+  if(!valid()||!thread||!currentRating||box.querySelector('.rate-dialog'))return;
+  const editing=!!currentRating.speed,values={...currentRating};
+  const modal=el('dialog','','rate-dialog'),form=el('form'),title=el('h2',labels.title);
+  title.id='rate-title';modal.setAttribute('aria-labelledby',title.id);
+  const cancel=el('button','×','rate-close');cancel.type='button';cancel.setAttribute('aria-label',labels.close);
+  cancel.onclick=()=>modal.close();
+  const save=el('button',editing?labels.update:labels.save,'primary');
+  save.type='submit';
+  form.append(cancel,title);
+  const feedback=el('small',labels.note,'rate-note');feedback.setAttribute('role','status');
+  for(const name of ['speed','credibility']){
+   const field=el('fieldset'),stars=el('div','','rate-stars'),legend=el('legend',labels[name]);
+   const score=el('span');legend.append(score);
+   const hint=el('small',labels[name+'Hint']);hint.id='rate-'+name;
+   field.setAttribute('aria-describedby',hint.id);
+   field.append(legend,hint,stars);
+   const draw=()=>{
+    score.textContent=labels.levels[values[name]-1]||'';
+    [...stars.children].forEach((item,i)=>item.classList.toggle('filled',i<values[name]));
+   };
+   for(let n=1;n<=5;n++){
+    const label=el('label'),radio=el('input'),icon=el('span','★');
+    icon.setAttribute('aria-hidden','true');
+    radio.type='radio';radio.name=name;radio.value=String(n);radio.checked=values[name]===n;
+    radio.setAttribute('aria-label',[n,labels.out,labels.levels[n-1]].join(' '));
+    radio.onchange=()=>{values[name]=n;feedback.textContent=labels.note;draw()};
+    label.append(radio,icon);stars.append(label);
+   }
+   draw();form.append(field);
+  }
+  form.append(feedback,save);modal.append(form);box.append(modal);
+  modal.onclose=()=>{modal.remove();if(valid()&&rate.isConnected)rate.focus({preventScroll:true})};
+  modal.oncancel=e=>{if(save.disabled)e.preventDefault()};
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   if(!valid()||save.disabled)return;
+   if(!values.speed||!values.credibility){
+    feedback.textContent=labels.choose;form.querySelector('input[name='+(values.speed?'credibility':'speed')+']').focus();return;
+   }
+   save.disabled=cancel.disabled=true;save.textContent=labels.saving;
+   form.querySelectorAll('fieldset').forEach(f=>f.disabled=true);
+   try{
+    const result=await command({action:'rate',speed:values.speed,credibility:values.credibility});
+    if(!valid())return;
+    renderRate(result.rating);modal.close();
+    clearTimeout(confirmationTimer);
+    confirmation.textContent=labels.done;
+    confirmationTimer=setTimeout(()=>{confirmation.textContent=''},2600);
+    void load();
+   }catch(err){
+    if(err.status===401){modal.close();failure(err);return}
+    feedback.textContent=err.status===403?labels.invalid:err.status===429?labels.limit:c.retry;
+   }finally{
+    save.disabled=cancel.disabled=false;save.textContent=editing?labels.update:labels.save;
+    form.querySelectorAll('fieldset').forEach(f=>f.disabled=false);
+   }
+  };
+  modal.showModal();
+ };
  function update(r){
-  const signature=JSON.stringify([r.thread,r.ad,r.writable,r.blocked,!!latest]);
+  const signature=JSON.stringify([r.thread,r.ad,r.writable,r.blocked,r.rating,!!latest]);
   if(signature===previous)return;
   previous=signature;controls.hidden=false;blocked=r.blocked;
   heading.replaceChildren(summary(r,true));
   if(thread){
    block.textContent=blocked?c.unblock:c.block;
    report.href='mailto:info@findzia.com?subject='+encodeURIComponent(c.report+' · '+thread);
+   if(!r.selling&&r.rating){
+    renderRate(r.rating);heading.append(rate,confirmation);
+   }
    heading.append(actions);
   }
   composer.hidden=!r.writable;closed.hidden=r.writable;

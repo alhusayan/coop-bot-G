@@ -96,6 +96,21 @@
     #fz-offer-preview .op-contact:focus-visible{outline:2px solid var(--on);outline-offset:-5px;border-radius:22px}
     #fz-offer-preview .op-contact:is(:hover,:active){background:#80808033}
     #fz-offer-preview .op-listing-body{display:flow-root}
+    #fz-offer-preview .op-rating{border-top:1px solid var(--soft);margin-top:2px;font-size:14px}
+    #fz-offer-preview .op-rating-head{cursor:pointer;display:flex;align-items:center;gap:7px;min-height:44px;color:var(--accent);list-style:none;font-weight:650}
+    #fz-offer-preview .op-rating-head::-webkit-details-marker{display:none}
+    #fz-offer-preview .op-rating-head::after{content:"";width:7px;height:7px;transform:rotate(45deg) translateY(-2px);border:solid currentColor;border-width:0 1.7px 1.7px 0;margin-inline-start:auto;margin-inline-end:6px}
+    #fz-offer-preview .op-rating[open] summary::after{transform:rotate(225deg)}
+    #fz-offer-preview .op-star{color:#c27b38;font-size:19px}
+    #fz-offer-preview .op-rating-n{color:var(--sub);font-weight:500}
+    #fz-offer-preview .op-breakdown{margin:0 0 8px;padding:14px;background:var(--soft);border-radius:16px}
+    #fz-offer-preview .op-metric{display:grid;grid-template-columns:minmax(35%,auto) 1fr auto;align-items:center;gap:10px;margin-bottom:8px}
+    #fz-offer-preview .op-meter{overflow:hidden;background:#87998c35;border-radius:5px;height:6px}
+    #fz-offer-preview .op-fill{background:var(--accent);display:block;height:100%;border-radius:inherit}
+    #fz-offer-preview .op-value{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+    #fz-offer-preview .op-basis{font-size:12px;color:var(--sub);margin:6px 0 12px}
+    #fz-offer-preview .op-basis:last-child{margin-bottom:0}
+    #fz-offer-preview .op-caution{font-size:13px;border-inline-start:3px solid #cd8743;padding-inline-start:9px;margin-bottom:8px}
     #fz-offer-preview .op-facts{display:flex;align-items:center;justify-content:space-between;gap:0 10px;flex-wrap:wrap;color:var(--sub);font-size:14px}
     #fz-offer-preview .op-place{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
     #fz-offer-preview .op-date{white-space:nowrap}
@@ -309,6 +324,50 @@
     }
     footer.replaceChildren(row);
   }
+  function sellerRating(ad,body,full,lang){
+    const r=ad.seller_rating;
+    if(!r)return;
+    const ar=lang==='ar',rated=!!r.count,measured=Number.isFinite(r.reply_percent);
+    if(!rated&&!measured){
+      full.append(node('div','meta',ar?'تقييم البائع متاح بعد تقييم ٣ مشترين مختلفين.':'Seller score available after 3 different buyers rate their experience.'));
+      return;
+    }
+    const box=node('details','rating'),head=node('summary','rating-head');
+    const num=n=>new Intl.NumberFormat(lang).format(n);
+    const score=n=>new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(n);
+    if(rated){
+      const star=node('span','star','★');star.setAttribute('aria-hidden','true');
+      head.append(star,node('bdi','score',score(r.score)+' / 5'),
+        node('span','rating-label',ar?'تقييم البائع':'Seller rating'),
+        node('span','rating-n','('+num(r.count)+')'));
+    }else{
+      head.append(node('span','rating-label',ar?'الرد خلال ٢٤ ساعة':'Replies within 24 hours'),
+        node('bdi','score',num(r.reply_percent)+'%'));
+    }
+    const panel=node('div','breakdown');
+    const metric=(label,value,percent)=>{
+      const row=node('div','metric'),bar=node('span','meter'),fill=node('i','fill');
+      fill.style.width=percent+'%';bar.setAttribute('aria-hidden','true');bar.append(fill);
+      row.append(node('span','metric-name',label),bar,node('bdi','value',value));panel.append(row);
+    };
+    if(rated){
+      metric(ar?'سرعة الرد':'Response speed',score(r.speed)+' / 5',r.speed*20);
+      metric(ar?'المصداقية':'Reliability',score(r.credibility)+' / 5',r.credibility*20);
+      panel.append(node('p','basis',ar?'متوسط تقييمات المراسلة خلال آخر ٣٦٥ يومًا. لا تؤكد فايندزيا إتمام الشراء.':
+        'Based on conversations in the last 365 days. Purchases are not verified by Findzia.'));
+    }
+    if(measured){
+      metric(ar?'الرد خلال ٢٤ ساعة':'Replies within 24h',num(r.reply_percent)+'%',r.reply_percent);
+      panel.append(node('p','basis',ar?'من أول استفسار لكل مشترٍ خلال آخر ٩٠ يومًا، بعد مرور يوم كامل. عدد المشترين '+num(r.enquiries):
+        'First enquiries from '+num(r.enquiries)+' buyers in the last 90 days, excluding the last 24 hours.'));
+    }
+    box.append(head,panel);
+    // Keep the contact bar in place and let the expanded breakdown scroll.
+    box.ontoggle=()=>{if(box.open)requestAnimationFrame(()=>box.scrollIntoView({block:'nearest'}))};
+    body.append(box);
+    if(r.caution)body.append(node('div','caution',ar?'تكررت تقييمات منخفضة للمصداقية. تأكّد من التفاصيل قبل الدفع.':
+      'Repeated low reliability ratings. Check the details before paying.'));
+  }
   function listingBody(a,id,dialog,content,footer,lang,direct){
     const [,,,report,missing,retry]=listingCopy[lang]||listingCopy.en;
     const endpoint='https://api.findzia.com/api/listings/'+id;
@@ -372,6 +431,7 @@
         content.scrollTop=full.hidden?0:content.scrollTop+row.getBoundingClientRect().top-content.getBoundingClientRect().top;
       };
       row.append(place,more);body.append(row);
+      sellerRating(ad,body,full,lang);
       line('description',ad.description,full);
       line('meta',[ad.seller_name,ad.area].filter(Boolean).join(' · '),full);
       if(ad.offer_until&&typeof listingDates==='function')line('meta',listingDates(ad,lang,true),full);

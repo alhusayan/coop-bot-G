@@ -766,7 +766,7 @@ class Listings:
                 row = db.execute("""SELECT p.photo FROM listing_photos p JOIN listings l ON l.id=p.listing
                                     WHERE l.id=? AND l.state='approved' AND (l.expires_at=0 OR l.expires_at>unixepoch()) AND p.position=?""", (key, position)).fetchone()
             else:
-                fields = PUBLIC_FIELDS + ', (SELECT count(*) FROM listing_photos WHERE listing=listings.id) extra_count'
+                fields = PUBLIC_FIELDS + ', owner AS rating_owner, (SELECT count(*) FROM listing_photos WHERE listing=listings.id) extra_count'
                 if photo:
                     fields = 'coalesce(card_photo,photo) AS photo' if small else 'photo'
                 # Only return a comparison, never the seller's account identifier.
@@ -775,9 +775,13 @@ class Listings:
                     fields += ', owner=? AS own'
                     params = (viewer, key)
                 row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND state='approved' AND (expires_at=0 OR expires_at>unixepoch())", params).fetchone()
-        if not row or photo and not row['photo']:
-            raise HTTPException(404, 'missing')
-        return row['photo'] if photo else dict(row)
+            if not row or photo and not row['photo']:
+                raise HTTPException(404, 'missing')
+            if photo:
+                return row['photo']
+            ad = dict(row)
+            ad['seller_rating'] = findzia_messages.seller_summary(db, ad.pop('rating_owner'))
+            return ad
 
     def find(self, kind, country, query, *, area='', country_name='', photo=None):
         if not self.ready:
