@@ -124,9 +124,22 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 #phone-code{max-width:none;min-width:0}
 #phone-feedback{text-align:center}
 #publish{gap:10px}
-#whatsapp-choice,#publish .check{font-size:.94rem}
-#whatsapp-choice .icon{flex:none;width:22px;height:22px;color:#20734c}
-:root:is([data-findzia-theme=dark],[data-theme=dark]) #whatsapp-choice .icon{color:#a4dfb5}
+#publish .check{font-size:.94rem}
+.contact-channels:empty{display:none}
+.contact-methods{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:0 14px}
+.contact-methods .contact-method{display:flex;align-items:center;cursor:pointer;gap:12px;min-height:52px;padding:7px 0;font-weight:600;font-size:.96rem}
+.contact-method+.contact-method{border-top:1px solid var(--line)}
+.contact-method .icon{flex:none;width:21px;height:21px;color:var(--accent)}
+.contact-method span{min-width:0;overflow-wrap:anywhere}
+.contact-method small{display:block;color:var(--muted);font-weight:400;direction:ltr;text-align:match-parent}
+.contact-method input[type=checkbox]{appearance:none;-webkit-appearance:none;cursor:pointer;flex:none;margin:0;margin-inline-start:auto;width:42px;height:25px;border-radius:24px;border:0;background:var(--line);padding:3px;transition:background .16s}
+.contact-method input[type=checkbox]:checked{background:var(--accent)}
+.contact-method input:before{content:'';display:block;width:19px;height:19px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003}
+.contact-method input:checked:before{margin-inline-start:auto;background:var(--on-accent)}
+.channel-hint{margin:7px 4px 0;color:var(--muted);font-size:.83rem;line-height:1.55}
+.channel-hint.warning{color:var(--ink);font-weight:650}
+@media(forced-colors:active){.contact-method input[type=checkbox]{appearance:auto}.contact-method input:before{display:none}}
+
 #publish summary{font-size:.86rem}
 #form-message:not([hidden]){color:var(--ink);text-align:start}
 @media(min-width:650px){#compose:not([data-stage=photo]){padding:26px;background:var(--surface);border-radius:24px;border:1px solid var(--line)}}
@@ -264,10 +277,9 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 #contact-fields #phone-code{font-size:1.25rem;letter-spacing:.35em}
 #contact-fields .phone-check{gap:14px}
 #contact-fields #phone-feedback{font-weight:650}
-#compose #whatsapp-choice,#compose .check{background:var(--surface);padding:14px;border-radius:16px;border:1px solid var(--line);gap:10px;cursor:pointer;color:var(--ink);line-height:1.5}
+#compose .check{background:var(--surface);padding:14px;border-radius:16px;border:1px solid var(--line);gap:10px;cursor:pointer;color:var(--ink);line-height:1.5}
 #compose .check:has(input:checked){border-color:var(--edge)}
 #compose .check input{width:22px;height:22px;margin:1px 0}
-#compose #whatsapp-choice .icon{margin-inline-start:auto}
 #compose #copy-details>summary,#compose #description-preview{display:none}
 #compose #copy-inputs{gap:16px;margin:0}
 #compose label{gap:7px}

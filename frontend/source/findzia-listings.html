@@ -17,6 +17,7 @@
 <symbol id="photo" viewBox="0 0 24 24"><path d="M8 5.5 9.5 3.5h5L16 5.5h3A2.5 2.5 0 0 1 21.5 8v10a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 18V8A2.5 2.5 0 0 1 5 5.5Z"/><circle cx="12" cy="12.5" r="4"/></symbol>
 <symbol id="back" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
 <symbol id="contact-call" viewBox="0 0 24 24"><path d="m5.3 3.6 2.5-.4c.5-.1 1 .2 1.2.7l1.3 3.3c.2.5.1 1-.3 1.4l-1.8 1.8a13.5 13.5 0 0 0 5.5 5.5l1.8-1.8c.4-.4.9-.5 1.4-.3l3.2 1.3c.5.2.8.7.8 1.2l-.4 2.5a2.3 2.3 0 0 1-2.5 2C10.4 20 4 13.6 3.3 6.1a2.3 2.3 0 0 1 2-2.5Z"/></symbol>
+<symbol id="contact-chat" viewBox="0 0 24 24"><path d="M5 3.5h14a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5h-9L5 22v-3.5A2.5 2.5 0 0 1 2.5 16V6A2.5 2.5 0 0 1 5 3.5ZM7.5 9h9m-9 4h5"/></symbol>
 <symbol id="contact-sms" viewBox="0 0 24 24"><path d="M20.8 11.5c0 4.5-3.9 8-8.8 8-1.3 0-2.6-.2-3.7-.7L3.5 20l1.2-4a7.6 7.6 0 0 1-1.5-4.5c0-4.5 3.9-8 8.8-8s8.8 3.5 8.8 8Z"/><path d="M8 11.5h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.6"/></symbol>
 <symbol id="contact-wa" viewBox="0 0 24 24"><path d="M20.8 11.8a8.8 8.8 0 0 1-13 7.8L3 21l1.4-4.6a8.8 8.8 0 1 1 16.4-4.6Z"/><path fill="currentColor" stroke="none" d="M9.1 7.4c-.3-.5-.8-.5-1.1-.3-.7.4-1 1.1-.8 2.2.5 3.1 4.1 6.6 7.3 7.1 1 .2 1.8-.3 2.1-1.1.2-.4.2-.8-.2-1l-2-1c-.4-.2-.6 0-.8.3l-.6.7c-1.5-.6-2.9-1.9-3.5-3.2l.7-.9c.2-.3.2-.5.1-.8Z"/></symbol>
 <symbol id="contact-email" viewBox="0 0 24 24"><rect x="2.8" y="5" width="18.4" height="14" rx="3.4"/><path d="m4.2 7 6.5 5.2c.8.6 1.8.6 2.6 0L19.8 7"/></symbol>
@@ -153,13 +154,13 @@
 </div>
 <div id="contact-fields" class="step-fields">
 <div id="phone-fields" class="step-fields">
-<label><span data-t="phone">رقم التواصل للإعلان</span><span class="phone-number" dir="ltr"><bdi id="dial-prefix" hidden></bdi><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></span></label>
+<label><span data-t="phone">رقم الهاتف للتحقق</span><span class="phone-number" dir="ltr"><bdi id="dial-prefix" hidden></bdi><input name="phone" required type="tel" maxlength="32" autocomplete="tel" dir="ltr"></span></label>
 <details id="listing-options"><summary data-t="options">خيارات الإعلان</summary><div class="edit-fields">
 <div class="pair" id="market-fields"><label><span data-t="country">الدولة</span><select name="country" required></select></label>
 <label id="area-field"><span id="area-label"></span><input name="area" maxlength="72" autocomplete="address-level2" dir="auto"></label></div>
 <div id="seller-options" hidden><div id="seller-choices" class="edit-fields"></div></div>
 </div></details>
-<label class="check" id="whatsapp-choice"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span><svg class="icon" aria-hidden="true"><use href="#contact-wa"/></svg></label>
+<div id="listing-channels"></div>
 </div>
 <p id="contact-heading" hidden></p>
 <button type="button" id="edit-number" class="text-btn" hidden></button>
@@ -173,7 +174,7 @@
 </div>
 <div id="step-summary" hidden></div>
 <div id="publish" hidden>
-<label class="check"><input type="checkbox" required name="consent"><span data-t="consent">أملك حق نشر الإعلان وأوافق على إظهار الرقم للتواصل.</span></label>
+<label class="check"><input type="checkbox" required name="consent"><span data-t="consent">أملك حق نشر الإعلان وأوافق على عرض وسائل التواصل التي اخترتها.</span></label>
 <details><summary data-t="rulesTitle">ما شروط النشر؟</summary><p data-t="rules"></p></details>
 <button id="submit-listing" class="primary" data-t="submit" type="submit">إرسال للمراجعة</button>
 </div>
@@ -192,7 +193,7 @@
 <section id="manage" class="panel" hidden><h1 data-t="mine">إعلاناتي</h1><p id="manage-message" role="status"></p><div id="my-items"></div><a class="text-btn" href="/sell" data-t="again">إضافة إعلان</a></section>
 <section id="contact-edit" class="panel" hidden>
 <h1 data-t="contactOptions">طرق التواصل</h1><p id="editing-title" dir="auto"></p>
-<form id="edit-contacts"><label class="check"><input type="checkbox" name="whatsapp"><span data-t="whatsapp">هذا الرقم يستقبل واتساب</span></label>
+<form id="edit-contacts"><div id="edit-channels"></div>
 <div id="edit-choices" class="edit-fields"></div><p id="edit-note" class="notice" role="status" hidden></p>
 <button class="primary" type="submit" data-t="saveContacts">حفظ</button><button type="button" class="text-btn" id="cancel-contacts" data-t="cancel">إلغاء</button></form>
 </section>

@@ -49,8 +49,8 @@ const messages = {
   draft_unavailable:'تعذّر اقتراح وصف الآن. تقدر تكتب التفاصيل أو تحاول لاحقاً.',
   report:'إبلاغ عن الإعلان', mine:'إعلاناتي', choose:'شنو تبي تعلن عنه؟', product:'بيع منتج', productHint:'صوّره ونكتب لك الإعلان',
   service:'عرض خدمة', serviceHint:'مهنتك أو نشاطك', changeKind:'تغيير نوع الإعلان',
-  price:'السعر', country:'الدولة', phone:'رقم التواصل', whatsapp:'هذا الرقم يستقبل واتساب',
-  consent:'أملك حق نشر الإعلان وأوافق على عرض رقمي.', rulesTitle:'ما شروط النشر؟',
+  price:'السعر', country:'الدولة', phone:'رقم الهاتف للتحقق', contact_required:'اختر وسيلة تواصل واحدة على الأقل.',
+  consent:'أملك حق نشر الإعلان وأوافق على عرض وسائل التواصل التي اخترتها.', rulesTitle:'ما شروط النشر؟',
   rules:'اكتب عرضاً حقيقياً واستخدم صورة واضحة تملك حق نشرها. نراجع النص والصورة قبل النشر. تُرفض الممنوعات والاحتيال والإعلانات المضللة أو المكررة. تجنّب الوثائق والعناوين الدقيقة وصور الأطفال. ينشر وليّ الأمر إعلان القاصر من حسابه وبرقم تواصله.',
   submit:'إرسال للمراجعة', again:'إضافة إعلان', productTitle:'تفاصيل المنتج', serviceTitle:'تفاصيل الخدمة',
   nameProduct:'اسم المنتج', nameService:'اسمك أو اسم المحل', trade:'ما الخدمة التي تقدمها؟',
@@ -107,8 +107,8 @@ const messages = {
   draft_unavailable:'Couldn’t suggest a description right now. Enter the details or try again later.',
   report:'Report listing', mine:'My listings', choose:'What would you like to list?', product:'Sell a product', productHint:'Snap a photo. We’ll write the ad.',
   service:'Offer a service', serviceHint:'Your skills or business', changeKind:'Change listing type',
-  price:'Price', country:'Country', phone:'Contact number', whatsapp:'This number accepts WhatsApp',
-  consent:'I can post this listing and agree to show my number.', rulesTitle:'What can I post?',
+  price:'Price', country:'Country', phone:'Phone number for verification', contact_required:'Choose at least one contact method.',
+  consent:'I can post this listing and agree to share my selected contact methods.', rulesTitle:'What can I post?',
   rules:'Describe a genuine offer and use a clear photo you have permission to share. AI reviews the text and photo before publication. Prohibited goods and services, scams, misleading offers and duplicates are declined. Leave out documents, exact addresses and pictures of children. A parent or guardian should post for a minor using their own account and contact number.',
   submit:'Send for review', again:'Add a listing', productTitle:'Product details', serviceTitle:'Service details',
   nameProduct:'Product name', nameService:'Name or business', trade:'What service do you offer?',
@@ -215,10 +215,14 @@ function link(key, href, cls='secondary') {
 }
 function contactLink(channel,shortLabel,label,href){
  const a=link(shortLabel,href,'contact-link');a.dataset.channel=channel;a.setAttribute('aria-label',t(label));
- const badge=el('span','','contact-icon'), ns='http://www.w3.org/2000/svg';
+ const badge=el('span','','contact-icon');
+ badge.append(contactIcon(channel));a.prepend(badge);return a;
+}
+function contactIcon(channel){
+ const ns='http://www.w3.org/2000/svg';
  const svg=document.createElementNS(ns,'svg'), use=document.createElementNS(ns,'use');
  svg.setAttribute('class','icon');svg.setAttribute('aria-hidden','true');
- use.setAttribute('href','#contact-'+channel);svg.append(use);badge.append(svg);a.prepend(badge);return a;
+ use.setAttribute('href','#contact-'+channel);svg.append(use);return svg;
 }
 function show(id) {
  clearTimeout(timer); view=id;
@@ -348,6 +352,7 @@ async function phoneAction(confirming=false){
  if(phoneBusy||preparing||drafting)return;
  if(!fields.country.value){fields.country.reportValidity();return;}
  if(!fields.phone.reportValidity())return;
+ if(!verificationOnly&&!confirming&&!describeChannels(form,true))return;
  if(verificationOnly)message('');
  const login=!token();
  if(login&&!root.fzAccount?.acceptPhoneLogin){message('unavailable');return;}
@@ -368,7 +373,7 @@ async function phoneAction(confirming=false){
   if(revision!==phoneRevision)return;
   if(login&&result.verified){
    if(!confirming||!root.fzAccount.acceptPhoneLogin(result)){resetPhone();message('unavailable');return;}
-   if(!verificationOnly)profileChoices($('seller-choices'));
+   if(!verificationOnly)profileChoices($('seller-choices'),selectedContacts(form));
   }
   if(result.verified===true||(!confirming&&result.challenge)){
    await showDone(phoneActionButton,result.verified===true?sayFlow('تم التحقق','Verified'):sayFlow('تم إرسال الرمز','Code sent'));
@@ -514,7 +519,7 @@ function configure(nextKind, focus=true, skipPhoto=false) {
  goStep(first?1:2);
 }
 function clearForm() {
- form.reset(); extras=[];uploadRevision++;note('photo-feedback','');photo=''; photoVersion++; preparing=false; sending=false;
+ form.reset();describeChannels(form); extras=[];uploadRevision++;note('photo-feedback','');photo=''; photoVersion++; preparing=false; sending=false;
  setDrafting(false);lastSuggestion={};$('write-draft').hidden=true;$('write-draft').disabled=false;note('draft-feedback','');resetPhone();
  $('submit-listing').disabled=false; $('take-photo').value='';countries(preferredCountry); message('');
 }
@@ -637,8 +642,56 @@ function gallery(ad,id){
  };
  requestAnimationFrame(rail.onscroll);
 }
+const channelsList=[
+ ['allow_chat','chat',sayFlow('دردشة فايندزيا','Findzia chat')],
+ ['whatsapp','wa',sayFlow('واتساب','WhatsApp')],
+ ['allow_call','call',sayFlow('مكالمات هاتفية','Phone calls')],
+ ['allow_sms','sms',sayFlow('رسائل نصية','SMS')]
+];
+function contactRow(icon,caption,input){
+ const row=el('label','','contact-method');
+ input.setAttribute('role','switch');
+ row.append(contactIcon(icon),caption,input);
+ return row;
+}
+function buildChannels(box){
+ const owner=box.closest('form'),group=el('div','','contact-methods');
+ group.setAttribute('role','group');group.setAttribute('aria-label',t('contactOptions'));
+ for(const [key,icon,label] of channelsList){
+  const input=el('input','');input.type='checkbox';input.name=key;
+  input.defaultChecked=key==='allow_chat';
+  group.append(contactRow(icon,el('span',label),input));
+ }
+ const hint=el('p','','channel-hint');hint.setAttribute('role','status');
+ box.append(group,hint);
+ group.addEventListener('change',()=>describeChannels(owner));
+ describeChannels(owner);
+}
+function selectedMethods(owner){
+ return channelsList.filter(([key])=>owner.elements[key].checked);
+}
+function describeChannels(owner,validate=false){
+ const hint=owner.querySelector('.channel-hint'), methods=selectedMethods(owner);
+ const publicNumber=methods.some(([key])=>key!=='allow_chat');
+ const valid=!!methods.length||!!owner.elements.seller_email?.checked;
+ hint.classList.toggle('warning',!valid);
+ hint.textContent=!valid?t('contact_required'):!publicNumber?
+  sayFlow('رقمك مخفي عن المشترين.','Your phone number stays private.'):
+  owner.elements.allow_call.checked?sayFlow('سيظهر رقمك للمشترين.','Buyers can see your number.'):
+  sayFlow('عند تفعيل واتساب أو الرسائل، يظهر رقمك وقد يتصل بك المشتري.','WhatsApp or SMS reveals your number. Buyers may still call you.');
+ if(validate&&!valid)owner.elements.allow_chat.focus();
+ return valid;
+}
+function setChannels(owner,ad){
+ for(const [key] of channelsList)owner.elements[key].checked=!!(ad[key]??(key==='allow_chat'));
+ describeChannels(owner);
+}
+buildChannels($('listing-channels'));
+buildChannels($('edit-channels'));
 function profileChoices(box,selected={}){
  const member=root.fzAccount?.member?.();
+ const owner=box.closest('form'),group=owner.querySelector('.contact-methods');
+ group.querySelector('[name=seller_email]')?.closest('label').remove();
  box.replaceChildren();
  for(const [key,label] of [['name','showName'],['email','showEmail']]){
   const value=member?.[key];
@@ -646,9 +699,14 @@ function profileChoices(box,selected={}){
   const name='seller_'+key;
   const check=document.createElement('input');check.type='checkbox';check.name=name;
   check.value=value;check.checked=selected[name]===value;
+  if(key==='email'){
+   const caption=el('span',sayFlow('البريد الإلكتروني','Email'));
+   caption.append(el('small',value));group.append(contactRow('email',caption,check));continue;
+  }
   const caption=el('span',t(label)+' · ');caption.append(el('bdi',value));
   const row=el('label','','check');row.append(check,caption);box.append(row);
  }
+ describeChannels(owner);
  if(box.id==='seller-choices'){
   $('seller-options').hidden=!box.childElementCount;
   $('listing-options').hidden=kind==='service'&&!box.childElementCount;
@@ -656,17 +714,18 @@ function profileChoices(box,selected={}){
 }
 function selectedContacts(form){
  const selected=key=>form.elements[key]?.checked?form.elements[key].value:'';
- return {seller_name:selected('seller_name'),seller_email:selected('seller_email')};
+ return {seller_name:selected('seller_name'),seller_email:selected('seller_email'),
+  ...Object.fromEntries(channelsList.map(([key])=>[key,form.elements[key].checked]))};
 }
 function payload() {
  return {kind,offer_until:fields.offer_until.value,country:fields.country.value,title:fields.title.value.trim(),description:fields.description.value.trim(),keywords:kind==='product'?fields.keywords.value.trim():'',
          ...(kind==='product'?{price:fields.price.value.trim()}:{}),area:fields.area.value.trim(),phone:typedPhone(),
-         whatsapp:fields.whatsapp.checked,...selectedContacts(form),consent:fields.consent.checked,photo,extra_photos:extras};
+         ...selectedContacts(form),consent:fields.consent.checked,photo,extra_photos:extras};
 }
 function fill(ad,generated=[]) {
  clearForm();const chosen=(ad.country||'').toUpperCase();if(markets[chosen]){countryTouched=true;countries(chosen);}photo=ad.photo||'';extras=photo&&Array.isArray(ad.extra_photos)?ad.extra_photos.slice(0,4):[];
  for(const name of [...copyFields,'price','area','phone','offer_until'])fields[name].value=ad[name]||'';
- profileChoices($('seller-choices'),ad);showDialPrefix();fields.whatsapp.checked=!!ad.whatsapp;fields.consent.checked=!!ad.consent;
+ profileChoices($('seller-choices'),ad);showDialPrefix();setChannels(form,ad);fields.consent.checked=!!ad.consent;
  configure(ad.kind,true,true);
  // Earlier browser drafts did not record which product fields came from the cover.
  const keys=Array.isArray(generated)?generated:ad.kind==='product'&&photo?copyFields:[];
@@ -681,6 +740,7 @@ async function submit() {
  if(paused)return;
  if(sending||preparing||drafting||phoneBusy)return;
  if(!phoneVerified){$('request-code').focus();return;}
+ if(!describeChannels(form)){goStep(contactStep());describeChannels(form,true);return;}
  if(!form.reportValidity())return;
  if(kind==='product'&&!photo){message('photo');$('take-photo').focus();return;}
  if(!token()){resetPhone();goStep(contactStep());message('verify_phone');return;}
@@ -777,7 +837,7 @@ function editContacts(ad){
   manageMessage('unavailable');$('manage-message').append(' ',button('refresh',()=>location.reload()));return;
  }
  editingAd=ad;show('contact-edit');$('editing-title').textContent=ad.title;
- $('edit-contacts').elements.whatsapp.checked=!!ad.whatsapp;
+ setChannels($('edit-contacts'),ad);
  profileChoices($('edit-choices'),ad);
  note('edit-note','');
  $('edit-contacts').elements.seller_name?.addEventListener('change',event=>{
@@ -788,11 +848,11 @@ $('cancel-contacts').onclick=()=>manage();
 $('edit-contacts').onsubmit=async event=>{
  event.preventDefault();
  const editor=event.currentTarget, save=editor.querySelector('[type=submit]');
- if(save.disabled||!editingAd)return;
+ if(save.disabled||!editingAd||!describeChannels(editor,true))return;
  save.disabled=true;$('cancel-contacts').disabled=true;
  showAction(save,sayFlow('جارٍ الحفظ…','Saving…'));
  try{
-  await post('/'+editingAd.id+'/contacts',{whatsapp:editor.elements.whatsapp.checked,...selectedContacts(editor)});
+  await post('/'+editingAd.id+'/contacts',selectedContacts(editor));
   await showDone(save,sayFlow('تم الحفظ','Saved'));
   await manage();
  }catch(error){note('edit-note',errorText(error));}
@@ -896,9 +956,13 @@ async function detail() {
   $('ad-seller').querySelector('bdi').textContent=ad.seller_name||'';
   const actions=$('contacts');
   const channels=el('div','','contact-channels');
-  channels.append(contactLink('call','callShort','call','tel:'+ad.phone),contactLink('sms','smsShort','sms','sms:'+ad.phone));
-  if(ad.whatsapp)channels.append(contactLink('wa','wa','wa','https://wa.me/'+ad.phone.slice(1)));
-  actions.replaceChildren(chatLink(id),channels);
+  const phone=ad.contact_phone||ad.phone;
+  if(phone&&(ad.allow_call??true))channels.append(contactLink('call','callShort','call','tel:'+phone));
+  if(phone&&(ad.allow_sms??true))channels.append(contactLink('sms','smsShort','sms','sms:'+phone));
+  if(phone&&ad.whatsapp)channels.append(contactLink('wa','wa','wa','https://wa.me/'+phone.slice(1)));
+  actions.replaceChildren();
+  if(ad.allow_chat??true)actions.append(chatLink(id));
+  actions.append(channels);
   if(ad.seller_email){
    const href='mailto:'+encodeURIComponent(ad.seller_email).replace('%40','@');
    channels.append(contactLink('email','emailShort','emailLabel',href));
@@ -1106,11 +1170,15 @@ function renderSummary(){
   preview.prepend(thumbs);
   info.append(preview,dialog);
  }else info.append(rows);
- const contact=group(t('phone'),contactStep());
- const number=el('bdi',displayNumber());number.dir='ltr';
- contact.append(number);
- if(fields.whatsapp.checked)contact.append(el('span',' · '+sayFlow('واتساب','WhatsApp')));
- const details=[fields.country.selectedOptions[0]?.textContent,fields.area.value,...Object.values(selectedContacts(form))].filter(Boolean);
+ const contact=group(t('contactOptions'),contactStep()),methods=selectedMethods(form);
+ const selected=selectedContacts(form);
+ const labels=methods.map(([, ,label])=>label);
+ if(selected.seller_email)labels.push(sayFlow('البريد الإلكتروني','Email'));
+ contact.append(el('span',labels.join(' · ')));
+ if(methods.some(([key])=>key!=='allow_chat')){
+  const number=el('bdi',displayNumber());number.dir='ltr';contact.append(el('br',''),number);
+ }
+ const details=[fields.country.selectedOptions[0]?.textContent,fields.area.value,selected.seller_name,selected.seller_email].filter(Boolean);
  contact.append(el('small',details.join(' · ')));
  fields.consent.checked=false;
 }
@@ -1134,7 +1202,7 @@ function stepForward(){
  if(sending||preparing||drafting||phoneBusy)return;
  if(step===contactStep()){
   if(!phoneVerified){void phoneAction(!!challenge);return;}
-  if(!validInputs($('contact-fields')))return;
+  if(!describeChannels(form,true)||!validInputs($('contact-fields')))return;
  }else if(kind==='bulk'){
   if(step===2){batchFlow.prepare();return;}
   if(step===3&&!batchFlow.validate())return;

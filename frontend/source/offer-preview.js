@@ -47,19 +47,19 @@
     #fz-offer-preview .op-domain{font-weight:700;text-align:center;direction:ltr;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
     #fz-offer-preview .op-content{padding:0 20px;overflow:auto;overscroll-behavior:contain;min-height:0;overflow-wrap:anywhere}
     #fz-offer-preview .op-gallery{
-      position:relative;direction:ltr;margin-bottom:14px;--rail:clamp(48px,16%,70px);--space:0px}
+      position:relative;margin-bottom:14px;--rail:clamp(48px,16%,70px);--space:0px}
     #fz-offer-preview .op-gallery[data-album]{--space:calc(var(--rail) + 8px)}
     #fz-offer-preview .op-gallery [hidden],#fz-offer-preview .op-gallery[hidden]{display:none!important}
     /* Size the stage once per album, independent of which thumbnail is active. */
     #fz-offer-preview .op-gallery::before{content:"";display:block;width:calc(100% - var(--space));
       aspect-ratio:var(--shape,1);max-height:min(clamp(150px,46dvh,380px),var(--op-room,380px))}
-    #fz-offer-preview .op-photo{display:block;position:absolute;top:0;left:0;margin:0;
+    #fz-offer-preview .op-photo{display:block;position:absolute;top:0;inset-inline-start:0;margin:0;
       width:calc(100% - var(--space));height:100%;object-fit:contain;border-radius:16px;
       touch-action:pan-y pinch-zoom;user-select:none;background:transparent}
-    #fz-offer-preview .op-count{position:absolute;right:0;top:0;width:var(--rail);height:24px;
+    #fz-offer-preview .op-count{position:absolute;inset-inline-end:0;top:0;width:var(--rail);height:24px;
       border-radius:14px;background:var(--soft);color:var(--ink);text-align:center;
       font:650 12px/24px system-ui;font-variant-numeric:tabular-nums}
-    #fz-offer-preview .op-thumbs{position:absolute;top:29px;bottom:0;right:0;width:var(--rail);
+    #fz-offer-preview .op-thumbs{position:absolute;top:29px;bottom:0;inset-inline-end:0;width:var(--rail);
       display:flex;flex-direction:column;gap:5px;overflow-x:hidden;overflow-y:auto;
       overscroll-behavior-y:contain;scrollbar-width:none;touch-action:pan-y pinch-zoom}
     #fz-offer-preview .op-thumbs::-webkit-scrollbar{display:none}
@@ -90,6 +90,7 @@
       position:relative;min-width:0;min-height:64px;gap:3px;padding:6px 1px;text-decoration:none;
       color:inherit;background:transparent;font:650 clamp(10px,2.95vw,12px)/1.32 "DM Sans",Cairo,system-ui,sans-serif;
       overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
+    #fz-offer-preview .op-contact:only-child{flex-direction:row;gap:9px;font-size:16px;min-height:52px}
     #fz-offer-preview .op-contact+.op-contact::before{content:"";position:absolute;inset-inline-start:0;top:28%;height:44%;width:1px;background:currentColor;opacity:.25}
     #fz-offer-preview .op-contact svg{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     #fz-offer-preview .op-contact:focus-visible{outline:2px solid var(--on);outline-offset:-5px;border-radius:22px}
@@ -133,7 +134,7 @@
     const original=a.querySelector('img');
     const src=original?.currentSrc||original?.src;
     const box=node('div','gallery'), photo=node('img','photo'), strip=node('div','thumbs');
-    const count=node('span','count');
+    const count=node('span','count'),digits=document.createElement('bdi');digits.dir='ltr';count.append(digits);
     box.append(photo,count,strip);
     box.hidden=count.hidden=strip.hidden=true;
     content.append(box);
@@ -170,7 +171,7 @@
       selected=key;
       entry.button.setAttribute('aria-pressed','true');
       if(photo.src!==entry.src)photo.src=entry.src;
-      count.textContent=([...keys.keys()].indexOf(key)+1)+' / '+keys.size;
+      digits.textContent=([...keys.keys()].indexOf(key)+1)+' / '+keys.size;
       if(scroll)reveal();
     }
     function update(){
@@ -289,12 +290,12 @@
       icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
       icon.innerHTML=icons[key];link.prepend(icon);row.append(link);
     }
-    channel('chat',chat,'/sell?view=messages&listing='+id,window===window.top?'':'_top');
-    const phone=String(ad.phone||'').trim();
+    if(ad.allow_chat??true)channel('chat',chat,'/sell?view=messages&listing='+id,window===window.top?'':'_top');
+    const phone=String(ad.contact_phone||ad.phone||'').trim();
     if(/^\+[1-9]\d{6,14}$/.test(phone)){
       if(ad.whatsapp===true||ad.whatsapp===1)channel('wa',lang==='ar'?'واتساب':'WhatsApp','https://wa.me/'+phone.slice(1),'_blank');
-      channel('call',call,'tel:'+phone);
-      channel('sms',lang==='ar'?'رسالة':'SMS','sms:'+phone);
+      if(ad.allow_call??true)channel('call',call,'tel:'+phone);
+      if(ad.allow_sms??true)channel('sms',lang==='ar'?'رسالة':'SMS','sms:'+phone);
     }
     if(/^[^\s@]+@[^\s@]+$/.test(ad.seller_email||'')){
       channel('email',email,'mailto:'+encodeURIComponent(ad.seller_email).replace('%40','@'));
