@@ -67,7 +67,7 @@ const messages = {
   serviceMisleading:'راجع وصف الخدمة وتأكد أن المعلومات والوعود فيه تطابق العمل الذي تقدّمه.',
   serviceUnclear:'وضّح نوع الخدمة واذكر مثالاً على العمل الذي تنفّذه للعميل.',
   servicePhoto:'احذف الصورة أو استبدلها بصورة واضحة لعملك من دون بيانات شخصية.',
-  publicLink:'فتح الإعلان', edit:'تعديل', withdraw:'سحب الإعلان', confirmWithdraw:'سحب هذا الإعلان من البحث؟',
+  publicLink:'شاهد إعلانك في السوق', previewListing:'معاينة الإعلان', privateLabel:'معاينة خاصة', privateNote:'إعلانك غير منشور. هذه المعاينة لك فقط.', edit:'تعديل', withdraw:'سحب الإعلان', confirmWithdraw:'سحب هذا الإعلان من البحث؟',
   cancel:'إلغاء', yesWithdraw:'نعم، اسحب الإعلان', empty:'ما عندك إعلانات إلى الآن.', sign:'تسجيل الدخول',
   signNote:'سجّل الدخول إلى Findzia لمتابعة إعلاناتك.',
   refresh:'إعادة المحاولة', missing:'هذا الإعلان غير متاح.', unavailable:'تعذّر الاتصال. حاول مرة أخرى.',
@@ -125,7 +125,7 @@ const messages = {
   serviceMisleading:'Check that the description and any claims match the work you offer.',
   serviceUnclear:'Name the service and give an example of the work you do for customers.',
   servicePhoto:'Remove the photo or replace it with a clear photo of your work without personal details.',
-  publicLink:'View listing', edit:'Edit', withdraw:'Withdraw listing', confirmWithdraw:'Withdraw this listing from search?',
+  publicLink:'View in Marketplace', previewListing:'Preview listing', privateLabel:'Private preview', privateNote:'Your listing isn’t live. Only you can see this preview.', edit:'Edit', withdraw:'Withdraw listing', confirmWithdraw:'Withdraw this listing from search?',
   cancel:'Cancel', yesWithdraw:'Yes, withdraw', empty:'You have no listings yet.', sign:'Sign in',
   signNote:'Sign in to Findzia to manage your listings.',
   refresh:'Try again', missing:'This listing is unavailable.', unavailable:'Could not connect. Please try again.',
@@ -826,22 +826,50 @@ function reviewReason(ad) {
  }
  return t(ad.reason);
 }
+// Public links use the same listing sheet as the marketplace. Unpublished
+// entries can only be fetched through the authenticated owner endpoint.
+function listingViewAction(ad,primary=false){
+ const {id,state}=ad;
+ if(state==='approved')return link('publicLink','/listing?from=market&id='+id+(language==='ar'?'&lang=ar':''),primary?'primary':'secondary');
+ if(!['queued','changes','rejected'].includes(state)||!window.FindziaPreviewDraft)return null;
+ const note=state==='queued'?sayFlow('هذه المعاينة لك فقط.','Only you can see this preview.'):t('privateNote');
+ const trigger=button('previewListing',()=>{
+  window.FindziaPreviewDraft(trigger,id,t('privateLabel'),note,async()=>{
+   if(!token())throw Error('sign in required');
+   const draft=await request('/'+id+'/edit',{},true);
+   // Moderation can remove images. Only reuse the submitting tab's own
+   // photos for this receipt. Never pass private contact or edit fields on.
+   const album=draft.photo?[draft.photo,...(draft.extra_photos||[])]:
+    view==='receipt'&&id===activeId?images():[];
+   const {title,description,country,area,price,offer_until,seller_name}=draft;
+   return {title,description,country,area,price,offer_until,seller_name,currency:markets[country],
+    photos:album.slice(0,maxPhotos).map(dataUrl)};
+  });
+ });
+ return trigger;
+}
 function showReceipt(ad, initial=true) {
  const id=ad.id;activeId=id;
  if(initial){show('receipt');$('receipt-title').focus({preventScroll:true});}
  $('receipt').dataset.success=String(['approved','queued'].includes(ad.state));
  if(ad.state==='queued'){
-  if(initial)successReceipt(sayFlow('تم استلام إعلانك بنجاح','Listing received'),sayFlow('إعلانك قيد المراجعة. تقدر تتابع حالته من «إعلاناتي».','Your listing is under review. Track its status in My listings.'));
+  if(initial){
+   successReceipt(sayFlow('تم استلام إعلانك بنجاح','Listing received'),sayFlow('إعلانك قيد المراجعة. تقدر تتابع حالته من «إعلاناتي».','Your listing is under review. Track its status in My listings.'));
+   const preview=listingViewAction(ad);
+   if(preview)$('receipt-actions').firstElementChild.after(preview);
+  }
   timer=setTimeout(()=>poll(id),4000);return;
  }
  $('receipt-title').textContent=t(ad.state);
  $('receipt-detail').textContent=ad.reason?reviewReason(ad):t(({queued:'queuedNote',approved:'approvedNote'})[ad.state]);
  const actions=$('receipt-actions');actions.replaceChildren();
- if(ad.state==='approved')actions.append(link('publicLink','/listing?id='+id,'primary'));
- if(!paused&&ad.state==='approved')actions.append(link('edit','/sell?view=edit&id='+id));
+
  if(!paused&&['changes','rejected'].includes(ad.state))actions.append(button('edit',()=>{
   editId=id;history.replaceState(null,'','/sell?view=edit&id='+id);void editListing();
  },'primary'));
+ const action=listingViewAction(ad,true);
+ if(action)actions.append(action);
+ if(!paused&&ad.state==='approved')actions.append(link('edit','/sell?view=edit&id='+id));
  actions.append(link('mine','/sell?view=mine'));
 
 }
@@ -909,7 +937,8 @@ async function manage() {
   for(const ad of items){
    const row=el('article','','mine-row'), h=el('h2',ad.title);h.dir='auto';
    const actions=el('div','','actions');
-   if(ad.state==='approved')actions.append(link('publicLink','/listing?id='+ad.id));
+   const action=listingViewAction(ad);
+   if(action)actions.append(action);
    if(['approved','queued'].includes(ad.state))actions.append(button('contactOptions',()=>editContacts(ad)));
    if(!paused&&['approved','queued','changes','rejected'].includes(ad.state))actions.append(link('edit','/sell?view=edit&id='+ad.id));
    actions.append(button('withdraw',()=>withdraw(ad,actions)));

@@ -149,7 +149,7 @@
     if(text)el.textContent=text;
     return el;
   }
-  function gallery(a,content,dialog,heading,listingPhotos) {
+  function gallery(a,content,dialog,heading,listingPhotos,privateAlbum=false) {
     const original=a.querySelector('img');
     const src=original?.currentSrc||original?.src;
     const box=node('div','gallery'), photo=node('img','photo'), strip=node('div','thumbs');
@@ -225,7 +225,8 @@
         let url;
         try{url=new URL(raw)}catch{continue}
         if(url.username||url.password)continue;
-        if(url.protocol!=='https:'&&!(raw===src&&/^(http:|blob:|data:image\/)/i.test(raw)))continue;
+        if(privateAlbum&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(raw))continue;
+        if(!privateAlbum&&url.protocol!=='https:'&&!(raw===src&&/^(http:|blob:|data:image\/)/i.test(raw)))continue;
         const key=identity(url);
         if(keys.has(key))continue;
         const button=node('button','thumb'), mini=node('img','mini');
@@ -384,7 +385,7 @@
     if(r.caution)body.append(node('div','caution',ar?'تكررت تقييمات منخفضة للمصداقية. تأكّد من التفاصيل قبل الدفع.':
       'Repeated low reliability ratings. Check the details before paying.'));
   }
-  function listingBody(a,id,dialog,content,footer,lang,direct){
+  function listingBody(a,id,dialog,content,footer,lang,direct,draft){
     const [,,,report,missing,retry]=listingCopy[lang]||listingCopy.en;
     const endpoint='https://api.findzia.com/api/listings/'+id;
     const body=node('div','listing-body'),full=node('div','full');
@@ -407,10 +408,13 @@
     const delays=[1500,2500,4000,6500,10000,15000,20000];
     dialog.addEventListener('close',()=>{clearTimeout(timer);request?.abort()},{once:true});
     function render(ad){
-      dialog.querySelector('.op-save').updateListing({title:ad.title,store:'Findzia',image:ad.has_photo?endpoint+'/photo?small=true':''});
+      if(!draft)dialog.querySelector('.op-save').updateListing({title:ad.title,store:'Findzia',image:ad.has_photo?endpoint+'/photo?small=true':''});
       if(!loaded){
         content.replaceChildren();
-        if(ad.has_photo){
+        if(draft){
+          if(ad.photos.length)gallery(a,content,dialog,ad.title,ad.photos,true);
+          full.hidden=false;
+        }else if(ad.has_photo){
           const count=Math.min(250,1+Math.max(0,Number(ad.extra_count)||0));
           const photos=Array.from({length:count},(_,i)=>endpoint+'/photo'+(i?'?position='+i:''));
           gallery(a,content,dialog,ad.title,photos);
@@ -456,6 +460,10 @@
         const translation=[ad.english.title,ad.english.description].filter(Boolean).join('\n');
         if(translation&&translation!==[ad.title,ad.description].filter(Boolean).join('\n'))line('meta',translation,full);
       }
+      if(draft){
+        footer.replaceChildren(node('div','meta',draft.note));
+        adjust();loaded=true;return;
+      }
       const flag=node('a','report',report);
       flag.href='mailto:info@findzia.com?subject='+encodeURIComponent(report+' · '+id);
       full.append(flag);
@@ -471,6 +479,12 @@
       }
       let unavailable=false;
       try{
+        if(draft){
+          const ad=await draft.read();
+          if(!dialog.open)return;
+          if(!ad?.title)throw Error('draft');
+          render(ad);return;
+        }
         const headers={};
         try{
           const session=JSON.parse(sessionStorage.getItem('findzia-account-v1-session'));
@@ -678,7 +692,7 @@
     }
     return preview(a,u,id,onExit);
   }};
-  function preview(a,url,id,onExit) {
+  function preview(a,url,id,onExit,draft) {
     const doc=document.documentElement;
     const lang=(a.closest('.fz-home')?.dataset.lang||doc.lang||'en').split('-')[0];
     const [close,visit,note]=strings[lang]||strings.en;
@@ -700,7 +714,9 @@
     // Start on the header so the close button only shows focus when tabbed to.
     bar.tabIndex=-1;bar.autofocus=true;
     x.type='button';x.setAttribute('aria-label',close);x.onclick=()=>dialog.close();
-    const host=node('div','domain',domain);host.title=url.hostname;bar.append(x,host,bookmark(a,url,id,heading,dialog,lang));
+    const host=node('div','domain',draft?draft.label:domain);
+    bar.append(x,host);
+    if(!draft){host.title=url.hostname;bar.append(bookmark(a,url,id,heading,dialog,lang));}
     const content=node('div','content');
     const footer=node('div','footer');
     if(!id){
@@ -744,10 +760,11 @@
     document.body.append(dialog);
     try {dialog.showModal()} catch {dialog.onclose=null;dialog.dispatchEvent(new Event('close'));dialog.remove();return false}
     doc.setAttribute('data-offer-open','');
-    if(id)listingBody(a,id,dialog,content,footer,lang,!!onExit);
+    if(id)listingBody(a,id,dialog,content,footer,lang,!!onExit,draft);
     return true;
   }
   if(document.getElementById('listing-app')){
+    window.FindziaPreviewDraft=(trigger,id,label,note,read)=>preview(trigger,null,id,null,{label,note,read});
     window.FindziaPublicListing=(root,id,onExit)=>preview(root,new URL(location.href),id,onExit);
   }
   document.addEventListener('click',event=>{
