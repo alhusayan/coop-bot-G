@@ -54,6 +54,15 @@ function open(next='home',options={}){if(closed)return;
  loadConfig();}
 let renderedBillingStamp='';
 function render(){if(!dialog.open)return;const savedScroll=body.scrollTop,oldView=dialog.dataset.view;const positions=new Map();if(oldView===view&&view==='home')for(const el of body.children)positions.set(el.className,el.getBoundingClientRect().top);root.fzSupport?.detach();if(dialog.dataset.view!==view)dialog.dataset.view=view;const isHome=view==='home';dialog.dir=['ar','ur'].includes(root.dataset.lang)?'rtl':'ltr';title.textContent=t(isHome?'account':view==='profile'?'details':view);back.hidden=view==='creditLimit'||!viewTrail.length;actions.hidden=close.hidden=!back.hidden;back.setAttribute('aria-label',t('back'));gear.hidden=true;gear.setAttribute('aria-label',t('settings'));close.setAttribute('aria-label',t('close'));body.replaceChildren();
+const sheet=view==='signin'&&bridge.listingSignIn;
+dialog.classList.toggle('fza-listing-signin',!!sheet);
+if(sheet){
+ title.textContent=sheet.title;
+ const note=node('p','fza-draft-note',sheet.note);
+ note.id=dialog.id+'-draft-note';dialog.setAttribute('aria-describedby',note.id);
+ body.append(note,providerButtons(sheet));
+}else dialog.removeAttribute('aria-describedby');
+if(sheet)return;
 if(isHome)home();else if(view==='creditLimit')creditLimitPage();else if(view==='signin')signInPage();else if(view==='checkout')root.fzBilling?.renderCheckout(body);else if(view==='activity')activityPage();else if(view==='saved')saved();else if(view==='history')historyPage();else if(view==='settings')settings();else if(view==='notifications')notifications();else if(view==='profile')profile();else if(view==='usage')usagePage();else if(view==='subscription'||view==='plans')planPage();else if(view==='ask')help();else if(view==='about')about();else if(view==='privacy')privacyPage();
 if(oldView===view)body.scrollTop=savedScroll;
 if(positions.size&&!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const el of body.children){const from=positions.get(el.className),dy=from-el.getBoundingClientRect().top;if(Number.isFinite(dy)&&Math.abs(dy)>1)el.animate([{transform:'translateY('+dy+'px)'},{transform:'translateY(0)'}],{duration:520,easing:'cubic-bezier(.22,1,.36,1)'});}
@@ -73,16 +82,22 @@ function refreshBilling(){
   if(stamp!==renderedBillingStamp)render();
  }
 }
-function providerButtons(){
+function providerButtons(sheet){
  const login=node('section','fza-login'),status=node('div','fza-login-label');status.dataset.accountConnection='';
  const message=node('span');message.setAttribute('role','status');const retry=button(t('retry'),()=>loadConfig({force:true}),'fza-login-retry');retry.dataset.accountRetry='';status.append(message,retry);login.append(status);
  const buttons=node('div','fza-providers');
- for(const p of ['google','apple']){const b=button('',()=>signIn(p),'fza-provider');b.dataset.accountProvider=p;b.append(icon(p),node('span','',t(p)));buttons.append(b);}
+ if(sheet)login.dataset.draft='';
+ for(const p of sheet?['apple','google']:['google','apple']){
+  const b=button('',()=>signIn(p),'fza-provider');b.dataset.accountProvider=p;
+  b.append(icon(p),node('span','',sheet?sheet[p]:t(p)));buttons.append(b);
+ }
  login.append(buttons);updateProviderSection(login);return login;
 }
 function updateProviderSection(login){
  const connecting=!!configFlight||(!config&&!configError),message=login.querySelector('[role=status]');
- message.textContent=t(busy?'loginBusy':connecting?'loginConnecting':configError?'loginConnectionFailed':'signin');
+ const pending=busy?'loginBusy':connecting?'loginConnecting':configError?'loginConnectionFailed':'';
+ message.textContent=pending?t(pending):login.hasAttribute('data-draft')?'':t('signin');
+ if(login.hasAttribute('data-draft'))message.parentElement.hidden=!message.textContent;
  login.querySelector('[data-account-retry]').hidden=!configError||connecting||busy;
  for(const b of login.querySelectorAll('[data-account-provider]')){const enabled=config?.providers?.[b.dataset.accountProvider]===true;b.disabled=busy||!enabled;b.setAttribute('aria-busy',String(busy));b.title=config&&!configError&&!connecting&&!enabled?t('providerUnavailable'):'';}
 }
@@ -269,7 +284,7 @@ document.addEventListener('visibilitychange',recoverConfig);
 function random(){const bytes=crypto.getRandomValues(new Uint8Array(32));return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 async function hash(value){const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 async function signIn(provider){if(busy)return;busy=true;refreshProviderUI();try{await loadConfig();if(configError||!config){toast(t('loginConnectionFailed'));return;}if(!config.providers?.[provider]){toast(t('loginUnavailable'));return;}await root.fzBilling?.beforeSignIn();const verifier=random()+random(),flow=random();sessionStorage.setItem(flowKey,JSON.stringify({verifier,flow,at:Date.now()}));const dest=new URL(window.FindziaHubBridge?.authReturnURL()||location.href);dest.hash='';const data=await request('/auth/start',{provider,return_to:dest.href,challenge:await hash(verifier),flow});const url=new URL(data.authorize_url);if(url.protocol!=='https:'||url.origin!==(provider==='google'?'https://accounts.google.com':'https://appleid.apple.com'))throw Error('invalid_redirect');toast(t('loginBusy'));if(window.FindziaHubBridge)window.FindziaHubBridge.navigateAuth(url.href);else location.assign(url.href);}catch(_){toast(t('loginFailed'));}finally{busy=false;refreshProviderUI();}}
-async function resumeLogin(){const params=new URLSearchParams(location.hash.slice(1));if(params.has('findzia-auth-error')){window.history.replaceState(window.history.state,'',location.pathname+location.search);sessionStorage.removeItem(flowKey);open();toast(t('loginFailed'));return;}if(params.has('findzia-login')){window.history.replaceState(window.history.state,'',location.pathname+location.search);let flow;try{flow=JSON.parse(sessionStorage.getItem(flowKey));sessionStorage.removeItem(flowKey);}catch(_){}open();if(!flow||Date.now()-flow.at>600000||params.get('flow')!==flow.flow){toast(t('loginFailed'));return;}try{const data=await request('/auth/exchange',{code:params.get('findzia-login'),verifier:flow.verifier,flow:flow.flow},'');session={access_token:data.access_token,expires_at:data.expires_at};member=data.member;root.fzSupport?.clear();sessionStorage.setItem(sessionKey,JSON.stringify(session));render();}catch(_){session=null;member=null;toast(t('loginFailed'));}return;}await loadMember();}
+async function resumeLogin(){const params=new URLSearchParams(location.hash.slice(1));if(params.has('findzia-auth-error')){window.history.replaceState(window.history.state,'',location.pathname+location.search);sessionStorage.removeItem(flowKey);open(bridge.listingSignIn?'signin':'home');toast(t('loginFailed'));return;}if(params.has('findzia-login')){window.history.replaceState(window.history.state,'',location.pathname+location.search);let flow;try{flow=JSON.parse(sessionStorage.getItem(flowKey));sessionStorage.removeItem(flowKey);}catch(_){}open(bridge.listingSignIn?'signin':'home');if(!flow||Date.now()-flow.at>600000||params.get('flow')!==flow.flow){toast(t('loginFailed'));return;}try{if(bridge.listingSignIn){busy=true;refreshProviderUI()}const data=await request('/auth/exchange',{code:params.get('findzia-login'),verifier:flow.verifier,flow:flow.flow},'');session={access_token:data.access_token,expires_at:data.expires_at};member=data.member;root.fzSupport?.clear();sessionStorage.setItem(sessionKey,JSON.stringify(session));render();}catch(_){session=null;member=null;toast(t('loginFailed'));}finally{if(bridge.listingSignIn){busy=false;refreshProviderUI()}}return;}await loadMember();}
 async function loadMember(){
  const access=session?.access_token;if(!access)return;
  try{const data=await request('/me',undefined,access);if(session?.access_token!==access)return;

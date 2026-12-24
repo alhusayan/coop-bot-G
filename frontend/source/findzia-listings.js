@@ -69,7 +69,7 @@ const messages = {
   servicePhoto:'احذف الصورة أو استبدلها بصورة واضحة لعملك من دون بيانات شخصية.',
   publicLink:'فتح الإعلان', edit:'تعديل', withdraw:'سحب الإعلان', confirmWithdraw:'سحب هذا الإعلان من البحث؟',
   cancel:'إلغاء', yesWithdraw:'نعم، اسحب الإعلان', empty:'ما عندك إعلانات إلى الآن.', sign:'تسجيل الدخول',
-  signNote:'سجّل الدخول إلى Findzia لمتابعة إعلاناتك.', signDraft:'سجّل الدخول للمتابعة. حفظنا بيانات إعلانك.',
+  signNote:'سجّل الدخول إلى Findzia لمتابعة إعلاناتك.',
   refresh:'إعادة المحاولة', missing:'هذا الإعلان غير متاح.', unavailable:'تعذّر الاتصال. حاول مرة أخرى.',
   private_text:'ضع رقم التواصل في الخانة المخصّصة واحذف الروابط والبيانات الشخصية من النص.',
   phoneError:'تأكد من رقم التواصل ورمز الدولة.', priceError:'أدخل سعراً أكبر من صفر بعملة الدولة المحددة.',
@@ -127,7 +127,7 @@ const messages = {
   servicePhoto:'Remove the photo or replace it with a clear photo of your work without personal details.',
   publicLink:'View listing', edit:'Edit', withdraw:'Withdraw listing', confirmWithdraw:'Withdraw this listing from search?',
   cancel:'Cancel', yesWithdraw:'Yes, withdraw', empty:'You have no listings yet.', sign:'Sign in',
-  signNote:'Sign in to Findzia to manage your listings.', signDraft:'Sign in to continue. Your draft is saved.',
+  signNote:'Sign in to Findzia to manage your listings.',
   refresh:'Try again', missing:'This listing is unavailable.', unavailable:'Could not connect. Please try again.',
   private_text:'Use the contact field for the number and remove links or personal data from the text.',
   phoneError:'Check the contact number and dialling code.', priceError:'Enter a positive price in the selected currency.',
@@ -747,10 +747,22 @@ function fill(ad,generated=[]) {
  const keys=Array.isArray(generated)?generated:ad.kind==='product'&&photo?copyFields:[];
  for(const key of suggestedFields())if(keys.includes(key))lastSuggestion[key]=fields[key].value;
 }
+function listingSignInCopy(){
+ const saved=kind!=='bulk'&&!editId;
+ return {
+  title:sayFlow('سجّل دخولك لإكمال إعلانك','Sign in to finish your listing'),
+  note:saved?sayFlow('حفظنا مسودتك. يمكنك متابعة رسائلك وإدارة إعلاناتك من حسابك.','Your draft is saved. Manage your listings and messages from your account.'):
+   sayFlow('تابع رسائلك وأدر إعلاناتك من حسابك.','Manage your listings and messages from your account.'),
+  apple:sayFlow('المتابعة باستخدام Apple','Continue with Apple'),
+  google:sayFlow('المتابعة باستخدام Google','Continue with Google')
+ };
+}
 async function signForDraft(intent='submit') {
  if(!root.fzAccount){message('unavailable');return;}
  if(!saveDraft(intent,true))return;
- message('signDraft');root.fzAccount.open('signin');
+ message('');
+ root.fzRefineBridge.listingSignIn=listingSignInCopy();
+ root.fzAccount.open('signin');
 }
 async function submit() {
  if(paused)return;
@@ -1058,13 +1070,18 @@ async function start() {
  }
  countries(preferredCountry);
  if(!paused)void locateCountry();
- const callback=new URLSearchParams(location.hash.slice(1)).has('findzia-login');
+ const authParams=new URLSearchParams(location.hash.slice(1));
+ const callback=authParams.has('findzia-login');
  const saved=get(sessionStorage,draftKey);
  let draft,intent,generated,pending;
  try{const value=JSON.parse(saved);if(Date.now()-value.at<86400000){draft=value.ad;intent=value.intent;generated=value.generated??null;pending=value.pending;
   if(Number.isFinite(value.lastDraftAt))lastDraftAt=value.lastDraftAt;
   if(draft&&manualCountry&&value.marketPreference!==manualCountry)draft.country=manualCountry;}}catch{}
  root.fzRefineBridge={api,context:()=>({country:fields.country.value}),accountSaved:()=>[],newSearch:()=>location.assign('/?project=shop')};
+ // Restore the contact step before the account module consumes the return URL.
+ const resumeContact=!paused&&draft&&intent==='contact'&&!params.has('view')&&!params.has('id')
+  &&(!params.has('kind')||draft.kind===params.get('kind'))&&(callback||authParams.has('findzia-auth-error'));
+ if(resumeContact)root.fzRefineBridge.listingSignIn=listingSignInCopy();
  if(!paused&&params.get('kind')==='bulk')$('choose').hidden=true;
  const account=import(root.dataset.accountSrc).then(async()=>{await root.fzAccount?.ready;}).catch(()=>{});
  account.then(sellerStats.resume).catch(()=>{});
@@ -1079,6 +1096,7 @@ async function start() {
  if(params.get('view')==='mine')show('manage');
  else if(!paused&&draft&&!params.get('id')&&(!params.has('kind')||draft.kind===params.get('kind'))){
   fill(draft,generated);
+  if(resumeContact)goStep(3);
   if(pending&&photo)void writeDraft();
  }
  else if(!paused&&['product','service'].includes(params.get('kind')))configure(params.get('kind'),false);
@@ -1093,7 +1111,7 @@ async function start() {
   try{const found=await request('/'+id+'/status',{},true);showReceipt(found);return;}
   catch{}await manage();return;
  }
- if(!paused&&draft&&callback&&token()){
+ if(!paused&&draft&&draft.kind===kind&&callback&&token()){
   if(intent!=='describe'&&kind==='product'&&photo&&!fields.title.value.trim())void writeDraft();
   if(intent==='contact'||intent==='verify-sms')goStep(!needsPhone()&&describeChannels(form)&&validInputs($('contact-fields'))?4:3);
   else if(intent==='describe')await writeDraft();

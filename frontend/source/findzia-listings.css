@@ -422,3 +422,30 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
  #listing-app [data-activity=busy]::before{animation:fz-turn .8s linear infinite}
 }
 @keyframes fz-turn{to{transform:rotate(1turn)}}
+
+/* Compact account sheet for a seller returning to a listing. */
+#listing-app .fza-listing-signin{
+ width:min(100%,460px);height:fit-content;min-height:0;max-height:calc(100dvh - env(safe-area-inset-top) - 12px);
+ margin:auto auto 0;background:var(--surface);color:var(--ink);border:0;border-radius:27px 27px 0 0;
+ box-shadow:0 -8px 48px #10271d18;text-align:center
+}
+#listing-app .fza-listing-signin::backdrop{background:#12261e73;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.fza-listing-signin .fza-header{grid-template-columns:44px 1fr 44px;min-height:0;gap:0;padding:18px 12px 0;border:0;background:transparent}
+.fza-listing-signin .fza-header h2{font-size:clamp(18px,5vw,22px);line-height:1.5;text-wrap:balance;letter-spacing:normal;font-weight:750}
+.fza-listing-signin .fza-round{width:44px;height:44px;border-radius:50%;border:0;background:var(--tint);color:var(--ink)}
+.fza-listing-signin .fza-body{flex:0 1 auto;padding:8px 22px max(24px,env(safe-area-inset-bottom))}
+.fza-listing-signin .fza-draft-note{font-size:15px;color:var(--muted);line-height:1.6;margin:0 auto 22px;max-width:345px;text-wrap:balance}
+.fza-listing-signin .fza-login{margin:0}
+.fza-listing-signin .fza-login-label{justify-content:center;color:var(--muted);height:auto}
+.fza-listing-signin .fza-providers{grid-template-columns:1fr;gap:12px}
+.fza-listing-signin .fza-providers .fza-provider{height:auto;min-height:54px;border-radius:40px;gap:10px;font-size:16px;font-weight:600;background:#fff;color:#202922;border:1px solid #d0d5cd}
+.fza-listing-signin .fza-provider[data-account-provider=apple]{background:#111;color:white;border-color:#111}
+.fza-listing-signin .fza-provider svg{width:22px;height:22px;flex:none}
+.fza-listing-signin .fza-provider:active{opacity:.8}
+.fza-listing-signin .fza-toast{display:none}
+.fza-listing-signin .fza-toast.is-visible{display:block;position:static;transform:none;transition:none;margin:0 20px max(20px,env(safe-area-inset-bottom))}
+@media(min-width:601px){#listing-app .fza-listing-signin{margin:auto;border-radius:26px}}
+@media(max-width:600px) and (prefers-reduced-motion:no-preference){
+ .fza-listing-signin[open]{animation:fz-draft-enter .23s cubic-bezier(.2,.8,.2,1)}
+ @keyframes fz-draft-enter{from{transform:translateY(100%)}to{transform:translateY(0)}}
+}
