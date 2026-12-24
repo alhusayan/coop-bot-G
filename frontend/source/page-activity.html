@@ -1,6 +1,6 @@
 <style>
 html[data-fz-opening]::after,html[data-listing-start]::after,
-#project-layer[open]:has(#layer-status:not([hidden]) #retry-project[hidden])::after {
+#project-layer[open]:where(:has(#layer-status:not([hidden]) #retry-project[hidden]))::after {
  content:"";position:fixed;pointer-events:none;z-index:2147483646;
  top:env(safe-area-inset-top,0px);left:0;right:0;height:3px;
  background:linear-gradient(90deg,transparent,var(--fz-ui-action,#286149),transparent) no-repeat center/42% 100%;
