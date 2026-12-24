@@ -90,6 +90,14 @@ def search_keywords(payload):
     return ', '.join(terms)
 
 
+CHANNELS = ('allow_chat', 'allow_call', 'allow_sms')
+
+
+def require_contact(choices, whatsapp, email):
+    if not (any(choices[k] for k in CHANNELS) or whatsapp or email):
+        raise HTTPException(422, 'contact_required')
+
+
 def seller_contacts(payload, member):
     """Publish only the exact account values the advertiser opted to display."""
     result = {}
@@ -105,6 +113,12 @@ def seller_contacts(payload, member):
     if email and (not re.fullmatch(r'[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+', email)
                   or email.lower().endswith(('@privaterelay.appleid.com', '@private.icloud.com'))):
         raise HTTPException(422, 'contact_changed')
+    # Older clients only supply WhatsApp and consent to a public phone number.
+    if any(key in payload for key in CHANNELS):
+        if any(type(payload.get(key)) is not bool for key in (*CHANNELS, 'whatsapp')):
+            raise HTTPException(422, 'invalid')
+        require_contact(payload, payload['whatsapp'], email)
+        result.update({key: int(payload[key]) for key in CHANNELS})
     return result
 
 
@@ -159,7 +173,12 @@ def prepare(payload, currencies, decimals, originals=()):
                 price=price, currency=currency, photo=photo)
 
 
-PUBLIC_FIELDS = 'id,kind,country,coalesce(nullif(published,0),created) AS published,offer_until,expires_at,title,description,area,price,currency,phone,whatsapp,seller_name,seller_email,photo IS NOT NULL AS has_photo'
+# Older clients automatically render both Call and SMS for any nonempty phone.
+PUBLIC_FIELDS = """id,kind,country,coalesce(nullif(published,0),created) AS published,offer_until,expires_at,
+    title,description,area,price,currency,allow_chat,allow_call,allow_sms,whatsapp,
+    CASE WHEN allow_call AND allow_sms THEN phone ELSE '' END AS phone,
+    CASE WHEN allow_call OR allow_sms OR whatsapp THEN phone ELSE '' END AS contact_phone,
+    seller_name,seller_email,photo IS NOT NULL AS has_photo"""
 OWNER_FIELDS = "id,kind,title,CASE WHEN state IN ('queued','approved') AND expires_at>0 AND expires_at<=unixepoch() THEN 'expired' ELSE state END AS state,reason,created,published,offer_until,expires_at"
 
 
@@ -232,6 +251,10 @@ class Listings:
                 for name in ('published', 'expires_at', 'bulk'):
                     if name not in columns:
                         db.execute(f'ALTER TABLE listings ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0')
+                # Preserve the contact methods advertised on existing listings.
+                for name in CHANNELS:
+                    if name not in columns:
+                        db.execute(f'ALTER TABLE listings ADD COLUMN {name} INTEGER NOT NULL DEFAULT 1')
                 if 'offer_until' not in columns:
                     db.execute("ALTER TABLE listings ADD COLUMN offer_until TEXT NOT NULL DEFAULT ''")
                 db.execute('CREATE INDEX IF NOT EXISTS listing_expiry ON listings(expires_at) WHERE expires_at>0')
@@ -271,14 +294,14 @@ class Listings:
     def edit_revision(row):
         # Duplicate detection ignores casing and some optional contact settings.
         # Include them here so an older editor cannot restore a removed contact.
-        fields = ('fingerprint','title','description','area','keywords','whatsapp','seller_name','seller_email')
+        fields = ('fingerprint','title','description','area','keywords','whatsapp','seller_name','seller_email',*CHANNELS)
         return hashlib.sha256(json.dumps([row[k] for k in fields]).encode()).hexdigest()
 
     def edit_data(self, owner, key, *, encoded=False):
         with closing(self.connect()) as db:
             db.execute('BEGIN')
             row = db.execute("""SELECT kind,country,title,description,keywords,area,price,phone,whatsapp,
-                seller_name,seller_email,offer_until,fingerprint,photo FROM listings
+                allow_chat,allow_call,allow_sms,seller_name,seller_email,offer_until,fingerprint,photo FROM listings
                 WHERE id=? AND owner=? AND state IN ('approved','queued','changes','rejected')
                 AND (expires_at=0 OR expires_at>unixepoch())""", (key, owner)).fetchone()
             if not row:
@@ -300,7 +323,7 @@ class Listings:
             raise HTTPException(422,'invalid')
         if bulk and (ad['kind']!='product' or ad.get('extra_photos')):
             raise HTTPException(422, 'invalid')
-        data = {key: value for key, value in ad.items() if key not in ('photo', 'extra_photos', 'seller_name', 'seller_email', 'expires_at') and (key not in ('keywords','offer_until') or value)}
+        data = {key: value for key, value in ad.items() if key not in ('photo', 'extra_photos', 'seller_name', 'seller_email', 'expires_at', *CHANNELS) and (key not in ('keywords','offer_until') or value)}
         digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).casefold().encode())
         digest.update(ad['photo'] or b'')
         extras = ad.get('extra_photos', [])
@@ -319,13 +342,15 @@ class Listings:
                 AND state IN ('queued','approved') AND expires_at>0 AND expires_at<=?""", (ad['phone'],now))
             if edit_id is not None:
                 before = db.execute("""SELECT fingerprint,kind,bulk,title,description,area,keywords,
-                    whatsapp,seller_name,seller_email FROM listings WHERE owner=? AND id=?
+                    whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email FROM listings WHERE owner=? AND id=?
                     AND state IN ('approved','queued','changes','rejected')
                     AND (expires_at=0 OR expires_at>?)""", (owner,edit_id,now)).fetchone()
                 if not before:
                     raise HTTPException(404,'missing')
                 if before['kind'] != ad['kind'] or self.edit_revision(before) != revision:
                     raise HTTPException(409,'edit_changed')
+            ad = {**{k: before[k] if edit_id is not None else 1 for k in CHANNELS}, **ad}
+            require_contact(ad, ad['whatsapp'], ad.get('seller_email'))
             existing = db.execute(f"SELECT owner,{OWNER_FIELDS} FROM listings WHERE fingerprint=? AND state!='withdrawn'", (fingerprint,)).fetchone()
             if existing and edit_id is not None and existing['id'] != edit_id:
                 raise HTTPException(409, 'duplicate')
@@ -363,7 +388,8 @@ class Listings:
                 db.execute("INSERT INTO listing_import_usage VALUES(?, 'edit', ?)", (owner,now))
                 db.execute("""UPDATE listings SET fingerprint=:fingerprint,country=:country,title=:title,
                     description=:description,keywords=:keywords,area=:area,price=:price,currency=:currency,
-                    phone=:phone,whatsapp=:whatsapp,seller_name=:seller_name,seller_email=:seller_email,
+                    phone=:phone,whatsapp=:whatsapp,allow_chat=:allow_chat,allow_call=:allow_call,allow_sms=:allow_sms,
+                    seller_name=:seller_name,seller_email=:seller_email,
                     photo=:photo,offer_until=:offer_until,expires_at=:expires_at,due=:now,
                     state='queued',reason='',attempts=0,lease='',areas='',signature='',thumbnail=NULL,
                     card_photo=NULL,section_en='',section_ar='',category_en='',category_ar='',
@@ -385,9 +411,9 @@ class Listings:
                 raise HTTPException(429, 'slow_down')
             key = uuid.uuid4().hex
             db.execute("""INSERT INTO listings(id,owner,fingerprint,kind,country,title,description,area,
-                keywords,price,currency,phone,whatsapp,seller_name,seller_email,photo,created,due,bulk,offer_until,expires_at)
+                keywords,price,currency,phone,whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email,photo,created,due,bulk,offer_until,expires_at)
                 VALUES(:id,:owner,:fingerprint,:kind,:country,:title,:description,:area,
-                :keywords,:price,:currency,:phone,:whatsapp,:seller_name,:seller_email,:photo,:created,:created,:bulk,:offer_until,:expires_at)""",
+                :keywords,:price,:currency,:phone,:whatsapp,:allow_chat,:allow_call,:allow_sms,:seller_name,:seller_email,:photo,:created,:created,:bulk,:offer_until,:expires_at)""",
                        dict(ad, keywords=ad.get('keywords', ''), seller_name=ad.get('seller_name', ''),
                             seller_email=ad.get('seller_email', ''), bulk=int(bulk), offer_until=ad.get('offer_until',''),
                             expires_at=ad.get('expires_at',0), id=key, owner=owner, fingerprint=fingerprint, created=now))
@@ -400,10 +426,10 @@ class Listings:
     def mine(self, owner):
         with closing(self.connect()) as db:
             return [dict(row) for row in db.execute(
-                f"SELECT {OWNER_FIELDS},whatsapp,seller_name,seller_email FROM listings WHERE owner=? AND state!='withdrawn' ORDER BY created DESC, rowid DESC LIMIT 100", (owner,))]
+                f"SELECT {OWNER_FIELDS},whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email FROM listings WHERE owner=? AND state!='withdrawn' ORDER BY created DESC, rowid DESC LIMIT 100", (owner,))]
 
     def owned(self, owner, key, draft=False):
-        fields = 'kind,country,title,description,keywords,area,price,phone,whatsapp,seller_name,seller_email,offer_until' if draft else OWNER_FIELDS
+        fields = 'kind,country,title,description,keywords,area,price,phone,whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email,offer_until' if draft else OWNER_FIELDS
         with closing(self.connect()) as db:
             row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND owner=? AND state!='withdrawn'",
                              (key, owner)).fetchone()
@@ -411,21 +437,23 @@ class Listings:
             raise HTTPException(404, 'missing')
         return dict(row)
 
-    def update_contacts(self, owner, key, whatsapp, seller_name, seller_email):
+    def update_contacts(self, owner, key, whatsapp, seller_name, seller_email, **choices):
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            row = db.execute("SELECT state,seller_name FROM listings WHERE id=? AND owner=? AND state IN ('approved','queued')",
+            row = db.execute("SELECT state,seller_name,allow_chat,allow_call,allow_sms FROM listings WHERE id=? AND owner=? AND state IN ('approved','queued')",
                              (key, owner)).fetchone()
             if not row:
                 raise HTTPException(404, 'missing')
             state = row['state']
+            flags = {key: choices.get(key, row[key]) for key in CHANNELS}
+            require_contact(flags, whatsapp, seller_email)
             if row['seller_name'] != seller_name and (seller_name or state == 'queued'):
                 # A new public display name is reviewed like other seller-written text.
                 state = 'queued'
                 db.execute("UPDATE listings SET state='queued',lease='',due=?,attempts=0 WHERE id=?", (int(time.time()), key))
                 db.execute('DELETE FROM terms WHERE listing=?', (key,))
-            db.execute("UPDATE listings SET whatsapp=?,seller_name=?,seller_email=? WHERE id=?",
-                       (whatsapp, seller_name, seller_email, key))
+            db.execute("UPDATE listings SET whatsapp=?,seller_name=?,seller_email=?,allow_chat=?,allow_call=?,allow_sms=? WHERE id=?",
+                       (whatsapp, seller_name, seller_email, *flags.values(), key))
             return {'state':state}
 
     def withdraw(self, owner, key):
@@ -747,7 +775,8 @@ class Listings:
             # Rank/filter indexed candidates; image bytes never enter a text query.
             with closing(self.connect()) as db:
                 rows = db.execute(f"""SELECT l.id,l.kind,l.country,l.title,l.description,l.area,l.price,l.currency,
-                    l.phone,l.whatsapp,l.areas,l.signature,l.thumbnail,count(*) AS hits FROM terms t
+                    CASE WHEN l.allow_call OR l.whatsapp THEN l.phone ELSE '' END AS phone,
+                    l.allow_call,l.whatsapp,l.areas,l.signature,l.thumbnail,count(*) AS hits FROM terms t
                     JOIN listings l ON l.id=t.listing WHERE t.kind=? AND t.country=? AND t.term IN ({marks})
                     AND l.state='approved' AND (l.expires_at=0 OR l.expires_at>unixepoch()) GROUP BY l.id ORDER BY hits DESC,l.created DESC LIMIT 100""",
                                   (kind, country.lower(), *terms)).fetchall()
@@ -789,8 +818,9 @@ def product_card(row, lang):
 
 def service_card(row):
     url = PUBLIC + row['id']
-    return dict(title=row['title'], category=row['description'], address=row['area'], phone=row['phone'],
-                tel='tel:'+row['phone'], website=url, link=url, source='findzia_listing', rating=None, reviews=None,
+    phone = row['phone'] if row['allow_call'] else ''
+    return dict(title=row['title'], category=row['description'], address=row['area'], phone=phone,
+                tel='tel:'+phone if phone else '', website=url, link=url, source='findzia_listing', rating=None, reviews=None,
                 whatsapp='https://wa.me/'+row['phone'][1:] if row['whatsapp'] else '', whatsapp_source=url)
 
 

@@ -49,7 +49,7 @@ def own_chat(db, member, key):
 
 
 def ad_info(db, key, lang):
-    row=db.execute("""SELECT l.id,l.owner,CASE WHEN l.expires_at>0 AND l.expires_at<=unixepoch()
+    row=db.execute("""SELECT l.id,l.owner,l.allow_chat,CASE WHEN l.expires_at>0 AND l.expires_at<=unixepoch()
         THEN 'expired' ELSE l.state END AS state,l.seller_name,l.photo IS NOT NULL AS photo,l.price,l.currency,
         coalesce(nullif(t.title,''),l.title) AS title FROM listings l LEFT JOIN listing_copy t
         ON t.listing=l.id AND t.lang=? WHERE l.id=?""",(lang[:8],check_id(key))).fetchone()
@@ -57,7 +57,7 @@ def ad_info(db, key, lang):
         raise HTTPException(404,'missing')
     if row['state']!='approved':
         return row['owner'],dict(id=key,active=False)
-    return row['owner'],dict(id=key,active=True,title=row['title'],photo=bool(row['photo']),
+    return row['owner'],dict(id=key,active=True,allow_chat=bool(row['allow_chat']),title=row['title'],photo=bool(row['photo']),
                              price=row['price'],currency=row['currency'],seller=row['seller_name'])
 
 
@@ -71,7 +71,7 @@ def info(db, member, chat, lang):
     other=chat['buyer'] if selling else seller
     blocked=block_state(db,member,other)
     return dict(thread=chat['id'],ad=ad,selling=selling,blocked=blocked,
-                writable=ad['active'] and not blocked and not block_state(db,other,member))
+                writable=ad['active'] and ad['allow_chat'] and not blocked and not block_state(db,other,member))
 
 
 def inbox(connect, member, lang, before):
@@ -98,7 +98,7 @@ def history(connect, member, thread, listing, lang, before, after):
             chat=own_chat(db,member,thread)
         else:
             seller,ad=ad_info(db,listing,lang)
-            if not ad['active']:
+            if not ad['active'] or not ad['allow_chat']:
                 raise HTTPException(404,'missing')
             if member==seller:
                 return dict(own=True)
@@ -147,7 +147,7 @@ def change(connect, member, data):
         body=body.strip()
         listing=chat['listing'] if chat else check_id(data.get('listing'))
         seller,ad=ad_info(db,listing,'')
-        if not ad['active'] or (not chat and seller==member):
+        if not ad['active'] or not ad['allow_chat'] or (not chat and seller==member):
             raise HTTPException(403,'closed')
         if not chat:
             other=seller
