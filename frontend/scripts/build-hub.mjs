@@ -22,6 +22,8 @@ const files={
  'findzia-boot.js':'findzia-boot.js','findzia-hub-bridge.css':'findzia-hub-bridge.css','findzia-hub.css':'findzia-hub.css','findzia-hub.js':'findzia-hub.js','findzia-hub-bridge.js':'findzia-hub-bridge.js'
 };
 const assets={};
+emit('/sms/delivery-v2.js','sms/delivery-v2.js',readFileSync(resolve(source,'sms-delivery-v2.js')),'js');
+emit('/sms/verify','sms/verify.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Findzia SMS</title><meta name="viewport" content="width=device-width,initial-scale=1"><script type="module" src="/sms/delivery-v2.js"></script></html>','html');
 const siteMarkets=JSON.parse(readFileSync(resolve(source,'findzia-markets.json'),'utf8'));
 for(const [key,path] of Object.entries(files)){
  let body=readFileSync(resolve(source,path));

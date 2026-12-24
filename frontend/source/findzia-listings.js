@@ -36,7 +36,7 @@ const messages = {
   confirmCode:'تأكيد', codeLabel:'رمز التأكيد', otpSending:'جارٍ إرسال الرمز…', otpChecking:'جارٍ التحقق…',
   otpSent:'أدخل الرمز خلال ٥ دقائق.',
   otpVerified:'✓ تم تأكيد الرقم', otpAlreadyVerified:'✓ رقمك مؤكّد', verify_phone:'أكّد رقم التواصل قبل إرسال الإعلان.',
-  otp_captcha:'تعذّر إكمال فحص الأمان. حدّث الصفحة وأعد المحاولة.', otp_network:'تعذّر الاتصال بخدمة التحقق. تأكد من اتصالك وحاول مجدداً.', otp_service_config:'تحتاج خدمة الرسائل في Findzia إلى مراجعة إعداداتها. حاول لاحقاً.', otp_quota:'بلغت الخدمة حدّ إرسال الرسائل. حاول لاحقاً.', smsNotice:'نشارك رقمك مع Vonage للتحقق. قد تُطبّق رسوم.', smsTerms:'الشروط', smsPrivacy:'الخصوصية',
+  otp_captcha:'تعذّر إكمال فحص الأمان. حدّث الصفحة وأعد المحاولة.', otp_network:'تعذّر الاتصال بخدمة التحقق. تأكد من اتصالك وحاول مجدداً.', otp_service_config:'تحتاج خدمة الرسائل في Findzia إلى مراجعة إعداداتها. حاول لاحقاً.', otp_quota:'بلغت الخدمة حدّ إرسال الرسائل. حاول لاحقاً.', smsNotice:'بالطلب توافق على إرسال رقمك إلى Google للتحقق وحفظه لمكافحة إساءة الاستخدام، وإلى Vonage عند تعذّر الإرسال. قد تُطبّق رسوم.', smsTerms:'الشروط', smsPrivacy:'الخصوصية',
   otp_consent:'حدّث الصفحة واطلب رمزاً برسالة نصية.', otp_country:'استخدم رقم جوال من إحدى الدول المتاحة في Findzia.', otp_route:'خدمة الرسائل غير متاحة لهذا البلد حالياً.',
   otp_mobile:'أدخل رقم جوال يستقبل الرسائل النصية.',
   otp_wait:'انتظر انتهاء العدّاد قبل طلب رسالة أخرى.', otp_provider_restricted:'تعذّر إرسال الرمز. مزوّد الرسائل يقيّد الإرسال لهذا الرقم حالياً.',
@@ -94,7 +94,7 @@ const messages = {
   confirmCode:'Verify', codeLabel:'Verification code', otpSending:'Sending your code…', otpChecking:'Checking your code…',
   otpSent:'Enter the code within 5 minutes.',
   otpVerified:'✓ Number verified', otpAlreadyVerified:'✓ Number verified', verify_phone:'Verify the contact number before submitting your listing.',
-  otp_captcha:'The security check could not finish. Refresh this page and try again.', otp_network:'Could not connect to the verification service. Check your connection and try again.', otp_service_config:'Findzia’s SMS settings need attention. Please try again later.', otp_quota:'The service has reached its SMS limit. Please try again later.', smsNotice:'We share your number with Vonage for verification. Rates may apply.', smsTerms:'Terms', smsPrivacy:'Privacy',
+  otp_captcha:'The security check could not finish. Refresh this page and try again.', otp_network:'Could not connect to the verification service. Check your connection and try again.', otp_service_config:'Findzia’s SMS settings need attention. Please try again later.', otp_quota:'The service has reached its SMS limit. Please try again later.', smsNotice:'By requesting a code you agree that Google receives your number for verification and stores it to prevent abuse. Vonage may deliver the text if Firebase is unavailable. Rates may apply.', smsTerms:'Terms', smsPrivacy:'Privacy',
   otp_consent:'Refresh the page and request a code by SMS.', otp_country:'Use a mobile number from one of Findzia’s supported countries.', otp_route:'SMS delivery to this country is currently unavailable.',
   otp_mobile:'Enter a mobile number that can receive text messages.',
   otp_wait:'Wait for the countdown before requesting another text.', otp_provider_restricted:'The SMS provider currently restricts delivery to this number.',
@@ -306,6 +306,16 @@ let verificationOnly=false, loginPanel;
 const socialLabel=()=>sayFlow('الدخول بحساب Google أو Apple','Sign in with Google or Apple');
 $('social-login').textContent=socialLabel();
 $('social-login').onclick=()=>signForDraft('contact');
+async function requestSMS(path,target,login,revision){
+ const active=()=>revision===phoneRevision && login===!token();
+ const start=await post(path+'/request',{...target,sms_consent:login?'listing-firebase-vonage-login-v2':'listing-firebase-vonage-sms-v2'});
+ if(!active())throw Object.assign(new Error(),{code:'session_changed'});
+ if(start.provider!=='firebase'||start.verified)return start;
+ const sdk=await import('/sms/delivery-v2.js').catch(()=>null);
+ const delivery=sdk ? await sdk.sendFirebase(start.firebase,start.phone,language,active) : {failure:'sdk-unavailable'};
+ if(!active())throw Object.assign(new Error(),{code:'session_changed'});
+ return post(path+'/delivery',{...target,challenge:start.challenge,...delivery});
+}
 async function phoneAction(confirming=false){
  if((paused&&!verificationOnly)||(confirming&&(!challenge||phoneVerified)))return;
  if(phoneBusy||preparing||drafting)return;
@@ -323,7 +333,7 @@ async function phoneAction(confirming=false){
  try{
   const result=confirming
    ? await post(path+'/confirm',{...target,challenge,code:$('phone-code').value})
-   : await post(path+'/request',{...target,sms_consent:login?'listing-vonage-login-v1':'listing-vonage-sms-v1'});
+   : await requestSMS(path,target,login,revision);
   if(revision!==phoneRevision)return;
   if(login&&result.verified){
    if(!confirming||!root.fzAccount.acceptPhoneLogin(result)){resetPhone();message('unavailable');return;}

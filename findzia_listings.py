@@ -26,7 +26,7 @@ from findzia_service_photo import normalize_photo
 from findzia_listing_review import LABELS, LISTING_LANGUAGES
 from findzia_firebase_phone import FirebasePhone
 from findzia_vonage_phone import VonagePhone
-from findzia_listing_phone import LOGIN_CONSENT, SMS_CONSENT, PhoneChecks, TwilioVerify, contact_number, initialize as initialize_checks, verified
+from findzia_listing_phone import ROUTED_LOGIN, ROUTED_SMS, LOGIN_CONSENT, SMS_CONSENT, PhoneChecks, TwilioVerify, contact_number, initialize as initialize_checks, verified
 
 PUBLIC = 'https://findzia.com/listing?id='
 API = 'https://api.findzia.com/api/listings'
@@ -818,7 +818,8 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
     translate_wake = asyncio.Event()
     worker = phone_worker = translation_worker = None
     sender = sender if sender is not None else VonagePhone()
-    checks = PhoneChecks(store.connect, sender, otp_secret)
+    firebase = FirebasePhone() if isinstance(sender, VonagePhone) else None
+    checks = PhoneChecks(store.connect, sender, otp_secret, firebase=firebase)
     draft_slots = asyncio.Semaphore(3)
 
     async def refresh_sender():
@@ -936,7 +937,7 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
     findzia_bulk.install(app,store,account,read_body,phone_input,reply)
 
     def login_available():
-        return bool(isinstance(sender, VonagePhone) and sender.ready and store.ready and getattr(accounts,'available',False))
+        return bool(firebase and (firebase.ready or sender.ready) and store.ready and getattr(accounts,'available',False))
 
     async def login_input(request):
         if not login_available():
@@ -953,7 +954,12 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
     async def phone_channel():
         data = {'channel':'sms', 'available':sender.ready, 'countries':[code.upper() for code in currencies]}
         if isinstance(sender, VonagePhone):
-            data['provider'] = 'vonage'
+            data['provider'] = 'firebase' if firebase.ready else 'vonage'
+            data['available'] = firebase.ready or sender.ready
+            data['fallback'] = 'vonage' if firebase.ready and sender.ready else None
+            data['routing_version'] = 2
+            if firebase.ready:
+                data['firebase'] = firebase.web_config()
             data['phone_login'] = login_available()
         elif isinstance(sender, FirebasePhone):
             data['provider'] = 'firebase'
@@ -982,11 +988,30 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
 
     async def send_code(uid, phone, data, login_peer=''):
         notice = LOGIN_CONSENT if login_peer else getattr(sender, 'consent_notice', SMS_CONSENT)
-        if data.get('sms_consent') != notice:
+        routed = firebase is not None and data.get('sms_consent') == (ROUTED_LOGIN if login_peer else ROUTED_SMS)
+        if not routed and data.get('sms_consent') != notice:
             raise HTTPException(422, 'otp_consent')
         try:
             return reply(await asyncio.to_thread(checks.request, uid, phone, data.get('language'),
-                                                 data.get('captcha'), data.get('browser_delivery') is True, login_peer=login_peer))
+                                                 data.get('captcha'), data.get('browser_delivery') is True, login_peer=login_peer, routed=routed))
+        except HTTPException as exc:
+            delay = (exc.headers or {}).get('Retry-After')
+            if delay is None:
+                raise
+            return reply({'detail':exc.detail, 'retry_after':int(delay)}, exc.status_code)
+
+    @app.post('/api/listings/phone/login/delivery')
+    @app.post('/api/listings/phone/delivery')
+    async def finish_delivery(request: Request):
+        login = request.url.path.endswith('/login/delivery')
+        if login:
+            data, phone, uid = await login_input(request)
+        else:
+            uid = await owner(request, True)
+            data = await read_body(request)
+            phone = phone_input(data)
+        try:
+            return reply(await asyncio.to_thread(checks.delivery, uid, phone, data, login=login))
         except HTTPException as exc:
             delay = (exc.headers or {}).get('Retry-After')
             if delay is None:

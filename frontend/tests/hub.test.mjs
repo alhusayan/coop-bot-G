@@ -588,8 +588,11 @@ test('listing creation is open from the tab, drawer and direct links',async()=>{
   assert.ok(page.includes('href="/sell?view=mine"'));
  }
  const code=read('../source/findzia-listings.js');
- assert.match(code,/sms_consent:'listing-vonage-sms-v1'/);
- assert.doesNotMatch(code,/vonageTrial|firebasejs|listing-firebase-sms/);
+ assert.match(code,/listing-firebase-vonage-login-v2/);
+ assert.match(code,/listing-firebase-vonage-sms-v2/);
+ assert.match(code,/delivery-v2\.js/);
+ assert.match(await (await get('/sms/delivery-v2.js')).text(),/verifyPhoneNumber/);
+ assert.match(await (await get('/sms/verify')).text(),/delivery-v2\.js/);
 });
 
 test('both composers offer camera or library, and only services can skip photos',async()=>{

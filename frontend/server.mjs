@@ -171,6 +171,11 @@ export function createServer(env=process.env, now=Date.now) {
         .replace("frame-src 'self'", "frame-src 'self' https://www.google.com https://recaptcha.google.com https://www.recaptcha.net")
         .replace("connect-src 'self'", "connect-src 'self' https://identitytoolkit.googleapis.com https://recaptchaenterprise.googleapis.com https://www.gstatic.com https://www.recaptcha.net");
     }
+    if(path==='/sms/verify'){
+      headers['X-Robots-Tag']='noindex, nofollow';
+      headers['Cache-Control']='no-store';
+      headers['Content-Security-Policy']="default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; script-src 'self' https://www.gstatic.com https://www.google.com/recaptcha/ https://www.recaptcha.net/recaptcha/; connect-src https://identitytoolkit.googleapis.com https://www.google.com https://www.recaptcha.net https://www.gstatic.com https://recaptchaenterprise.googleapis.com; frame-src https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; style-src 'unsafe-inline'; img-src data: https://www.gstatic.com https://www.google.com";
+    }
     if(path==='/trial/services'||path==='/trial/services/'){headers['Content-Security-Policy']=csp.replace("connect-src 'self'","connect-src 'self' https://api.bigdatacloud.net");headers['Permissions-Policy']+=', geolocation=(self)';}
     if(entry.type===types.html&&['/search','/search/','/trial/original','/trial/original/','/pages/findzia','/jp','/jp/','/trial/one-55321448a0352f1ff18b','/trial/one-55321448a0352f1ff18b/','/trial/services','/trial/services/'].includes(path)){headers['X-Frame-Options']='SAMEORIGIN';headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("frame-ancestors 'none'","frame-ancestors 'self'");}
     if(entry.preview){headers['X-Robots-Tag']='noindex, nofollow, noarchive';headers['Cache-Control']='no-store';headers['Referrer-Policy']='no-referrer';}

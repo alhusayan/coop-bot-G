@@ -167,13 +167,21 @@ class TwilioVerify:
         raise HTTPException(422, 'otp_expired')
 
 
+ROUTED_LOGIN = 'listing-firebase-vonage-login-v2'
+ROUTED_SMS = 'listing-firebase-vonage-sms-v2'
+# Only explicit failures BEFORE acceptance. Never retry a timeout during send,
+# invalid numbers, abuse protections, quotas or rejected verification codes.
+FAILOVER = ('sdk-unavailable', 'service-configuration', 'service-disabled')
+
+
 class PhoneChecks:
-    def __init__(self, connect, sender, secret=None):
+    def __init__(self, connect, sender, secret=None, *, firebase=None):
+        self.firebase = firebase
         self.connect, self.sender = connect, sender
         # Only used for an unexpired WhatsApp code issued just before the SMS switch.
         self.legacy_secret = secret if secret is not None else (os.getenv('FINDZIA_OTP_SECRET') or os.getenv('WHATSAPP_TOKEN') or '').encode()
 
-    def request(self, owner, phone, language, captcha=None, browser_delivery=False, *, login_peer=''):
+    def request(self, owner, phone, language, captcha=None, browser_delivery=False, *, login_peer='', routed=False):
         now, key = int(time.time()), secrets.token_hex(16)
         with closing(self.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
@@ -181,9 +189,10 @@ class PhoneChecks:
                 raise HTTPException(401,'session_expired')
             if not login_peer and verified(db, owner, phone, now):
                 return {'verified':True}
-            if not self.sender.ready:
+            primary = bool(routed and self.firebase and self.firebase.ready)
+            if not primary and not self.sender.ready:
                 raise HTTPException(503, 'otp_unavailable')
-            browser_delivery = browser_delivery and isinstance(self.sender, FirebasePhone)
+            browser_delivery = primary or (browser_delivery and isinstance(self.sender, FirebasePhone))
             if isinstance(self.sender, FirebasePhone) and not browser_delivery and (not isinstance(captcha, str) or not 1 <= len(captcha) <= 32768):
                 raise HTTPException(422, 'otp_captcha')
             for column, value in [('owner', owner), ('phone', phone)]:
@@ -220,10 +229,17 @@ class PhoneChecks:
             db.execute("INSERT INTO listing_phone_checks(id,owner,phone,created,digest,state,login_peer) VALUES(?,?,?,?,'',?,?)",
                        (key,owner,phone,now,state,login_peer))
             notice = LOGIN_CONSENT if login_peer else getattr(self.sender, 'consent_notice', SMS_CONSENT)
+            if routed:
+                notice = ROUTED_LOGIN if login_peer else ROUTED_SMS
             db.execute('INSERT INTO listing_sms_consent VALUES(?,?,?,?,?)',(key,owner,phone,now,notice))
         pending = {'verified':False, 'challenge':key, 'retry_after':RESEND_DELAY, 'expires_in':CODE_LIFETIME}
+        if primary:
+            return {**pending, 'provider':'firebase', 'phone':phone, 'firebase':self.firebase.web_config()}
         if browser_delivery:
             return {**pending, 'phone':phone, 'visible_captcha':show_captcha}
+        return self._dispatch(key, owner, phone, language, captcha, pending)
+
+    def _dispatch(self, key, owner, phone, language, captcha, pending):
         try:
             if isinstance(self.sender, FirebasePhone):
                 sid = self.sender.start(phone, language, captcha)
@@ -248,6 +264,42 @@ class PhoneChecks:
             raise HTTPException(429, 'otp_limit')
         return pending
 
+    def delivery(self, owner, phone, data, *, login=False):
+        """Finish one SDK attempt, or claim its reservation once for Vonage."""
+        key = data.get('challenge')
+        if not isinstance(key, str) or not re.fullmatch(r'[0-9a-f]{32}', key):
+            raise HTTPException(422, 'otp_invalid')
+        session, reason = data.get('verification_id'), data.get('failure')
+        if (session is None) == (reason is None):
+            raise HTTPException(422, 'otp_invalid')
+        if session is not None and (not isinstance(session,str) or not re.fullmatch(r'[!-~]{1,6000}', session)):
+            raise HTTPException(422, 'otp_invalid')
+        pending = dict(challenge=key, verified=False, retry_after=RESEND_DELAY, expires_in=CODE_LIFETIME)
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute("""SELECT c.created FROM listing_phone_checks c
+                JOIN listing_sms_consent s ON s.request_id=c.id
+                WHERE c.id=? AND c.owner=? AND c.phone=? AND c.state='browser_sending'
+                AND c.sent=0 AND c.tries=0 AND s.notice=? AND c.created>?""",
+                (key,owner,phone,ROUTED_LOGIN if login else ROUTED_SMS,int(time.time())-CODE_LIFETIME)).fetchone()
+            if not row:
+                raise HTTPException(422,'otp_expired')
+            if session:
+                sid = 'firebase:' + session
+                if db.execute('SELECT 1 FROM listing_phone_checks WHERE provider_sid=?',(sid,)).fetchone():
+                    raise HTTPException(422,'otp_expired')
+                db.execute("UPDATE listing_phone_checks SET state='pending',sent=1,provider_sid=? WHERE id=?",(sid,key))
+                db.execute("""UPDATE listing_phone_checks SET state='closed' WHERE owner=? AND phone=?
+                    AND state='pending' AND id!=?""",(owner,phone,key))
+                return {**pending,'provider':'firebase'}
+            switch = reason in FAILOVER and self.sender.ready
+            db.execute('UPDATE listing_phone_checks SET state=? WHERE id=?',('sending' if switch else 'closed',key))
+        if not switch:
+            detail = reason if reason in ('otp_captcha','otp_limit','otp_mobile','otp_network','otp_route') else 'otp_unavailable'
+            raise HTTPException(429 if detail=='otp_limit' else 422, detail, headers={'Retry-After':str(RESEND_DELAY)})
+        logging.getLogger(__name__).info('SMS technical fallback: %s',reason)
+        return self._dispatch(key,owner,phone,data.get('language'),None,{**pending,'provider':'vonage'})
+
     def browser_failure(self, owner, key, reason, stage=None):
         if not isinstance(key, str) or not re.fullmatch(r'[0-9a-f]{32}', key):
             raise HTTPException(422, 'otp_invalid')
@@ -270,7 +322,10 @@ class PhoneChecks:
                     or row['tries'] >= 5 or bool(row['login_peer']) != (login is not None)):
                 raise HTTPException(422, 'otp_expired')
             state, provider_sid = row['state'], row['provider_sid']
-            if login is not None and (state!='pending' or not provider_sid.startswith('vonage:')):
+            if self.firebase and state == 'browser_sending':
+                raise HTTPException(422, 'otp_expired')
+            if login is not None and (state!='pending' or not (provider_sid.startswith('vonage:') or
+                    (self.firebase and provider_sid.startswith('firebase:')))):
                 raise HTTPException(422, 'otp_expired')
             if state == 'browser_sending':
                 if not isinstance(session, str) or not re.fullmatch(r'[!-~]{1,8192}', session):
@@ -287,7 +342,10 @@ class PhoneChecks:
             expected = hmac.new(self.legacy_secret, f'findzia-listing-phone:{key}:{code}'.encode(), hashlib.sha256).hexdigest()
             matched = bool(self.legacy_secret) and hmac.compare_digest(row['digest'],expected)
         else:
-            matched = self.sender.check(provider_sid, phone, code)
+            provider = self.firebase if self.firebase and provider_sid.startswith('firebase:') else self.sender
+            if provider is self.firebase and not provider.ready:
+                raise HTTPException(503, 'otp_unavailable')
+            matched = provider.check(provider_sid, phone, code)
         if not matched:
             raise HTTPException(422, 'otp_expired' if row['tries'] == 4 else 'otp_invalid')
         with closing(self.connect()) as db, db:
