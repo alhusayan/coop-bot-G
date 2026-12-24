@@ -116,7 +116,6 @@ html:has(#hub-menu[open]),body:has(#hub-menu[open]){overflow:hidden}
 #hub-menu .nav-entry button[hidden]{display:none}
 #hub-menu .nav-projects{margin:12px 0 0;padding:0 0 9px;border-bottom:1px solid var(--line);row-gap:2px}
 #hub-menu .nav-projects [aria-current=page]{color:var(--accent);background:var(--wash)}
-#hub-menu .nav-projects a .icon:last-child{width:14px;height:14px;margin-inline-start:-6px;color:var(--quiet)}
 #hub-menu .nav-projects [data-credit-needed] .credit-needed{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #hub-menu .nav-projects [data-credit-needed] .nav-glyph{position:relative}
 #hub-menu .nav-projects [data-credit-needed] .nav-glyph:after{content:'+';position:absolute;right:-5px;top:-5px;background:var(--surface);color:var(--copper);border-radius:50%;font:bold 14px/14px sans-serif;width:14px;text-align:center}
@@ -138,3 +137,6 @@ html:has(#hub-menu[open]),body:has(#hub-menu[open]){overflow:hidden}
  #hub-menu .nav-grid .icon{width:19px;height:19px}
 }
 @media(max-height:645px){.nav-top{padding:8px 0}#hub-menu .classic-menu nav :is(button,a){min-height:44px}.nav-options{margin-top:6px}}
+
+#hub-menu .classic-menu .nav-projects{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:4px}
+#hub-menu .classic-menu .nav-projects button{flex-direction:column;justify-content:center;gap:5px;min-height:74px;padding:9px 2px;font-size:14px;text-align:center;line-height:1.35;overflow-wrap:anywhere}

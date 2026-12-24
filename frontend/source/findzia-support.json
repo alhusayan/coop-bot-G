@@ -79,11 +79,11 @@
       "id": "credits",
       "en": {
         "question": "When do I use credits?",
-        "answer": "Marketplace browsing and Help are free. Smart Shopping, Services and Home design can use your allowance or credits. Open My account and choose Balance details to check what is available. Credit packs are one-time purchases. Paid credits do not expire."
+        "answer": "Marketplace browsing and Help are free. Smart Shopping and Services can use your allowance or credits. Open My account and choose Balance details to check what is available. Credit packs are one-time purchases. Paid credits do not expire."
       },
       "ar": {
         "question": "متى ينخصم من رصيدي؟",
-        "answer": "تصفّح السوق واستخدام المساعدة مجانيان. قد يستهلك التسوق الذكي والخدمات والتصميم المنزلي من حصتك المجانية أو رصيدك. افتح «حسابي» ثم «تفاصيل الرصيد» لمعرفة المتاح. تشتري الباقة مرة واحدة دون تجديد تلقائي، والرصيد المدفوع لا تنتهي صلاحيته."
+        "answer": "تصفّح السوق واستخدام المساعدة مجانيان. قد يستهلك التسوق الذكي والخدمات من حصتك المجانية أو رصيدك. افتح «حسابي» ثم «تفاصيل الرصيد» لمعرفة المتاح. تشتري الباقة مرة واحدة دون تجديد تلقائي، والرصيد المدفوع لا تنتهي صلاحيته."
       },
       "actions": [
         "usage",
@@ -152,11 +152,11 @@
       "id": "saved",
       "en": {
         "question": "Where are saved products and past searches?",
-        "answer": "From the menu or My account, open Saved for bookmarked products and results, or Search history to revisit recent searches and designs. Use the same browser and device. Clearing browser data may remove these items. You can pause or clear search history in Settings."
+        "answer": "Tap the bookmark at the top of a product or listing to save it. From the menu or My account, open Saved for bookmarked products and results, or Search history to revisit recent searches. Use the same browser and device. Clearing browser data may remove these items. You can pause or clear search history in Settings."
       },
       "ar": {
         "question": "وين المحفوظات ونتائج البحث السابقة؟",
-        "answer": "من القائمة أو «حسابي»، افتح «المحفوظات» للمنتجات والنتائج التي حفظتها، أو «سجل البحث» للعودة إلى عمليات البحث والتصاميم الأخيرة. استخدم نفس المتصفح والجهاز. مسح بيانات المتصفح قد يحذف هذه العناصر. يمكنك إيقاف سجل البحث أو مسحه من «الإعدادات»."
+        "answer": "اضغط على شريطة الحفظ أعلى نافذة المنتج أو الإعلان. من القائمة أو «حسابي»، افتح «المحفوظات» للمنتجات والنتائج التي حفظتها، أو «سجل البحث» للعودة إلى عمليات البحث الأخيرة. استخدم نفس المتصفح والجهاز. مسح بيانات المتصفح قد يحذف هذه العناصر. يمكنك إيقاف سجل البحث أو مسحه من «الإعدادات»."
       },
       "actions": [
         "activity",

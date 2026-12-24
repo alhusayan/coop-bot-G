@@ -138,7 +138,7 @@
     seen.add(p.url);
     const market=row.search_country||row.market_country||row.country||'';
     items.push({id:'favorite:'+p.url,section:'shop',favorite:true,saved:true,at:stamp(row.saved_at),
-     title:p.title||p.store,market,items:[p]});
+     title:p.title||p.store,market,items:[p],preview:row.preview_v1?row:null});
    }
   }
   return items;
@@ -155,7 +155,7 @@
     image:url(j.designs[design].image,true),at:at<1e11?at*1000:at,hidden:meta?.hidden};
   }).filter(j=>j.saved||(!j.hidden&&(!cleared||j.at>cleared)));
  }
- function mount({current,section,enter,sync,account}){
+ function mount({current,section,enter,sync,account,currency}){
   const $=key=>document.querySelector(key),menu=$('#hub-menu'),panel=$('#drawer-scroll'),
    field=$('#drawer-field'),query=$('#drawer-query'),status=$('#drawer-status'),
    list=$('#drawer-items'),edit=$('#drawer-edit'),search=$('#drawer-search'),html=document.documentElement;
@@ -219,6 +219,17 @@
    menu.querySelectorAll('[data-go]').forEach(button=>button.toggleAttribute('data-current',button.dataset.go===current()));
   }
   async function launch(row,button){
+   if(row.preview){
+    const index=Array.from(list.querySelectorAll('.drawer-result')).indexOf(button);
+    const back=()=>{
+     render();
+     const buttons=list.querySelectorAll('.drawer-result');
+     (buttons[Math.min(index,buttons.length-1)]||search).focus({preventScroll:true});
+    };
+    if(!window.FindziaBookmarks?.open(row.preview,currency?.(),back))
+     announce(tr('Could not open this product.','تعذّر فتح هذا المنتج.'));
+    return;
+   }
    if(row.section==='market'){location.assign('/marketplace?'+new URLSearchParams(row.params));return}
    if(opening)return;
    const ticket=epoch;
@@ -335,9 +346,9 @@
    if(!rows.length){
     const hint=node('div','drawer-none');
     hint.append(icon(shelf==='saved'?'save':'time'),node('p','',filter?tr('No matches','ما لقينا نتائج'):
-     shelf==='saved'?tr('Use the bookmark next to a result to save it here.','اضغط علامة الحفظ بجانب النتيجة لتظهر هنا.'):
+     shelf==='saved'?tr('Tap the bookmark at the top of a product or listing to save it here.','افتح المنتج أو الإعلان واضغط شريطة الحفظ أعلى النافذة.'):
      !enabled()?tr('History is off in your settings.','السجل متوقف من الإعدادات.'):
-     tr('Your searches and designs will appear here.','ستظهر عمليات البحث والتصاميم هنا.')));
+     tr('Your searches will appear here.','ستظهر عمليات البحث هنا.')));
     content.append(hint);
    }
    list.replaceChildren(content);

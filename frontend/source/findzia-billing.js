@@ -1024,18 +1024,19 @@
         return new Response(stream,{status:response.status,statusText:response.statusText,headers:response.headers});
       }finally{if(charge)setTimeout(()=>refresh(true),300);}
     }
+    const designView=/^\/(design|space)(\/|$)/.test(location.pathname)||new URLSearchParams(location.search).get('hubProject')==='space';
     function balanceRows(){
       const n=searchesLeft(),fmt=new Intl.NumberFormat(root.dataset.lang||'en');
       const rows=[[tr('Searches available','عمليات البحث المتاحة'),n==null?'—':fmt.format(n)]];
       if(n!=null&&status.credit_unit==='flexible'){
-        rows.push([tr('Flexible credits','رصيد مرن'),fmt.format(status.flexible_remaining||0)],
-          [tr('Free designs','تصاميم مجانية'),fmt.format(status.free_designs||0)]);
+        rows.push([tr('Flexible credits','رصيد مرن'),fmt.format(status.flexible_remaining||0)]);
+        if(designView)rows.push([tr('Free designs','تصاميم مجانية'),fmt.format(status.free_designs||0)]);
       }
       return rows;
     }
     function renderUsage(body){
       
-      if(!status&&!account.member()&&!error){body.append(el('p','fza-caption',tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات')),button(tr('Start searching','ابدأ البحث'),()=>account.close()));return;}
+      if(!status&&!account.member()&&!error){body.append(el('p','fza-caption',designView?tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات'):tr('5 free product searches','5 عمليات بحث مجانية عن المنتجات')),button(tr('Start searching','ابدأ البحث'),()=>account.close()));return;}
       if(!status){body.append(el('p','fza-caption',error?message(error):tr('Loading…','جاري التحميل…')),button(tr('Try again','حاول مجددًا'),()=>refresh(true)));return;}
       const [primary,...other]=balanceRows();
       const summary=el('div','fza-usage-summary');summary.append(el('span','',primary[0]),el('strong','',primary[1]));body.append(summary);
@@ -1045,7 +1046,7 @@
       if(status.credit_unit==='flexible')body.append(el('p','fza-caption',tf('Free product searches remaining: {count}',{count:status.free_searches||0},'عمليات البحث المجانية المتبقية: {count}')));
       if(status.reserved)body.append(el('p','fza-caption',tf('Reserved for an active search: {count}',{count:status.reserved},'رصيد محجوز لبحث جارٍ: {count}')));
       const details=el('details','fza-faq');details.append(el('summary','',tr('How credits work','كيف يُستخدم الرصيد')),
-        el('p','',tr('1 design = 1 credit. 1 product search = 2 credits.','التصميم برصيد واحد. البحث عن منتج برصيدين.')));
+        el('p','',designView?tr('1 design = 1 credit. 1 product search = 2 credits.','التصميم برصيد واحد. البحث عن منتج برصيدين.'):tr('1 product search = 2 credits.','البحث عن منتج برصيدين.')));
       details.append(el('p','',tr('Paid credits never expire. No subscriptions or auto-renewal.','الرصيد المشتراة تبقى متاحة إلى أن تستخدمها.')));
       const actions=el('div','fzb-credit-actions');actions.append(button(tr('Credit packs','باقات الرصيد'),()=>account.open('plans')));
       if(account.member()&&(paddleConfig?.management_available||paddleConfig?.checkout_available))actions.append(button(tr('Purchase history','سجل المشتريات'),viewPurchases,'fza-text'));
@@ -1073,7 +1074,7 @@
       if(paymentMessage&&!['success','restored'].includes(paymentState)){const msg=el('p','fza-payment-message',paymentMessage);msg.setAttribute('role','status');body.append(msg);appendPaymentCheck(body);}
       const intro=el('section','fzb-plans-intro');
       intro.append(el('h2','',tr('Choose your pack','اختر باقتك')));
-      const promises=el('p','fzb-plan-promises');promises.append(el('span','',tr('One-time payment','دفعة واحدة')),el('span','',tr('No expiry','بدون انتهاء')));intro.append(promises);intro.append(el('p','fza-caption',tr('1 design = 1 credit. 1 product search = 2 credits.','التصميم برصيد واحد. البحث عن منتج برصيدين.')),el('p','fza-caption',tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات')));body.append(intro);
+      const promises=el('p','fzb-plan-promises');promises.append(el('span','',tr('One-time payment','دفعة واحدة')),el('span','',tr('No expiry','بدون انتهاء')));intro.append(promises);intro.append(el('p','fza-caption',designView?tr('1 design = 1 credit. 1 product search = 2 credits.','التصميم برصيد واحد. البحث عن منتج برصيدين.'):tr('1 product search = 2 credits.','البحث عن منتج برصيدين.')),el('p','fza-caption',designView?tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات'):tr('5 free product searches','5 عمليات بحث مجانية عن المنتجات')));body.append(intro);
       const visible=plans.filter(p=>p.interval==='once');
       const list=el('div','fzb-plans');
       for(const plan of visible){
@@ -1116,7 +1117,7 @@
       if(view==='checkout')return JSON.stringify([paymentMessage,paymentState,paymentBusy,selectedPlan(),paymentTxn,mfConfig?.enabled]);
       return JSON.stringify([status,error,paddleConfig?.management_available,paddleConfig?.checkout_available]);
     }
-    root.fzBilling={balanceRows,searchesLeft,renderStamp,viewPurchases,restorePurchases,fetch:paidFetch,beforeSearch,refresh,renderUsage,renderPlans,renderCreditPacks,renderCheckout,planSummary,selectedPlan,beforeSignIn,handleSearchError,notice,status:()=>status,label:()=>status?balanceRows()[0].join(' · '):tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات')};
+    root.fzBilling={balanceRows,searchesLeft,renderStamp,viewPurchases,restorePurchases,fetch:paidFetch,beforeSearch,refresh,renderUsage,renderPlans,renderCreditPacks,renderCheckout,planSummary,selectedPlan,beforeSignIn,handleSearchError,notice,status:()=>status,label:()=>status?balanceRows()[0].join(' · '):designView?tr('3 free designs + 5 free product searches','3 تصاميم مجانية + 5 عمليات بحث مجانية عن المنتجات'):tr('5 free product searches','5 عمليات بحث مجانية عن المنتجات')};
     root.addEventListener('fz:account-session',event=>{
       clearTimeout(recoveryTimer);clearTimeout(linkTimer);recoveryTimer=null;queuedPlan='';pendingCheckoutIntent='';startingPayment=false;feedbackEpoch++;
       closeMF();closeWallet();const current=++revision;

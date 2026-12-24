@@ -451,6 +451,7 @@ appLink?.addEventListener('click',event=>{
  dialog.showModal();
 });
 const drawer=window.FindziaDrawer?.mount({
+ currency:()=>marketCurrencies[active==='market'&&marketCountry||currentCountry],
  current:()=>active,
  section:key=>sessions.get(key)?.frame,
  enter:key=>{pendingQuery=null;openProject(key);return frame;},

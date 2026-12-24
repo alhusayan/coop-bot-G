@@ -12,7 +12,7 @@ let server,origin;
 before(async()=>{server=createServer({FINDZIA_PAYMENT_PROVIDER:'paddle'});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port});
 after(()=>new Promise(resolve=>server.close(resolve)));
 const get=path=>fetch(origin+path,{redirect:'manual'});
-test('the homepage opens Marketplace with a separate beta design link',async()=>{
+test('the homepage opens Marketplace without a home design menu link',async()=>{
  const response=await get('/'),html=await response.text();assert.equal(response.status,200);
  assert.doesNotMatch(html,/id="close-layer"|id="activity-back"|id="home-title"|class="home-actions"|__ASSET_/);
  assert.doesNotMatch(html,/class="home-hero"|rel="preload" as="image"|noindex/);
@@ -22,10 +22,11 @@ test('the homepage opens Marketplace with a separate beta design link',async()=>
  assert.equal([...nav.matchAll(/<button /g)].length,4);
  assert.match(nav,/data-experience="shop"/);assert.match(nav,/data-experience="services"/);assert.match(nav,/id="app-post"/);
  assert.deepEqual([...nav.matchAll(/<button [^>]*?(?:id="app-post"|data-experience="(\w+)")/g)].map(m=>m[1]||'post'),['post','market','shop','services']);
- assert.match(html,/href="\/design" target="_blank" rel="noopener"/);
- assert.match(html,/data-label="beta"/);
+ const menu=html.split('<dialog id="hub-menu"')[1].split('</dialog>')[0];
+ assert.doesNotMatch(menu,/href="\/design"|data-label="homeDesign"|data-label="beta"/);
+ assert.match(menu,/id="classic-saved"/);
  assert.doesNotMatch(html,/data-go="space"/);
- assert.match(html,/<dialog id="project-layer"/);assert.equal([...html.matchAll(/<header\b/g)].length,1);
+ assert.match(html,/<dialog id="project-layer"/);assert.equal([...html.matchAll(/<header\b[^>]*id="main-header"/g)].length,1);
  for(const asset of new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^" ]+)"/g)].map(m=>m[1]))){const r=await get(asset);assert.equal(r.status,200,asset);assert.match(r.headers.get('cache-control'),/immutable/)}
  const css=read('../source/findzia-hub.css');assert.match(css,/height:var\(--hub-height\)/);assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);assert.match(css,/env\(safe-area-inset-bottom\)/);assert.match(css,/prefers-reduced-motion/);
 });

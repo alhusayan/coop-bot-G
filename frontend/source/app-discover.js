@@ -123,7 +123,7 @@ function amazonLink(info,lang){
  if(info.international)a.append(node('small',cardLabels(lang).international));
  return a;
 }
-function offerCard(item,lang,seen,currency,listing=false){
+function offerCard(item,lang,seen,currency,listing=false,previewOnly=false){
    const labels=cardLabels(lang),price=Number(item.price);
    if(!/^https:\/\//i.test(item.url)||!/^https:\/\//i.test(item.image)||!(price>0)||!Number.isFinite(price)||!/^[A-Z]{3}$/.test(item.currency))return null;
    let key;
@@ -144,6 +144,7 @@ function offerCard(item,lang,seen,currency,listing=false){
    if(seen.has(key))return null;
    seen.add(key);
    const a=node('a','');a.href=item.url;if(!listing){a.target='_blank';a.rel='noopener noreferrer'}
+   a.dataset.storeAmount=String(price);a.dataset.storeCurrency=item.currency;
    if(item.partner_id)a.rel+=' sponsored';
    if(!listing){
     if(Array.isArray(item.images))a.dataset.offerImages=JSON.stringify(item.images);
@@ -175,7 +176,7 @@ function offerCard(item,lang,seen,currency,listing=false){
     original.dataset.currency=item.currency;
     displayRates().then(rates=>{
      const value=price*rates[currency]/rates[item.currency];
-     if(!(value>0)||!Number.isFinite(value)||!a.isConnected)return;
+     if(!(value>0)||!Number.isFinite(value)||(!a.isConnected&&!previewOnly))return;
      const estimate=node('bdi','≈ '+money(value,currency));
      estimate.dataset.amount=value;
      estimate.dataset.currency=currency;
@@ -844,7 +845,7 @@ async function badge(){
   paintInbox();
  }catch{}
 }
-window.FindziaDiscover={show,badge,paintInbox,intent,cardLabels,loadingGrid};
+window.FindziaDiscover={offerCard,show,badge,paintInbox,intent,cardLabels,loadingGrid};
 function refreshInbox(){checked=0;void badge()}
 document.addEventListener('visibilitychange',refreshInbox);
 window.addEventListener('pageshow',refreshInbox);
