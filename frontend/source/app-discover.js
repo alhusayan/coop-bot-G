@@ -123,6 +123,83 @@ function amazonLink(info,lang){
  if(info.international)a.append(node('small',cardLabels(lang).international));
  return a;
 }
+// Give comparable offers a turn near the top without changing provider pages.
+// Keep only short fingerprints in this tab, never queries or merchant URLs.
+const exposureKey='findzia.market.rows.v1';
+function fingerprint(value){
+ let hash=2166136261;
+ for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
+ return hash>>>0;
+}
+const recentRows=new Map();
+try{
+ const saved=JSON.parse(sessionStorage.getItem(exposureKey));
+ if(Array.isArray(saved))for(const [key,rows] of saved.slice(-36)){
+  if(Array.isArray(rows)&&rows.length<=4&&rows.every(row=>Array.isArray(row)&&row.length<=6&&row.every(Number.isInteger)))recentRows.set(key,rows);
+ }
+}catch{}
+function words(value){
+ return String(value||'').normalize('NFKC').toLowerCase().replace(/[أإآ]/g,'ا').replace(/[ً-ْـ]/g,'')
+  .replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).match(/[\p{L}\p{N}]+/gu)||[];
+}
+function matchLevel(item,queries){
+ if(!queries.length)return 0;
+ let level=0;
+ for(const text of [item.title,item.display_title]){
+  if(!text)continue;
+  const tokens=words(text),title=tokens.join(' ');
+  for(const query of queries){
+   if(title===query.join(' '))return 3;
+   const hits=query.filter(word=>tokens.includes(word)).length;
+   level=Math.max(level,hits===query.length?2:hits?1:0);
+  }
+ }
+ return level;
+}
+function rankFirstPage(rows,scope,terms,restore){
+ if(!rows.length)return rows;
+ const queries=terms.map(words).filter(q=>q.length);
+ const key=fingerprint(JSON.stringify(scope)),past=recentRows.get(key)||[];
+ const pool=rows.slice(0,16).map((row,index)=>{
+  const {item}=row;
+  const source=item.merchant||item.market_path||item.category_en||'';
+  const id=fingerprint(String(row.key));
+  const last=past.findIndex(batch=>batch.slice(0,2).includes(id));
+  // Keep the provider's rank as the baseline. Only close results compete.
+  const penalty=last<0?(past[0]?.includes(id)?5:0):[48,14,8,4][last];
+  const score=index+Math.random()*5+penalty;
+  return {row,id,score,source,level:matchLevel(item,queries),headline:words(item.title).slice(0,3).join(' ')};
+ });
+ const chosen=[];
+ while(pool.length&&chosen.length<6){
+  const previous=chosen.at(-1);
+  const cost=entry=>{
+   if(restore&&past.length){
+    const saved=past[0].indexOf(entry.id);
+    return saved<0?1000:saved;
+   }
+   let value=entry.score;
+   if(!chosen.length&&past[0]?.[0]===entry.id)value+=9;
+   if(entry.source&&entry.source===previous?.source)value+=6;
+   if(entry.headline&&entry.headline===previous?.headline)value+=5;
+   return value;
+  };
+  const best=pool.reduce((a,b)=>{
+   // Exposure and merchant diversity only break ties in title relevance.
+   if(!(restore&&past.length)&&a.level!==b.level)return a.level>b.level?a:b;
+   return cost(a)<=cost(b)?a:b;
+  });
+  chosen.push(best);pool.splice(pool.indexOf(best),1);
+ }
+ if(!restore||!past.length){
+  recentRows.delete(key);
+  recentRows.set(key,[chosen.map(entry=>entry.id),...past.slice(0,3)]);
+  if(recentRows.size>36)recentRows.delete(recentRows.keys().next().value);
+  try{sessionStorage.setItem(exposureKey,JSON.stringify([...recentRows]))}catch{}
+ }
+ return [...chosen,...pool].map(entry=>entry.row).concat(rows.slice(16));
+}
+const offerKeys=new WeakMap();
 function offerCard(item,lang,seen,currency,listing=false,previewOnly=false){
    const labels=cardLabels(lang),price=Number(item.price);
    if(!/^https:\/\//i.test(item.url)||!/^https:\/\//i.test(item.image)||!(price>0)||!Number.isFinite(price)||!/^[A-Z]{3}$/.test(item.currency))return null;
@@ -144,6 +221,7 @@ function offerCard(item,lang,seen,currency,listing=false,previewOnly=false){
    if(seen.has(key))return null;
    seen.add(key);
    const a=node('a','');a.href=item.url;if(!listing){a.target='_blank';a.rel='noopener noreferrer'}
+   offerKeys.set(a,key);
    a.dataset.storeAmount=String(price);a.dataset.storeCurrency=item.currency;
    if(item.partner_id)a.rel+=' sponsored';
    if(!listing){
@@ -314,6 +392,8 @@ function chooseSpot(){
 }
 let spotIndex,spotPlayed=false;
 let context,view,version=0,requestTimer,controller;
+let returning=window.performance?.getEntriesByType?.('navigation')[0]?.type==='back_forward'&&
+ /[?&](branch|q)=/.test(location.search);
 function show(lang,country,currency,prefill){
  const area=$('discover');
  if(context===lang+country)return view;
@@ -593,8 +673,8 @@ function show(lang,country,currency,prefill){
   shelf,
   search(value,submitted=false){
    prompt();
-   // Restoring a saved branch is different from submitting free text in it.
-   if(value===term&&!(submitted&&value&&currentPath.length))return;
+   // Only an explicit resubmission should refresh an unchanged query.
+   if(value===term&&!(submitted&&value))return;
    term=value;
    select([],false,undefined,true);
   },
@@ -632,10 +712,14 @@ function show(lang,country,currency,prefill){
    if(currentPath.length||term){term='';initial=true;select([]);initial=false;}
   }
  };
- // Preserve relevance within each market, including later pages.
+ // Reorder only the first batch of each independent feed. Keep cursors and subsequent pages intact.
  function results(seq,topic,label,filters,text,waiting){
   const signal=controller.signal,seen=new Set(),typed=term,target=lang;
   const branch=currentPath.map(entry=>entry.id).join('.');
+  const restore=returning;
+  returning=false;
+  const scope=[country,branch,filters.split(',').sort(),words(typed).join(' ')];
+  const ordered=(rows,group,cursor)=>cursor?rows:rankFirstPage(rows,[...scope,group],[typed,alternate],restore);
   const title=[...currentPath.map(name),...Array.from(picks,([key,id])=>name(facets[key].values[id])),typed].filter(Boolean).join(' · ');
   window.FindziaDrawer?.records?.market(country,title,{q:typed,branch,filters});
   const listingQuery=value=>[value,...Array.from(picks,([key,id])=>facets[key].values[id].en)]
@@ -715,18 +799,19 @@ function show(lang,country,currency,prefill){
    try{
     const data=await request('/browse',{country,lang,branch,q:listingText,alternate,target,photo_products:true,cursor});
     if(seq!==version)return;
-    let first;
+    const rows=[];
     for(const ad of data.items){
      if(ad.kind!=='product'||!ad.has_photo)continue;
      const id=encodeURIComponent(ad.id);
      const a=offerCard({...ad,merchant:ad.area||'Findzia',url:'https://findzia.com/listing?from=market&id='+id,
       image:api+'/'+id+'/photo?small=true'},lang,seen,currency,true);
-     if(a){ads.grid.append(a);first??=a}
+     if(a)rows.push({item:ad,link:a,key:ad.id});
     }
+    for(const row of ordered(rows,'ads',cursor))ads.grid.append(row.link);
     adsMore.hidden=!data.next||cursor===data.next;
     adsMore.textContent=ar?'المزيد من الإعلانات':'More listings';
     adsMore.onclick=()=>listings(data.next);
-    if(cursor)reveal(first);
+    if(cursor)reveal(rows[0]?.link);
    }catch{
     if(seq!==version)return;
     adsMore.hidden=true;
@@ -745,7 +830,7 @@ function show(lang,country,currency,prefill){
      const link=amazonLink(data.amazon_search,lang);
      if(link)cards.append(link);
     }
-    let first;
+    const local=[],global=[];
     for(const item of data.items){
      const a=offerCard(item,lang,seen,currency);
      if(a){
@@ -758,17 +843,20 @@ function show(lang,country,currency,prefill){
        partnerNotice.append(node('br'),ar?'بصفتنا شريكًا لأمازون، نكسب من عمليات الشراء المؤهلة. أسعار أمازون وتوفر المنتجات وقت العرض قد تتغير. يُعتمد السعر والتوفر في أمازون عند الشراء.':'As an Amazon Associate we earn from qualifying purchases. Amazon prices and availability can change after the time shown. The price and availability at checkout on Amazon apply.');
        partnerNotice.append(node('br'),ar?'بعض محتويات هذا الموقع من أمازون وتُعرض كما هي وقد تتغير أو تُحذف في أي وقت.':'Some content on this site comes from Amazon and is provided as is. Amazon may change or remove it at any time.');
       }
-      const card=storeCard(a,lang);
-      if(item.scope==='local')shops.insertBefore(card,firstGlobal);
-      else {shops.append(card);firstGlobal??=card}
-      first??=a;
+      const group=item.scope==='local'?local:global;
+      group.push({item,link:a,key:offerKeys.get(a)});
      }
+    }
+    for(const row of ordered(local,'local',cursor))shops.insertBefore(storeCard(row.link,lang),firstGlobal);
+    for(const row of ordered(global,'global',cursor)){
+     const card=storeCard(row.link,lang);
+     shops.append(card);firstGlobal??=card;
     }
     hasMore=!!data.cursor&&data.cursor!==cursor;
     more.textContent=ar?'عرض المزيد':'Show more';
     more.onclick=()=>stores(data.cursor);
     loadingShops=false;update();
-    if(cursor)reveal(first);
+    if(cursor)reveal((local[0]||global[0])?.link);
    }catch(error){
     if(seq!==version||signal.aborted)return;
     hasMore=false;loadingShops=false;

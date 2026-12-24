@@ -53,57 +53,128 @@ test('shortcuts are replaced by the corresponding more detailed sections',()=>{
   assert.equal(coffee.grinders.children.manual.topic,'coffee.grinders.manual');
 });
 
-for(const lang of ['ar','en'])test('Marketplace groups unlocated stores under Global across pages in '+lang,async()=>{
+// The Marketplace now uses one store grid, with local cards before global ones.
+function fixture(lang,pages,storage=new Map(),back=false){
   class Element{
-    constructor(tag){this.tag=tag;this.children=[];this.dataset={}}
+    constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.style={};this.classList={add(){}}}
     setAttribute(key,value){this[key]=value}
     toggleAttribute(){}
     querySelector(){return null}
-    append(...nodes){this.children.push(...nodes)}
-    replaceChildren(...nodes){this.children=nodes}
+    cloneNode(){return new Element(this.tag)}
+    insertAdjacentHTML(){}
+    append(...nodes){for(const n of nodes){if(typeof n==='object')n.parent=this;this.children.push(n)}}
+    insertBefore(child,target){this.children.splice(target?this.children.indexOf(target):this.children.length,0,child)}
+    before(...nodes){for(const n of nodes)this.parent.insertBefore(n,this)}
+    after(...nodes){this.parent.children.splice(this.parent.children.indexOf(this)+1,0,...nodes)}
+    replaceChildren(...nodes){this.children=[];this.append(...nodes)}
     get childElementCount(){return this.children.length}
     getClientRects(){return []}
   }
-  const area=new Element('div'),window={addEventListener(){}};
+  const area=new Element('div'),window={addEventListener(){},performance:{getEntriesByType:()=>[{type:back?'back_forward':'navigate'}]}};
   const document={createElement:tag=>new Element(tag),addEventListener(){},
     getElementById:id=>id==='discover'?area:new Element('input')};
-  const item=(id,scope)=>({scope,merchant:id,title:id,price:10,currency:'KWD',
-    url:'https://example.com/'+id,image:'https://example.com/photo.jpg'});
   const requests=[];
   async function fetch(url){
-    requests.push(url);
     const {pathname,searchParams}=new URL(url);
-    const result=pathname.endsWith('/browse')?{items:[]}:
-      searchParams.get('cursor')?{items:[item('other','unknown'),item('more')]}:
-      {items:[item('near','local'),item('international','global'),item('other','unknown')],cursor:'next'};
+    if(pathname.endsWith('/intent'))return {ok:true,json:async()=>({query:searchParams.get('q')})};
+    requests.push(url);
+    const result=pages(pathname.endsWith('/browse'),searchParams.get('cursor'));
     return {ok:true,json:async()=>result};
   }
   const script=source.replace('/* FINDZIA_DISCOVER_TOPICS */ {}',()=>JSON.stringify(topics))
     .replace('/* FINDZIA_DISCOVER_OPTIONS */ {}',()=>read('discover-options.json'));
   runInNewContext(script,{window,document,Image:Element,fetch,URL,URLSearchParams,AbortController,AbortSignal,
-    setInterval(){},setTimeout:(fn,ms)=>ms===0?fn():undefined,clearTimeout(){}});
-  window.FindziaDiscover.show(lang,'KW','KWD').search('headphones');
-  await new Promise(setImmediate);
+    sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},location:{search:'?branch=crafts'},
+    matchMedia:()=>({matches:true}),setInterval(){},setTimeout:(fn,ms)=>ms===0?fn():undefined,clearTimeout(){}});
+  const view=window.FindziaDiscover.show(lang,'SA','SAR');
   const results=area.children.find(x=>x.className==='discover-results');
-  const visible=()=>results.children.filter(x=>x.tag==='section'&&!x.hidden);
-  const names=()=>visible().map(x=>x.children[0].textContent);
-  const choose=id=>results.children[0].children.find(x=>x.dataset.scope===id).onclick();
-  const local=lang==='ar'?'متاجر محلية':'Local stores';
-  const global=lang==='ar'?'متاجر عالمية':'International stores';
-  assert.deepEqual(names(),[local,global]);
-  choose('local');assert.deepEqual(names(),[local]);
-  choose('global');assert.deepEqual(names(),[global]);
+  const shops=()=>results.children.find(x=>x.className==='discover-cards').children;
+  const ads=()=>results.children.find(x=>x.tag==='section').children[1].children;
+  const names=()=>shops().map(x=>new URL(x.children[0].href).pathname.slice(1));
+  return {view,requests,results,shops,ads,names};
+}
+const tick=()=>new Promise(setImmediate);
+const item=(id,scope,merchant=id,title=id)=>({id,scope,merchant,title,price:10,currency:'SAR',has_photo:true,kind:'product',
+  url:'https://example.com/'+id,image:'https://example.com/photo.jpg'});
+
+for(const lang of ['ar','en'])test('Local precedes global and unknown across pages in '+lang,async()=>{
+  const {view,names,requests,results,shops}=fixture(lang,(ads,cursor)=>ads?{items:[]}:cursor?
+    {items:[item('other','unknown'),item('more'),item('near2','local')]}:
+    {items:[item('international','global'),item('near','local'),item('other','unknown')],cursor:'next'});
+  view.search('headphones',true);
+  await tick();
+  const first=names();
+  assert.equal(first[0],'near');
+  assert.deepEqual(first.slice(1).sort(),['international','other']);
   assert.equal(requests.length,2);
   await results.children.at(-1).onclick();
-  assert.deepEqual(names(),[global]);
-  const cards=visible()[0].children.find(x=>x.className==='discover-cards').children;
-  assert.deepEqual(cards.map(x=>x.children[0].href),['international','other','more'].map(id=>'https://example.com/'+id));
-  for(const card of cards){
+  assert.deepEqual(names(),['near','near2',...first.slice(1),'more']);
+  for(const card of shops()){
     const [link,report]=card.children;
     assert.equal(link.target,'_blank');
     assert.equal(report.className,'store-actions');
     assert.equal(report.textContent,'');
   }
-  choose('all');assert.deepEqual(names(),[local,global]);
   assert.equal(requests.length,3);
+});
+
+test('Arts & Crafts rotates both first rows on a new visit, preserves them on back and appends without repeats',async()=>{
+  const storage=new Map();
+  const pages=(ads,cursor)=>({items:cursor?[item('0'),item('extra')]:Array.from({length:12},(_,i)=>item(String(i),'global','shop'+(i%2))),
+    next:cursor?'':'more',cursor:cursor?'':'more'});
+  async function visit(back){
+    const f=fixture('en',pages,storage,back);
+    f.view.restore('crafts','','');
+    await tick();
+    const ids=f.ads().map(a=>new URL(a.href).searchParams.get('id'));
+    assert.equal(new Set(ids).size,12);
+    const before=f.names();
+    assert.equal(new Set(before).size,12);
+    await f.results.children.at(-1).onclick();
+    assert.deepEqual(f.names(),[...before,'extra']);
+    return [ids,before];
+  }
+  const first=await visit(false);
+  assert.deepEqual(await visit(true),first);
+  let prev=first;
+  for(let i=0;i<8;i++){
+    const now=await visit(false);
+    for(const group of [0,1])assert.ok(now[group].slice(0,2).every(id=>!prev[group].slice(0,2).includes(id)));
+    prev=now;
+  }
+});
+
+test('Repeat submit favors exact matches, rotates equally relevant offers and keeps the tail',async()=>{
+  const matches=Array.from({length:7},(_,i)=>item('match'+i,'local','store'+i,'قلم حبر '+i));
+  const {view,names}=fixture('ar',ads=>({items:ads?[]:[item('partial','local','a','حبر'),...matches,item('exact','local','b','قلم حبر')]}));
+  let previous;
+  for(let i=0;i<6;i++){
+    view.search('قلم حبر',true);
+    await tick();
+    assert.equal(names()[0],'exact');
+    assert.ok(names()[1].startsWith('match'));
+    assert.notEqual(names()[1],previous);
+    previous=names()[1];
+    assert.equal(names().length,9);
+  }
+});
+
+test('Two results swap positions even if session storage is unavailable',async()=>{
+  const blocked={get(){throw Error('disabled')},set(){throw Error('disabled')}};
+  const {view,names}=fixture('en',ads=>({items:ads?[]:[item('one'),item('two')]}),blocked);
+  view.search('needle',true);await tick();
+  const first=names();
+  assert.equal(first.length,2);
+  view.search('needle',false);await tick();
+  assert.deepEqual(names(),first);
+  view.search('needle',true);await tick();
+  assert.deepEqual(names(),first.reverse());
+});
+
+test('Reranking deduplicates tracking URLs and keeps the original destination',async()=>{
+  const first=item('same?utm_source=original');
+  const items=[first,item('same?utm_source=copy'),item('fallback'),{...item('bad'),price:0}];
+  const {view,shops}=fixture('en',ads=>({items:ads?[]:items}));
+  view.search('craft',true);await tick();
+  assert.deepEqual(shops().map(x=>x.children[0].href).sort(),[items[2].url,first.url]);
 });
