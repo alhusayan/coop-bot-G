@@ -479,14 +479,17 @@ $('social-login').textContent=socialLabel();
 $('social-login').onclick=()=>signForDraft('contact');
 async function requestSMS(path,target,login,revision){
  const active=()=>revision===phoneRevision && login===!token();
- const start=await post(path+'/request',{...target,sms_consent:login?'listing-firebase-vonage-login-v2':'listing-firebase-vonage-sms-v2'});
+ return routedSMS(path,target,login,post,active,()=>showAction(phoneActionButton,sayFlow('جارٍ تأكيد الإرسال…','Finishing up…')));
+}
+async function routedSMS(path,target,login,send,active,finishing){
+ const start=await send(path+'/request',{...target,sms_consent:login?'listing-firebase-vonage-login-v2':'listing-firebase-vonage-sms-v2'});
  if(!active())throw Object.assign(new Error(),{code:'session_changed'});
  if(start.provider!=='firebase'||start.verified)return start;
  const sdk=await import('/sms/delivery-v2.js').catch(()=>null);
  const delivery=sdk ? await sdk.sendFirebase(start.firebase,start.phone,language,active) : {failure:'sdk-unavailable'};
  if(!active())throw Object.assign(new Error(),{code:'session_changed'});
- if(delivery.verification_id)showAction(phoneActionButton,sayFlow('جارٍ تأكيد الإرسال…','Finishing up…'));
- return post(path+'/delivery',{...target,challenge:start.challenge,...delivery});
+ if(delivery.verification_id)finishing();
+ return send(path+'/delivery',{...target,challenge:start.challenge,...delivery});
 }
 async function phoneAction(confirming=false){
  if(!needsPhone())return;
@@ -1244,10 +1247,13 @@ async function unlockPreview(){
  edit.type='button';edit.hidden=true;
  const status=el('small',say('بنرسل لك رمز دخول فايندزيا برسالة نصية.','We’ll text you a Findzia sign-in code.'));
  status.setAttribute('role','status');
- panel.append(title,label,otpLabel,status,send,edit);
+ const notice=$('sms-notice').cloneNode(true);
+ notice.removeAttribute('id');
+ for(const part of notice.querySelectorAll('[data-t]'))part.textContent=t(part.dataset.t);
+ panel.append(title,label,otpLabel,status,send,edit,notice);
  root.prepend(panel);
  let ticket='';
- edit.onclick=()=>{ticket='';label.hidden=false;phone.readOnly=false;otpLabel.hidden=edit.hidden=true;otp.value='';send.textContent=t('sendCode');status.textContent='';phone.focus();};
+ edit.onclick=()=>{ticket='';notice.hidden=label.hidden=false;phone.readOnly=false;otpLabel.hidden=edit.hidden=true;otp.value='';send.textContent=t('sendCode');status.textContent='';phone.focus();};
  return new Promise(resolve=>{
   panel.onsubmit=async e=>{
    e.preventDefault();if(send.disabled)return;
@@ -1258,9 +1264,11 @@ async function unlockPreview(){
    phone.readOnly=true;
    try{
     if(!confirming){
-     const result=await call('/phone/login/request',{...target,sms_consent:'listing-vonage-login-v1'});
+     const result=await routedSMS('/phone/login',target,true,call,()=>panel.isConnected,()=>{
+      status.textContent=say('جارٍ تأكيد الإرسال…','Finishing up…');
+     });
      if(!result.challenge)throw Error();
-     ticket=result.challenge;label.hidden=true;otpLabel.hidden=edit.hidden=false;
+     ticket=result.challenge;notice.hidden=label.hidden=true;otpLabel.hidden=edit.hidden=false;
      send.textContent=say('دخول','Continue');status.textContent=say('أدخل الرمز المكوّن من ٦ أرقام.','Enter the six-digit code.');otp.focus();return;
     }
     const result=await call('/phone/login/confirm',{...target,challenge:ticket,code:otp.value.trim()});
@@ -1278,6 +1286,8 @@ async function unlockPreview(){
        say('وصلت حد الرسائل. تقدر تطلب رمز جديد بعد '+at+'، أو ترجع للتبويب اللي سجلت دخولك فيه.','Text limit reached. Try again after '+at+' or return to the tab where you signed in.');
      }else status.textContent=say('طلبات كثيرة. جرّب لاحقاً أو ارجع للتبويب اللي سجلت دخولك فيه.','Too many requests. Try later or return to your signed-in tab.');
     }
+    else if(['otp_captcha','otp_network','otp_mobile','otp_service_config','otp_quota','otp_route','otp_consent'].includes(err.code))status.textContent=t(err.code);
+    else if(err.code==='otp_unavailable'||err.status>=500)status.textContent=t('unavailable');
     else status.textContent=say(confirming?'تحقق من الرمز أو اطلب رمز جديد.':'تأكد من الرقم وحاول مرة ثانية.',confirming?'Check the code or request another.':'Check the number and try again.');
    }finally{send.disabled=edit.disabled=false;}
   };

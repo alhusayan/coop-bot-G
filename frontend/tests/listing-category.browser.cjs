@@ -198,7 +198,7 @@ test('guest signs in once through Instagram and returns to posts, or sees export
  for(const scenario of ['success','cancel','export','ig_profile','ig_permission','ig_media','limit','resume']){
   const page=await browser.newPage({locale:'ar',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   page.setDefaultTimeout(5000);
-  let binding,finishes=0,sends=0;
+  let binding,finishes=0,sends=0,deliveries=0;
   if(scenario==='resume')await page.addInitScript(()=>{
    sessionStorage.setItem('findzia-account-v1-session',JSON.stringify({access_token:'owner-fixture',expires_at:Date.now()/1000+3600}));
   });
@@ -206,13 +206,28 @@ test('guest signs in once through Instagram and returns to posts, or sees export
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{
    const req=route.request(),u=new URL(req.url());
+   if(u.pathname==='/sms/delivery-v2.js')return route.fulfill({contentType:'application/javascript',body:`
+    export async function sendFirebase(config,phone,language,active){
+     if(config.projectId!=='findzia'||phone!=='+96550000001'||language!=='ar'||!active())throw Error('Invalid Firebase request');
+     return {verification_id:'browser-session'};
+    }`});
    if(u.origin===origin)return route.continue();
    if(u.hostname==='www.instagram.com')return route.fulfill({status:302,headers:{location:origin+'/instagram/callback?state='+state+(scenario==='cancel'?'&error=denied':'&code=fixture')}});
    if(u.hostname!=='api.findzia.com')return route.abort();
    if(u.pathname==='/api/listings/phone/login/request'){
     sends++;
+    assert.equal(req.postDataJSON().sms_consent,'listing-firebase-vonage-login-v2');
+    assert.equal(req.headers().authorization,undefined);
+    if(scenario==='success')return route.fulfill({json:{provider:'firebase',challenge:'fixture',phone:'+96550000001',firebase:{projectId:'findzia'}}});
     if(scenario==='limit')return route.fulfill({status:429,json:{detail:'otp_limit',retry_after:75600}});
     return route.fulfill({json:{challenge:'fixture'}});
+   }
+   if(u.pathname==='/api/listings/phone/login/delivery'){
+    deliveries++;
+    assert.equal(req.headers().authorization,undefined);
+    assert.equal(req.postDataJSON().challenge,'fixture');
+    assert.equal(req.postDataJSON().verification_id,'browser-session');
+    return route.fulfill({json:{provider:'firebase',challenge:'fixture'}});
    }
    if(u.pathname==='/api/listings/phone/login/confirm')return route.fulfill({json:{verified:true,access_token:'owner-fixture'}});
    if(u.pathname==='/api/listings/bulk/instagram-preview'){
@@ -261,6 +276,7 @@ test('guest signs in once through Instagram and returns to posts, or sees export
    continue;
   }
   await page.fill('#preview-lock input[autocomplete=one-time-code]','123456');
+  assert.equal(deliveries,scenario==='success'?1:0);
   await page.click('#preview-lock .primary');
   if(scenario==='export'){
    await page.waitForSelector('.ig-export-start');
