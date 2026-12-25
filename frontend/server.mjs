@@ -35,9 +35,6 @@ for (const [url, entry] of Object.entries(manifest.routes)) {
   } : null;
   routes.set(url, {body, hash, encoded, type: types[entry.type], immutable: entry.immutable === true, preview: entry.preview === true});
 }
-// The preview shares the listing shell. The API checks owner access before
-// rendering the importer and again on every Instagram operation.
-if(routes.has('/sell'))routes.set('/preview/instagram',{...routes.get('/sell'),preview:true});
 if (routes.get(association)?.hash !== manifest.apple_pay_file_sha256) throw Error('Verification file mismatch');
 
 const applePayFiles = new Map();
@@ -122,7 +119,7 @@ export function createServer(env=process.env, now=Date.now) {
           if(pending?.state===state){
             sessionStorage.removeItem('fz-ig-start');
             sessionStorage.setItem('fz-ig-return',JSON.stringify({...pending,code:q.get('code')||''}));
-            location.replace('/preview/instagram?from=market'+(pending.ar?'&lang=ar':''));
+            location.replace('/sell?kind=bulk&import=instagram&from=market'+(pending.ar?'&lang=ar':''));
           }else{
             const channel=new BroadcastChannel('fz-ig-'+state);
             channel.postMessage({state,code:q.get('code')||''});
@@ -156,11 +153,13 @@ export function createServer(env=process.env, now=Date.now) {
     const path = (req.url || '/').split('?')[0];
     // Existing payment return URLs must still reach the original billing client.
     const returnParams = new URLSearchParams((req.url || '/').split('?').slice(1).join('?'));
+    // Keep existing bookmarks working without asking for the former owner login.
+    if (path === '/preview/instagram' || path === '/preview/instagram/') {
+      const target='/sell?kind=bulk&import=instagram&from=market'+(returnParams.get('lang')==='ar'?'&lang=ar':'');
+      res.writeHead(302,{...common,Location:target,'Cache-Control':'private, no-store'});
+      res.end();return;
+    }
     if (path === '/sell' || path === '/sell/') {
-      if(returnParams.getAll('import').includes('instagram')){
-        res.writeHead(302,{...common,Location:'/sell','Cache-Control':'private, no-store'});
-        res.end();return;
-      }
       const home = gulfStoryHome(returnParams, req.headers, now());
       if (home) {
         res.writeHead(302, {...common, Location:home, 'Cache-Control':'private, no-store'});
@@ -180,7 +179,7 @@ export function createServer(env=process.env, now=Date.now) {
     const headers = {...common, 'Content-Type':entry.type, 'Content-Length':body.length,
       'Cache-Control': (path === association || path === '/analytics-config.json') ? 'no-store' : entry.immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
       ETag:'"'+entry.hash+(encoding?'.'+encoding:'')+'"', 'X-Findzia-Build':manifest.version};
-    if(entry.type===types.html && ['/sell','/sell/','/listing','/listing/','/preview/instagram'].includes(path)){
+    if(entry.type===types.html && ['/sell','/sell/','/listing','/listing/'].includes(path)){
       headers['Content-Security-Policy']=csp
         .replace("script-src 'self'", "script-src 'self' https://www.gstatic.com https://www.recaptcha.net")
         .replace("frame-src 'self'", "frame-src 'self' https://www.google.com https://recaptcha.google.com https://www.recaptcha.net")

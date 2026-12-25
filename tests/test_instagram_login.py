@@ -34,11 +34,9 @@ class InstagramLogin(unittest.TestCase):
                          FINDZIA_INSTAGRAM_TEST_USERNAME='', FINDZIA_INSTAGRAM_OWNER_PHONE='+96550000001')
         cfg.start()
         self.addCleanup(cfg.stop)
-        self.owner = self.accounts.login_verified_phone('+96550000001')['access_token']
         self.verifier = 'z' * 43
 
     def post(self, action, origin='https://findzia.com', **kw):
-        kw.setdefault('preview_access',self.owner)
         return self.client.post('/api/listings/bulk/instagram-login', headers={'Origin':origin},
                                 json=dict(action=action, **kw))
 
@@ -78,7 +76,7 @@ class InstagramLogin(unittest.TestCase):
         mock.assert_not_called()
         self.assertEqual(self.post('finish',**flow).status_code,502)
         with self.accounts.connect() as db:
-            self.assertEqual(db.execute('SELECT count(*) FROM fz_sessions').fetchone()[0],1)
+            self.assertEqual(db.execute('SELECT count(*) FROM fz_sessions').fetchone()[0],0)
 
     def test_not_configured(self):
         with patch.dict(os.environ,FINDZIA_INSTAGRAM_APP_SECRET=''):
@@ -86,15 +84,17 @@ class InstagramLogin(unittest.TestCase):
             self.assertEqual(self.post('start').status_code,503)
 
     @patch('findzia_bulk.ig_request')
-    def test_token_owner_and_pilot(self, mock):
+    def test_public_login_separates_accounts_even_with_legacy_pilot_config(self, mock):
         with patch.dict(os.environ, FINDZIA_INSTAGRAM_TEST_USERNAME='Pilot'):
-            mock.side_effect=[{'user_id':1234,'access_token':'fixture-token'},
-                              {'username':'other'}]
-            self.assertEqual(self.post('finish',**self.start()).status_code,403)
-            self.assertEqual(mock.call_count,2)
-            mock.side_effect=[{'data':[{'user_id':'1234','access_token':'fixture-token'}]},
-                              {'id':'789','username':'pilot'}, {'data':[]}]
-            self.assertEqual(self.post('finish',**self.start()).status_code,200)
+            ids=set()
+            for uid,name in [('1234','pilot'),('5678','other')]:
+                mock.side_effect=[{'data':[{'user_id':uid,'access_token':'fixture-token'}]},
+                                  {'username':name}, {'data':[]}]
+                result=self.post('finish',**self.start())
+                self.assertEqual(result.status_code,200)
+                self.assertEqual(result.json()['username'],name)
+                ids.add(self.accounts.member(result.json()['session']['access_token'])['id'])
+            self.assertEqual(len(ids),2)
             for call, path in zip(mock.call_args_list[-2:],('/v27.0/me','/v27.0/me/media')):
                 self.assertEqual(urlsplit(call.args[0]).path,path)
                 self.assertEqual(call.kwargs['token'],'fixture-token')
@@ -118,26 +118,15 @@ class InstagramLogin(unittest.TestCase):
             bulk.ig_request('https://api.instagram.com/oauth/access_token',fields={'code':'fixture'})
         self.assertEqual(request.call_count,3)
 
-    def test_private_preview(self):
-        def gate(token):
-            return self.client.post('/api/listings/bulk/instagram-preview',
-                headers={'Origin':'https://findzia.com'},json={'preview_access':token})
-        self.assertTrue(gate(self.owner).json()['allowed'])
-        other=self.accounts.login_verified_phone('+96550000002')['access_token']
-        fake=self.accounts.login_verified_instagram('123','567')['access_token']
-        self.accounts.profile(fake,{'phone':'+96550000001'})
-        for token in (None, '', other, fake):
-            self.assertEqual(gate(token).status_code,403)
-            for action in ('status','start','finish'):
-                self.assertEqual(self.post(action,preview_access=token).status_code,403)
-                self.assertEqual(self.client.post('/api/listings/bulk/instagram',
-                    headers={'Origin':'https://findzia.com'},
-                    json={'action':action,'preview_access':token}).status_code,403)
-        with patch.dict(os.environ,FINDZIA_INSTAGRAM_OWNER_PHONE=''):
-            self.assertEqual(gate(self.owner).status_code,403)
-        with self.accounts.connect() as db:
-            db.execute('DELETE FROM fz_sessions')
-        self.assertEqual(gate(self.owner).status_code,403)
+    def test_public_sign_in_requires_origin_and_valid_return(self):
+        self.assertTrue(self.post('status').json()['available'])
+        self.assertEqual(self.post('start').status_code,422)
+        self.assertEqual(self.post('finish',code='example').status_code,403)
+        for action in ('status','start','finish'):
+            self.assertEqual(self.post(action,origin='https://example.com').status_code,403)
+        self.assertEqual(self.client.post('/api/listings/bulk/instagram-login',
+            headers={'Origin':'https://findzia.com','Authorization':'Bearer existing'},
+            json={'action':'start'}).status_code,409)
 
     @patch('findzia_bulk.urllib3.PoolManager')
     def test_graph_profile_and_media_owner(self, pool):
@@ -173,7 +162,7 @@ class InstagramLogin(unittest.TestCase):
         self.assertNotIn('private-value',str(log.call_args))
         self.assertEqual(request.call_count,3)
         with self.accounts.connect() as db:
-            self.assertEqual(db.execute('SELECT count(*) FROM fz_sessions').fetchone()[0],1)
+            self.assertEqual(db.execute('SELECT count(*) FROM fz_sessions').fetchone()[0],0)
 
     @patch('findzia_bulk.ig_request')
     def test_permissions_and_profile_validation(self,mock):

@@ -4,9 +4,6 @@ const $ = id => document.getElementById(id);
 const paused=root.hasAttribute('data-creation-paused');
 const form = $('ad-form'), fields = form.elements;
 const params = new URLSearchParams(location.search);
-const ownerPreview=location.pathname==='/preview/instagram';
-let previewAccess='';
-if(ownerPreview){params.set('kind','bulk');params.delete('view');params.delete('id');}
 const get = (storage, key) => { try { return storage.getItem(key); } catch { return ''; } };
 const siteLanguages='ar en fr de es it pt tr ru zh ja ko hi ur id ms nl'.split(' ');
 function selectedLanguage(){
@@ -394,7 +391,6 @@ function note(id,key){
  const item=$(id);item.textContent=t(key);item.hidden=!key;
 }
 function post(path,data){
- if(path==='/bulk/instagram-login'||path==='/bulk/instagram')data={...data,preview_access:previewAccess};
  return request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)},true);
 }
 function saveDraft(intent='edit', strict=false){
@@ -668,6 +664,7 @@ function clearForm() {
  $('submit-listing').disabled=false; $('take-photo').value='';countries(preferredCountry); message('');
 }
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{if(b.dataset.kind!==kind)clearForm();configure(b.dataset.kind);});
+$('instagram-choice').href='/sell?kind=bulk&import=instagram&from=market'+(language==='ar'?'&lang=ar':'');
 $('bulk-choice').onclick=()=>location.assign('/sell?kind=bulk');
 $('change-kind').onclick=()=>{if(!sending)show('choose');};
 fields.country.onchange=()=>{countryTouched=true;if(verificationOnly){resetPhone();return;}$('currency').textContent=markets[fields.country.value]||'';resetPhone();saveDraft();};
@@ -1211,134 +1208,7 @@ function showVerification(){
  resetPhone();
 }
 $('close-photo').setAttribute('aria-label',t('close'));
-async function unlockPreview(){
- const key='fz-owner-preview';
- // Keep the preview proof separate from the seller's session so the original
- // Instagram sign-in flow is still available during testing.
- const call=(path,body)=>request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
- async function authorize(access){
-  if(!access)return false;
-  const result=await call('/bulk/instagram-preview',{preview_access:access});
-  if(result.allowed!==true)return false;
-  previewAccess=access;
-  return true;
- }
- // Never discard a valid preview login on a temporary outage. A regular
- // session is only usable if the server independently verifies the owner.
- try{if(await authorize(get(sessionStorage,key)))return;}
- catch(e){if(e.status===403)try{sessionStorage.removeItem(key);}catch{}}
- try{
-  const saved=JSON.parse(get(sessionStorage,'findzia-account-v1-session'));
-  if(saved?.expires_at*1000>Date.now()&&await authorize(saved.access_token))return;
- }catch{}
- const say=sayFlow;
- const panel=el('form','','panel');
- panel.id='preview-lock';
- const title=el('h1',say('دخول خاص','Private access'));
- const label=el('label',say('رقم الموبايل','Mobile number'));
- const phone=el('input','');
- phone.type='tel';phone.dir='ltr';phone.autocomplete='tel';phone.placeholder='+965';phone.required=true;
- label.append(phone);
- const otpLabel=el('label',say('رمز التحقق','Verification code'));
- const otp=el('input','');otp.inputMode='numeric';otp.autocomplete='one-time-code';otp.maxLength=6;otp.dir='ltr';
- otpLabel.append(otp);otpLabel.hidden=true;
- const send=el('button',t('sendCode'),'primary');
- const edit=el('button',say('تغيير الرقم أو إعادة الإرسال','Change number or resend'),'text-btn');
- edit.type='button';edit.hidden=true;
- const status=el('small',say('بنرسل لك رمز دخول فايندزيا برسالة نصية.','We’ll text you a Findzia sign-in code.'));
- status.setAttribute('role','status');
- const notice=$('sms-notice').cloneNode(true);
- notice.removeAttribute('id');
- for(const part of notice.querySelectorAll('[data-t]'))part.textContent=t(part.dataset.t);
- panel.append(title,label,otpLabel,status,send,edit,notice);
- root.prepend(panel);
- // start() waits for a human here. The form is ready, even if the user
- // leaves it open, switches apps for the SMS or has to wait before retrying.
- document.documentElement.removeAttribute('data-listing-start');
- const digits=value=>value.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16));
- const initialStatus=status.textContent;
- let ticket='',retryTimer,waiting;
- function resetWait(){
-  clearTimeout(retryTimer);
-  if(waiting)document.removeEventListener('visibilitychange',waiting);
-  waiting=null;
-  if(!ticket&&panel.isConnected){
-   send.disabled=false;
-   send.textContent=t('sendCode');
-   status.textContent=initialStatus;
-  }
- }
- function waitUntil(seconds){
-  const until=Date.now()+seconds*1000;
-  const update=()=>{
-   clearTimeout(retryTimer);
-   const left=Math.ceil((until-Date.now())/1000);
-   if(left<=0){resetWait();return;}
-   send.disabled=true;
-   send.textContent=left>120?say('الإرسال متوقف مؤقتاً','Sending temporarily paused'):
-    say('إعادة الإرسال بعد '+flowCount(left)+' ثانية','Retry in '+left+'s');
-   retryTimer=setTimeout(update,left>120?(left-120)*1000:1000);
-  };
-  waiting=update;
-  document.addEventListener('visibilitychange',waiting);
-  update();
- }
- phone.oninput=()=>{if(!phone.readOnly)resetWait();};
- edit.onclick=()=>{ticket='';notice.hidden=label.hidden=false;phone.readOnly=false;otpLabel.hidden=edit.hidden=true;otp.value='';send.textContent=t('sendCode');status.textContent='';phone.focus();};
- return new Promise(resolve=>{
-  panel.onsubmit=async e=>{
-   e.preventDefault();if(send.disabled)return;
-   send.disabled=edit.disabled=true;
-   const target={phone:digits(phone.value.trim()),country:'KW',language};
-   const confirming=!!ticket;
-   let wait=0;
-   status.textContent=t(confirming?'otpChecking':'otpSending');
-   status.setAttribute('aria-busy','true');
-   phone.readOnly=true;
-   try{
-    if(!confirming){
-     const result=await routedSMS('/phone/login',target,true,call,()=>panel.isConnected,()=>{
-      status.textContent=say('جارٍ تأكيد الإرسال…','Finishing up…');
-     });
-     if(!result.challenge)throw Error();
-     ticket=result.challenge;notice.hidden=label.hidden=true;otpLabel.hidden=edit.hidden=false;
-     send.textContent=say('دخول','Continue');status.textContent=say('أدخل الرمز المكوّن من ٦ أرقام.','Enter the six-digit code.');otp.focus();return;
-    }
-    const result=await call('/phone/login/confirm',{...target,challenge:ticket,code:digits(otp.value.trim())});
-    if(result.verified!==true||!await authorize(result.access_token))throw Error();
-    sessionStorage.setItem(key,previewAccess);
-    panel.remove();resolve();
-   }catch(err){
-    if(!ticket)phone.readOnly=false;
-    if(err.status===403){edit.onclick();status.textContent=say('الدخول مخصّص لصاحب الموقع.','Only the site owner has access.');}
-    else if(err.status===429){
-     if(err.retryAfter>0){
-      if(!confirming&&err.retryAfter<=86400)wait=err.retryAfter;
-      const at=retryTime(Date.now()+err.retryAfter*1000);
-      status.textContent=err.code==='otp_wait'?
-       say('انتظر انتهاء العدّاد قبل طلب رمز جديد.','Wait for the countdown before requesting another code.'):
-       say('وصلت حد الرسائل. تقدر تطلب رمز جديد بعد '+at+'، أو ترجع للتبويب اللي سجلت دخولك فيه.','Text limit reached. Try again after '+at+' or return to the tab where you signed in.');
-     }else status.textContent=say('طلبات كثيرة. جرّب لاحقاً أو ارجع للتبويب اللي سجلت دخولك فيه.','Too many requests. Try later or return to your signed-in tab.');
-    }
-    else if(['otp_captcha','otp_network','otp_mobile','otp_service_config','otp_quota','otp_route','otp_consent'].includes(err.code))status.textContent=t(err.code);
-    else if(err.name==='TimeoutError'||err instanceof TypeError)status.textContent=t('otp_network');
-    else if(err.code==='otp_unavailable'||err.status>=500)status.textContent=t('unavailable');
-    else status.textContent=say(confirming?'تحقق من الرمز أو اطلب رمز جديد.':'تأكد من الرقم وحاول مرة ثانية.',confirming?'Check the code or request another.':'Check the number and try again.');
-   }finally{
-    status.removeAttribute('aria-busy');
-    send.disabled=edit.disabled=false;
-    if(wait)waitUntil(wait);
-   }
-  };
- });
-}
 async function start() {
- if(ownerPreview){
-  show('locked');$('mine-link').hidden=true;
-  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
-  window.addEventListener('pagehide',()=>{root.hidden=true;});
-  await unlockPreview();
- }
  if(location.pathname.replace(/\/$/,'')==='/listing'){await detail();return;}
  if(params.get('view')==='messages'){await startChat();return;}
  if(params.get('view')==='verify'){

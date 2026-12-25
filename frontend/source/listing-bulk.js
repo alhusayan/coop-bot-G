@@ -1,11 +1,10 @@
 // A batch is private in this tab until the seller explicitly submits it.
 function startBulk(){
- const instagram=location.pathname==='/preview/instagram' && !!previewAccess;
+ const instagram=params.get('import')==='instagram';
  const say=(ar,en)=>language==='ar'?ar:en;
  const igErrors={
-  ig_pilot:say('هذا الحساب خارج التجربة.','This account is outside the pilot.'),
   ig_permission:say('ما حصلنا على إذن قراءة الحساب. وافق على مشاركة معلومات الحساب في إنستغرام.','Allow access to your Instagram profile to continue.'),
-  ig_profile:say('تعذّرت قراءة بيانات الحساب من إنستغرام. تأكد إنك اخترت حساب التجربة المهني.','Could not read the Instagram profile. Check that you chose the professional account in the pilot.'),
+  ig_profile:say('تعذّرت قراءة بيانات الحساب من إنستغرام. تأكد إنك اخترت حساب أعمال أو منشئ محتوى.','Could not read the Instagram profile. Check that you chose a business or creator account.'),
   ig_media:say('تعرّفنا على الحساب، لكن تعذّر تحميل المنشورات. تقدر تستخدم ملف إنستغرام ZIP.','Account confirmed, but posts could not be loaded. You can use an Instagram ZIP instead.')
  };
  const errors={
@@ -212,7 +211,7 @@ function startBulk(){
     return;
    }
    const config=await request(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({action:'status',preview_access:previewAccess}),signal:AbortSignal.timeout(5500)});
+    body:JSON.stringify({action:'status'}),signal:AbortSignal.timeout(5500)});
    available=config.available===true;
   }catch(e){
    if(e.code==='ig_setup')available=false;

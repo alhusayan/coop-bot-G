@@ -167,8 +167,9 @@ class MarketplaceTests(unittest.TestCase):
                 self.assertEqual(client.post(url,json=finish).status_code,403)
                 self.assertEqual(fetch.call_count,3)
                 finish['state']=client.post(url,json=dict(data,action='start')).json()['state']
-                fetch.side_effect=[dict(access_token='sensitive',user_id='1234'),dict(username='wrong')]
-                self.assertEqual(client.post(url,json=finish).json()['detail'],'ig_pilot')
+                fetch.side_effect=[dict(access_token='sensitive',user_id='4321'),dict(username='new_shop'),dict(data=[])]
+                self.assertEqual(client.post(url,json=finish).json()['username'],'new_shop')
+                self.assertEqual(client.post(url,json=finish,headers={'Authorization':''}).status_code,401)
 
     def test_instagram_duplicate_uses_source_even_if_renamed(self):
         first=self.db.submit('alice',local(product()),bulk=True,ig_key='a'*64)
