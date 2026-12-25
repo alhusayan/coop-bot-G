@@ -159,8 +159,8 @@ if(actionsByLanguage[language]){
  const [callShort,smsShort,emailShort,report,mine,sellerLabel]=actionsByLanguage[language];
  messages[language]={callShort,smsShort,emailShort,report,mine,sellerLabel,call:callShort,sms:smsShort,emailLabel:emailShort};
 }
-Object.assign(messages.en,{bulk:'Add multiple products',bulkHint:'Photos, Excel or CSV',importIg:'Sell from Instagram',importIgHint:'List products from your Instagram ZIP',expired:'Expired'});
-Object.assign(messages.ar,{bulk:'إضافة عدة منتجات',bulkHint:'صور أو ملفات Excel وCSV',importIg:'من إنستغرام إلى السوق',importIgHint:'استورد منشوراتك من ملف إنستغرام',expired:'انتهى العرض'});
+Object.assign(messages.en,{bulk:'Add multiple products',bulkHint:'Photos, Excel or CSV',importIg:'Sell from Instagram',importIgHint:'Turn your posts into listings',expired:'Expired'});
+Object.assign(messages.ar,{bulk:'إضافة عدة منتجات',bulkHint:'صور أو ملفات Excel وCSV',importIg:'من إنستغرام إلى السوق',importIgHint:'حوّل منشوراتك إلى إعلانات',expired:'انتهى العرض'});
 const t = key => messages[language]?.[key] || messages.en[key] || '';
 document.documentElement.lang = language;
 document.documentElement.dir = ['ar','ur'].includes(language) ? 'rtl' : 'ltr';
@@ -361,7 +361,8 @@ const draftRequestMs=45000;
 async function request(path, options={}, privateRequest=false) {
  const headers={...options.headers};
  if(privateRequest && token()) headers.Authorization='Bearer '+token();
- const response=await fetch(api+'/api/listings'+path,{...options,headers,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(path.endsWith('-draft')||path==='/bulk/import'?draftRequestMs:18000)});
+ const slow=path.endsWith('-draft')||path==='/bulk/import'||path.startsWith('/bulk/instagram');
+ const response=await fetch(api+'/api/listings'+path,{...options,headers,cache:'no-store',credentials:'omit',signal:options.signal??AbortSignal.timeout(slow?draftRequestMs:18000)});
  const data=await response.json();
  if(!response.ok){const e=new Error('request failed');e.code=data.detail||data.error;e.status=response.status;e.retryAfter=Number(data.retry_after)||0;throw e;}
  return data;

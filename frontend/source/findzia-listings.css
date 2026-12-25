@@ -505,3 +505,11 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 .ig-help ol{padding-inline-start:1.5em;margin:6px 0 16px;line-height:1.65}
 .ig-help li+li{margin-top:6px}
 .ig-help .secondary{width:100%;border-radius:28px}
+
+#compose .ig-intro .ig-login-note:empty{display:none}
+#compose .ig-intro .ig-login-note{color:var(--muted);font-size:.92rem}
+#compose .ig-intro .primary{width:100%;min-height:54px;border-radius:28px}
+#compose .ig-intro .ig-alternative{border-top:1px solid var(--line);padding-top:10px}
+#compose .ig-alternative summary{cursor:pointer;min-height:48px;padding:12px 0;font-weight:650;color:var(--accent)}
+#compose .ig-zip-login{display:grid;gap:15px;padding:8px 0}
+#compose .ig-zip-login p{font-size:.94rem}

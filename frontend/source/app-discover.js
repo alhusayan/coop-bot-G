@@ -661,7 +661,7 @@ function show(lang,country,currency,prefill){
  logo.setAttribute('aria-hidden','true');
  const offer=node('span','','ig-copy');
  offer.append(node('strong',ar?'من إنستغرام إلى السوق':'Sell from Instagram'),
-  node('small',ar?'استورد منشوراتك من ملف إنستغرام':'List products from your Instagram ZIP'));
+  node('small',ar?'حوّل منشوراتك إلى إعلانات':'Turn your posts into listings'));
  const start=node('span',ar?'ابدأ':'Start','ig-start');
  instagram.append(logo,offer,start);
  welcome.append(banner,instagram,recent,bar);

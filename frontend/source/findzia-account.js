@@ -358,7 +358,15 @@ async function loadMember(){
  }catch(e){if(e.code===401&&session?.access_token===access)expireSession();}
 }
 function acceptPhoneLogin(data){
- if(session||!data?.access_token||!(data.expires_at*1000>Date.now())||data.verified!==true||data.member?.provider!=='phone')return false;
+ if(data?.verified!==true||data.member?.provider!=='phone')return false;
+ return acceptSellerSession(data);
+}
+function acceptInstagramLogin(data){
+ if(data?.member?.provider!=='instagram'||storedSession())return false;
+ return acceptSellerSession(data);
+}
+function acceptSellerSession(data){
+ if(session||!data?.access_token||!(data.expires_at*1000>Date.now()))return false;
  session={access_token:data.access_token,expires_at:data.expires_at};
  member=data.member;
  try{sessionStorage.setItem(sessionKey,JSON.stringify(session));}catch{}
@@ -391,7 +399,7 @@ dialog.addEventListener('close',()=>{if(dialog.open)return;root.fzSupport?.detac
 dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
 const onStorage=e=>{if(e.storageArea===sessionStorage&&(e.key===sessionKey||e.key===null))syncTabSession();if(e.key===historyKey){const value=read(historyKey,[]);if(Array.isArray(value))history=value.slice(0,60);}if(e.key===usageKey)usage=read(usageKey,{});if(e.key===prefsKey)prefs={...prefs,...read(prefsKey,{})};if(dialog.open)render();};window.addEventListener('storage',onStorage);
 const cleanup=e=>{if(!e.target?.contains(root))return;closed=true;clearTimeout(configRetryTimer);window.removeEventListener('online',recoverConfig);document.removeEventListener('visibilitychange',recoverConfig);observer.disconnect();menuObserver?.disconnect();if(mainMenu)window.FindziaModalScroll?.unlock(mainMenu);root.removeEventListener('click',capture,true);window.removeEventListener('storage',onStorage);window.removeEventListener('pageshow',restoreTabSession);delete root.fzAccountRequest;delete root.fzAccountComplete;dialog.close();dialog.remove();clearTimeout(toastTimer);document.removeEventListener('shopify:section:unload',cleanup);};document.addEventListener('shopify:section:unload',cleanup);
-root.fzAccount={openMenuPage,mountSignIn,acceptPhoneLogin,session:()=>session,member:()=>member,open,close:()=>dialog.close(),render,refreshBilling,dismissCreditLimit:()=>{if(dialog.open&&view==='creditLimit')dialog.close();},expire:expireSession};
+root.fzAccount={openMenuPage,mountSignIn,acceptPhoneLogin,acceptInstagramLogin,session:()=>session,member:()=>member,open,close:()=>dialog.close(),render,refreshBilling,dismissCreditLimit:()=>{if(dialog.open&&view==='creditLimit')dialog.close();},expire:expireSession};
 root.fzAccount.ready=resumeLogin();
 root.dispatchEvent(new Event('fz:account-ready'));
 }

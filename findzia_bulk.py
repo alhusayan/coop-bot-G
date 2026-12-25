@@ -196,6 +196,12 @@ def ig_request(url, *, fields=None, token=None):
         return json.loads(response.data)
 
 
+def instagram_authorization(settings,state):
+    params=dict(client_id=settings['client_id'],redirect_uri=settings['redirect_uri'],
+                scope='instagram_business_basic',response_type='code',state=state,enable_fb_login='0')
+    return dict(state=state,url='https://www.instagram.com/oauth/authorize?'+urlencode(params))
+
+
 def instagram_media(settings,code):
     auth=ig_request('https://api.instagram.com/oauth/access_token',
                     fields={**settings,'grant_type':'authorization_code','code':code})
@@ -231,7 +237,7 @@ def instagram_media(settings,code):
             continue
         key=hashlib.sha256(('media:'+str(post['id'])).encode()).hexdigest()
         items[key]=dict(ig_key=key,image=image,caption=str(post.get('caption') or '')[:1500])
-    return dict(username=name,items=list(items.values()))
+    return uid,dict(username=name,items=list(items.values()))
 
 
 def install(app,store,account,read_body,phone_input,reply):
@@ -278,6 +284,44 @@ def install(app,store,account,read_body,phone_input,reply):
                     raise HTTPException(429,'slow_down')
             db.execute('INSERT INTO listing_import_usage VALUES(?,?,?)',(owner,action,now))
 
+    @app.post('/api/listings/bulk/instagram-login')
+    async def instagram_login(request: Request):
+        # Only this entry point is for guests. All listing writes still require a session.
+        accounts=getattr(app.state,'findzia_accounts',None)
+        site=request.headers.get('origin')
+        settings=ig_settings(site)
+        if not accounts or not accounts.available or not store.ready:
+            raise HTTPException(503,'unavailable')
+        if site not in accounts.origins:
+            raise HTTPException(403,'origin')
+        data=await accounts.body(request)
+        action=data.get('action')
+        if action=='status':
+            return reply(dict(available=bool(settings)))
+        if not settings:
+            raise HTTPException(503,'ig_setup')
+        if request.headers.get('authorization'):
+            raise HTTPException(409,'already_signed_in')
+        accounts.allow_request(request)
+        client=settings['client_id']
+        if action=='start':
+            state=await asyncio.to_thread(accounts.instagram_start,site,client,data.get('challenge'))
+            return reply(instagram_authorization(settings,state))
+        code=data.get('code')
+        if action!='finish' or not isinstance(code,str) or not 1<=len(code)<=4096:
+            raise HTTPException(422,'invalid')
+        await asyncio.to_thread(accounts.instagram_consume,site,client,data.get('state'),data.get('verifier'))
+        async with slots:
+            try:
+                uid,feed=await asyncio.to_thread(instagram_media,settings,code)
+            except HTTPException:
+                raise
+            except Exception:
+                raise HTTPException(502,'ig_connect') from None
+        await asyncio.to_thread(admit,'instagram:'+client+':'+uid,'','instagram')
+        session=await asyncio.to_thread(accounts.login_verified_instagram,client,uid)
+        return reply(dict(**feed,session=session))
+
     @app.post('/api/listings/bulk/instagram')
     async def instagram(request: Request):
         member=await account(request,True)
@@ -295,10 +339,7 @@ def install(app,store,account,read_body,phone_input,reply):
             await asyncio.to_thread(admit,owner,phone,'instagram')
             state=secrets.token_urlsafe(32)
             await asyncio.to_thread(ig_state,owner,phone,origin,state,True)
-            params=dict(client_id=settings['client_id'],redirect_uri=settings['redirect_uri'],
-                        scope='instagram_business_basic',response_type='code',state=state,
-                        enable_fb_login='0',force_authentication='1')
-            return reply(dict(state=state,url='https://www.instagram.com/oauth/authorize?'+urlencode(params)))
+            return reply(instagram_authorization(settings,state))
         code=data.get('code')
         state=data.get('state')
         if (action!='finish' or not isinstance(code,str) or not 1<=len(code)<=4096
@@ -307,7 +348,7 @@ def install(app,store,account,read_body,phone_input,reply):
         await asyncio.to_thread(ig_state,owner,phone,origin,state,False)
         async with slots:
             try:
-                result=await asyncio.to_thread(instagram_media,settings,code)
+                _,result=await asyncio.to_thread(instagram_media,settings,code)
             except HTTPException:
                 raise
             except Exception:

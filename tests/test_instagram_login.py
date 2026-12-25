@@ -1,0 +1,82 @@
+"""The guest Instagram flow uses one return to load the feed and issue a Findzia session."""
+import os
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from fastapi.responses import JSONResponse
+import findzia_accounts as auth
+import findzia_bulk as bulk
+
+
+class InstagramLogin(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db = str(Path(tmp.name) / 'login.db')
+        self.accounts = auth.Accounts(dict(FINDZIA_ACCOUNT_DB=db, FINDZIA_ACCOUNT_API_URL='https://api.findzia.com'))
+        with self.accounts.connect() as conn:
+            conn.execute('CREATE TABLE listing_import_usage(owner TEXT,action TEXT,created INTEGER)')
+        app = FastAPI()
+        app.state.findzia_accounts = self.accounts
+        store = SimpleNamespace(ready=True, connect=lambda: sqlite3.connect(db))
+        bulk.install(app, store, None, None, None, JSONResponse)
+        self.client = TestClient(app)
+        self.addCleanup(self.client.close)
+        cfg = patch.dict(os.environ, FINDZIA_INSTAGRAM_APP_ID='123', FINDZIA_INSTAGRAM_APP_SECRET='fixture',
+                         FINDZIA_INSTAGRAM_TEST_USERNAME='')
+        cfg.start()
+        self.addCleanup(cfg.stop)
+        self.verifier = 'z' * 43
+
+    def post(self, action, origin='https://findzia.com', **kw):
+        return self.client.post('/api/listings/bulk/instagram-login', headers={'Origin':origin},
+                                json=dict(action=action, **kw))
+
+    def start(self):
+        data = self.post('start', challenge=auth.challenge(self.verifier)).json()
+        args = parse_qs(urlsplit(data['url']).query)
+        self.assertEqual(args['scope'], ['instagram_business_basic'])
+        self.assertEqual(args['state'], [data['state']])
+        self.assertEqual(args['redirect_uri'], ['https://findzia.com/instagram/callback'])
+        return dict(state=data['state'], code='one-time', verifier=self.verifier)
+
+    @patch('findzia_bulk.ig_request')
+    def test_login_and_repeat(self, mock):
+        for i in range(2):
+            mock.side_effect = [{'user_id':4321,'access_token':'secret-from-meta'},
+                                {'username':'shop'+str(i)},
+                                {'data':[dict(id='12',media_type='IMAGE',media_url='https://example.org/one.jpg')]}]
+            flow = self.start()
+            answer = self.post('finish', **flow)
+            self.assertEqual(answer.status_code, 200)
+            self.assertNotIn('secret-from-meta',answer.text)
+            self.assertEqual(len(answer.json()['items']),1)
+            session = answer.json()['session']
+            member = self.accounts.member(session['access_token'])
+            self.assertEqual(member['provider'],'instagram')
+            if i:
+                self.assertEqual(member['id'], previous)
+            previous = member['id']
+            self.assertEqual(self.post('finish', **flow).status_code,403)
+
+    @patch('findzia_bulk.ig_request', side_effect=ValueError())
+    def test_bound_return_and_failed_exchange(self, mock):
+        flow=self.start()
+        self.assertEqual(self.post('finish',origin='https://www.findzia.com',**flow).status_code,403)
+        self.assertEqual(self.post('finish',**dict(flow,verifier='a'*43)).status_code,403)
+        self.assertEqual(self.post('finish',**dict(flow,code='')).status_code,422)
+        mock.assert_not_called()
+        self.assertEqual(self.post('finish',**flow).status_code,502)
+        with self.accounts.connect() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM fz_sessions').fetchone()[0],0)
+
+    def test_not_configured(self):
+        with patch.dict(os.environ,FINDZIA_INSTAGRAM_APP_SECRET=''):
+            self.assertFalse(self.post('status').json()['available'])
+            self.assertEqual(self.post('start').status_code,503)

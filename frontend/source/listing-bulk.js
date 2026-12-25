@@ -119,21 +119,94 @@ function startBulk(){
   $('compose').classList.add('instagram-import');
   const mark=el('span','','ig-mark');mark.setAttribute('aria-hidden','true');
   $('form-top').prepend(mark);
-  intro.append(el('p',say('استورد ملف منشوراتك من إنستغرام، اختر المنتجات وراجع الأسعار قبل الإرسال.',
-   'Choose posts from your Instagram ZIP and review prices before sending.')));
-  if(!token()&&root.fzAccount?.mountSignIn){
-   intro.append(el('strong',say('سجّل دخولك إلى Findzia للبدء','Sign in to Findzia to start')));
-   root.fzAccount.mountSignIn(intro);
-  }
-  const options=stepAction(say('تواصل مع المشترين برقم الهاتف','Let buyers contact you by phone'),()=>{
-   $('contact-fields').hidden=false;options.hidden=true;
-   $('listing-channels').scrollIntoView({block:'nearest'});
-  });
+  if(!token())void guestInstagram();
   $('contact-fields').before(intro);
-  $('step-next').after(options);
-  options.classList.add('ig-options');
   tabs.hidden=true;
   box.append(changeContact);
+ }
+ // A signed-in seller retains the current owner. A guest starts in the same tab,
+ // with no identity or media supplied by the browser during the exchange.
+ async function guestInstagram(){
+  const endpoint='/bulk/instagram-login';
+  const status=el('p',t('loading'),'ig-login-note');
+  status.setAttribute('role','status');
+  const enter=make('button',say('المتابعة باستخدام إنستغرام','Continue with Instagram'),begin,'primary ig-signin');
+  const detail=el('p','');
+  const alternate=el('details','','ig-alternative');
+  const openZip=el('summary',say('عندي ملف إنستغرام ZIP','I have an Instagram ZIP'));
+  const login=el('div','','ig-zip-login');
+  login.append(el('p',say('سجّل دخولك إلى فايندزيا لحفظ الإعلانات بحسابك، ثم اختر الملف.',
+   'Sign in to Findzia to manage your listings, then select the file.')));
+  const phone=stepAction(say('المتابعة برقم الهاتف','Continue by phone'),()=>{
+   $('contact-fields').hidden=false;phone.hidden=true;
+   $('listing-channels').scrollIntoView({block:'nearest'});
+  });
+  phone.classList.add('ig-options');
+  alternate.append(openZip,login);
+  alternate.ontoggle=()=>{
+   if(!alternate.open||login.querySelector('.fza-login'))return;
+   root.fzAccount?.mountSignIn?.(login);
+   login.append(phone);
+  };
+  const exportNow=el('a',say('افتح إنستغرام لتصدير المنشورات','Export posts on Instagram'),'primary ig-export-start');
+  exportNow.href='https://accountscenter.instagram.com/info_and_permissions/dyi/';
+  exportNow.target='_blank';exportNow.rel='noopener noreferrer';
+  enter.hidden=alternate.hidden=exportNow.hidden=true;
+  intro.append(detail,enter,exportNow,status,alternate);
+  let pending;
+  try{
+   pending=JSON.parse(sessionStorage.getItem('fz-ig-return'));
+   sessionStorage.removeItem('fz-ig-return');
+  }catch{}
+  const encode=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+  async function begin(){
+   if(enter.disabled||token())return;
+   enter.disabled=true;alternate.hidden=true;
+   status.textContent=t('loading');
+   try{
+    const verifier=encode(crypto.getRandomValues(new Uint8Array(32)));
+    const binding=encode(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+    const {state,url}=await post(endpoint,{action:'start',challenge:binding});
+    const dest=new URL(url);
+    if(dest.origin!=='https://www.instagram.com'||dest.pathname!=='/oauth/authorize'||
+       !/^[A-Za-z0-9_-]{43}$/.test(state)||dest.searchParams.get('state')!==state)throw Error();
+    sessionStorage.setItem('fz-ig-start',JSON.stringify({state,verifier,ar:language==='ar',time:Date.now()}));
+    location.assign(dest.href);
+   }catch{
+    enter.disabled=false;alternate.hidden=false;
+    status.textContent=say('تعذّر فتح إنستغرام. حاول مرة ثانية.','Could not open Instagram. Please try again.');
+   }
+  }
+  window.addEventListener('pageshow',e=>{
+   if(e.persisted&&!token()){enter.disabled=false;alternate.hidden=false;status.textContent='';}
+  });
+  let available=false,error='';
+  try{
+   if(pending){
+    available=true;
+    if(!pending.code||Date.now()-pending.time>600000)throw Error();
+    const data=await post(endpoint,{action:'finish',state:pending.state,code:pending.code,verifier:pending.verifier});
+    if(!Array.isArray(data.items)||!root.fzAccount?.acceptInstagramLogin(data.session))throw Error();
+    profileChoices($('seller-choices'));renderPhone();
+    igReady=igChecked=true;
+    goStep(2);
+    showInstagram(data.items,data.username);
+    return;
+   }
+   const config=await request(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'status'}),signal:AbortSignal.timeout(5500)});
+   available=config.available===true;
+  }catch(e){
+   if(e.code==='ig_setup')available=false;
+   error=e.code==='ig_pilot'?say('هذا الحساب خارج التجربة.','This account is outside the pilot.'):
+    pending?say('ما اكتمل تسجيل الدخول. تقدر تحاول مرة ثانية.','Sign-in was not completed. Try again.'):'';
+  }
+  status.textContent=error;
+  enter.hidden=!available;exportNow.hidden=available;alternate.hidden=false;
+  detail.textContent=available?say('لحسابات الأعمال وصنّاع المحتوى. سجّل دخولك لفايندزيا بإنستغرام واختر منشوراتك. ما ننشر شي بدون موافقتك.',
+   'For business and creator accounts. Sign in to Findzia with Instagram and choose posts. Nothing is published without your approval.'):
+   say('الربط المباشر غير متاح حالياً. صدّر منشوراتك إلى جهازك بصيغة JSON، ثم ارجع بملف ZIP. تحتاج حساب فايندزيا عند الاستيراد.',
+   'Direct connection is unavailable. Export posts to your device as JSON, then return with the ZIP. Import requires a Findzia account.');
  }
  const rows=new Set();
  const accepted=new Map();
@@ -302,7 +375,6 @@ function startBulk(){
     if(n===2&&mode!==2)pick(2);
     const guest=n===1&&!token();
     intro.hidden=!guest;
-    $('compose').querySelector('.ig-options').hidden=!guest;
     if(guest)$('contact-fields').hidden=true;
     if(n===2)box.insertBefore(countryLabel,changeContact);
     if(n===1)$('phone-fields').prepend(countryLabel);

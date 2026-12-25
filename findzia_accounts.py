@@ -302,6 +302,43 @@ class Accounts:
         member=db.execute('SELECT id,provider,email,name,phone FROM fz_members WHERE id=?',(uid,)).fetchone()
         return {'ok':True,'access_token':token,'expires_at':expires,'member':dict(member)}
 
+    def instagram_start(self,site,app_id,binding):
+        if not isinstance(binding,str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}',binding):
+            raise HTTPException(422,'invalid_challenge')
+        state=secrets.token_urlsafe(32)
+        with self.connect() as db:
+            self.clean_expired(db)
+            db.execute('INSERT INTO fz_oauth VALUES(?,?,?,?,?,?,?,?)',
+                       (digest(state),'instagram','','',binding,app_id,site,int(time.time())+600))
+        return state
+
+    def instagram_consume(self,site,app_id,state,verifier):
+        if any(not isinstance(x,str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}',x) for x in (state,verifier)):
+            raise HTTPException(403,'ig_expired')
+        with self.connect() as db:
+            if db.execute("DELETE FROM fz_oauth WHERE state=? AND provider='instagram' AND return_to=? "
+                          "AND flow=? AND challenge=? AND expires>?",
+                          (digest(state),site,app_id,challenge(verifier),int(time.time()))).rowcount!=1:
+                raise HTTPException(403,'ig_expired')
+
+    def login_verified_instagram(self,app_id,instagram_id):
+        """Trust only the provider's token response. Names and email never link accounts."""
+        if not self.available or not re.fullmatch('[0-9]{1,32}',instagram_id):
+            raise HTTPException(403,'ig_connect')
+        subject=digest('instagram:'+app_id+':'+instagram_id)
+        now=int(time.time())
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            found=db.execute("SELECT id FROM fz_members WHERE provider='instagram' AND subject=?",(subject,)).fetchone()
+            if found:
+                uid=found['id']
+                self.require_active(db,uid)
+            else:
+                uid=secrets.token_urlsafe(18)
+                db.execute("INSERT INTO fz_members(id,provider,subject,email,name,created) VALUES(?,'instagram',?,'','',?)",
+                           (uid,subject,now))
+            return self._new_session(db,uid,now)
+
     def login_verified_phone(self,phone):
         """Only called after consuming a fresh, single-use login challenge."""
         if not self.available:raise HTTPException(503,'sign_in_unavailable')

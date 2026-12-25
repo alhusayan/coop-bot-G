@@ -109,15 +109,23 @@ export function createServer(env=process.env, now=Date.now) {
       return;
     }
     if (requestPath==='/instagram/callback' && req.method==='GET') {
-      // Keep one-time codes out of the storefront, analytics, referrers and persistent storage.
+      // One-time same-tab handoff, with a separate popup relay for signed-in sellers.
       const relay=`const q=new URLSearchParams(location.search);
         history.replaceState(null,'',location.pathname);
         const state=q.get('state');
         if(/^[A-Za-z0-9_-]{43}$/.test(state||'')){
-          const channel=new BroadcastChannel('fz-ig-'+state);
-          channel.postMessage({state,code:q.get('code')||''});
-          channel.close();
-          setTimeout(()=>window.close(),200);
+          let pending;
+          try{pending=JSON.parse(sessionStorage.getItem('fz-ig-start'));}catch{}
+          if(pending?.state===state){
+            sessionStorage.removeItem('fz-ig-start');
+            sessionStorage.setItem('fz-ig-return',JSON.stringify({...pending,code:q.get('code')||''}));
+            location.replace('/sell?kind=bulk&import=instagram&from=market'+(pending.ar?'&lang=ar':''));
+          }else{
+            const channel=new BroadcastChannel('fz-ig-'+state);
+            channel.postMessage({state,code:q.get('code')||''});
+            channel.close();
+            setTimeout(()=>window.close(),200);
+          }
         }`;
       const hash=createHash('sha256').update(relay).digest('base64');
       res.writeHead(200,{...common,'Content-Type':types.html,'Cache-Control':'no-store','Referrer-Policy':'no-referrer',

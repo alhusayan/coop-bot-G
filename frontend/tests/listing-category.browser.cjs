@@ -163,3 +163,64 @@ sys.stdout.buffer.write(data.getvalue())`,...[1,3].map(n=>join(__dirname,'../sou
   await page.close();
  }
 });
+
+test('guest signs in once through Instagram and returns to posts, or sees export when unavailable',async t=>{
+ const site=(await import('../server.mjs')).createServer();
+ await new Promise(r=>site.listen(0,'127.0.0.1',r));
+ t.after(()=>new Promise(r=>site.close(r)));
+ const origin='http://127.0.0.1:'+site.address().port;
+ const browser=await chromium.launch({executablePath:process.env.FINDZIA_TEST_CHROME});
+ t.after(()=>browser.close());
+ const state='Z'.repeat(43);
+ for(const scenario of ['success','cancel','export']){
+  const page=await browser.newPage({locale:'ar',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(5000);
+  let binding,finishes=0;
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',route=>{
+   const req=route.request(),u=new URL(req.url());
+   if(u.origin===origin)return route.continue();
+   if(u.hostname==='www.instagram.com')return route.fulfill({status:302,headers:{location:origin+'/instagram/callback?state='+state+(scenario==='cancel'?'&error=denied':'&code=fixture')}});
+   if(u.hostname!=='api.findzia.com')return route.abort();
+   if(u.pathname==='/api/listings/bulk/instagram-login'){
+    const body=req.postDataJSON();
+    if(body.action==='status')return route.fulfill({json:{available:scenario!=='export'}});
+    if(body.action==='start'){
+     binding=body.challenge;
+     return route.fulfill({json:{state,url:'https://www.instagram.com/oauth/authorize?state='+state}});
+    }
+    finishes++;
+    assert.equal(body.state,state);
+    assert.equal(body.code,'fixture');
+    assert.equal(require('node:crypto').createHash('sha256').update(body.verifier).digest('base64url'),binding);
+    return route.fulfill({json:{session:{member:{id:'fixture',provider:'instagram'},access_token:'session',expires_at:Date.now()/1000+3600},
+     username:'shop',items:[{ig_key:'a'.repeat(64),image:'data:image/webp;base64,'+readFileSync(join(__dirname,'../source/hub-art/market-spot-3.webp')).toString('base64')}]}});
+   }
+   return route.fulfill({json:{ok:true,country:'KW',providers:{google:true,apple:true}}});
+  });
+  await page.goto(origin+'/sell?kind=bulk&import=instagram&from=market&lang=ar');
+  if(scenario==='export'){
+   await page.waitForSelector('.ig-export-start');
+   assert.equal(await page.locator('.ig-signin').isVisible(),false);
+   await page.tap('.ig-alternative summary');
+   await page.waitForSelector('.ig-intro .fza-provider');
+  }else{
+   await page.waitForSelector('.ig-signin');
+   assert.equal(await page.locator('.ig-intro .fza-provider').count(),0);
+   await page.tap('.ig-signin');
+   if(scenario==='success'){
+    await page.waitForSelector('.ig-tile');
+    assert.equal(finishes,1);
+    assert.match(await page.locator('.ig-panel [role=status]').innerText(),/shop/);
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('fz-ig-return')),null);
+    assert.ok(!page.url().includes('code='));
+   }else{
+    await page.waitForFunction(()=>document.querySelector('.ig-login-note')?.innerText.includes('ما اكتمل'));
+    assert.equal(finishes,0);
+   }
+  }
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+});
