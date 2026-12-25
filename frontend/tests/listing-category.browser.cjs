@@ -94,7 +94,7 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
   await page.click('#step-next');
   await page.setInputFiles('.batch-source input[type=file]',[1,3].map(n=>join(__dirname,'../source/hub-art/market-spot-'+n+'.webp')));
   await page.check('.batch .check input');
-  await page.click('.batch button.primary');
+  await page.click('.batch > button.primary');
   const cards=page.locator('.batch-card');
   await cards.nth(1).waitFor();
   for(const card of await cards.all())await card.locator('.amount input').fill('2');
@@ -109,7 +109,9 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
   assert.deepEqual(batch.map(row=>row.market_path).sort(),['kitchen.drinkware.bottles','kitchen.drinkware.glasses']);
   await page.goto(origin+'/sell');
   await page.click('#instagram-choice');
-  await page.waitForSelector('.ig-album');
+  await page.waitForSelector('.ig-open');
+  assert.equal(await page.locator('.ig-open').getAttribute('href'),'https://accountscenter.instagram.com/info_and_permissions/dyi/');
+  assert.equal(await page.locator('.ig-panel input[accept="image/*"]').count(),0);
   const timing=page.locator('.batch-timing summary');
   assert.match(await timing.innerText(),ar?/٤ دقائق/:/4 minutes/);
   await timing.click();
@@ -117,24 +119,44 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
   await timing.click();
   assert.equal(await page.locator('.batch-tabs').isVisible(),false);
   assert.equal(await page.locator('.ig-panel button:visible').count(),0);
-  await page.setInputFiles('.ig-album input',[1,3].map(n=>join(__dirname,'../source/hub-art/market-spot-'+n+'.webp')));
+  const archive=require('node:child_process').execFileSync('python3',['-c',`
+import io, sys, zipfile, json
+data=io.BytesIO()
+with zipfile.ZipFile(data,'w',zipfile.ZIP_DEFLATED) as z:
+ for i,src in enumerate(sys.argv[1:]): z.write(src, 'media/posts/%d.webp'%i)
+ posts=[dict(media=[dict(uri='media/posts/%d.webp'%i)],title='KD 4.50') for i in range(2)]
+ z.writestr('your_instagram_activity/content/posts_1.json',json.dumps(posts))
+sys.stdout.buffer.write(data.getvalue())`,...[1,3].map(n=>join(__dirname,'../source/hub-art/market-spot-'+n+'.webp'))]);
+  await page.setInputFiles('.ig-export input',{name:'instagram.zip',mimeType:'application/zip',buffer:archive});
   await page.waitForSelector('.ig-tile:nth-child(2)');
-  assert.equal(await page.locator('.ig-tile[aria-pressed=true]').count(),2);
-  await page.click('.ig-tile:first-child');
+  assert.equal(await page.locator('.ig-tile[aria-pressed=true]').count(),0);
+  await page.tap('.ig-tile:first-child');
   assert.match(await timing.innerText(),ar?/٥ ثوان/:/5 seconds/);
-  await page.click('.batch button.primary');
+  await page.tap('.ig-tile:nth-child(2)');
+  await page.tap('.batch > button.primary');
   assert.equal(await cards.count(),0);
   await page.check('.batch .check input');
-  await page.click('.batch button.primary');
+  await page.click('.batch > button.primary');
   await cards.first().waitFor();
-  assert.equal(await cards.count(),1);
-  assert.equal(batch.length,2); // No auto-submit.
-  await cards.first().locator('.amount input').fill('3');
-  await page.click('#step-next');
-  await page.check('#ad-form [name=consent]');
-  await page.click('#submit-listing');
+  assert.equal(await cards.count(),2);
+  assert.equal(batch.length,2);
+  for(const card of await cards.all())assert.equal(await card.locator('.amount input').inputValue(),'4.50');
+  await page.tap('#step-next');
+  await page.tap('#submit-listing');
+  await page.waitForSelector('#consent-note');
+  assert.equal(batch.length,2);
+  await page.tap('#publish .check');
+  assert.equal(await page.isChecked('#listing-consent'),true);
+  assert.equal(await page.isVisible('#consent-note'),false);
+  await page.tap('#listing-consent');
+  assert.equal(await page.isChecked('#listing-consent'),false);
+  await page.tap('#publish .check [data-t=termsLabel]');
+  assert.equal(await page.isChecked('#listing-consent'),true);
+  assert.equal(batch.length,2);
+  await page.tap('#submit-listing');
   await page.waitForSelector('#receipt');
-  assert.equal(batch.length,3);
+  assert.equal(batch.length,4);
+  assert.ok(batch.every(ad=>ad.consent));
   assert.match(batch[2].ig_key,/^[a-f0-9]{64}$/);
   assert.equal(batch[2].market_path,'kitchen.drinkware.glasses');
   assert.deepEqual(errors,[]);

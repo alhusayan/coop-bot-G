@@ -71,6 +71,7 @@ function startBulk(){
  estimate(0);
  const notice=el('p','','notice');notice.hidden=true;notice.setAttribute('role','alert');
  const warn=text=>{notice.textContent=text;notice.hidden=!text;};
+ check.addEventListener('change',()=>{if(check.checked)warn('');});
  const sources=[say('صور','Photos'),'Excel / CSV',say('إنستغرام','Instagram')];
  const file=input('file',sources[0]), sheet=input('file',sources[1]);
  file.accept='image/*';file.multiple=true;sheet.accept='.xlsx,.csv';
@@ -99,8 +100,12 @@ function startBulk(){
     (i?say('اختر ملفاً','Choose a file'):say('اختر صور المنتجات','Choose product photos'));
    picker.classList.toggle('picked',!!field.files.length);
    if(!i)estimate(Math.min(100,field.files.length));
+   prepare.textContent=say('تجهيز المنتجات','Prepare products')+(!i&&field.files.length?' ('+flowCount(field.files.length)+')':'');
   };
-  field.onchange=()=>{warn('');update();};update();
+  field.onchange=()=>{
+   warn('');update();
+   if(field.files.length)rights.scrollIntoView({block:'nearest'});
+  };update();
   picker.append(i?el('b','＋'):$('add-photos').querySelector('.add-art').cloneNode(true),caption,field);source.append(picker);
   if(i===1)source.append(el('p',say('حتى ١٠٠ منتج بالدفعة','Up to 100 products per batch'),'inline-note'),template);
  }
@@ -114,8 +119,8 @@ function startBulk(){
   $('compose').classList.add('instagram-import');
   const mark=el('span','','ig-mark');mark.setAttribute('aria-hidden','true');
   $('form-top').prepend(mark);
-  intro.append(el('p',say('اختر صور منتجاتك من ألبومك أو ملف إنستغرام. نجهّز لكل صورة إعلان تراجعه وتضيف سعره قبل الإرسال.',
-   'Choose photos from your album or an Instagram export. We’ll draft a listing for each photo. Review and price them before submitting.')));
+  intro.append(el('p',say('استورد ملف منشوراتك من إنستغرام، اختر المنتجات وراجع الأسعار قبل الإرسال.',
+   'Choose posts from your Instagram ZIP and review prices before sending.')));
   if(!token()&&root.fzAccount?.mountSignIn){
    intro.append(el('strong',say('سجّل دخولك إلى Findzia للبدء','Sign in to Findzia to start')));
    root.fzAccount.mountSignIn(intro);
@@ -132,16 +137,16 @@ function startBulk(){
  }
  const rows=new Set();
  const accepted=new Map();
- const ig=el('div','','ig-panel'), connect=make('button',say('ربط حساب إنستغرام','Connect Instagram'),connectInstagram);
+ const ig=el('div','','ig-panel'), connect=make('button',say('ربط حساب إنستغرام','Connect Instagram'),connectInstagram,'primary');
  const igNote=el('p','','inline-note'),igGrid=el('div','','ig-grid'),igTools=el('div','','ig-tools');
  igNote.setAttribute('role','status');
  const count=el('strong',''), selectAll=make('button','',()=>{selectPosts();},'text-btn');
  igTools.append(count,selectAll);
  const zipPicker=el('label','','source-pick'),zip=input('file',say('اختر ملف إنستغرام','Choose Instagram ZIP'));
  zip.accept='.zip,application/zip';
- zipPicker.append(el('b','＋'),el('span',say('اختر ملف إنستغرام ZIP','Choose Instagram ZIP')),zip);
+ zipPicker.append(el('b','＋'),el('span',say('اختر ملف إنستغرام ZIP من الملفات','Choose Instagram ZIP from Files')),zip);
  const help=el('details','','ig-help');
- const exportLink=el('a',say('فتح صفحة التصدير في إنستغرام','Open Instagram export'),'secondary');
+ const exportLink=el('a',say('افتح إنستغرام لتصدير المنشورات','Export posts on Instagram'),'primary ig-open');
  exportLink.href='https://accountscenter.instagram.com/info_and_permissions/dyi/';
  exportLink.target='_blank';exportLink.rel='noopener noreferrer';
  const steps=el('ol','');
@@ -149,32 +154,34 @@ function startBulk(){
   el('li',say('افتح صفحة التصدير واختر إنشاء تصدير، ثم حسابك.','Create an export and choose your Instagram profile.')),
   el('li',say('اختر التصدير إلى جهازك، وحدّد المنشورات فقط بصيغة JSON، ثم ابدأ التصدير.','Export to your device. Select only posts, choose JSON and start the export.')),
   el('li',say('لما يجهز الملف، نزّله واختره هنا بدون فك الضغط.','Download the ZIP when it’s ready and choose it here without unzipping.')));
- help.append(el('summary',say('شلون أحصل على ملف إنستغرام؟','How do I get my Instagram ZIP?')),steps,exportLink);
+ help.append(el('summary',say('خطوات التصدير من إنستغرام','Instagram export instructions')),steps);
  let cancelConnect;
  const cancel=make('button',say('إلغاء الربط','Cancel connection'),()=>cancelConnect?.(),'text-btn');
  const reset=make('button',say('تغيير المصدر','Change source'),()=>{showInstagram([]);igNote.textContent=hint();},'text-btn');
  const privateNote=el('small',say('الملف يبقى على جهازك. نرفع الصور اللي تختارها عند التجهيز.','The ZIP stays on your device. Only selected photos are uploaded for preparation.'));
- const album=el('label','','source-pick ig-album'), photos=input('file',say('اختر صوراً من الألبوم','Choose from album'));
- photos.accept='image/*';photos.multiple=true;
- album.append($('add-photos').querySelector('.add-art').cloneNode(true),el('span',photos.placeholder),photos);
  zipPicker.classList.add('ig-export');
- ig.append(igNote,connect,cancel,album,zipPicker,privateNote,help,igTools,igGrid,reset);
+ const guide=el('div','','ig-guide');
+ const fileHint=el('p',say('اختر «تصدير إلى الجهاز» ثم «المنشورات» بصيغة JSON. بعد التنزيل، ارجع هني واختر ملف ZIP.',
+  'Export to your device. Choose Posts in JSON format, then return here with the downloaded ZIP.'));
+ guide.append(exportLink,fileHint,help,zipPicker,privateNote);
+ ig.append(igNote,connect,cancel,guide,igTools,igGrid,reset);
  let igReady=false,igBusy=false,igChecked=false,igItems=[];
- const hint=()=>igReady?say('اربط حساب أعمال أو منشئ محتوى، أو اختر صورك من الجهاز.','Connect a business or creator account, or use photos on your device.'):
-  say('اختر صورة لكل منتج. نجهّز الإعلانات وتراجعها قبل الإرسال.','Choose one photo per product. Review the drafts before submitting.');
+ const hint=()=>igReady?say('اربط حساب أعمال أو منشئ محتوى لاختيار منشوراتك، أو استورد ملف إنستغرام.',
+  'Connect a business or creator account to select posts, or import an Instagram export.'):'';
  const chosen=new Set();
  function igControls(){
   const loaded=!!igItems.length;
   cancel.hidden=!cancelConnect;
   connect.hidden=loaded||!igReady;
-  connect.disabled=photos.disabled=zip.disabled=igBusy;
-  album.hidden=loaded||igBusy;
+  connect.disabled=zip.disabled=igBusy;
+  guide.hidden=loaded||igBusy;
+  exportLink.className=(igReady?'secondary':'primary')+' ig-open';
   if(mode===2){
    prepare.textContent=say('تجهيز الإعلانات','Prepare listings')+(chosen.size?' ('+flowCount(chosen.size)+')':'');
    prepare.disabled=!chosen.size||igBusy||sending;
    estimate(chosen.size);
   }
-  zipPicker.hidden=privateNote.hidden=help.hidden=loaded||igBusy;
+
   igTools.hidden=igGrid.hidden=reset.hidden=!loaded;
   prepare.hidden=rows.size>=100||(mode===2&&(!loaded||igBusy));
   rights.hidden=mode===2&&!loaded;
@@ -196,7 +203,7 @@ function startBulk(){
   else for(const p of igItems){if(p.failed)continue;if(chosen.size+rows.size>=100)break;chosen.add(p.ig_key);}
   igControls();
  }
- function showInstagram(items,name='',fromAlbum=false){
+ function showInstagram(items,name=''){
   const seen=new Set([...rows].map(r=>r.product.ig_key));
   igItems=items.filter(p=>{
    if(!p.ig_key||seen.has(p.ig_key))return false;
@@ -205,9 +212,7 @@ function startBulk(){
   chosen.clear();igGrid.replaceChildren();if(mode===2)check.checked=false;
   igNote.textContent=igItems.length?(name?'@'+name+' · ':'')+say('اختَر صور المنتجات. نعرض صورة لكل منشور، حتى ١٠٠ منشور.','Choose product photos. One photo per post from up to 100 posts.'):
    say('ما لقينا صور منشورات جديدة.','No new post photos found.');
-  if(fromAlbum&&igItems.length)igNote.textContent=say('حدّدنا الصور اللي اخترتها. اضغط على أي صورة لاستبعادها.','Your photos are selected. Tap a photo to leave it out.');
   for(const [index,p] of igItems.entries()){
-   if(fromAlbum)chosen.add(p.ig_key);
    const b=make('button','',()=>{
     warn('');
     if(!chosen.delete(p.ig_key)){
@@ -257,28 +262,15 @@ function startBulk(){
    igBusy=false;igControls();
   }
  }
- photos.onchange=async()=>{
-  const files=Array.from(photos.files);photos.value='';
-  if(!files.length||igBusy)return;
-  if(files.length+rows.size>100){warn(errors.batch_limit);return;}
-  warn('');igBusy=true;igControls();
-  const items=[];
-  try{
-   for(const [i,file] of files.entries()){
-    igNote.textContent=say('نجهّز المعاينة على جهازك ','Preparing previews on your device ')+flowCount(i+1)+' / '+flowCount(files.length);
-    try{items.push(await instagramPreview(file,''));}catch{/* Skip unreadable photos. */}
-   }
-   showInstagram(items,'',true);
-   if(!items.length)igNote.textContent=errors.bulk_image;
-   else if(items.length<files.length)warn(say('تخطّينا صور تعذّر فتحها.','Some photos could not be opened.'));
-  }finally{igBusy=false;igControls();}
- };
  zip.onchange=async()=>{
   const file=zip.files[0];zip.value='';
   if(!file||igBusy)return;
   warn('');igBusy=true;igControls();igNote.textContent=say('نجهّز المعاينة على جهازك…','Preparing previews on your device…');
-  try{showInstagram(await instagramExport(file));}
-  catch{igNote.textContent=say('تعذّر قراءة الصور. اختر ملف ZIP لمنشورات إنستغرام أو اختر صوراً من الألبوم.','No readable photos. Choose an Instagram posts ZIP or use your album.');}
+  try{
+   showInstagram(await instagramExport(file));
+   if(igItems.length)ig.scrollIntoView({block:'start'});
+  }
+  catch{igNote.textContent=say('ما لقينا صور منشورات. اختر ملف ZIP الأصلي من إنستغرام وتأكد إن التصدير يشمل المنشورات.','No post photos found. Choose the original Instagram ZIP and make sure the export includes posts.');}
   finally{igBusy=false;igControls();}
  };
  function instagramProduct(p){
@@ -499,7 +491,7 @@ function startBulk(){
   if(sending)return;
   if(step!==4){stepForward();return;}
   if(!contactReady()){goStep(1);return;}
-  if(!rows.size||!fields.consent.reportValidity())return;
+  if(!rows.size||!confirmConsent())return;
   const common=payload();
   let verify=false;
   result.textContent='';

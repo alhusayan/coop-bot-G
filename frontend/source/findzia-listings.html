@@ -143,7 +143,9 @@
 <div id="step-summary" hidden></div>
 <div id="publish" hidden>
 <p class="inline-note" data-t="listingTerm"></p>
-<label class="check"><input type="checkbox" required name="consent"><span><span data-t="consent"></span> <a href="/policies/terms-of-service" target="_blank" rel="noopener" data-t="termsLabel"></a> <span data-t="and"></span><a href="/policies/privacy-policy" target="_blank" rel="noopener" data-t="privacyLabel"></a></span></label>
+<div class="consent-links"><a href="/policies/terms-of-service" target="_blank" rel="noopener" data-t="termsLabel"></a><a href="/policies/privacy-policy" target="_blank" rel="noopener" data-t="privacyLabel"></a></div>
+<label class="check" for="listing-consent"><input id="listing-consent" type="checkbox" required name="consent" aria-describedby="consent-note"><span><span data-t="consent"></span> <span data-t="termsLabel"></span> <span data-t="and"></span><span data-t="privacyLabel"></span></span></label>
+<p class="notice" id="consent-note" role="alert" hidden></p>
 <details><summary data-t="rulesTitle">ما شروط النشر؟</summary><p data-t="rules"></p></details>
 <button id="submit-listing" class="primary" data-t="submit" type="submit">إرسال للمراجعة</button>
 </div>

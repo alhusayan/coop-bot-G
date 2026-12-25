@@ -159,8 +159,8 @@ if(actionsByLanguage[language]){
  const [callShort,smsShort,emailShort,report,mine,sellerLabel]=actionsByLanguage[language];
  messages[language]={callShort,smsShort,emailShort,report,mine,sellerLabel,call:callShort,sms:smsShort,emailLabel:emailShort};
 }
-Object.assign(messages.en,{bulk:'Add multiple products',bulkHint:'Photos, Excel or CSV',importIg:'Sell from Instagram',importIgHint:'Turn post photos into listings',expired:'Expired'});
-Object.assign(messages.ar,{bulk:'إضافة عدة منتجات',bulkHint:'صور أو ملفات Excel وCSV',importIg:'من إنستغرام إلى السوق',importIgHint:'حوّل صور منتجاتك إلى إعلانات',expired:'انتهى العرض'});
+Object.assign(messages.en,{bulk:'Add multiple products',bulkHint:'Photos, Excel or CSV',importIg:'Sell from Instagram',importIgHint:'List products from your Instagram ZIP',expired:'Expired'});
+Object.assign(messages.ar,{bulk:'إضافة عدة منتجات',bulkHint:'صور أو ملفات Excel وCSV',importIg:'من إنستغرام إلى السوق',importIgHint:'استورد منشوراتك من ملف إنستغرام',expired:'انتهى العرض'});
 const t = key => messages[language]?.[key] || messages.en[key] || '';
 document.documentElement.lang = language;
 document.documentElement.dir = ['ar','ur'].includes(language) ? 'rtl' : 'ltr';
@@ -874,7 +874,7 @@ async function submit() {
  if(sending||preparing||drafting||phoneBusy)return;
  if(!contactReady()){goStep(contactStep());if(!token())void signForDraft('contact');return;}
  if(!describeChannels(form)){goStep(contactStep());describeChannels(form,true);return;}
- if(!form.reportValidity())return;
+ if(!confirmConsent()||!form.reportValidity())return;
  if(kind==='product'&&!photo){message('photo');$('take-photo').focus();return;}
  sending=true;stepButtons();$('ad-details').inert=true;$('submit-listing').disabled=true;$('change-kind').disabled=true;message('');
  const action=$('submit-listing');
@@ -1344,7 +1344,7 @@ function goStep(target){
   step===1?t('photos'):t(kind==='product'?'productTitle':'serviceTitle');
  if(bulk&&batchFlow.instagram){
   if(step===1&&!token())$('form-title').textContent=t('importIg');
-  if(step===2)$('form-title').textContent=sayFlow('اختر صور منشوراتك','Choose your post photos');
+  if(step===2)$('form-title').textContent=sayFlow('استيراد منشورات إنستغرام','Import Instagram posts');
  }
  if(step===4)renderSummary();
  stepButtons();message('');
@@ -1401,7 +1401,25 @@ function renderSummary(){
  }
  const details=[fields.country.selectedOptions[0]?.textContent,fields.area.value,selected.seller_name,selected.seller_email].filter(Boolean);
  contact.append(el('small',details.join(' · ')));
+ fields.consent.disabled=!contactReady();
  fields.consent.checked=false;
+ clearConsentNotice();
+}
+function clearConsentNotice(){
+ $('consent-note').hidden=true;
+ fields.consent.removeAttribute('aria-invalid');
+}
+fields.consent.addEventListener('change',clearConsentNotice);
+function confirmConsent(){
+ if(fields.consent.checked&&!fields.consent.disabled)return true;
+ const note=$('consent-note');
+ note.textContent=sayFlow('للمتابعة، وافق على الشروط وسياسة الخصوصية ثم اضغط «إرسال للمراجعة».',
+  'To continue, agree to the terms and privacy policy, then send for review.');
+ note.hidden=false;
+ fields.consent.setAttribute('aria-invalid','true');
+ fields.consent.focus({preventScroll:true});
+ $('publish').scrollIntoView({block:'nearest'});
+ return false;
 }
 function displayNumber(){
  return ($('dial-prefix').hidden?'':$('dial-prefix').textContent+' ')+typedPhone();
