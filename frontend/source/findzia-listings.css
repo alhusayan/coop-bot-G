@@ -460,3 +460,29 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
  .fza-listing-signin[open]{animation:fz-draft-enter .23s cubic-bezier(.2,.8,.2,1)}
  @keyframes fz-draft-enter{from{transform:translateY(100%)}to{transform:translateY(0)}}
 }
+
+/* Product placement: one compact path in the form, full hierarchy on demand. */
+.category-field,.category-levels{display:grid;min-width:0;gap:7px}
+.category-field>span,.category-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:600}
+.category-field>span small{font-size:.82rem;color:var(--muted);font-weight:500}
+.category-field>span small:empty{display:none}
+.category-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:start;background:var(--surface);min-height:50px;border-radius:14px;border:1px solid var(--edge);padding:11px 14px;color:var(--accent);font-weight:550;line-height:1.5;overflow-wrap:anywhere}
+.category-trigger:after{content:'';width:8px;height:8px;flex:none;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 3px 4px}
+[dir=rtl] .category-trigger:after{transform:rotate(-45deg)}
+.batch-card .category-field{grid-column:1/-1}
+.category-dialog{width:min(460px,calc(100% - 24px));padding:18px;border:1px solid var(--line);background:var(--page);color:var(--ink);border-radius:24px;max-height:86vh;max-height:86dvh;overscroll-behavior:contain}
+.category-dialog[open]{display:flex;flex-direction:column;gap:14px}
+.category-dialog::backdrop{background:#091e1766}
+.category-head strong{font-size:1.2rem}
+.category-head button{padding:8px 4px;min-height:44px}
+.category-dialog>input,.category-dialog>.primary{flex:none}
+.category-dialog>.primary:disabled{cursor:default}
+.category-results,.category-levels{overflow:auto;overscroll-behavior:contain;min-height:0;padding:5px}
+.category-levels{gap:14px}
+.category-levels label{min-width:0}
+.category-levels select{min-height:46px;max-width:100%;text-overflow:ellipsis}
+.category-results button{width:100%;display:block;text-align:start;border:0;border-bottom:1px solid var(--line);min-height:48px;padding:12px 4px;background:none;overflow-wrap:anywhere}
+.category-results button:is(:hover,:focus-visible){background:var(--tint)}
+@media(max-width:540px){
+ .category-dialog{width:100%;max-width:none;margin:auto 0 0;border-radius:24px 24px 0 0;padding:12px 16px max(18px,env(safe-area-inset-bottom))}
+}

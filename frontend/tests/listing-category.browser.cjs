@@ -1,0 +1,113 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+
+test('sellers can review, search, change and keep a complete Marketplace path',async t=>{
+ const site=(await import('../server.mjs')).createServer();
+ await new Promise(r=>site.listen(0,'127.0.0.1',r));
+ t.after(()=>new Promise(r=>site.close(r)));
+ const origin='http://127.0.0.1:'+site.address().port;
+ const browser=await chromium.launch({executablePath:process.env.FINDZIA_TEST_CHROME});
+ t.after(()=>browser.close());
+ const id='b'.repeat(32),photo=readFileSync(join(__dirname,'../source/hub-art/market-spot-3.webp')).toString('base64');
+ const suggestion={title:'Clear Textured Drinking Glass',description:'A clear drinking glass',keywords:'glass',market_path:'kitchen.drinkware.glasses'};
+ for(const locale of ['ar','en']){
+  const ar=locale==='ar',errors=[],width=ar?320:390;
+  const page=await browser.newPage({locale,viewport:{width,height:760},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(5000);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+   sessionStorage.setItem('findzia-account-v1-session',JSON.stringify({access_token:'fixture',expires_at:Date.now()/1000+3600}));
+  });
+  let submission;
+  const batch=[];
+  await page.route('**/*',route=>{
+   const req=route.request(),url=new URL(req.url());
+   if(url.origin===origin)return route.continue();
+   if(url.hostname!=='api.findzia.com')return route.abort();
+   if(url.pathname==='/api/listings/bulk/submit'){
+    batch.push(req.postDataJSON());
+    return route.fulfill({json:{id:String(batch.length).repeat(32),state:'queued'}});
+   }
+   const data={
+    '/api/geo':{ok:true,country:'KW'},'/api/account/config':{ok:true,providers:{}},'/api/account/me':{ok:true,member:{id:'fixture'}},
+    '/api/listings/product-draft':{suggestion},
+    ['/api/listings/'+id+'/edit']:{...suggestion,kind:'product',country:'KW',price:'2.000',allow_chat:true,photo,extra_photos:[],revision:'original'}
+   };
+   if(req.method()==='POST'&&[ '/api/listings','/api/listings/'+id+'/edit'].includes(url.pathname)){
+    submission=req.postDataJSON();
+    return route.fulfill({json:{id,state:'queued'}});
+   }
+   return route.fulfill({json:data[url.pathname]||{}});
+  });
+  await page.goto(origin+'/sell?kind=product');
+  await page.setInputFiles('#take-photo',join(__dirname,'../source/hub-art/market-spot-3.webp'));
+  const field=page.locator('#listing-category button');
+  const expected=ar?'مطبخ ‹ أكواب ‹ كاسات':'Kitchen › Drinkware › Glasses';
+  await page.locator('#listing-category button',{hasText:expected}).waitFor();
+  await page.fill('[name=price]','2.000');
+  await field.scrollIntoViewIfNeeded();
+  if(process.env.FZ_CATEGORY_QA)await page.screenshot({path:process.env.FZ_CATEGORY_QA+locale+'.png',fullPage:true});
+  await field.click();
+  const levels=page.locator('.category-levels select');
+  assert.equal(await levels.count(),3);
+  if(process.env.FZ_CATEGORY_QA)await page.screenshot({path:process.env.FZ_CATEGORY_QA+locale+'-picker.png'});
+  await levels.nth(1).selectOption('kitchen.tableware');
+  assert.equal(await levels.nth(2).inputValue(),'');
+  await levels.nth(2).selectOption('kitchen.tableware.cups');
+  await page.click('.category-dialog .primary');
+  await page.reload();
+  await field.waitFor();
+  assert.match(await field.innerText(),ar?/تقديم.*أكواب/:/Tableware.*Cups/);
+  await field.click();
+  await page.fill('.category-dialog input',ar?'glasses':'كاسات');
+  await page.locator('.category-results button',{hasText:expected}).click();
+  await page.click('.category-dialog .text-btn');
+  assert.match(await field.innerText(),ar?/تقديم/:/Tableware/);
+  assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
+  await page.click('#step-next');await page.click('#step-next');
+  await page.waitForSelector('#step-summary');
+  assert.match(await page.innerText('#step-summary'),ar?/تقديم.*أكواب/:/Tableware.*Cups/);
+  await page.check('#ad-form [name=consent]');
+  await page.click('#submit-listing');
+  await page.waitForSelector('#receipt');
+  assert.equal(submission.market_path,'kitchen.tableware.cups');
+  await page.goto(origin+'/sell?view=edit&id='+id);
+  await field.waitFor();
+  assert.equal(await field.innerText(),expected);
+  await field.click();
+  await levels.nth(0).selectOption('electronics');
+  assert.equal(await levels.count(),2);
+  await page.fill('.category-dialog input','Mugs');
+  await page.locator('.category-results button',{hasText:ar?'أكواب قهوة':'Drinkware › Mugs'}).click();
+  await page.click('.category-dialog .primary');
+  await page.click('#step-next');await page.click('#step-next');
+  await page.check('#ad-form [name=consent]');
+  await page.click('#submit-listing');
+  await page.waitForSelector('#receipt');
+  assert.equal(submission.market_path,'kitchen.drinkware.mugs');
+  assert.equal(submission.revision,'original');
+  await page.goto(origin+'/sell?kind=bulk');
+  await page.waitForFunction(()=>document.querySelector('select[name=country]').value==='KW');
+  await page.click('#step-next');
+  await page.setInputFiles('.batch-source input[type=file]',[1,3].map(n=>join(__dirname,'../source/hub-art/market-spot-'+n+'.webp')));
+  await page.check('.batch .check input');
+  await page.click('.batch button.primary');
+  const cards=page.locator('.batch-card');
+  await cards.nth(1).waitFor();
+  for(const card of await cards.all())await card.locator('.amount input').fill('2');
+  await cards.first().locator('.category-trigger').click();
+  await levels.nth(2).selectOption('kitchen.drinkware.bottles');
+  await page.click('.category-dialog .primary');
+  assert.equal(await cards.last().locator('.category-trigger').innerText(),expected);
+  await page.click('#step-next');
+  await page.check('#ad-form [name=consent]');
+  await page.click('#submit-listing');
+  await page.waitForFunction(()=>!document.querySelector('.batch-card'));
+  assert.deepEqual(batch.map(row=>row.market_path).sort(),['kitchen.drinkware.bottles','kitchen.drinkware.glasses']);
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+});

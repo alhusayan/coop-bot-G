@@ -21,6 +21,25 @@ const files={
  'findzia-listings.js':'findzia-listings.js','findzia-listings.css':'findzia-listings.css',
  'findzia-boot.js':'findzia-boot.js','findzia-hub-bridge.css':'findzia-hub-bridge.css','findzia-hub.css':'findzia-hub.css','findzia-hub.js':'findzia-hub.js','findzia-hub-bridge.js':'findzia-hub-bridge.js'
 };
+// Only ship the two display labels and local keys, without search and filter metadata.
+function listingCategories(){
+ const topics=JSON.parse(readFileSync(resolve(source,'discover-topics.json'),'utf8'));
+ const layout=JSON.parse(readFileSync(resolve(source,'listing-layout.json'),'utf8'));
+ function branch(specs){
+  return Object.entries(specs).map(([id,value])=>{
+   const spec=typeof value==='string'?{topic:value}:value;
+   let node={children:topics};
+   if(spec.topic)for(const part of spec.topic.split('.'))node=node.children[part];
+   const {en,ar}=spec.topic?{...node,...spec}:spec;
+   const children=spec.children??Object.fromEntries(Object.keys(spec.topic?node.children||{}:{}).map(k=>[k,spec.topic+'.'+k]));
+   if(!en||!ar)throw Error('Missing category name: '+id);
+   const row=[id,en,ar];
+   if(Object.keys(children).length)row.push(branch(children));
+   return row;
+  });
+ }
+ return branch(layout);
+}
 const assets={};
 emit('/sms/delivery-v2.js','sms/delivery-v2.js',readFileSync(resolve(source,'sms-delivery-v2.js')),'js');
 emit('/sms/verify','sms/verify.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Findzia</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#f7f6f0;color:#20362d;text-align:center;font:17px system-ui;margin:24vh auto;padding:1rem}h1{font:600 42px Georgia,serif;letter-spacing:-2px}a{display:inline-block;margin:1rem auto;padding:.85rem 1.5rem;border-radius:2rem;background:#24533f;color:white;text-decoration:none}a[hidden]{display:none}.grecaptcha-badge{visibility:hidden!important}#sms-status{display:flex;align-items:center;justify-content:center;gap:.6rem}#sms-status[aria-busy=true]:before{content:"";width:1rem;height:1rem;border:2px solid #24533f;border-right-color:transparent;border-radius:50%}#sms-status.sent:before{content:"✓";color:#24533f}@media(prefers-reduced-motion:no-preference){#sms-status[aria-busy=true]:before{animation:turn .8s linear infinite}}@keyframes turn{to{transform:rotate(1turn)}}small{display:block;margin-top:1rem;color:#52645b;font-size:13px}html:lang(ar) [lang=en],html:not(:lang(ar)) [lang=ar]{display:none}</style><main><h1>Findzia</h1><p role="status" id="sms-status" aria-busy="true">…</p><a hidden id="sms-return">Return to Findzia</a><small><span lang="en">This site is protected by reCAPTCHA.</span><span lang="ar">هذا الموقع محمي بواسطة <bdi>reCAPTCHA</bdi>.</span></small></main><script type="module" src="/sms/delivery-v2.js"></script></html>','html');
@@ -32,7 +51,10 @@ for(const [key,path] of Object.entries(files)){
  const combine=names=>Buffer.concat(names.flatMap(name=>[readFileSync(resolve(source,name)),Buffer.from('\n')]));
  if(key==='findzia-hub.css')body=combine(['findzia-palette.css',path,'app-drawer.css','market-home.css','listing-picker.css']);
  if(key==='findzia-listings.css')body=combine(['findzia-palette.css',path,'listing-chat.css','listing-picker.css']);
- if(key==='findzia-listings.js')body=combine(['app-idle.js','listing-dates.js','offer-preview.js',path,'listing-chat.js','listing-bulk.js']);
+ if(key==='findzia-listings.js'){
+  const code=combine(['app-idle.js','listing-dates.js','offer-preview.js',path,'listing-chat.js','listing-bulk.js']).toString();
+  body=Buffer.from(code.replace('/* FINDZIA_LISTING_CATEGORIES */ []',()=>JSON.stringify(listingCategories())));
+ }
  if(key==='findzia-hub.js'){
   const topics=JSON.parse(readFileSync(resolve(source,'discover-topics.json'),'utf8'));
   const options=JSON.parse(readFileSync(resolve(source,'discover-options.json'),'utf8'));

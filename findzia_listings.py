@@ -171,8 +171,11 @@ def prepare(payload, currencies, decimals, originals=()):
     if not isinstance(extras, list) or len(extras) > 4 or (extras and not photo):
         raise HTTPException(422, 'photo')
     extras = [image(item) for item in extras]
+    path = payload.get('market_path', '')
+    if not isinstance(path, str) or (path and (kind != 'product' or path not in market_tree.NODES)):
+        raise HTTPException(422, 'market_path')
     # The first approval starts the term. A client cannot set or extend it.
-    return dict(offer_until='', expires_at=0,
+    return dict(offer_until='', expires_at=0, market_path=path,
                 extra_photos=extras, kind=kind, country=country, title=title, description=description, area=area,
                 keywords=search_keywords(payload) if kind == 'product' else '', phone=phone, whatsapp=int(payload.get('whatsapp') is True),
                 price=price, currency=currency, photo=photo)
@@ -301,14 +304,14 @@ class Listings:
     def edit_revision(row):
         # Duplicate detection ignores casing and some optional contact settings.
         # Include them here so an older editor cannot restore a removed contact.
-        fields = ('fingerprint','title','description','area','keywords','whatsapp','seller_name','seller_email',*CHANNELS)
+        fields = ('fingerprint','market_path','title','description','area','keywords','whatsapp','seller_name','seller_email',*CHANNELS)
         return hashlib.sha256(json.dumps([row[k] for k in fields]).encode()).hexdigest()
 
     def edit_data(self, owner, key, *, encoded=False):
         with closing(self.connect()) as db:
             db.execute('BEGIN')
             row = db.execute("""SELECT kind,country,title,description,keywords,area,price,phone,whatsapp,
-                allow_chat,allow_call,allow_sms,seller_name,seller_email,offer_until,fingerprint,photo FROM listings
+                allow_chat,allow_call,allow_sms,seller_name,seller_email,offer_until,fingerprint,market_path,photo FROM listings
                 WHERE id=? AND owner=? AND state IN ('approved','queued','changes','rejected')
                 AND (expires_at=0 OR expires_at>unixepoch())""", (key, owner)).fetchone()
             if not row:
@@ -330,7 +333,8 @@ class Listings:
             raise HTTPException(422,'invalid')
         if bulk and (ad['kind']!='product' or ad.get('extra_photos')):
             raise HTTPException(422, 'invalid')
-        data = {key: value for key, value in ad.items() if key not in ('photo', 'extra_photos', 'seller_name', 'seller_email', 'expires_at', *CHANNELS) and (key not in ('keywords','offer_until') or value)}
+        # Keep the existing duplicate fingerprint independent of category changes.
+        data = {key: value for key, value in ad.items() if key not in ('market_path', 'photo', 'extra_photos', 'seller_name', 'seller_email', 'expires_at', *CHANNELS) and (key not in ('keywords','offer_until') or value)}
         if not ad['phone']:
             data['owner'] = owner
         digest = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).casefold().encode())
@@ -350,7 +354,7 @@ class Listings:
             db.execute("""UPDATE listings SET state='expired',fingerprint=id,lease='' WHERE (owner=? OR (phone<>'' AND phone=?))
                 AND state IN ('queued','approved') AND expires_at>0 AND expires_at<=?""", (owner,ad['phone'],now))
             if edit_id is not None:
-                before = db.execute("""SELECT fingerprint,kind,bulk,title,description,area,keywords,expires_at,offer_until,
+                before = db.execute("""SELECT fingerprint,market_path,kind,bulk,title,description,area,keywords,expires_at,offer_until,
                     whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email FROM listings WHERE owner=? AND id=?
                     AND state IN ('approved','queued','changes','rejected')
                     AND (expires_at=0 OR expires_at>?)""", (owner,edit_id,now)).fetchone()
@@ -358,7 +362,7 @@ class Listings:
                     raise HTTPException(404,'missing')
                 if before['kind'] != ad['kind'] or self.edit_revision(before) != revision:
                     raise HTTPException(409,'edit_changed')
-            ad = {**{k: before[k] if edit_id is not None else 1 for k in CHANNELS}, **ad}
+            ad = {'market_path':'', **{k: before[k] if edit_id is not None else 1 for k in CHANNELS}, **ad}
             if edit_id is not None:
                 ad.update(expires_at=before['expires_at'], offer_until=before['offer_until'])
             require_contact(ad, ad['whatsapp'], ad.get('seller_email'))
@@ -406,7 +410,7 @@ class Listings:
                     photo=:photo,offer_until=:offer_until,expires_at=:expires_at,due=:now,
                     state='queued',reason='',attempts=0,lease='',areas='',signature='',thumbnail=NULL,
                     card_photo=NULL,section_en='',section_ar='',category_en='',category_ar='',
-                    market_path='',classification_attempts=0 WHERE id=:key AND owner=:owner""",
+                    market_path=:market_path,classification_attempts=0 WHERE id=:key AND owner=:owner""",
                     dict(ad,key=edit_id,owner=owner,now=now,fingerprint=fingerprint))
                 for table in ('terms','listing_copy','listing_photos'):
                     db.execute(f'DELETE FROM {table} WHERE listing=?', (edit_id,))
@@ -424,9 +428,9 @@ class Listings:
                 raise HTTPException(429, 'slow_down')
             key = uuid.uuid4().hex
             db.execute("""INSERT INTO listings(id,owner,fingerprint,kind,country,title,description,area,
-                keywords,price,currency,phone,whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email,photo,created,due,bulk,offer_until,expires_at)
+                keywords,price,currency,phone,whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email,photo,created,due,bulk,offer_until,expires_at,market_path)
                 VALUES(:id,:owner,:fingerprint,:kind,:country,:title,:description,:area,
-                :keywords,:price,:currency,:phone,:whatsapp,:allow_chat,:allow_call,:allow_sms,:seller_name,:seller_email,:photo,:created,:created,:bulk,:offer_until,:expires_at)""",
+                :keywords,:price,:currency,:phone,:whatsapp,:allow_chat,:allow_call,:allow_sms,:seller_name,:seller_email,:photo,:created,:created,:bulk,:offer_until,:expires_at,:market_path)""",
                        dict(ad, keywords=ad.get('keywords', ''), seller_name=ad.get('seller_name', ''),
                             seller_email=ad.get('seller_email', ''), bulk=int(bulk), offer_until=ad.get('offer_until',''),
                             expires_at=ad.get('expires_at',0), id=key, owner=owner, fingerprint=fingerprint, created=now))
@@ -442,7 +446,7 @@ class Listings:
                 f"SELECT {OWNER_FIELDS},phone<>'' AS has_phone,whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email FROM listings WHERE owner=? AND state!='withdrawn' ORDER BY created DESC, rowid DESC LIMIT 100", (owner,))]
 
     def owned(self, owner, key, draft=False):
-        fields = 'kind,country,title,description,keywords,area,price,phone,whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email,offer_until' if draft else OWNER_FIELDS
+        fields = 'kind,country,title,description,keywords,market_path,area,price,phone,whatsapp,allow_chat,allow_call,allow_sms,seller_name,seller_email,offer_until' if draft else OWNER_FIELDS
         with closing(self.connect()) as db:
             row = db.execute(f"SELECT {fields} FROM listings WHERE id=? AND owner=? AND state!='withdrawn'",
                              (key, owner)).fetchone()
@@ -538,7 +542,11 @@ class Listings:
             labels = (classification and classification[0]) or ('', '', '', '')
             path = ''
             if row['kind']=='product':
-                path = labels[4] if len(labels)==5 and labels[4] in market_tree.NODES else ''
+                # The seller chooses placement. Moderation still controls publication.
+                if row['market_path'] in market_tree.NODES:
+                    path = row['market_path']
+                elif len(labels)==5 and labels[4] in market_tree.NODES:
+                    path = labels[4]
                 labels = market_tree.labels(path)
             if state not in ('approved', 'changes', 'rejected'):
                 raise ValueError('invalid_state')

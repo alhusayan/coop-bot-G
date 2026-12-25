@@ -224,7 +224,7 @@ function startBulk(){
   count:()=>rows.size,
   display:n=>{box.hidden=n!==2;review.hidden=n!==3;sync();},
   prepare:loadBatch,
-  items:()=>[...rows].map(r=>({title:r.title.value,price:r.price.value,photo:r.photo})),
+  items:()=>[...rows].map(r=>({title:r.title.value,price:r.price.value,photo:r.photo,market_path:r.category.path})),
   validate(){
    if(!rows.size){goStep(2);return false;}
    if(!validInputs(review))return false;
@@ -286,18 +286,20 @@ function startBulk(){
   inputs.append(titleLabel,priceLabel);
   if(product.ig_key&&price.value)inputs.append(el('small',say('سعر مقترح من المنشور. تأكّد منه.','Suggested from the post. Check the price.')));
   if(changed)inputs.append(el('small',say('أدخل السعر بالعملة المحلية','Enter a price in local currency')));
-  const row={card,product,pic,title,desc,price,keywords:'',photo:'',note};
+  const categoryBox=el('div','');
+  const category=categoryField(categoryBox,()=>{fields.consent.checked=false;note.textContent='';});
+  const row={card,product,pic,title,desc,price,category,keywords:'',photo:'',note};
   const remove=make('button','×',()=>{drop(row);sync();if(!rows.size)goStep(2);},'batch-remove');
   remove.setAttribute('aria-label',say('حذف المنتج','Remove product'));
   replace.onchange=async()=>{
    if(!replace.files.length||sending)return;
    const replacement=replace.files[0];replace.value='';
    if(row.product.ig_key)price.value='';
-   row.product={file:replacement};row.photo='';row.keywords='';pic.hidden=true;pic.removeAttribute('src');
+   row.product={file:replacement};row.photo='';row.keywords='';row.category.set('');pic.hidden=true;pic.removeAttribute('src');
    title.value=desc.value='';fields.consent.checked=false;
    await run([row],populate,t('loading'));
   };
-  card.append(picker,inputs,remove,note,more);list.append(card);rows.add(row);
+  card.append(picker,inputs,remove,categoryBox,note,more);list.append(card);rows.add(row);
   card.addEventListener('input',()=>{note.textContent='';fields.consent.checked=false;});
   return row;
  }
@@ -314,7 +316,7 @@ function startBulk(){
   if(!draftLimited&&(!r.title.value||!r.desc.value)){
    try{
     const {suggestion:s}=await post('/product-draft',{...contact(),language,photo:r.photo,bulk:true});
-    if(s){r.title.value||=s.title;r.desc.value||=s.description;r.keywords=s.keywords||'';}
+    if(s){r.title.value||=s.title;r.desc.value||=s.description;r.keywords=s.keywords||'';r.category.suggest(s.market_path);}
    }catch(e){if(e.code==='draft_limit')draftLimited=true;}
   }
   if(!r.title.value)r.note.textContent=say('أدخل اسم المنتج.','Enter a product name.');
@@ -401,7 +403,7 @@ function startBulk(){
    try{
     if(verify)return;
     const ad=await post('/bulk/submit',{...common,kind:'product',ig_key:r.product.ig_key,title:r.title.value.trim(),price:r.price.value.trim(),
-     description:r.desc.value.trim(),keywords:r.keywords,photo:r.photo});
+     description:r.desc.value.trim(),keywords:r.keywords,photo:r.photo,...(r.category.path?{market_path:r.category.path}:{})});
     if(!['approved','queued'].includes(ad.state)){r.note.textContent=t(ad.state);return;}
     sellerStats.received(ad,'bulk');
     accepted.set(ad.id,ad.state);drop(r);
