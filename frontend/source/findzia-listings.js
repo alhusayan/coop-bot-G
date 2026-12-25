@@ -4,6 +4,9 @@ const $ = id => document.getElementById(id);
 const paused=root.hasAttribute('data-creation-paused');
 const form = $('ad-form'), fields = form.elements;
 const params = new URLSearchParams(location.search);
+const ownerPreview=location.pathname==='/preview/instagram';
+let previewAccess='';
+if(ownerPreview){params.set('kind','bulk');params.delete('view');params.delete('id');}
 const get = (storage, key) => { try { return storage.getItem(key); } catch { return ''; } };
 const siteLanguages='ar en fr de es it pt tr ru zh ja ko hi ur id ms nl'.split(' ');
 function selectedLanguage(){
@@ -391,6 +394,7 @@ function note(id,key){
  const item=$(id);item.textContent=t(key);item.hidden=!key;
 }
 function post(path,data){
+ if(path==='/bulk/instagram-login'||path==='/bulk/instagram')data={...data,preview_access:previewAccess};
  return request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)},true);
 }
 function saveDraft(intent='edit', strict=false){
@@ -657,7 +661,6 @@ function clearForm() {
  $('submit-listing').disabled=false; $('take-photo').value='';countries(preferredCountry); message('');
 }
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{if(b.dataset.kind!==kind)clearForm();configure(b.dataset.kind);});
-$('instagram-choice').onclick=()=>location.assign('/sell?kind=bulk&import=instagram&from=market'+(language==='ar'?'&lang=ar':''));
 $('bulk-choice').onclick=()=>location.assign('/sell?kind=bulk');
 $('change-kind').onclick=()=>{if(!sending)show('choose');};
 fields.country.onchange=()=>{countryTouched=true;if(verificationOnly){resetPhone();return;}$('currency').textContent=markets[fields.country.value]||'';resetPhone();saveDraft();};
@@ -1201,7 +1204,75 @@ function showVerification(){
  resetPhone();
 }
 $('close-photo').setAttribute('aria-label',t('close'));
+async function unlockPreview(){
+ const key='fz-owner-preview';
+ // Keep the preview proof separate from the seller's session so the original
+ // Instagram sign-in flow is still available during testing.
+ const call=(path,body)=>request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+ async function authorize(access){
+  if(!access)return false;
+  const result=await call('/bulk/instagram-preview',{preview_access:access});
+  if(result.allowed!==true)return false;
+  previewAccess=access;
+  return true;
+ }
+ try{if(await authorize(get(sessionStorage,key)))return;}catch{}
+ try{sessionStorage.removeItem(key);}catch{}
+ const say=sayFlow;
+ const panel=el('form','','panel');
+ panel.id='preview-lock';
+ const title=el('h1',say('دخول خاص','Private access'));
+ const label=el('label',say('رقم الموبايل','Mobile number'));
+ const phone=el('input','');
+ phone.type='tel';phone.dir='ltr';phone.autocomplete='tel';phone.placeholder='+965';phone.required=true;
+ label.append(phone);
+ const otpLabel=el('label',say('رمز التحقق','Verification code'));
+ const otp=el('input','');otp.inputMode='numeric';otp.autocomplete='one-time-code';otp.maxLength=6;otp.dir='ltr';
+ otpLabel.append(otp);otpLabel.hidden=true;
+ const send=el('button',t('sendCode'),'primary');
+ const edit=el('button',say('تغيير الرقم أو إعادة الإرسال','Change number or resend'),'text-btn');
+ edit.type='button';edit.hidden=true;
+ const status=el('small',say('بنرسل لك رمز دخول فايندزيا برسالة نصية.','We’ll text you a Findzia sign-in code.'));
+ status.setAttribute('role','status');
+ panel.append(title,label,otpLabel,status,send,edit);
+ root.prepend(panel);
+ let ticket='';
+ edit.onclick=()=>{ticket='';label.hidden=false;phone.readOnly=false;otpLabel.hidden=edit.hidden=true;otp.value='';send.textContent=t('sendCode');status.textContent='';phone.focus();};
+ return new Promise(resolve=>{
+  panel.onsubmit=async e=>{
+   e.preventDefault();if(send.disabled)return;
+   send.disabled=edit.disabled=true;
+   const target={phone:phone.value.trim(),country:'KW',language};
+   const confirming=!!ticket;
+   status.textContent=t(confirming?'otpChecking':'otpSending');
+   phone.readOnly=true;
+   try{
+    if(!confirming){
+     const result=await call('/phone/login/request',{...target,sms_consent:'listing-vonage-login-v1'});
+     if(!result.challenge)throw Error();
+     ticket=result.challenge;label.hidden=true;otpLabel.hidden=edit.hidden=false;
+     send.textContent=say('دخول','Continue');status.textContent=say('أدخل الرمز المكوّن من ٦ أرقام.','Enter the six-digit code.');otp.focus();return;
+    }
+    const result=await call('/phone/login/confirm',{...target,challenge:ticket,code:otp.value.trim()});
+    if(result.verified!==true||!await authorize(result.access_token))throw Error();
+    sessionStorage.setItem(key,previewAccess);
+    panel.remove();resolve();
+   }catch(err){
+    if(!ticket)phone.readOnly=false;
+    if(err.status===403){edit.onclick();status.textContent=say('الدخول مخصّص لصاحب الموقع.','Only the site owner has access.');}
+    else if(err.status===429)status.textContent=say('انتظر شوي وحاول مرة ثانية.','Please wait before retrying.');
+    else status.textContent=say(confirming?'تحقق من الرمز أو اطلب رمز جديد.':'تأكد من الرقم وحاول مرة ثانية.',confirming?'Check the code or request another.':'Check the number and try again.');
+   }finally{send.disabled=edit.disabled=false;}
+  };
+ });
+}
 async function start() {
+ if(ownerPreview){
+  show('locked');$('mine-link').hidden=true;
+  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+  window.addEventListener('pagehide',()=>{root.hidden=true;});
+  await unlockPreview();
+ }
  if(location.pathname.replace(/\/$/,'')==='/listing'){await detail();return;}
  if(params.get('view')==='messages'){await startChat();return;}
  if(params.get('view')==='verify'){

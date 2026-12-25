@@ -25,16 +25,20 @@ class InstagramLogin(unittest.TestCase):
         app = FastAPI()
         app.state.findzia_accounts = self.accounts
         store = SimpleNamespace(ready=True, connect=lambda: sqlite3.connect(db))
-        bulk.install(app, store, None, None, None, JSONResponse)
+        async def signed_in(request,mutate):
+            return {'id':'signed-in-seller'}
+        bulk.install(app, store, signed_in, self.accounts.body, None, JSONResponse)
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
         cfg = patch.dict(os.environ, FINDZIA_INSTAGRAM_APP_ID='123', FINDZIA_INSTAGRAM_APP_SECRET='fixture',
-                         FINDZIA_INSTAGRAM_TEST_USERNAME='')
+                         FINDZIA_INSTAGRAM_TEST_USERNAME='', FINDZIA_INSTAGRAM_OWNER_PHONE='+96550000001')
         cfg.start()
         self.addCleanup(cfg.stop)
+        self.owner = self.accounts.login_verified_phone('+96550000001')['access_token']
         self.verifier = 'z' * 43
 
     def post(self, action, origin='https://findzia.com', **kw):
+        kw.setdefault('preview_access',self.owner)
         return self.client.post('/api/listings/bulk/instagram-login', headers={'Origin':origin},
                                 json=dict(action=action, **kw))
 
@@ -74,7 +78,7 @@ class InstagramLogin(unittest.TestCase):
         mock.assert_not_called()
         self.assertEqual(self.post('finish',**flow).status_code,502)
         with self.accounts.connect() as db:
-            self.assertEqual(db.execute('SELECT count(*) FROM fz_sessions').fetchone()[0],0)
+            self.assertEqual(db.execute('SELECT count(*) FROM fz_sessions').fetchone()[0],1)
 
     def test_not_configured(self):
         with patch.dict(os.environ,FINDZIA_INSTAGRAM_APP_SECRET=''):
@@ -113,3 +117,24 @@ class InstagramLogin(unittest.TestCase):
         with self.assertRaises(ValueError):
             bulk.ig_request('https://api.instagram.com/oauth/access_token',fields={'code':'fixture'})
         self.assertEqual(request.call_count,3)
+
+    def test_private_preview(self):
+        def gate(token):
+            return self.client.post('/api/listings/bulk/instagram-preview',
+                headers={'Origin':'https://findzia.com'},json={'preview_access':token})
+        self.assertTrue(gate(self.owner).json()['allowed'])
+        other=self.accounts.login_verified_phone('+96550000002')['access_token']
+        fake=self.accounts.login_verified_instagram('123','567')['access_token']
+        self.accounts.profile(fake,{'phone':'+96550000001'})
+        for token in (None, '', other, fake):
+            self.assertEqual(gate(token).status_code,403)
+            for action in ('status','start','finish'):
+                self.assertEqual(self.post(action,preview_access=token).status_code,403)
+                self.assertEqual(self.client.post('/api/listings/bulk/instagram',
+                    headers={'Origin':'https://findzia.com'},
+                    json={'action':action,'preview_access':token}).status_code,403)
+        with patch.dict(os.environ,FINDZIA_INSTAGRAM_OWNER_PHONE=''):
+            self.assertEqual(gate(self.owner).status_code,403)
+        with self.accounts.connect() as db:
+            db.execute('DELETE FROM fz_sessions')
+        self.assertEqual(gate(self.owner).status_code,403)

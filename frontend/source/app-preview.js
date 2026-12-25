@@ -3,8 +3,8 @@
  const root=document.documentElement,$=s=>document.querySelector(s);
  const page=$('#app-landing'),form=$('#app-search'),input=$('#app-text'),alert=$('#app-alert');
  const labels={
-  ar:{bulk:'إضافة عدة منتجات',bulkHint:'صور أو ملفات Excel وCSV',importIg:'من إنستغرام إلى السوق',importIgHint:'حوّل منشوراتك إلى إعلانات',inbox:'الرسائل',homeDesign:'التصميم المنزلي',beta:'تحت التجربة',market:'السوق',listings:'إعلانات السوق',pros:'خدمات',post:'أضف إعلانك',soon:'قريبًا',roomTitle:'صمّم مساحتك',productHeading:'ما الذي تبحث عنه؟',serviceHeading:'أيّ خدمة تحتاج؟',servicesQuery:'اسم الحرفة أو الخدمة',mechanic:'ميكانيكي سيارات',tailor:'خيّاط',electrician:'كهربائي',photos:'اختر من الألبوم',camera:'الكاميرا',search:'بحث',close:'إغلاق',postTitle:'شنو تبي تعلن عنه؟',sell:'بيع منتج',condition:'صوّره ونكتب لك الإعلان',offer:'عرض خدمة',skills:'مهنتك أو نشاطك',mine:'إعلاناتي',wait:'لحظة، نجهّز القسم…',error:'تعذّر فتح القسم. حاول مرة ثانية.',more:'اكتب حرفين على الأقل',loading:'جارٍ الفتح…'},
-  en:{bulk:'Add multiple products',bulkHint:'Photos, Excel or CSV',importIg:'Sell from Instagram',importIgHint:'Turn your posts into listings',inbox:'Messages',homeDesign:'Home design',beta:'Beta',market:'Marketplace',listings:'Local listings',pros:'Services',post:'Add listing',soon:'Soon',roomTitle:'Design your space',mechanic:'Auto mechanic',tailor:'Tailor',electrician:'Electrician',photos:'Choose from photos',camera:'Camera',search:'Search',close:'Close',postTitle:'What would you like to list?',sell:'Sell a product',condition:'Snap a photo. We’ll write the ad.',offer:'Offer a service',skills:'Your skills or business',mine:'My listings',wait:'Getting this section ready…',error:'This section could not open. Please try again.',more:'Enter at least two characters.',loading:'Opening…'}
+  ar:{bulk:'إضافة عدة منتجات',bulkHint:'صور أو ملفات Excel وCSV',inbox:'الرسائل',homeDesign:'التصميم المنزلي',beta:'تحت التجربة',market:'السوق',listings:'إعلانات السوق',pros:'خدمات',post:'أضف إعلانك',soon:'قريبًا',roomTitle:'صمّم مساحتك',productHeading:'ما الذي تبحث عنه؟',serviceHeading:'أيّ خدمة تحتاج؟',servicesQuery:'اسم الحرفة أو الخدمة',mechanic:'ميكانيكي سيارات',tailor:'خيّاط',electrician:'كهربائي',photos:'اختر من الألبوم',camera:'الكاميرا',search:'بحث',close:'إغلاق',postTitle:'شنو تبي تعلن عنه؟',sell:'بيع منتج',condition:'صوّره ونكتب لك الإعلان',offer:'عرض خدمة',skills:'مهنتك أو نشاطك',mine:'إعلاناتي',wait:'لحظة، نجهّز القسم…',error:'تعذّر فتح القسم. حاول مرة ثانية.',more:'اكتب حرفين على الأقل',loading:'جارٍ الفتح…'},
+  en:{bulk:'Add multiple products',bulkHint:'Photos, Excel or CSV',inbox:'Messages',homeDesign:'Home design',beta:'Beta',market:'Marketplace',listings:'Local listings',pros:'Services',post:'Add listing',soon:'Soon',roomTitle:'Design your space',mechanic:'Auto mechanic',tailor:'Tailor',electrician:'Electrician',photos:'Choose from photos',camera:'Camera',search:'Search',close:'Close',postTitle:'What would you like to list?',sell:'Sell a product',condition:'Snap a photo. We’ll write the ad.',offer:'Offer a service',skills:'Your skills or business',mine:'My listings',wait:'Getting this section ready…',error:'This section could not open. Please try again.',more:'Enter at least two characters.',loading:'Opening…'}
  };
  const copy=key=>{
   const local=window.FindziaHomeCopy.get;
@@ -154,8 +154,6 @@
   }
   if(language!==lang){
    language=lang;
-   const ig=$('#post-options .pick-instagram');
-   if(ig)ig.search='?kind=bulk&import=instagram&from=market'+(lang==='ar'?'&lang=ar':'');
    for(const el of document.querySelectorAll('[data-label]'))el.textContent=copy(el.dataset.label);
    for(const el of document.querySelectorAll('[data-name]'))el.setAttribute('aria-label',copy(el.dataset.name));
   }

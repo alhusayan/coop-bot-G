@@ -310,6 +310,31 @@ def install(app,store,account,read_body,phone_input,reply):
                     raise HTTPException(429,'slow_down')
             db.execute('INSERT INTO listing_import_usage VALUES(?,?,?)',(owner,action,now))
 
+    async def require_preview(request, data):
+        # An editable seller contact number cannot confer preview access.
+        # Require a separate, active SMS login even for signed-in sellers.
+        owner=os.getenv('FINDZIA_INSTAGRAM_OWNER_PHONE','').strip()
+        session=data.get('preview_access')
+        accounts=getattr(app.state,'findzia_accounts',None)
+        if (not accounts or request.headers.get('origin') not in accounts.origins
+            or not re.fullmatch(r'\+[1-9][0-9]{6,14}',owner)
+            or not isinstance(session,str) or not 1<=len(session)<=256):
+            raise HTTPException(403,'private_preview')
+        try:
+            identity=await asyncio.to_thread(accounts.member,session)
+        except HTTPException:
+            raise HTTPException(403,'private_preview') from None
+        if identity.get('provider')!='phone' or identity.get('phone')!=owner:
+            raise HTTPException(403,'private_preview')
+
+    @app.post('/api/listings/bulk/instagram-preview')
+    async def preview_status(request: Request):
+        accounts=getattr(app.state,'findzia_accounts',None)
+        if not accounts:
+            raise HTTPException(403,'private_preview')
+        await require_preview(request,await accounts.body(request))
+        return reply(dict(allowed=True))
+
     @app.post('/api/listings/bulk/instagram-login')
     async def instagram_login(request: Request):
         # Only this entry point is for guests. All listing writes still require a session.
@@ -321,6 +346,7 @@ def install(app,store,account,read_body,phone_input,reply):
         if site not in accounts.origins:
             raise HTTPException(403,'origin')
         data=await accounts.body(request)
+        await require_preview(request,data)
         action=data.get('action')
         if action=='status':
             return reply(dict(available=bool(settings)))
@@ -352,6 +378,7 @@ def install(app,store,account,read_body,phone_input,reply):
     async def instagram(request: Request):
         member=await account(request,True)
         data=await read_body(request)
+        await require_preview(request,data)
         origin=request.headers.get('origin')
         settings=ig_settings(origin)
         action=data.get('action')

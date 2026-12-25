@@ -32,7 +32,7 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
     return route.fulfill({json:{id:String(batch.length).repeat(32),state:'queued'}});
    }
    const data={
-    '/api/geo':{ok:true,country:'KW'},'/api/account/config':{ok:true,providers:{}},'/api/account/me':{ok:true,member:{id:'fixture'}},
+    '/api/listings/bulk/instagram-preview':{allowed:true},'/api/geo':{ok:true,country:'KW'},'/api/account/config':{ok:true,providers:{}},'/api/account/me':{ok:true,member:{id:'fixture'}},
     '/api/listings/product-draft':{suggestion},
     ['/api/listings/'+id+'/edit']:{...suggestion,kind:'product',country:'KW',price:'2.000',allow_chat:true,photo,extra_photos:[],revision:'original'}
    };
@@ -108,7 +108,14 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
   await page.waitForFunction(()=>!document.querySelector('.batch-card'));
   assert.deepEqual(batch.map(row=>row.market_path).sort(),['kitchen.drinkware.bottles','kitchen.drinkware.glasses']);
   await page.goto(origin+'/sell');
-  await page.click('#instagram-choice');
+  assert.equal(await page.locator('#instagram-choice, .pick-instagram').count(),0);
+  await page.goto(origin+'/sell?kind=bulk&import=instagram');
+  assert.equal(new URL(page.url()).search,'');
+  await page.goto(origin+'/preview/instagram');
+  await page.waitForSelector('#preview-lock');
+  assert.equal(await page.locator('.ig-panel').count(),0);
+  await page.evaluate(()=>sessionStorage.setItem('fz-owner-preview','owner-fixture'));
+  await page.reload();
   await page.waitForSelector('.ig-open');
   assert.equal(await page.locator('.ig-open').getAttribute('href'),'https://accountscenter.instagram.com/info_and_permissions/dyi/');
   assert.equal(await page.locator('.ig-panel input[accept="image/*"]').count(),0);
@@ -183,7 +190,13 @@ test('guest signs in once through Instagram and returns to posts, or sees export
    if(u.origin===origin)return route.continue();
    if(u.hostname==='www.instagram.com')return route.fulfill({status:302,headers:{location:origin+'/instagram/callback?state='+state+(scenario==='cancel'?'&error=denied':'&code=fixture')}});
    if(u.hostname!=='api.findzia.com')return route.abort();
+   if(u.pathname==='/api/listings/phone/login/request')return route.fulfill({json:{challenge:'fixture'}});
+   if(u.pathname==='/api/listings/phone/login/confirm')return route.fulfill({json:{verified:true,access_token:'owner-fixture'}});
+   if(u.pathname==='/api/listings/bulk/instagram-preview'){
+    return route.fulfill({json:{allowed:req.postDataJSON().preview_access==='owner-fixture'}});
+   }
    if(u.pathname==='/api/listings/bulk/instagram-login'){
+    assert.equal(req.postDataJSON().preview_access,'owner-fixture');
     const body=req.postDataJSON();
     if(body.action==='status')return route.fulfill({json:{available:scenario!=='export'}});
     if(body.action==='start'){
@@ -199,7 +212,11 @@ test('guest signs in once through Instagram and returns to posts, or sees export
    }
    return route.fulfill({json:{ok:true,country:'KW',providers:{google:true,apple:true}}});
   });
-  await page.goto(origin+'/sell?kind=bulk&import=instagram&from=market&lang=ar');
+  await page.goto(origin+'/preview/instagram?from=market&lang=ar');
+  await page.fill('#preview-lock input[type=tel]','50000001');
+  await page.click('#preview-lock .primary');
+  await page.fill('#preview-lock input[autocomplete=one-time-code]','123456');
+  await page.click('#preview-lock .primary');
   if(scenario==='export'){
    await page.waitForSelector('.ig-export-start');
    assert.equal(await page.locator('.ig-signin').isVisible(),false);

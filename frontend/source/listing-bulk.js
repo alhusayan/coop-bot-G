@@ -1,6 +1,6 @@
 // A batch is private in this tab until the seller explicitly submits it.
 function startBulk(){
- const instagram=params.get('import')==='instagram';
+ const instagram=location.pathname==='/preview/instagram' && !!previewAccess;
  const say=(ar,en)=>language==='ar'?ar:en;
  const errors={
   batch_limit:say('الحد ١٠٠ منتج في الدفعة.','Choose up to 100 products.'),
@@ -72,7 +72,7 @@ function startBulk(){
  const notice=el('p','','notice');notice.hidden=true;notice.setAttribute('role','alert');
  const warn=text=>{notice.textContent=text;notice.hidden=!text;};
  check.addEventListener('change',()=>{if(check.checked)warn('');});
- const sources=[say('صور','Photos'),'Excel / CSV',say('إنستغرام','Instagram')];
+ const sources=[say('صور','Photos'),'Excel / CSV'];
  const file=input('file',sources[0]), sheet=input('file',sources[1]);
  file.accept='image/*';file.multiple=true;sheet.accept='.xlsx,.csv';
  const template=el('a',say('تنزيل نموذج CSV','Download CSV template'),'text-btn');
@@ -194,7 +194,7 @@ function startBulk(){
     return;
    }
    const config=await request(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({action:'status'}),signal:AbortSignal.timeout(5500)});
+    body:JSON.stringify({action:'status',preview_access:previewAccess}),signal:AbortSignal.timeout(5500)});
    available=config.available===true;
   }catch(e){
    if(e.code==='ig_setup')available=false;

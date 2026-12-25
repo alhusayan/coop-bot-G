@@ -102,13 +102,12 @@ const tick=()=>new Promise(setImmediate);
 const item=(id,scope,merchant=id,title=id)=>({id,scope,merchant,title,price:10,currency:'SAR',has_photo:true,kind:'product',
   url:'https://example.com/'+id,image:'https://example.com/photo.jpg'});
 
-for(const lang of ['ar','en'])test('Instagram starts directly between the sell banner and categories in '+lang,()=>{
+for(const lang of ['ar','en'])test('Public marketplace keeps selling and categories without the Instagram pilot in '+lang,()=>{
   const {welcome}=fixture(lang,()=>({items:[]}));
-  const card=welcome.children.find(x=>x.className==='market-instagram');
   const classes=welcome.children.map(x=>x.className);
-  assert.ok(classes.indexOf('market-spot')<classes.indexOf(card.className));
-  assert.ok(classes.indexOf(card.className)<classes.indexOf('market-row-title'));
-  assert.equal(card.href,'/sell?kind=bulk&import=instagram&from=market'+(lang==='ar'?'&lang=ar':''));
+  assert.ok(classes.includes('market-spot'));
+  assert.ok(classes.includes('market-row-title'));
+  assert.ok(!classes.includes('market-instagram'));
 });
 
 for(const lang of ['ar','en'])test('Department photos stay in place on late demand, return and reload in '+lang,async()=>{
