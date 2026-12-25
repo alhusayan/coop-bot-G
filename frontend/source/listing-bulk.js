@@ -46,10 +46,29 @@ function startBulk(){
  const aside=el('div','','batch-progress');aside.setAttribute('role','status');
  const cover=el('div','','batch-cover'),preview=new Image();
  preview.alt='';cover.append(preview);cover.hidden=true;
- const meter=el('progress','');aside.append(cover,progress,meter);aside.hidden=true;
+ const meter=el('progress',''),remaining=el('small','','batch-remaining');aside.append(cover,progress,meter,remaining);aside.hidden=true;
  $('step-summary').before(box,review);
  form.prepend(aside);
- const limit=el('p',say('حتى ١٠٠ منتج خلال ٢٤ ساعة.','Up to 100 products in 24 hours.'),'inline-note');
+ // Slowest successful product draft in production, Dec 18–25 2026: 4,678 ms.
+ // Two concurrent requests. This estimates draft creation only, never publication.
+ const workers=2,initialDraftMs=4700;
+ const duration=ms=>{
+  const minutes=ms>=60000,unit=minutes?'minute':'second';
+  const value=minutes?Math.round(ms/60000):Math.max(1,Math.ceil(ms/1000));
+  return new Intl.NumberFormat(say('ar-KW','en'),{style:'unit',unit,unitDisplay:'long'}).format(value);
+ };
+ const limit=el('details','','inline-note batch-timing'),summary=el('summary','');
+ const timeout=duration(draftRequestMs);
+ limit.append(summary,el('small',say(
+  'التقدير لتجهيز المسودات فقط. مهلة طلب الوصف لكل منتج '+timeout+'. يختلف الوقت حسب حجم الصور والاتصال، ومراجعة الإعلانات بعد الإرسال منفصلة.',
+  'Estimate for drafts only. Each description request times out after '+timeout+'. Photo sizes and connection speed affect timing. Listing review is separate.')));
+ function estimate(count){
+  const capacity=say('حتى ١٠٠ منتج بالدفعة','Up to 100 products per batch');
+  const time=duration(Math.ceil((count||100)/workers)*initialDraftMs);
+  summary.textContent=count?say('وقت التجهيز التقديري · ','Estimated preparation · ')+time:
+   capacity+say(' · حوالي '+time+' لتجهيزها',' · About '+time+' for all 100');
+ }
+ estimate(0);
  const notice=el('p','','notice');notice.hidden=true;notice.setAttribute('role','alert');
  const warn=text=>{notice.textContent=text;notice.hidden=!text;};
  const sources=[say('صور','Photos'),'Excel / CSV',say('إنستغرام','Instagram')];
@@ -61,6 +80,7 @@ function startBulk(){
  let mode=0;
  function pick(i){
   mode=i;
+  limit.hidden=i===1;
   [...tabs.children].forEach((tab,n)=>tab.setAttribute('aria-pressed',String(n===i)));
   const help=[
    say('اختر صور المنتجات من ألبومك. كل صورة إعلان مستقل.','Select photos from your album. Each photo creates one listing.'),
@@ -68,7 +88,7 @@ function startBulk(){
   ];
   warn('');
   if(i===2){source.replaceChildren(ig);igControls();checkInstagram();return;}
-  rights.hidden=false;limit.hidden=false;prepare.disabled=false;
+  rights.hidden=false;prepare.disabled=false;
   prepare.textContent=say('تجهيز المنتجات','Prepare products');
   prepare.hidden=rows.size>=100;
   source.replaceChildren(el('p',help[i],'inline-note'));
@@ -78,10 +98,11 @@ function startBulk(){
    caption.textContent=field.files.length?(i?field.files[0].name:say('الصور المحددة · ','Selected photos · ')+flowCount(field.files.length)):
     (i?say('اختر ملفاً','Choose a file'):say('اختر صور المنتجات','Choose product photos'));
    picker.classList.toggle('picked',!!field.files.length);
+   if(!i)estimate(Math.min(100,field.files.length));
   };
   field.onchange=()=>{warn('');update();};update();
   picker.append(i?el('b','＋'):$('add-photos').querySelector('.add-art').cloneNode(true),caption,field);source.append(picker);
-  if(i===1)source.append(template);
+  if(i===1)source.append(el('p',say('حتى ١٠٠ منتج بالدفعة','Up to 100 products per batch'),'inline-note'),template);
  }
  sources.forEach((name,i)=>tabs.append(make('button',name,()=>pick(i))));
  const prepare=make('button',say('تجهيز المنتجات','Prepare products'),loadBatch,'primary');
@@ -151,7 +172,7 @@ function startBulk(){
   if(mode===2){
    prepare.textContent=say('تجهيز الإعلانات','Prepare listings')+(chosen.size?' ('+flowCount(chosen.size)+')':'');
    prepare.disabled=!chosen.size||igBusy||sending;
-   limit.hidden=loaded;
+   estimate(chosen.size);
   }
   zipPicker.hidden=privateNote.hidden=help.hidden=loaded||igBusy;
   igTools.hidden=igGrid.hidden=reset.hidden=!loaded;
@@ -313,7 +334,7 @@ function startBulk(){
   if(!on){cover.hidden=true;preview.removeAttribute('src');}
   sending=on;body.inert=on;body.hidden=on;aside.hidden=!on;$('form-top').hidden=on;
   $('change-kind').disabled=on;sync();
-  if(on){progress.textContent=t('loading');meter.removeAttribute('value');window.scrollTo(0,0);}
+  if(on){remaining.textContent='';progress.textContent=t('loading');meter.removeAttribute('value');window.scrollTo(0,0);}
  }
  window.addEventListener('beforeunload',e=>{if(rows.size||sending){e.preventDefault();e.returnValue='';}});
  const contact=()=>({country:fields.country.value,phone:needsPhone()?typedPhone():'',
@@ -321,9 +342,14 @@ function startBulk(){
  const read=data=>post('/bulk/import',{...contact(),rights:check.checked,...data});
  async function run(tasks,work,caption){
   busy(true);
+  const started=performance.now();
   let next=0,done=0;
   const report=()=>{
    progress.textContent=caption+' '+flowCount(done)+' / '+flowCount(tasks.length);
+   // Use actual throughput from this batch once a pair has completed.
+   const left=tasks.length-done;
+   remaining.textContent=done>=workers&&left?
+    say('الوقت المتبقي تقريباً · ','Estimated time left · ')+duration((performance.now()-started)*left/done):'';
    meter.max=tasks.length;meter.value=done;meter.setAttribute('aria-label',caption);
   };
   async function worker(){
@@ -333,7 +359,7 @@ function startBulk(){
     done++;report();
    }
   }
-  try{report();await Promise.all([worker(),worker()]);}
+  try{report();await Promise.all(Array.from({length:workers},()=>worker()));}
   finally{busy(false);}
  }
  function makeRow(product){

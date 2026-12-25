@@ -110,12 +110,18 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
   await page.goto(origin+'/sell');
   await page.click('#instagram-choice');
   await page.waitForSelector('.ig-album');
+  const timing=page.locator('.batch-timing summary');
+  assert.match(await timing.innerText(),ar?/٤ دقائق/:/4 minutes/);
+  await timing.click();
+  assert.match(await page.locator('.batch-timing small').innerText(),ar?/٤٥ ثانية/:/45 seconds/);
+  await timing.click();
   assert.equal(await page.locator('.batch-tabs').isVisible(),false);
   assert.equal(await page.locator('.ig-panel button:visible').count(),0);
   await page.setInputFiles('.ig-album input',[1,3].map(n=>join(__dirname,'../source/hub-art/market-spot-'+n+'.webp')));
   await page.waitForSelector('.ig-tile:nth-child(2)');
   assert.equal(await page.locator('.ig-tile[aria-pressed=true]').count(),2);
   await page.click('.ig-tile:first-child');
+  assert.match(await timing.innerText(),ar?/٥ ثوان/:/5 seconds/);
   await page.click('.batch button.primary');
   assert.equal(await cards.count(),0);
   await page.check('.batch .check input');

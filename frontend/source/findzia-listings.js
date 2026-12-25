@@ -357,10 +357,11 @@ function errorText(error) {
         (t(error.code)?error.code:'unavailable');
 }
 function token() { return root.fzAccount?.session()?.access_token || ''; }
+const draftRequestMs=45000;
 async function request(path, options={}, privateRequest=false) {
  const headers={...options.headers};
  if(privateRequest && token()) headers.Authorization='Bearer '+token();
- const response=await fetch(api+'/api/listings'+path,{...options,headers,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(path.endsWith('-draft')||path==='/bulk/import'?45000:18000)});
+ const response=await fetch(api+'/api/listings'+path,{...options,headers,cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(path.endsWith('-draft')||path==='/bulk/import'?draftRequestMs:18000)});
  const data=await response.json();
  if(!response.ok){const e=new Error('request failed');e.code=data.detail||data.error;e.status=response.status;e.retryAfter=Number(data.retry_after)||0;throw e;}
  return data;
