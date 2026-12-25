@@ -59,3 +59,48 @@
 }
 @media(prefers-reduced-motion:reduce){#post-options[open]{animation:none}}
 @keyframes picker-in{from{opacity:0;transform:translateY(30px)}}
+
+/* Keep the same Instagram entry point on the home, sheet and seller form. */
+.ig-mark{
+ display:block;flex:none;position:relative;width:42px;height:42px;border-radius:28%;
+ background:radial-gradient(circle at 28% 104%,#ffd464 4%,#fa7536 27%,#ee2668 49%,transparent 70%),linear-gradient(135deg,#5546ce 4%,#b51db1 63%,#ec3970)
+}
+.ig-mark::before,.ig-mark::after{content:"";position:absolute;border:2.5px solid white}
+.ig-mark::before{inset:16%;border-radius:31%;background:radial-gradient(circle at 78% 22%,white 6%,transparent 8%)}
+.ig-mark::after{inset:32%;border-radius:50%}
+:is(#post-options,#choose) .pick-instagram{margin-bottom:10px}
+.pick-instagram .ig-mark{margin-inline:4px}
+#post-options{overflow-y:auto}
+#market .market-instagram,:is(#post-options,#choose) .pick-instagram{
+ background:linear-gradient(105deg,#ff983313,#e5387710 55%,#703de408),var(--fz-ui-panel);
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,#df467b 21%,var(--fz-ui-line))
+}
+#market .market-instagram{
+ display:flex;align-items:center;gap:12px;padding:13px 15px;margin-top:12px;border-radius:19px;
+ text-decoration:none;color:var(--fz-ui-text);line-height:1.4;text-align:start
+}
+#market .ig-copy{flex:1;min-width:0}
+#market .ig-copy strong,#market .ig-copy small{display:block}
+#market .ig-copy strong{font-size:clamp(16px,4vw,19px);font-weight:750}
+#market .ig-copy small{font-size:clamp(13px,3.4vw,15px);margin-top:2px;color:var(--fz-ui-secondary)}
+#market .ig-start{
+ padding:8px 14px;font-size:14px;font-weight:700;white-space:nowrap;
+ border-radius:30px;color:var(--fz-ui-on-action);background:var(--fz-ui-action)
+}
+#market .market-instagram:is(:hover,:focus-visible){outline:2px solid var(--fz-ui-action);outline-offset:2px}
+@media(max-width:420px){
+ #market .market-instagram{padding:11px;gap:9px}
+ #market .ig-start{padding:7px 12px}
+}
+@media(max-width:360px){
+ #market .ig-start{padding:6px 9px;font-size:13px}
+ #market .ig-copy strong{font-size:15px}
+ #market .market-instagram{gap:7px;padding:10px}
+ #market .ig-mark{width:36px;height:36px}
+ #post-options .pick-row,#choose .pick-row{gap:9px;padding-inline:10px}
+ .pick-instagram strong{font-size:16px}
+}
+@media(max-height:640px){
+ #post-options .pick-row{padding-block:9px}
+ #post-options .pick-product,#post-options .pick-instagram{margin-bottom:6px}
+}

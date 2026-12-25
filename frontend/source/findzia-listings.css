@@ -473,3 +473,23 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 @media(max-width:540px){
  .category-dialog{width:100%;max-width:none;margin:auto 0 0;border-radius:24px 24px 0 0;padding:12px 16px max(18px,env(safe-area-inset-bottom))}
 }
+
+.instagram-import #form-top .ig-mark{margin-bottom:13px}
+#compose.instagram-import #form-title{margin:0}
+.ig-intro{display:grid;gap:20px}
+.ig-intro p{margin:0;font-size:1rem;line-height:1.65}
+#compose.instagram-import .ig-options{margin:0;color:var(--accent)}
+#compose.instagram-import #change-kind{font-size:.9rem}
+#compose .ig-panel .ig-album{background:var(--accent);color:var(--on-accent);border:0;font-weight:700;min-height:68px;flex-direction:row;gap:10px}
+.ig-panel .ig-album .add-art{width:40px;height:40px;flex:none}
+#compose .ig-panel .ig-export{min-height:48px;flex-direction:row;padding:8px;gap:10px}
+#compose .ig-panel .ig-export b{width:30px;height:30px}
+#compose .ig-panel .ig-grid{max-height:min(44svh,420px);overflow:auto;padding:3px}
+#compose .ig-panel .ig-grid .ig-tile:focus-visible{outline-offset:0}
+#compose .ig-panel .inline-note[role=status]{padding:0;background:none;border:0;margin:0;color:var(--muted)}
+#compose.instagram-import .batch>.inline-note{margin:0}
+.ig-intro strong{text-align:center;color:var(--accent)}
+#compose .ig-panel .ig-grid:empty{display:none}
+.ig-help ol{padding-inline-start:1.5em;margin:6px 0 16px;line-height:1.65}
+.ig-help li+li{margin-top:6px}
+.ig-help .secondary{width:100%;border-radius:28px}

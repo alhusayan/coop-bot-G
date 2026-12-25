@@ -655,7 +655,16 @@ function show(lang,country,currency,prefill){
  const again=shuffle.cloneNode(true);
  again.onclick=surprise;again.hidden=true;head.append(again);
  bar.append(node('h2',ar?'تسوّق حسب القسم':'Shop by category'),shuffle);
- welcome.append(banner,recent,bar);
+ const instagram=node('a','','market-instagram');
+ instagram.href='/sell?kind=bulk&import=instagram&from=market'+(ar?'&lang=ar':'');
+ const logo=node('span','','ig-mark');
+ logo.setAttribute('aria-hidden','true');
+ const offer=node('span','','ig-copy');
+ offer.append(node('strong',ar?'من إنستغرام إلى السوق':'Sell from Instagram'),
+  node('small',ar?'حوّل صور منتجاتك إلى إعلانات دفعة وحدة':'Turn post photos into listings'));
+ const start=node('span',ar?'ابدأ':'Start','ig-start');
+ instagram.append(logo,offer,start);
+ welcome.append(banner,instagram,recent,bar);
  connectListingCamera(banner,sell,cta,country,ar);
  area.insertBefore(welcome,rail);
  // Keep only category paths, in memory and only for the current market.

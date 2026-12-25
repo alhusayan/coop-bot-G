@@ -59,7 +59,8 @@ function fixture(lang,pages,storage=new Map(),back=false,shared=new Map()){
     constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.style={};this.classList={add(){}}}
     setAttribute(key,value){this[key]=value}
     toggleAttribute(){}
-    querySelector(){return null}
+    querySelector(tag){return this.children.find(n=>n.tag===tag)||null}
+    addEventListener(){}
     cloneNode(){return new Element(this.tag)}
     insertAdjacentHTML(){}
     append(...nodes){for(const n of nodes){if(typeof n==='object')n.parent=this;this.children.push(n)}}
@@ -94,11 +95,21 @@ function fixture(lang,pages,storage=new Map(),back=false,shared=new Map()){
   const ads=()=>results.children.find(x=>x.tag==='section').children[1].children;
   const names=()=>shops().map(x=>new URL(x.children[0].href).pathname.slice(1));
   const rail=area.children.find(x=>x.className==='discover-topics');
-  return {view,requests,results,shops,ads,names,rail};
+  const welcome=area.children.find(x=>x.className==='market-welcome');
+  return {view,requests,results,shops,ads,names,rail,welcome};
 }
 const tick=()=>new Promise(setImmediate);
 const item=(id,scope,merchant=id,title=id)=>({id,scope,merchant,title,price:10,currency:'SAR',has_photo:true,kind:'product',
   url:'https://example.com/'+id,image:'https://example.com/photo.jpg'});
+
+for(const lang of ['ar','en'])test('Instagram starts directly between the sell banner and categories in '+lang,()=>{
+  const {welcome}=fixture(lang,()=>({items:[]}));
+  const card=welcome.children.find(x=>x.className==='market-instagram');
+  const classes=welcome.children.map(x=>x.className);
+  assert.ok(classes.indexOf('market-spot')<classes.indexOf(card.className));
+  assert.ok(classes.indexOf(card.className)<classes.indexOf('market-row-title'));
+  assert.equal(card.href,'/sell?kind=bulk&import=instagram&from=market'+(lang==='ar'?'&lang=ar':''));
+});
 
 for(const lang of ['ar','en'])test('Department photos stay in place on late demand, return and reload in '+lang,async()=>{
   const pages=()=>({items:[]});

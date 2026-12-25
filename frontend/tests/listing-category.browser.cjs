@@ -107,6 +107,30 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
   await page.click('#submit-listing');
   await page.waitForFunction(()=>!document.querySelector('.batch-card'));
   assert.deepEqual(batch.map(row=>row.market_path).sort(),['kitchen.drinkware.bottles','kitchen.drinkware.glasses']);
+  await page.goto(origin+'/sell');
+  await page.click('#instagram-choice');
+  await page.waitForSelector('.ig-album');
+  assert.equal(await page.locator('.batch-tabs').isVisible(),false);
+  assert.equal(await page.locator('.ig-panel button:visible').count(),0);
+  await page.setInputFiles('.ig-album input',[1,3].map(n=>join(__dirname,'../source/hub-art/market-spot-'+n+'.webp')));
+  await page.waitForSelector('.ig-tile:nth-child(2)');
+  assert.equal(await page.locator('.ig-tile[aria-pressed=true]').count(),2);
+  await page.click('.ig-tile:first-child');
+  await page.click('.batch button.primary');
+  assert.equal(await cards.count(),0);
+  await page.check('.batch .check input');
+  await page.click('.batch button.primary');
+  await cards.first().waitFor();
+  assert.equal(await cards.count(),1);
+  assert.equal(batch.length,2); // No auto-submit.
+  await cards.first().locator('.amount input').fill('3');
+  await page.click('#step-next');
+  await page.check('#ad-form [name=consent]');
+  await page.click('#submit-listing');
+  await page.waitForSelector('#receipt');
+  assert.equal(batch.length,3);
+  assert.match(batch[2].ig_key,/^[a-f0-9]{64}$/);
+  assert.equal(batch[2].market_path,'kitchen.drinkware.glasses');
   assert.deepEqual(errors,[]);
   await page.close();
  }

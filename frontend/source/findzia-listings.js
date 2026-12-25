@@ -159,8 +159,8 @@ if(actionsByLanguage[language]){
  const [callShort,smsShort,emailShort,report,mine,sellerLabel]=actionsByLanguage[language];
  messages[language]={callShort,smsShort,emailShort,report,mine,sellerLabel,call:callShort,sms:smsShort,emailLabel:emailShort};
 }
-Object.assign(messages.en,{bulk:'Add multiple products',bulkHint:'Photos, Excel, CSV or Instagram',expired:'Expired'});
-Object.assign(messages.ar,{bulk:'إضافة عدة منتجات',bulkHint:'صور، Excel، CSV أو إنستغرام',expired:'انتهى العرض'});
+Object.assign(messages.en,{bulk:'Add multiple products',bulkHint:'Photos, Excel or CSV',importIg:'Sell from Instagram',importIgHint:'Turn post photos into listings',expired:'Expired'});
+Object.assign(messages.ar,{bulk:'إضافة عدة منتجات',bulkHint:'صور أو ملفات Excel وCSV',importIg:'من إنستغرام إلى السوق',importIgHint:'حوّل صور منتجاتك إلى إعلانات',expired:'انتهى العرض'});
 const t = key => messages[language]?.[key] || messages.en[key] || '';
 document.documentElement.lang = language;
 document.documentElement.dir = ['ar','ur'].includes(language) ? 'rtl' : 'ltr';
@@ -655,6 +655,7 @@ function clearForm() {
  $('submit-listing').disabled=false; $('take-photo').value='';countries(preferredCountry); message('');
 }
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{if(b.dataset.kind!==kind)clearForm();configure(b.dataset.kind);});
+$('instagram-choice').onclick=()=>location.assign('/sell?kind=bulk&import=instagram&from=market'+(language==='ar'?'&lang=ar':''));
 $('bulk-choice').onclick=()=>location.assign('/sell?kind=bulk');
 $('change-kind').onclick=()=>{if(!sending)show('choose');};
 fields.country.onchange=()=>{countryTouched=true;if(verificationOnly){resetPhone();return;}$('currency').textContent=markets[fields.country.value]||'';resetPhone();saveDraft();};
@@ -1283,6 +1284,7 @@ function stepButtons(){
  $('step-next').disabled=sending||preparing||drafting||phoneBusy;
  $('step-back').disabled=sending||phoneBusy||preparing;
  $('step-next').textContent=step===3?sayFlow('مراجعة الإعلان','Review listing'):sayFlow('التالي','Continue');
+ if(bulk&&batchFlow?.instagram&&contact&&!token()&&!needsPhone()&&root.fzAccount?.mountSignIn)$('step-next').hidden=true;
  if(bulk&&step===3)$('step-next').textContent=sayFlow('مراجعة الإعلانات','Review listings');
  if(contact&&!needsPhone()&&!token())$('step-next').textContent=sayFlow('تسجيل الدخول للمتابعة','Sign in to continue');
  $('publish').hidden=step!==4||!contactReady();
@@ -1299,7 +1301,7 @@ function goStep(target){
  if(target>contact&&!contactReady())target=contact;
  if(target===4&&bulk&&!batchFlow?.count())target=2;
  // Services start with details. Keep shared contact and review state IDs for sign-in resumes.
- const offset=kind==='service'?1:0;
+ const offset=kind==='service'||(bulk&&batchFlow.instagram&&target>1)?1:0;
  target=Math.max(1+offset,target);
  const current=target-offset, total=4-offset;
  const first=kind==='product'&&target===1&&!photo;
@@ -1308,9 +1310,9 @@ function goStep(target){
  const wrap=$('compose');
  wrap.dataset.stage=first?'photo':kind;
  wrap.dataset.step=String(step);
- $('stepbar').hidden=false;
+ $('stepbar').hidden=bulk&&batchFlow.instagram&&target===1;
  $('step-count').textContent=sayFlow('الخطوة '+flowCount(current)+' من '+flowCount(total),'Step '+current+' of '+total);
- $('step-label').textContent=t(bulk?'bulk':kind);
+ $('step-label').textContent=bulk&&batchFlow.instagram?sayFlow('من إنستغرام','From Instagram'):t(bulk?'bulk':kind);
  [...$('step-track').children].forEach((segment,i)=>{
   segment.hidden=i>=total;
   segment.classList.toggle('done',i<current);
@@ -1339,6 +1341,10 @@ function goStep(target){
  if(!first)$('form-title').textContent=step===contact?sayFlow('كيف يتواصل معك المشتري؟','How can buyers reach you?'):
   step===4?final:bulk?(step===2?sayFlow('أضف منتجاتك','Add your products'):sayFlow('راجع المنتجات والأسعار','Check products and prices')):
   step===1?t('photos'):t(kind==='product'?'productTitle':'serviceTitle');
+ if(bulk&&batchFlow.instagram){
+  if(step===1&&!token())$('form-title').textContent=t('importIg');
+  if(step===2)$('form-title').textContent=sayFlow('اختر صور منشوراتك','Choose your post photos');
+ }
  if(step===4)renderSummary();
  stepButtons();message('');
  if(editId&&step===2)$('form-title').textContent=sayFlow('تعديل الإعلان','Edit listing');
@@ -1415,6 +1421,7 @@ function validInputs(container){
 function stepForward(){
  if(sending||preparing||drafting||phoneBusy)return;
  if(step===contactStep()){
+  if(kind==='bulk'&&batchFlow.instagram&&!token()&&$('contact-fields').hidden){void signForDraft('contact');return;}
   if(!describeChannels(form,true))return;
   if(needsPhone()&&!phoneVerified){void phoneAction(!!challenge);return;}
   if(!validInputs($('contact-fields')))return;
