@@ -114,6 +114,22 @@ class PhoneLoginTest(unittest.TestCase):
         self.assertEqual(self.client.post(self.path+'request',json={**self.payload,'phone':'+96560000003'}).status_code,429)
         self.post.assert_called_once()
 
+    def test_daily_limit_reports_first_open_slot_and_retries_do_not_extend_it(self):
+        now = int(time.time())
+        with closing(self.store.connect()) as db, db:
+            db.executemany("""INSERT INTO listing_phone_checks(id,owner,phone,created,digest,state,login_peer)
+                VALUES(?, 'pending',?,?,'','closed','peer')""",
+                [(str(uuid4()), self.phone, now-86400+600+i*120) for i in range(8)])
+        for seconds in [0, 120, 599]:
+            with patch('findzia_listing_phone.time.time', return_value=now+seconds):
+                result = self.client.post(self.path+'request',json=self.payload)
+                self.assertEqual(result.status_code,429)
+                self.assertEqual(result.json(),{'detail':'otp_limit','retry_after':600-seconds})
+        self.post.assert_not_called()
+        with patch('findzia_listing_phone.time.time', return_value=now+600):
+            self.begin()
+        self.post.assert_called_once()
+
     def test_contact_challenge_cannot_sign_in(self):
         self.begin()
         with closing(self.store.connect()) as db,db:

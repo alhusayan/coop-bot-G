@@ -17,6 +17,7 @@ from fastapi import HTTPException
 CODE_LIFETIME = 300
 VERIFIED_LIFETIME = 30 * 86400
 RESEND_DELAY = 60
+DAILY_CODE_LIMIT = 8
 SMS_CONSENT = 'listing-sms-v1'
 LOGIN_CONSENT = 'listing-vonage-login-v1'
 VERIFY_BASE = 'https://verify.twilio.com/v2/Services'
@@ -195,13 +196,19 @@ class PhoneChecks:
             browser_delivery = primary or (browser_delivery and isinstance(self.sender, FirebasePhone))
             if isinstance(self.sender, FirebasePhone) and not browser_delivery and (not isinstance(captcha, str) or not 1 <= len(captcha) <= 32768):
                 raise HTTPException(422, 'otp_captcha')
+            # Both rolling windows must have room. Rejected retries never move the deadline.
+            daily_wait = resend_wait = 0
             for column, value in [('owner', owner), ('phone', phone)]:
-                count, latest = db.execute(f'SELECT count(*),max(created) FROM listing_phone_checks WHERE {column}=? AND created>?',
-                                           (value, now-86400)).fetchone()
-                if count >= 8:
-                    raise HTTPException(429, 'otp_limit')
-                if latest is not None and now-latest < RESEND_DELAY:
-                    raise HTTPException(429, 'otp_wait', headers={'Retry-After':str(latest + RESEND_DELAY - now)})
+                recent = db.execute(f"""SELECT created FROM listing_phone_checks
+                    WHERE {column}=? AND created>? ORDER BY created DESC LIMIT ?""",
+                    (value, now-86400, DAILY_CODE_LIMIT)).fetchall()
+                if len(recent) == DAILY_CODE_LIMIT:
+                    daily_wait = max(daily_wait, recent[-1][0] + 86400 - now)
+                if recent:
+                    resend_wait = max(resend_wait, recent[0][0] + RESEND_DELAY - now)
+            if daily_wait or resend_wait:
+                raise HTTPException(429, 'otp_limit' if daily_wait else 'otp_wait',
+                                    headers={'Retry-After':str(max(daily_wait, resend_wait))})
             if db.execute('SELECT count(*) FROM listing_phone_checks WHERE created>?', (now-3600,)).fetchone()[0] >= 100:
                 raise HTTPException(429, 'otp_limit')
             if login_peer:

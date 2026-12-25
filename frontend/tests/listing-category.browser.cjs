@@ -31,8 +31,12 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
     batch.push(req.postDataJSON());
     return route.fulfill({json:{id:String(batch.length).repeat(32),state:'queued'}});
    }
+   if(url.pathname==='/api/listings/bulk/instagram-preview'){
+    if(req.postDataJSON().preview_access!=='owner-fixture')return route.fulfill({status:403,json:{detail:'private_preview'}});
+    return route.fulfill({json:{allowed:true}});
+   }
    const data={
-    '/api/listings/bulk/instagram-preview':{allowed:true},'/api/geo':{ok:true,country:'KW'},'/api/account/config':{ok:true,providers:{}},'/api/account/me':{ok:true,member:{id:'fixture'}},
+    '/api/geo':{ok:true,country:'KW'},'/api/account/config':{ok:true,providers:{}},'/api/account/me':{ok:true,member:{id:'fixture'}},
     '/api/listings/product-draft':{suggestion},
     ['/api/listings/'+id+'/edit']:{...suggestion,kind:'product',country:'KW',price:'2.000',allow_chat:true,photo,extra_photos:[],revision:'original'}
    };
@@ -191,10 +195,13 @@ test('guest signs in once through Instagram and returns to posts, or sees export
  const browser=await chromium.launch({executablePath:process.env.FINDZIA_TEST_CHROME});
  t.after(()=>browser.close());
  const state='Z'.repeat(43);
- for(const scenario of ['success','cancel','export','ig_profile','ig_permission','ig_media']){
+ for(const scenario of ['success','cancel','export','ig_profile','ig_permission','ig_media','limit','resume']){
   const page=await browser.newPage({locale:'ar',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   page.setDefaultTimeout(5000);
-  let binding,finishes=0;
+  let binding,finishes=0,sends=0;
+  if(scenario==='resume')await page.addInitScript(()=>{
+   sessionStorage.setItem('findzia-account-v1-session',JSON.stringify({access_token:'owner-fixture',expires_at:Date.now()/1000+3600}));
+  });
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>{
@@ -202,7 +209,11 @@ test('guest signs in once through Instagram and returns to posts, or sees export
    if(u.origin===origin)return route.continue();
    if(u.hostname==='www.instagram.com')return route.fulfill({status:302,headers:{location:origin+'/instagram/callback?state='+state+(scenario==='cancel'?'&error=denied':'&code=fixture')}});
    if(u.hostname!=='api.findzia.com')return route.abort();
-   if(u.pathname==='/api/listings/phone/login/request')return route.fulfill({json:{challenge:'fixture'}});
+   if(u.pathname==='/api/listings/phone/login/request'){
+    sends++;
+    if(scenario==='limit')return route.fulfill({status:429,json:{detail:'otp_limit',retry_after:75600}});
+    return route.fulfill({json:{challenge:'fixture'}});
+   }
    if(u.pathname==='/api/listings/phone/login/confirm')return route.fulfill({json:{verified:true,access_token:'owner-fixture'}});
    if(u.pathname==='/api/listings/bulk/instagram-preview'){
     return route.fulfill({json:{allowed:req.postDataJSON().preview_access==='owner-fixture'}});
@@ -232,8 +243,23 @@ test('guest signs in once through Instagram and returns to posts, or sees export
    return route.fulfill({json:{ok:true,country:'KW',providers:{google:true,apple:true}}});
   });
   await page.goto(origin+'/preview/instagram?from=market&lang=ar');
+  if(scenario==='resume'){
+   await page.waitForSelector('.ig-open');
+   assert.equal(sends,0);
+   assert.equal(await page.locator('#preview-lock').count(),0);
+   await page.close();
+   continue;
+  }
   await page.fill('#preview-lock input[type=tel]','50000001');
   await page.click('#preview-lock .primary');
+  if(scenario==='limit'){
+   await page.locator('#preview-lock [role=status]',{hasText:'وصلت حد الرسائل'}).waitFor();
+   assert.match(await page.locator('#preview-lock [role=status]').innerText(),/[٠-٩0-9]+:[٠-٩0-9]+/);
+   assert.equal(await page.locator('.ig-panel').count(),0);
+   assert.equal(sends,1);
+   await page.close();
+   continue;
+  }
   await page.fill('#preview-lock input[autocomplete=one-time-code]','123456');
   await page.click('#preview-lock .primary');
   if(scenario==='export'){

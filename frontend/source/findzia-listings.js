@@ -439,6 +439,10 @@ function needsPhone(){
 function contactReady(){
  return !!token()&&(!needsPhone()||phoneVerified);
 }
+function retryTime(when){
+ const at=new Date(Math.ceil(when/60000)*60000);
+ return at.toLocaleString(language==='ar'?'ar-KW':'en-GB',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+}
 function renderPhone(){
  const required=needsPhone();
  fields.phone.closest('label').hidden=!required;
@@ -459,7 +463,7 @@ function renderPhone(){
  }
  $('request-code').hidden=phoneVerified;
  $('request-code').disabled=preparing||drafting||phoneBusy||seconds>0;
- if(phoneActionButton!==$('request-code'))$('request-code').textContent=t(challenge?'resendCode':'sendCode')+(seconds?' ('+seconds+')':'');
+ if(phoneActionButton!==$('request-code'))$('request-code').textContent=t(challenge?'resendCode':'sendCode')+(seconds?' ('+(seconds>120?retryTime(resendAt):seconds)+')':'');
  $('code-entry').hidden=!challenge||phoneVerified;
  $('request-code').classList.toggle('resending',!!challenge);
  $('sms-notice').hidden=!!challenge;
@@ -467,7 +471,7 @@ function renderPhone(){
  $('phone-code').readOnly=phoneBusy;
  $('phone-feedback').parentElement.dataset.verified=String(phoneVerified);
  stepButtons();
- if(seconds)resendTimer=setTimeout(renderPhone,1000);
+ if(seconds)resendTimer=setTimeout(renderPhone,seconds>180?60000:1000);
 }
 let verificationOnly=false, loginPanel;
 const socialLabel=()=>sayFlow('الدخول بحساب Google أو Apple','Sign in with Google or Apple');
@@ -1216,8 +1220,14 @@ async function unlockPreview(){
   previewAccess=access;
   return true;
  }
- try{if(await authorize(get(sessionStorage,key)))return;}catch{}
- try{sessionStorage.removeItem(key);}catch{}
+ // Never discard a valid preview login on a temporary outage. A regular
+ // session is only usable if the server independently verifies the owner.
+ try{if(await authorize(get(sessionStorage,key)))return;}
+ catch(e){if(e.status===403)try{sessionStorage.removeItem(key);}catch{}}
+ try{
+  const saved=JSON.parse(get(sessionStorage,'findzia-account-v1-session'));
+  if(saved?.expires_at*1000>Date.now()&&await authorize(saved.access_token))return;
+ }catch{}
  const say=sayFlow;
  const panel=el('form','','panel');
  panel.id='preview-lock';
@@ -1260,7 +1270,14 @@ async function unlockPreview(){
    }catch(err){
     if(!ticket)phone.readOnly=false;
     if(err.status===403){edit.onclick();status.textContent=say('الدخول مخصّص لصاحب الموقع.','Only the site owner has access.');}
-    else if(err.status===429)status.textContent=say('انتظر شوي وحاول مرة ثانية.','Please wait before retrying.');
+    else if(err.status===429){
+     if(err.retryAfter>0){
+      const at=retryTime(Date.now()+err.retryAfter*1000);
+      status.textContent=err.code==='otp_wait'?
+       say('انتظر '+err.retryAfter+' ثانية قبل طلب رمز جديد.','Wait '+err.retryAfter+' seconds before requesting another code.'):
+       say('وصلت حد الرسائل. تقدر تطلب رمز جديد بعد '+at+'، أو ترجع للتبويب اللي سجلت دخولك فيه.','Text limit reached. Try again after '+at+' or return to the tab where you signed in.');
+     }else status.textContent=say('طلبات كثيرة. جرّب لاحقاً أو ارجع للتبويب اللي سجلت دخولك فيه.','Too many requests. Try later or return to your signed-in tab.');
+    }
     else status.textContent=say(confirming?'تحقق من الرمز أو اطلب رمز جديد.':'تأكد من الرقم وحاول مرة ثانية.',confirming?'Check the code or request another.':'Check the number and try again.');
    }finally{send.disabled=edit.disabled=false;}
   };
