@@ -68,38 +68,25 @@ details,.panel p,.notice{color:var(--muted)}summary{font-size:.94rem}.panel p{ov
 #mine-link{padding-block:10px;font-weight:600;font-size:.86rem;line-height:1.35;max-width:31%;text-align:center;text-decoration:none;color:var(--accent)}
 body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 #compose{padding:0;border:none;background:none}
-/* Match the marketplace banner and use its existing product photography. */
-#photo-start{container-type:inline-size}
-.photo-hero{
- position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;
- align-items:flex-start;justify-content:center;gap:5cqw;padding:7cqw 5.6cqw;
- min-height:56cqw;border-radius:20px;background:#051b1f;color:#fffcf2;box-shadow:0 5px 14px #0d351410
-}
-.photo-hero::before{
- content:"";position:absolute;inset-block:0;inset-inline-end:-3%;width:72%;z-index:-1;
- background:url("__ASSET_market-spot-3.webp__") center right/cover no-repeat;
- -webkit-mask-image:linear-gradient(to right,transparent,#000 46%);mask-image:linear-gradient(to right,transparent,#000 46%)
-}
-[dir=rtl] .photo-hero::before{transform:scaleX(-1)}
-#photo-heading{margin:0;font-size:5.7cqw;letter-spacing:-.045em;line-height:1.16;color:#ffb675;white-space:pre-line}
-#photo-heading::first-line{color:#fffcf2}
-#photo-heading:lang(ar){font-size:6.1cqw;letter-spacing:0;line-height:1.48}
-#photo-start .camera-action{
- display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:7px 4cqw;
- font-size:clamp(13px,4cqw,18px);font-weight:700;background:#fff8e8;color:#153a29;border-radius:999px
-}
-.camera-action .icon{width:1.35em;height:1.35em}
-#photo-start input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:1}
+/* Direct product entry and the fallback when camera capture isn't available. */
+#photo-start{display:grid;gap:12px;max-width:430px}
+.photo-intro{text-align:center;padding:clamp(6px,3.2vh,32px) 0 12px}
+.capture-art{display:block;width:clamp(110px,20vh,166px);height:auto;margin:0 auto 16px;color:var(--accent)}
+#photo-heading{font-size:clamp(1.52rem,6vw,1.85rem);line-height:1.35;margin:0;text-wrap:balance}
+.photo-intro p{margin:8px auto 0;max-width:32ch;line-height:1.6;text-wrap:balance}
+#photo-start label{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;
+ min-height:58px;border-radius:18px;padding:12px 16px;line-height:1.45;font-weight:700;cursor:pointer}
+#photo-start .camera-action{background:var(--accent);color:var(--on-accent);font-size:1.09rem}
+#photo-start .library-action{background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+#photo-start .icon{flex:none;width:24px;height:24px}
+#photo-start input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 #photo-start label:has(:focus-visible){outline:3px solid var(--orange);outline-offset:3px}
-#photo-start .library-action{
- position:relative;display:flex;align-items:center;gap:14px;margin-top:14px;padding:16px;
- background:var(--surface);border-radius:20px;border:1px solid var(--line);line-height:1.4
-}
-.library-action strong,.library-action small{display:block}
-.library-action small{color:var(--muted);margin-top:3px;font-size:.875rem;font-weight:500}
-.album-icon{color:var(--accent);width:44px;height:44px;padding:10px;background:var(--tint);border-radius:50%;flex:none}
-.album-next{width:18px;margin-inline-start:auto;color:var(--muted)}
-[dir=ltr] .album-next{transform:rotate(180deg)}
+#photo-start label:active{filter:brightness(.94)}
+.library-action span{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;justify-content:center}
+.library-action small{font-weight:500;color:var(--muted);font-size:.86rem}
+.library-action:has([data-activity]) small{display:none}
+@media(max-height:620px){.capture-art{width:88px;margin-bottom:8px}.photo-intro{padding:0 0 6px}}
+@media(max-height:460px){.capture-art{display:none}}
 #change-kind{font-size:.88rem;font-weight:600;margin:0;min-height:44px;justify-self:center;text-decoration:none}
 #compose[data-stage=photo] #change-kind{margin-top:10px}
 #change-kind:hover{text-decoration:underline}

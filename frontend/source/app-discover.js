@@ -415,6 +415,59 @@ function loadingGrid(ar){
  return grid;
 }
 
+// Invoke the native picker in the original tap. A navigation loses user activation on iOS.
+function connectListingCamera(banner,sell,cta,country,ar){
+ const camera=node('input','');
+ camera.type='file';camera.accept='image/*';camera.setAttribute('capture','environment');
+ camera.hidden=true;banner.append(camera);
+ const text=cta.querySelector('span'),label=text.textContent;
+ const feedback=node('p','','spot-feedback');
+ feedback.setAttribute('role','status');feedback.hidden=true;
+ banner.after(feedback);
+ let busy=false;
+ sell.addEventListener('click',event=>{
+  if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button>0)return;
+  if(busy){event.preventDefault();return;}
+  // Keep the regular /sell link available if storage is disabled or full.
+  try{
+   sessionStorage.setItem('fz-camera-check','1');sessionStorage.removeItem('fz-camera-check');
+  }catch{return;}
+  feedback.hidden=true;
+  try{camera.click();event.preventDefault();}catch{/* follow the original link */}
+ });
+ camera.onchange=async()=>{
+  const file=camera.files?.[0];camera.value='';
+  if(!file||busy)return;
+  busy=true;sell.setAttribute('aria-busy','true');
+  text.textContent=ar?'نجهّز الصورة…':'Preparing…';
+  let cancelled=false;
+  const cancel=()=>{cancelled=true;};
+  window.addEventListener('pagehide',cancel,{once:true});
+  try{
+   const photo=await shrink(file);
+   if(cancelled||!banner.isConnected||banner.closest('[hidden]'))return;
+   const key='findzia-listing-login-draft';
+   let prior;
+   try{prior=JSON.parse(sessionStorage.getItem(key));}catch{}
+   const active=prior?.ad&&Date.now()-prior.at<86400000;
+   if(active&&(prior.ad.photo||prior.ad.title||prior.ad.description||prior.ad.price)){
+    if(!window.confirm(ar?'عندك إعلان غير مكتمل. تبي تبدأ إعلان جديد بداله؟':'Replace your unfinished listing with a new one?'))return;
+   }
+   // Reuse the existing private draft flow. No photo bytes enter URLs or analytics.
+   sessionStorage.setItem(key,JSON.stringify({ad:{kind:'product',country,photo},pending:true,
+    generated:[],intent:'edit',at:Date.now(),lastDraftAt:active?prior.lastDraftAt:0}));
+   location.assign(sell.href);
+  }catch{
+   feedback.textContent=ar?'تعذّر تجهيز الصورة. ':'Couldn’t prepare your photo. ';
+   const retry=node('a',ar?'اختر صورة ثانية':'Choose another photo');
+   retry.href=sell.href;feedback.append(retry);feedback.hidden=false;
+  }finally{
+   window.removeEventListener('pagehide',cancel);
+   busy=false;sell.removeAttribute('aria-busy');text.textContent=label;
+  }
+ };
+}
+
 const spotAction={
  ar:'صوّرها',en:'Snap it',fr:'Photographie-le',de:'Mach ein Foto',es:'Toma una foto',
  it:'Scatta una foto',pt:'Tire uma foto',tr:'Fotoğrafını çek',ru:'Сделай фото',
@@ -553,6 +606,7 @@ function show(lang,country,currency,prefill){
  again.onclick=surprise;again.hidden=true;head.append(again);
  bar.append(node('h2',ar?'تسوّق حسب القسم':'Shop by category'),shuffle);
  welcome.append(banner,recent,bar);
+ connectListingCamera(banner,sell,cta,country,ar);
  area.insertBefore(welcome,rail);
  // Keep only category paths, in memory and only for the current market.
  let visited=[],deck=[];

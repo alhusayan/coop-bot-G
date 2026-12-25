@@ -23,9 +23,9 @@ const messages = {
  ar: {
   photos:'الصور',cover:'الغلاف',setCover:'اختيار كغلاف',addMore:'إضافة',addPhotos:'إضافة صور',removePhoto:'حذف',photoLimit:'أضفنا الصور حتى الحد الأقصى، ٥ صور.',close:'إغلاق',
   browse:'تصفّح السوق',
-  library:'اختر من الألبوم',libraryHint:'حتى ٥ صور للمنتج',rewriteCover:'إعادة كتابة التفاصيل من الصورة',
+  library:'اختر من الألبوم',libraryHint:'حتى ٥ صور',rewriteCover:'إعادة كتابة التفاصيل من الصورة',
   draftingService:'نجهّز وصف الخدمة…',serviceEmpty:'ما قدرنا نحدّد الخدمة من الصورة. اكتب وصفاً قصيراً.',
-  photoHeading:'صوّر منتجك،\nوالباقي علينا', startPhoto:'افتح الكاميرا',
+  photoHeading:'أضف صور المنتج', photoHelp:'من أول صورة نجهّز لك اسم المنتج ووصفه وتصنيفه.', startPhoto:'التقط صورة',
   soon:'إضافة الإعلانات قريبًا',
   sellerLabel:'المعلن', sellerInfo:'معلومات البائع', showName:'عرض اسمي', showEmail:'عرض بريدي الإلكتروني',
  callShort:'اتصال', smsShort:'SMS', emailShort:'إيميل',
@@ -81,9 +81,9 @@ const messages = {
  en: {
   photos:'Photos',cover:'Cover',setCover:'Make cover',addMore:'Add',addPhotos:'Add photos',removePhoto:'Remove',photoLimit:'Added photos up to the five-photo limit.',close:'Close',
   browse:'Browse marketplace',
-  library:'Choose from library',libraryHint:'Up to 5 photos per product',rewriteCover:'Rewrite from photo',
+  library:'Choose from library',libraryHint:'Up to 5 photos',rewriteCover:'Rewrite from photo',
   draftingService:'Preparing your service description…',serviceEmpty:'We couldn’t identify the service. Add a short description.',
-  photoHeading:'Snap a photo.\nWe’ll write the ad.', startPhoto:'Take photo',
+  photoHeading:'Add product photos', photoHelp:'We’ll suggest a title, description and category from your first photo.', startPhoto:'Take a photo',
   soon:'Add listing coming soon',
   sellerLabel:'Advertiser', sellerInfo:'Seller details', showName:'Show my name', showEmail:'Show my email',
  callShort:'Call', smsShort:'Text', emailShort:'Email',
@@ -658,22 +658,6 @@ document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{if(b.dataset.
 $('bulk-choice').onclick=()=>location.assign('/sell?kind=bulk');
 $('change-kind').onclick=()=>{if(!sending)show('choose');};
 fields.country.onchange=()=>{countryTouched=true;if(verificationOnly){resetPhone();return;}$('currency').textContent=markets[fields.country.value]||'';resetPhone();saveDraft();};
-async function shrink(file) {
- if(!file || file.size>35_000_000) throw Error();
- const image=new Image(), url=URL.createObjectURL(file);
- try{
-  image.src=url;await image.decode();
-  const scale=Math.min(1,1152/Math.max(image.naturalWidth,image.naturalHeight));
-  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
-  // Bound the whole gallery for sessionStorage and the API request limit.
-  for(const quality of [.84,.74,.62,.48,.34]){
-   const jpeg=canvas.toDataURL('image/jpeg',quality).split(',')[1];
-   if(jpeg&&jpeg.length<=380000)return jpeg;
-  }
-  throw Error('photo');
- }finally{URL.revokeObjectURL(url);}
-}
 const maxPhotos=5;
 let extras=[], selectedPhoto=0, uploadRevision=0;
 const images=()=>photo?[photo,...extras]:[];

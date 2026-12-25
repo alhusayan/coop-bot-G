@@ -637,7 +637,7 @@ test('only cover changes invalidate generated copy and request a new suggestion'
  const code=read('../source/findzia-listings.js');
  const nodes={},node=id=>nodes[id]??={value:''};
  const previews=[],requests=[];
- const ctx={$:node,fields:new Proxy({},{get:(_,key)=>node(key)}),kind:'product',photo:'bin',photoVersion:1,
+ const ctx={$:node,fields:new Proxy({},{get:(_,key)=>node(key)}),kind:'product',photo:'bin',photoVersion:1,listingCategory:{path:'',suggest(){}},
   preparing:false,setDrafting(){},note(){},renderPhotos(){},renderPhone(){},configure(){},saveDraft(){},
   previewCopy(){previews.push([node('title').value,node('description').value,node('keywords').value])},
   writeDraft(){requests.push(ctx.photo)}};

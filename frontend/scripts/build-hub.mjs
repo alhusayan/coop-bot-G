@@ -52,13 +52,13 @@ for(const [key,path] of Object.entries(files)){
  if(key==='findzia-hub.css')body=combine(['findzia-palette.css',path,'app-drawer.css','market-home.css','listing-picker.css']);
  if(key==='findzia-listings.css')body=combine(['findzia-palette.css',path,'listing-chat.css','listing-picker.css']);
  if(key==='findzia-listings.js'){
-  const code=combine(['app-idle.js','listing-dates.js','offer-preview.js',path,'listing-chat.js','listing-bulk.js']).toString();
+  const code=combine(['app-idle.js','listing-dates.js','listing-photo.js','offer-preview.js',path,'listing-chat.js','listing-bulk.js']).toString();
   body=Buffer.from(code.replace('/* FINDZIA_LISTING_CATEGORIES */ []',()=>JSON.stringify(listingCategories())));
  }
  if(key==='findzia-hub.js'){
   const topics=JSON.parse(readFileSync(resolve(source,'discover-topics.json'),'utf8'));
   const options=JSON.parse(readFileSync(resolve(source,'discover-options.json'),'utf8'));
-  const code=combine(['offer-preview.js','app-idle.js','app-drawer.js','listing-dates.js','app-market.js','app-discover.js',path]).toString();
+  const code=combine(['offer-preview.js','app-idle.js','app-drawer.js','listing-dates.js','app-market.js','listing-photo.js','app-discover.js',path]).toString();
   body=Buffer.from(code.replace('/* FINDZIA_DISCOVER_TOPICS */ {}',()=>JSON.stringify(topics))
    .replace('/* FINDZIA_DISCOVER_OPTIONS */ {}',()=>JSON.stringify(options)));
  }
