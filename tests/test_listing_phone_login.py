@@ -130,6 +130,42 @@ class PhoneLoginTest(unittest.TestCase):
             self.begin()
         self.post.assert_called_once()
 
+    @patch.dict(os.environ, FINDZIA_INSTAGRAM_OWNER_PHONE=' +96560000002 ')
+    def test_owner_login_has_30_slots_and_keeps_resend_and_verification_checks(self):
+        now = int(time.time())
+        # Spread requests out to stay below the independent hourly limits.
+        for i in range(30):
+            with patch('findzia_listing_phone.time.time', return_value=now+i*600):
+                self.begin()
+        with patch('findzia_listing_phone.time.time', return_value=now+18000):
+            blocked = self.client.post(self.path+'request',json=self.payload)
+            self.assertEqual(blocked.status_code,429)
+            self.assertEqual(blocked.json(),{'detail':'otp_limit','retry_after':86400-18000})
+        self.assertEqual(self.post.call_count,30)
+        # Let two slots reopen so the one-minute cooldown is the binding limit.
+        with patch('findzia_listing_phone.time.time', return_value=now+86400+600):
+            self.begin()
+            retry = self.client.post(self.path+'request',json=self.payload)
+            self.assertEqual(retry.status_code,429)
+            self.assertEqual(retry.json(),{'detail':'otp_wait','retry_after':60})
+            self.post.return_value.status_code=400
+            self.assertEqual(self.confirm().status_code,422)
+        with self.accounts.connect() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM fz_sessions').fetchone()[0],0)
+
+    @patch.dict(os.environ, FINDZIA_INSTAGRAM_OWNER_PHONE='+96560000003')
+    def test_other_phone_stays_at_eight_even_with_owner_claim(self):
+        now = int(time.time())
+        self.payload.update({'owner':True,'preview_access':'not-a-session','daily_limit':30})
+        for i in range(8):
+            with patch('findzia_listing_phone.time.time',return_value=now+i*600):
+                self.begin()
+        with patch('findzia_listing_phone.time.time',return_value=now+4800):
+            blocked=self.client.post(self.path+'request',json=self.payload)
+            self.assertEqual(blocked.status_code,429)
+            self.assertEqual(blocked.json(),{'detail':'otp_limit','retry_after':86400-4800})
+        self.assertEqual(self.post.call_count,8)
+
     def test_contact_challenge_cannot_sign_in(self):
         self.begin()
         with closing(self.store.connect()) as db,db:

@@ -18,6 +18,7 @@ CODE_LIFETIME = 300
 VERIFIED_LIFETIME = 30 * 86400
 RESEND_DELAY = 60
 DAILY_CODE_LIMIT = 8
+OWNER_LOGIN_DAILY_CODE_LIMIT = 30
 SMS_CONSENT = 'listing-sms-v1'
 LOGIN_CONSENT = 'listing-vonage-login-v1'
 VERIFY_BASE = 'https://verify.twilio.com/v2/Services'
@@ -196,13 +197,18 @@ class PhoneChecks:
             browser_delivery = primary or (browser_delivery and isinstance(self.sender, FirebasePhone))
             if isinstance(self.sender, FirebasePhone) and not browser_delivery and (not isinstance(captcha, str) or not 1 <= len(captcha) <= 32768):
                 raise HTTPException(422, 'otp_captcha')
+            # Only the normalized login destination can qualify. Never use an
+            # editable seller contact or a client-supplied role for this budget.
+            daily_limit = DAILY_CODE_LIMIT
+            if login_peer and phone and phone == os.getenv('FINDZIA_INSTAGRAM_OWNER_PHONE', '').strip():
+                daily_limit = OWNER_LOGIN_DAILY_CODE_LIMIT
             # Both rolling windows must have room. Rejected retries never move the deadline.
             daily_wait = resend_wait = 0
             for column, value in [('owner', owner), ('phone', phone)]:
                 recent = db.execute(f"""SELECT created FROM listing_phone_checks
                     WHERE {column}=? AND created>? ORDER BY created DESC LIMIT ?""",
-                    (value, now-86400, DAILY_CODE_LIMIT)).fetchall()
-                if len(recent) == DAILY_CODE_LIMIT:
+                    (value, now-86400, daily_limit)).fetchall()
+                if len(recent) == daily_limit:
                     daily_wait = max(daily_wait, recent[-1][0] + 86400 - now)
                 if recent:
                     resend_wait = max(resend_wait, recent[0][0] + RESEND_DELAY - now)
