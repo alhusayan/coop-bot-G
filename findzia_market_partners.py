@@ -15,8 +15,8 @@ from findzia_merchant_catalog import MARKETS, https_url, search
 from experiment.findzia_shopify_catalog import retry_seconds
 
 # Stable positions in the combined cursor. Never use a cursor as a URL.
-PARTNERS = ('amazon', 'aliexpress', 'temu', 'shein')
-MAX_PAGE = (10, 100, 8334, 8334)
+PARTNERS = ('amazon', 'aliexpress', 'temu', 'shein', 'etsy')
+MAX_PAGE = (10, 100, 8334, 8334, 8334)
 FEED_SIZE = 12
 AMAZON = dict(US='com', GB='co.uk', CA='ca', MX='com.mx', BR='com.br',
               SA='sa', AE='ae', EG='eg', IT='it', ES='es', FR='fr', DE='de',
@@ -92,6 +92,15 @@ def amazon_search(query, market):
     site = market if market in AMAZON else 'US'
     return dict(url='https://www.amazon.' + AMAZON[site] + '/s?' + urlencode({'k': query}),
                 international=site != market)
+
+
+def etsy_search(query, market):
+    # Navigation only. No affiliate tags, background requests or location data.
+    if (market not in MARKETS or not query.strip() or len(query)>300 or not query.isprintable()
+            or re.search(r'@|://|www\.|(?:\d[ .()-]*){8}',query,re.I)
+            or settings('etsy','SEARCH_LINKS') == '0'):
+        return None
+    return dict(url='https://www.etsy.com/search?' + urlencode({'q':query}))
 
 
 class Amazon:
@@ -280,6 +289,12 @@ class Feed:
         rows = await asyncio.to_thread(search, self.path, query, market, FEED_SIZE+1,
                                        source=self.name, offset=(number-1)*FEED_SIZE)
         items = []
+        if self.name == 'etsy':
+            # Direct links in the licensed export have no affiliate relationship.
+            for product in rows[:FEED_SIZE]:
+                items.append(dict(merchant='Etsy', source='etsy', scope='global',
+                                  **{k:product[k] for k in ('title','url','image','price','currency')}))
+            return Page(items, len(rows)>FEED_SIZE)
         label = {'temu':'Temu', 'shein':'SHEIN', 'aliexpress':'AliExpress'}[self.name]
         for product in rows[:FEED_SIZE]:
             row = offer(label, product['id'],
@@ -294,4 +309,4 @@ def providers(path):
     # Pick a single source for the entire pagination session. Do not splice
     # feed offsets into live API pages on a timeout, or make paid requests.
     ali = Feed(path,'aliexpress') if settings('aliexpress','MODE') == 'feed' else Live(AliExpress())
-    return (Live(Amazon()), ali, Feed(path,'temu'), Feed(path,'shein'))
+    return (Live(Amazon()), ali, Feed(path,'temu'), Feed(path,'shein'), Feed(path,'etsy'))

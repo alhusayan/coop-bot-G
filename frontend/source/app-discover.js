@@ -106,8 +106,8 @@ function cardLabels(lang){
  const [fresh,used,international,low,affiliate,approx,report,service]=cardCopy[lang]||cardCopy.en;
  return {fresh,used,international,low,affiliate,approx,report,service};
 }
-// A secondary, shopper-initiated search while this market has no Amazon catalog.
-const searchAmazon={
+// Shopper-initiated navigation only. Keep external searches outside the offer grid.
+const searchStore={
  ar:'ابحث في %',en:'Search %',fr:'Rechercher sur %',de:'Auf % suchen',es:'Buscar en %',
  it:'Cerca su %',pt:'Pesquisar na %',tr:"% üzerinde ara",ru:'Искать на %',zh:'在 % 搜索',
  ja:'% で検索',ko:'%에서 검색',hi:'% पर खोजें',ur:'% پر تلاش کریں',
@@ -116,9 +116,16 @@ const searchAmazon={
 function amazonLink(info,lang){
  if(!info||typeof info.url!=='string'||!/^https:\/\/www\.amazon\.(?:com|co\.uk|ca|com\.mx|com\.br|sa|ae|eg|it|es|fr|de|nl|in|com\.tr|com\.au|co\.jp|sg)\/s\?k=[^&#\s]+$/.test(info.url))return;
  const store=new URL(info.url).hostname.replace('www.amazon.','Amazon.');
- const a=node('a','', 'discover-amazon');
+ return storeSearchLink(info,lang,store,'discover-amazon');
+}
+function etsyLink(info,lang){
+ if(!info||typeof info.url!=='string'||!/^https:\/\/www\.etsy\.com\/search\?q=[a-zA-Z0-9._~%+-]+$/.test(info.url))return;
+ return storeSearchLink(info,lang,'Etsy','discover-etsy');
+}
+function storeSearchLink(info,lang,store,cls){
+ const a=node('a','',cls);
  a.href=info.url;a.target='_blank';a.rel='noopener noreferrer';
- const label=node('span',(searchAmazon[lang]||searchAmazon.en).replace('%','\u2066'+store+'\u2069'));
+ const label=node('span',(searchStore[lang]||searchStore.en).replace('%','\u2066'+store+'\u2069'));
  const arrow=node('span','↗︎');arrow.setAttribute('aria-hidden','true');
  label.append(' ',arrow);a.append(label);
  if(info.international)a.append(node('small',cardLabels(lang).international));
@@ -935,8 +942,11 @@ function show(lang,country,currency,prefill){
     const data=await request('/discover',{country,lang,topic,filters,cursor,q:text,target});
     if(seq!==version)return;
     if(!cursor){
-     const link=amazonLink(data.amazon_search,lang);
-     if(link)cards.append(link);
+     const links=[amazonLink(data.amazon_search,lang),etsyLink(data.etsy_search,lang)].filter(Boolean);
+     if(links.length){
+      const searches=node('div','','market-search-links');
+      searches.append(...links);cards.append(searches);
+     }
     }
     const local=[],global=[];
     for(const item of data.items){

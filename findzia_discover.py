@@ -17,7 +17,7 @@ import httpx
 from fastapi import HTTPException, Request
 from experiment.findzia_market_evidence import MerchantMarkets
 from findzia_merchant_catalog import MARKETS, PARTNER_FEEDS, PARTNER_PARAMS, https_url, search, tokens
-from findzia_market_partners import PARTNERS, MAX_PAGE, amazon_search, providers
+from findzia_market_partners import PARTNERS, MAX_PAGE, amazon_search, etsy_search, providers
 from findzia_discover_rank import Demand
 from findzia_market_providers import (EBAY_PAGE_SIZE, EBAY_RESULT_LIMIT, EbayBrowse,
                                       EbayPage, marketplace_catalog)
@@ -274,6 +274,9 @@ def market_positions(cursor):
         return (*split_cursor(cursor), [0]*len(PARTNERS))
     numbers, sep, base = cursor[5:].partition(':')
     raw = numbers.split(',')
+    # Pre-Etsy cursors must not introduce a new source mid-session.
+    if len(raw)==4:
+        raw.append('0')
     if (not sep or len(raw) != len(PARTNERS) or len(cursor)>2090 or base.startswith('~fz2:')
             or not all(s.isascii() and s.isdigit() and len(s)<=4 and int(s)<=limit
                        for s,limit in zip(raw,MAX_PAGE))):
@@ -287,6 +290,8 @@ def market_cursor(shop, offset, positions):
     base = join_cursor(shop,offset)
     if not any(positions):
         return base
+    if len(positions)==5 and not positions[-1]:
+        positions = positions[:-1]  # keep the original wire format when Etsy is exhausted
     return '~fz2:' + ','.join(map(str,positions)) + ':' + base
 
 
@@ -352,7 +357,9 @@ def install(app, store, currencies, reply, catalog):
             result.append(row)
         if language != 'en' and result:
             try:
-                await asyncio.wait_for(translator.titles(result, language), 2.0)
+                translate = [row for row in result if row.get('source') != 'etsy']
+                if translate:
+                    await asyncio.wait_for(translator.titles(translate, language), 2.0)
             except (TimeoutError, httpx.HTTPError, ValueError):
                 pass
         return result
@@ -409,7 +416,7 @@ def install(app, store, currencies, reply, catalog):
         shop_cursor, ebay_offset, positions = position or market_positions('')
         if smart:
             rows, counts = [], {}
-            positions = [int(name == 'aliexpress') for name in PARTNERS]
+            positions = [int(name in ('aliexpress','etsy')) for name in PARTNERS]
         elif cursor:
             rows, counts = [], await asyncio.to_thread(demand.read, store, market)
         else:
@@ -501,7 +508,9 @@ def install(app, store, currencies, reply, catalog):
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope',
                 'partner_id','used_price','price_time','export_market') if k in row})
             item = items[-1]
-            if smart:
+            if row.get('source') == 'etsy':
+                item['source'] = 'etsy'
+            elif smart:
                 item['source'] = ('shopify_catalog' if row.get('shopify') else
                                   'aliexpress' if partner_id else 'ebay')
             if isinstance(row.get('images'), list):
@@ -520,13 +529,18 @@ def install(app, store, currencies, reply, catalog):
         # Only enrich the public response, never mutate cached provider rows.
         if query and target:
             # Amazon supplies localized titles directly. Keep its content out of external AI calls.
-            await translator.titles([row for row in items if not row.get('partner_id', '').startswith('Amazon:')], target)
+            await translator.titles([row for row in items if row.get('source') != 'etsy'
+                                     and not row.get('partner_id', '').startswith('Amazon:')], target)
         payload = dict(items=items, browse=enabled or ebay.auth.enabled or bool(active) or bool(rows))
         # Keep navigation separate from actual offers, counts and cursors.
         if query and not cursor and PARTNERS.index('amazon') not in active:
             link = amazon_search(query, market)
             if link:
                 payload['amazon_search'] = link
+        if query and not cursor and not any(item.get('source') == 'etsy' for item in items):
+            link = etsy_search(query, market)
+            if link:
+                payload['etsy_search'] = link
         if next_page:
             payload['cursor'] = next_page
         if busy and not items:

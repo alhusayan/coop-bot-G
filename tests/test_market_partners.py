@@ -185,7 +185,7 @@ class PartnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(discover.offers(self.db,'KW','shoes'))
         self.assertFalse(discover.offers(self.db,'KW',''))
 
-    def test_six_sources_progress_without_replay(self):
+    def test_seven_sources_progress_without_replay(self):
         def row(source,n):
             return dict(title='Shoes',merchant=source,price='10',currency='USD',image='https://img.example/a',
                         url=f'https://{source}.example/{n}',scope='global')
@@ -215,19 +215,19 @@ class PartnerTests(unittest.IsolatedAsyncioTestCase):
                              SimpleNamespace(enabled=lambda:True,discover=shop))
         with TestClient(app) as client:
             cursor=''
-            for want in [['shop','ebay','amazon','aliexpress','temu','shein'],
-                         ['shop','ebay','aliexpress','shein'],['temu']]:
+            for want in [['shop','ebay','amazon','aliexpress','temu','shein','etsy'],
+                         ['shop','ebay','aliexpress','shein','etsy'],['temu']]:
                 data=client.get('/api/listings/discover',params=dict(country='US',q='shoes',cursor=cursor)).json()
                 self.assertNotIn('amazon_search', data)
                 self.assertEqual([i['merchant'] for i in data['items']],want)
                 cursor=data.get('cursor','')
             self.assertFalse(cursor)
-            self.assertEqual([p.calls for p in partners],[[1],[1,2],[1,2,2],[1,2]])
+            self.assertEqual([p.calls for p in partners],[[1],[1,2],[1,2,2],[1,2],[1,2]])
             self.assertCountEqual(calls,[('ebay',0),('ebay',24),('shop',''),('shop','a:b')])
 
     def test_cursors(self):
-        self.assertEqual(discover.market_positions('old:token'),('old:token',None,[0]*4))
-        self.assertEqual(discover.market_positions('~fz1:24:'),('',24,[0]*4))
+        self.assertEqual(discover.market_positions('old:token'),('old:token',None,[0]*5))
+        self.assertEqual(discover.market_positions('~fz1:24:'),('',24,[0]*5))
         for value in ['~fz2:11,1,2,3:', '~fz2:2,2,3:', '~fz2:2,1,0,2:~fz1:3:', '~fz2:2,3,4,-1:']:
             with self.assertRaises(HTTPException):
                 discover.market_positions(value)
@@ -310,4 +310,4 @@ class PartnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((a['url'],b['url']),(amazon_url,ali_url))
         self.assertEqual((a['images'],b['images']),([image,other],[image,other]))
         self.assertEqual((b['price'],b['currency']),('10.25','USD'))
-        self.assertEqual(discover.market_positions(data['cursor'])[2],[0,2,0,0])
+        self.assertEqual(discover.market_positions(data['cursor'])[2],[0,2,0,0,0])

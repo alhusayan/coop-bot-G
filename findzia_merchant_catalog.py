@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 MARKETS = dict(KW='KWD', SA='SAR', AE='AED', QA='QAR', BH='BHD', OM='OMR', US='USD', GB='GBP', DE='EUR', FR='EUR', IT='EUR', ES='EUR', NL='EUR', CA='CAD', AU='AUD', JP='JPY', KR='KRW', IN='INR', TR='TRY', SG='SGD', EG='EGP', BR='BRL', MX='MXN')
 MAX_ROWS = 100000
-PARTNER_FEEDS = ('temu','shein','aliexpress')
+PARTNER_FEEDS = ('temu','shein','aliexpress','etsy')
 PARTNER_PARAMS = '(' + ','.join('?' for _ in PARTNER_FEEDS) + ')'
 STOP = set('a an the buy find for with in and new used shop shopping please ابي ابحث عن في من شراء جديد مستعمل'.split())
 ALIASES = {**dict.fromkeys(('sofa','sofas','couch','couches','كنب','كنبه','اريكه'), 'sofa'), **dict.fromkeys(('chair','chairs','كرسي','كراسي'), 'chair'), **dict.fromkeys(('phone','phones','جوال','موبايل','هاتف','هواتف'), 'phone'), **dict.fromkeys(('laptop','laptops','لابتوب'), 'laptop'), **dict.fromkeys(('iphone','ايفون'), 'iphone'), **dict.fromkeys(('watch','watches','ساعه','ساعات'), 'watch'), **dict.fromkeys(('table','tables','طاوله','طاولات'), 'table'), **dict.fromkeys(('shoe','shoes','حذاء','احذيه'), 'shoe'), **dict.fromkeys(('bag','bags','شنطه','حقيبه'), 'bag'), **dict.fromkeys(('blue','ازرق','زرقاء'), 'blue'), **dict.fromkeys(('black','اسود','سوداء'), 'black'), **dict.fromkeys(('white','ابيض','بيضاء'), 'white'), **dict.fromkeys(('brown','بني','بنيه'), 'brown'), **dict.fromkeys(('red','احمر','حمراء'), 'red')}
@@ -55,6 +55,17 @@ def https_url(value):
 def normalize(row, source, market, merchant, now, expires):
     def field(*names):
         return next((row[n] for n in names if row.get(n)), '')
+    if source == 'etsy':
+        # Approved exports only. Use the direct listing ID for both deduplication
+        # and checkout. Do not send shoppers to arbitrary redirects or trackers.
+        url = urlsplit(https_url(field('link','listing_url','product_url','merchant_deep_link','url')))
+        match = re.fullmatch(r'/listing/([1-9][0-9]{0,19})(?:/[^/]*)?/?', url.path)
+        if (url.hostname not in ('etsy.com','www.etsy.com') or not match
+                or not row.get('ship_to_country') or row.get('affiliate_url')
+                or (field('listing_id') and field('listing_id') != match[1])):
+            return None
+        merchant = 'Etsy'
+        row = dict(row, id=match[1], affiliate_url='https://www.etsy.com/listing/'+match[1])
     if source == 'aliexpress':
         # Only explicitly destination-scoped, licensed affiliate exports.
         if not row.get('ship_to_country') or not field('promotion_link','affiliate_url'):
@@ -132,6 +143,8 @@ def replace_feed(db_path, csv_path, *, source, market, merchant='', ttl_hours, a
     """Replace one licensed source/market atomically; no network; reject empty imports."""
     if not authorized or not re.fullmatch(r'[a-zA-Z0-9_-]{1,60}', source) or market not in MARKETS or not 1 <= ttl_hours <= 48:
         raise ValueError('licensed source, market and 1-48 hour TTL required')
+    if source == 'etsy' and (ttl_hours > 6 or snapshot_at is None):
+        raise ValueError('Etsy requires a dated export with a maximum six-hour lifetime')
     path = Path(csv_path)
     if path.stat().st_size > 100 * 1024 * 1024:
         raise ValueError('feed too large')
