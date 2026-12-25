@@ -1252,15 +1252,48 @@ async function unlockPreview(){
  for(const part of notice.querySelectorAll('[data-t]'))part.textContent=t(part.dataset.t);
  panel.append(title,label,otpLabel,status,send,edit,notice);
  root.prepend(panel);
- let ticket='';
+ // start() waits for a human here. The form is ready, even if the user
+ // leaves it open, switches apps for the SMS or has to wait before retrying.
+ document.documentElement.removeAttribute('data-listing-start');
+ const digits=value=>value.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16));
+ const initialStatus=status.textContent;
+ let ticket='',retryTimer,waiting;
+ function resetWait(){
+  clearTimeout(retryTimer);
+  if(waiting)document.removeEventListener('visibilitychange',waiting);
+  waiting=null;
+  if(!ticket&&panel.isConnected){
+   send.disabled=false;
+   send.textContent=t('sendCode');
+   status.textContent=initialStatus;
+  }
+ }
+ function waitUntil(seconds){
+  const until=Date.now()+seconds*1000;
+  const update=()=>{
+   clearTimeout(retryTimer);
+   const left=Math.ceil((until-Date.now())/1000);
+   if(left<=0){resetWait();return;}
+   send.disabled=true;
+   send.textContent=left>120?say('الإرسال متوقف مؤقتاً','Sending temporarily paused'):
+    say('إعادة الإرسال بعد '+flowCount(left)+' ثانية','Retry in '+left+'s');
+   retryTimer=setTimeout(update,left>120?(left-120)*1000:1000);
+  };
+  waiting=update;
+  document.addEventListener('visibilitychange',waiting);
+  update();
+ }
+ phone.oninput=()=>{if(!phone.readOnly)resetWait();};
  edit.onclick=()=>{ticket='';notice.hidden=label.hidden=false;phone.readOnly=false;otpLabel.hidden=edit.hidden=true;otp.value='';send.textContent=t('sendCode');status.textContent='';phone.focus();};
  return new Promise(resolve=>{
   panel.onsubmit=async e=>{
    e.preventDefault();if(send.disabled)return;
    send.disabled=edit.disabled=true;
-   const target={phone:phone.value.trim(),country:'KW',language};
+   const target={phone:digits(phone.value.trim()),country:'KW',language};
    const confirming=!!ticket;
+   let wait=0;
    status.textContent=t(confirming?'otpChecking':'otpSending');
+   status.setAttribute('aria-busy','true');
    phone.readOnly=true;
    try{
     if(!confirming){
@@ -1271,7 +1304,7 @@ async function unlockPreview(){
      ticket=result.challenge;notice.hidden=label.hidden=true;otpLabel.hidden=edit.hidden=false;
      send.textContent=say('دخول','Continue');status.textContent=say('أدخل الرمز المكوّن من ٦ أرقام.','Enter the six-digit code.');otp.focus();return;
     }
-    const result=await call('/phone/login/confirm',{...target,challenge:ticket,code:otp.value.trim()});
+    const result=await call('/phone/login/confirm',{...target,challenge:ticket,code:digits(otp.value.trim())});
     if(result.verified!==true||!await authorize(result.access_token))throw Error();
     sessionStorage.setItem(key,previewAccess);
     panel.remove();resolve();
@@ -1280,16 +1313,22 @@ async function unlockPreview(){
     if(err.status===403){edit.onclick();status.textContent=say('الدخول مخصّص لصاحب الموقع.','Only the site owner has access.');}
     else if(err.status===429){
      if(err.retryAfter>0){
+      if(!confirming&&err.retryAfter<=86400)wait=err.retryAfter;
       const at=retryTime(Date.now()+err.retryAfter*1000);
       status.textContent=err.code==='otp_wait'?
-       say('انتظر '+err.retryAfter+' ثانية قبل طلب رمز جديد.','Wait '+err.retryAfter+' seconds before requesting another code.'):
+       say('انتظر انتهاء العدّاد قبل طلب رمز جديد.','Wait for the countdown before requesting another code.'):
        say('وصلت حد الرسائل. تقدر تطلب رمز جديد بعد '+at+'، أو ترجع للتبويب اللي سجلت دخولك فيه.','Text limit reached. Try again after '+at+' or return to the tab where you signed in.');
      }else status.textContent=say('طلبات كثيرة. جرّب لاحقاً أو ارجع للتبويب اللي سجلت دخولك فيه.','Too many requests. Try later or return to your signed-in tab.');
     }
     else if(['otp_captcha','otp_network','otp_mobile','otp_service_config','otp_quota','otp_route','otp_consent'].includes(err.code))status.textContent=t(err.code);
+    else if(err.name==='TimeoutError'||err instanceof TypeError)status.textContent=t('otp_network');
     else if(err.code==='otp_unavailable'||err.status>=500)status.textContent=t('unavailable');
     else status.textContent=say(confirming?'تحقق من الرمز أو اطلب رمز جديد.':'تأكد من الرقم وحاول مرة ثانية.',confirming?'Check the code or request another.':'Check the number and try again.');
-   }finally{send.disabled=edit.disabled=false;}
+   }finally{
+    status.removeAttribute('aria-busy');
+    send.disabled=edit.disabled=false;
+    if(wait)waitUntil(wait);
+   }
   };
  });
 }

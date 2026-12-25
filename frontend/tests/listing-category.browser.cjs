@@ -195,10 +195,11 @@ test('guest signs in once through Instagram and returns to posts, or sees export
  const browser=await chromium.launch({executablePath:process.env.FINDZIA_TEST_CHROME});
  t.after(()=>browser.close());
  const state='Z'.repeat(43);
- for(const scenario of ['success','cancel','export','ig_profile','ig_permission','ig_media','limit','resume']){
+ for(const scenario of ['success','cancel','export','ig_profile','ig_permission','ig_media','limit','wait','resume']){
   const page=await browser.newPage({locale:'ar',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   page.setDefaultTimeout(5000);
   let binding,finishes=0,sends=0,deliveries=0;
+  if(scenario==='wait')await page.clock.install();
   if(scenario==='resume')await page.addInitScript(()=>{
    sessionStorage.setItem('findzia-account-v1-session',JSON.stringify({access_token:'owner-fixture',expires_at:Date.now()/1000+3600}));
   });
@@ -220,6 +221,7 @@ test('guest signs in once through Instagram and returns to posts, or sees export
     assert.equal(req.headers().authorization,undefined);
     if(scenario==='success')return route.fulfill({json:{provider:'firebase',challenge:'fixture',phone:'+96550000001',firebase:{projectId:'findzia'}}});
     if(scenario==='limit')return route.fulfill({status:429,json:{detail:'otp_limit',retry_after:75600}});
+    if(scenario==='wait')return route.fulfill({status:429,json:{detail:'otp_wait',retry_after:45}});
     return route.fulfill({json:{challenge:'fixture'}});
    }
    if(u.pathname==='/api/listings/phone/login/delivery'){
@@ -229,7 +231,10 @@ test('guest signs in once through Instagram and returns to posts, or sees export
     assert.equal(req.postDataJSON().verification_id,'browser-session');
     return route.fulfill({json:{provider:'firebase',challenge:'fixture'}});
    }
-   if(u.pathname==='/api/listings/phone/login/confirm')return route.fulfill({json:{verified:true,access_token:'owner-fixture'}});
+   if(u.pathname==='/api/listings/phone/login/confirm'){
+    assert.equal(req.postDataJSON().code,'123456');
+    return route.fulfill({json:{verified:true,access_token:'owner-fixture'}});
+   }
    if(u.pathname==='/api/listings/bulk/instagram-preview'){
     return route.fulfill({json:{allowed:req.postDataJSON().preview_access==='owner-fixture'}});
    }
@@ -266,16 +271,35 @@ test('guest signs in once through Instagram and returns to posts, or sees export
    continue;
   }
   await page.fill('#preview-lock input[type=tel]','50000001');
+  const loading=page.locator('html[data-listing-start],html[data-fz-opening]');
+  assert.equal(await loading.count(),0,'Waiting for the owner is not page loading');
   await page.click('#preview-lock .primary');
+  if(scenario==='wait'){
+   const button=page.locator('#preview-lock .primary');
+   await page.locator('#preview-lock [role=status]',{hasText:'العدّاد'}).waitFor();
+   assert.equal(await button.isDisabled(),true);
+   await page.clock.fastForward(46000);
+   assert.equal(await button.isEnabled(),true);
+   assert.equal(await loading.count(),0);
+   assert.equal(sends,1);
+   await page.close();
+   continue;
+  }
   if(scenario==='limit'){
    await page.locator('#preview-lock [role=status]',{hasText:'وصلت حد الرسائل'}).waitFor();
    assert.match(await page.locator('#preview-lock [role=status]').innerText(),/[٠-٩0-9]+:[٠-٩0-9]+/);
+   assert.equal(await loading.count(),0);
+   assert.equal(await page.locator('#preview-lock [aria-busy=true]').count(),0);
+   assert.equal(await page.locator('#preview-lock .primary').isDisabled(),true);
+   await page.fill('#preview-lock input[type=tel]','50000002');
+   assert.equal(await page.locator('#preview-lock .primary').isEnabled(),true);
    assert.equal(await page.locator('.ig-panel').count(),0);
    assert.equal(sends,1);
    await page.close();
    continue;
   }
-  await page.fill('#preview-lock input[autocomplete=one-time-code]','123456');
+  await page.fill('#preview-lock input[autocomplete=one-time-code]',scenario==='success'?'١٢٣٤٥٦':'123456');
+  assert.equal(await loading.count(),0);
   assert.equal(deliveries,scenario==='success'?1:0);
   await page.click('#preview-lock .primary');
   if(scenario==='export'){
