@@ -351,9 +351,35 @@ html[data-active-project=space] .space-identity{
 #discover .discover-picked button{border:0;font:inherit;background:var(--fz-ui-action);color:var(--fz-ui-on-action);padding:5px 12px;min-height:38px;border-radius:22px;font-size:14px;font-weight:600}
 #discover .discover-picked .discover-clear{color:var(--fz-ui-action);background:none;text-decoration:underline}
 #discover .discover-state{display:flex;gap:8px 16px;flex-wrap:wrap}
-#discover .discover-amazon{display:flex;flex-direction:column;align-items:center;justify-content:center;width:fit-content;max-width:100%;min-height:44px;margin:14px auto 0;padding:6px 14px;gap:2px;color:var(--fz-ui-action);font-size:15px;font-weight:600;text-align:center;text-decoration:none;border-radius:15px}
-#discover .discover-amazon small{font-size:13px;font-weight:400;color:var(--muted)}
-#discover .discover-amazon:is(:hover,:focus-visible)>span{text-decoration:underline;text-underline-offset:4px}
+/* Search handoffs are secondary navigation, separate from the result pager. */
+#discover .market-search-links{
+ width:min(100%,400px);margin:24px auto 0;padding-bottom:10px;text-align:center;color:var(--quiet)
+}
+#discover .market-search-heading{
+ display:flex;align-items:center;gap:14px;justify-content:center;font-size:.875rem;font-weight:500;line-height:1.5
+}
+#discover .market-search-heading::before,#discover .market-search-heading::after{
+ content:'';height:1px;background:var(--line);flex:1
+}
+#discover .market-search-stores{
+ display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:5px auto 0;max-width:350px
+}
+#discover .market-search-stores a{
+ position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;
+ text-decoration:none;font-size:1.0625rem;line-height:1.3;font-weight:650;color:var(--fz-ui-action);border-radius:12px
+}
+#discover .market-search-stores a+a::before{
+ content:'';position:absolute;inset-inline-start:0;top:calc(50% - 10px);height:20px;width:1px;background:var(--line)
+}
+#discover .market-search-stores bdi{min-width:0;overflow-wrap:anywhere}
+#discover .market-store-domain{font-size:.85em;font-weight:500}
+@media(max-width:360px){#discover .market-search-stores a{font-size:1rem;gap:4px}}
+#discover .market-search-stores svg{width:16px;height:16px;flex:none}
+#discover .market-search-links small{display:block;color:var(--quiet);font-size:.8125rem;line-height:1.5}
+#discover .market-search-stores a:active{background:var(--fz-ui-soft)}
+@media(hover:hover){
+ #discover .market-search-stores a:hover{background:var(--fz-ui-soft)}
+}
 #discover .discover-more{background:none;font:inherit;display:block;min-height:46px;margin:20px auto 0;padding:8px 28px;border:1px solid var(--line);border-radius:24px;color:var(--fz-ui-action);font-weight:650}
 @media(max-width:365px){#discover .discover-reset{font-size:12px}#discover h2{font-size:16px}.discover-fields:not(:empty){gap:0 8px}#discover .discover-fields button{font-size:13px}}
 #discover .discover-state button{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:start}

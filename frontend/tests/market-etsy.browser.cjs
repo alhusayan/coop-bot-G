@@ -28,9 +28,9 @@ test('Etsy search handoff stays separate from live offers',async t=>{
    if(url.hostname!=='api.findzia.com')return route.abort();
    const data={ok:true,country:'KW',items:[],rates:{USD:1}};
    if(url.pathname==='/api/listings/discover'&&url.searchParams.get('q')){
-    data.amazon_search={url:'https://www.amazon.com/s?k=mug',international:true};
+    if(mode!=='etsy')data.amazon_search={url:'https://www.amazon.com/s?k=mug',international:mode!=='bad'};
     if(mode==='feed')data.items.push(item);
-    else data.etsy_search={url:mode==='empty'?'https://www.etsy.com/search?q=mug':'https://www.etsy.com.invalid/search?q=mug'};
+    else data.etsy_search={url:mode!=='bad'?'https://www.etsy.com/search?q=mug':'https://www.etsy.com.invalid/search?q=mug'};
    }
    return route.fulfill({json:data});
   });
@@ -39,12 +39,27 @@ test('Etsy search handoff stays separate from live offers',async t=>{
   async function search(q){
    await page.fill('#market-query',q);
    await page.press('#market-query','Enter');
-   await page.waitForSelector('.discover-amazon');
+   await page.waitForSelector(mode==='etsy'?'.discover-etsy':'.discover-amazon');
   }
   await search('mug');
   const link=page.locator('.discover-etsy');
   assert.equal(await link.getAttribute('href'),'https://www.etsy.com/search?q=mug');
-  assert.match(await link.innerText(),locale==='ar'?/ابحث في/ : /Search/);
+  assert.equal(await link.innerText(),'Etsy');
+  assert.match(await link.getAttribute('aria-label'),locale==='ar'?/ابحث في/ : /Search/);
+  const stores=page.locator('.market-search-stores a');
+  assert.equal(await stores.count(),2);
+  const amazon=stores.first();
+  assert.equal(await amazon.innerText(),'Amazon.com');
+  assert.equal(await amazon.getAttribute('href'),'https://www.amazon.com/s?k=mug');
+  assert.equal(await page.locator('#market-shipping-note').count(),1);
+  assert.match(await page.innerText('#market-shipping-note'),locale==='ar'?/الكويت/:/Kuwait/);
+  for(const width of [320,355,430,1024]){
+   await page.setViewportSize({width,height:740});
+   const [a,b]=await Promise.all([amazon.boundingBox(),link.boundingBox()]);
+   assert.ok(Math.abs(a.width-b.width)<1 && a.height>=44 && a.height===b.height && a.y===b.y);
+   assert.equal(a.x>b.x,locale==='ar');
+   assert.ok(Math.max(a.x+a.width,b.x+b.width)<=width);
+  }
   assert.equal(await page.locator('.discover-cards a').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
   mode='feed';
@@ -57,6 +72,13 @@ test('Etsy search handoff stays separate from live offers',async t=>{
   await search('rings');
   await page.waitForSelector('.discover-cards a',{state:'detached'});
   assert.equal(await link.count(),0);
+  assert.equal(await stores.count(),1);
+  assert.equal(await page.locator('#market-shipping-note').count(),0);
+  mode='etsy';
+  await search('ceramics');
+  assert.equal(await stores.count(),1);
+  assert.equal(await link.innerText(),'Etsy');
+  assert.equal(await page.locator('#market-shipping-note').count(),0);
   assert.deepEqual(errors,[]);
   await page.close();
  }

@@ -113,6 +113,13 @@ const searchStore={
  ja:'% で検索',ko:'%에서 검색',hi:'% पर खोजें',ur:'% پر تلاش کریں',
  id:'Cari di %',ms:'Cari di %',nl:'Zoeken op %'
 };
+const otherStores={
+ ar:'ابحث في متاجر أخرى',en:'Search other stores',fr:'Rechercher sur d’autres sites',
+ de:'In anderen Shops suchen',es:'Buscar en otras tiendas',it:'Cerca in altri negozi',
+ pt:'Buscar em outras lojas',tr:'Diğer mağazalarda ara',ru:'Поиск в других магазинах',
+ zh:'在其他商店搜索',ja:'他のストアで検索',ko:'다른 스토어에서 검색',hi:'दूसरे स्टोर में खोजें',
+ ur:'دوسرے اسٹورز میں تلاش کریں',id:'Cari di toko lain',ms:'Cari di kedai lain',nl:'Zoek in andere winkels'
+};
 function amazonLink(info,lang){
  if(!info||typeof info.url!=='string'||!/^https:\/\/www\.amazon\.(?:com|co\.uk|ca|com\.mx|com\.br|sa|ae|eg|it|es|fr|de|nl|in|com\.tr|com\.au|co\.jp|sg)\/s\?k=[^&#\s]+$/.test(info.url))return;
  const store=new URL(info.url).hostname.replace('www.amazon.','Amazon.');
@@ -125,11 +132,47 @@ function etsyLink(info,lang){
 function storeSearchLink(info,lang,store,cls){
  const a=node('a','',cls);
  a.href=info.url;a.target='_blank';a.rel='noopener noreferrer';
- const label=node('span',(searchStore[lang]||searchStore.en).replace('%','\u2066'+store+'\u2069'));
- const arrow=node('span','↗︎');arrow.setAttribute('aria-hidden','true');
- label.append(' ',arrow);a.append(label);
- if(info.international)a.append(node('small',cardLabels(lang).international));
+ a.setAttribute('aria-label',(searchStore[lang]||searchStore.en).replace('%','\u2066'+store+'\u2069'));
+ const name=node('bdi',store);name.dir='ltr';
+ if(cls==='discover-amazon'){
+  name.textContent='Amazon';
+  name.append(node('span',store.slice('Amazon'.length),'market-store-domain'));
+ }
+ a.append(name);
+ a.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15 15 5M5.5 5H15v9.5"/></svg>');
  return a;
+}
+function shippingHint(lang,country){
+ // A reminder about the selected destination, not a delivery promise.
+ const hints={ar:'تأكّد من توفّر الشحن إلى %',en:'Check shipping to %',fr:'Vérifier la livraison (%)',
+  de:'Versand prüfen (%)',es:'Comprueba el envío a %',it:'Verifica la spedizione (%)',
+  pt:'Confira a entrega (%)',tr:'Teslimatı kontrol edin (%)',ru:'Проверьте доставку (%)',
+  zh:'请确认能否配送至%',ja:'配送先を確認（%）',ko:'배송 가능 여부 확인 (%)',hi:'% में डिलीवरी जाँचें',
+  ur:'% میں ڈیلیوری چیک کریں',id:'Periksa pengiriman ke %',ms:'Semak penghantaran ke %',nl:'Controleer levering (%)'};
+ if(hints[lang]&&/^[a-z]{2}$/i.test(country)){
+  try{
+   const region=new Intl.DisplayNames([lang],{type:'region'}).of(country.toUpperCase());
+   if(region)return hints[lang].replace('%',region);
+  }catch{}
+ }
+ return cardLabels(lang).international;
+}
+function storeSearchSection(data,lang,country){
+ const amazon=amazonLink(data.amazon_search,lang),etsy=etsyLink(data.etsy_search,lang);
+ if(!amazon&&!etsy)return;
+ const heading=otherStores[lang]||otherStores.en;
+ const section=node('nav','','market-search-links');
+ section.setAttribute('aria-label',heading);
+ const row=node('div','','market-search-stores');
+ row.append(...[amazon,etsy].filter(Boolean));
+ section.append(node('div',heading,'market-search-heading'),row);
+ if(amazon&&data.amazon_search.international){
+  const note=node('small',shippingHint(lang,country));
+  note.id='market-shipping-note';
+  for(const link of row.children)link.setAttribute('aria-describedby',note.id);
+  section.append(note);
+ }
+ return section;
 }
 // Give comparable offers a turn near the top without changing provider pages.
 // Back uses this tab's snapshot. Fresh category visits also consult a short-lived
@@ -942,11 +985,8 @@ function show(lang,country,currency,prefill){
     const data=await request('/discover',{country,lang,topic,filters,cursor,q:text,target});
     if(seq!==version)return;
     if(!cursor){
-     const links=[amazonLink(data.amazon_search,lang),etsyLink(data.etsy_search,lang)].filter(Boolean);
-     if(links.length){
-      const searches=node('div','','market-search-links');
-      searches.append(...links);cards.append(searches);
-     }
+     const searches=storeSearchSection(data,lang,country);
+     if(searches)cards.append(searches);
     }
     const local=[],global=[];
     for(const item of data.items){
