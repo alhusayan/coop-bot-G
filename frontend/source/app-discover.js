@@ -125,20 +125,43 @@ function amazonLink(info,lang){
  return a;
 }
 // Give comparable offers a turn near the top without changing provider pages.
-// Keep only short fingerprints in this tab, never queries or merchant URLs.
+// Back uses this tab's snapshot. Fresh category visits also consult a short-lived
+// shared history of numeric fingerprints. Never persist typed searches across tabs.
+const categoryKey='findzia.market.categoryRows.v1';
+const leadVisits=24, maxFeeds=36;
 const exposureKey='findzia.market.rows.v1';
 function fingerprint(value){
  let hash=2166136261;
  for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
  return hash>>>0;
 }
-const recentRows=new Map();
-try{
- const saved=JSON.parse(sessionStorage.getItem(exposureKey));
- if(Array.isArray(saved))for(const [key,rows] of saved.slice(-36)){
-  if(Array.isArray(rows)&&rows.length<=4&&rows.every(row=>Array.isArray(row)&&row.length<=6&&row.every(Number.isInteger)))recentRows.set(key,rows);
- }
-}catch{}
+function loadHistory(shared){
+ const history=new Map();
+ try{
+  const store=shared?localStorage:sessionStorage;
+  const saved=JSON.parse(store.getItem(shared?categoryKey:exposureKey));
+  if(Array.isArray(saved))for(const record of saved.slice(-maxFeeds)){
+   if(!Array.isArray(record))continue;
+   const [key,rows,time]=record;
+   if(shared&&(!Number.isFinite(time)||time<Date.now()-86400000))continue;
+   if(Number.isInteger(key)&&Array.isArray(rows)&&rows.length<=leadVisits&&
+      rows.every(row=>Array.isArray(row)&&row.length<=6&&row.every(Number.isInteger))){
+    history.set(key,{rows,time});
+   }
+  }
+ }catch{}
+ return history;
+}
+function remember(history,key,rows,shared){
+ history.delete(key);
+ history.set(key,{rows,time:Date.now()});
+ if(history.size>maxFeeds)history.delete(history.keys().next().value);
+ try{
+  const store=shared?localStorage:sessionStorage;
+  store.setItem(shared?categoryKey:exposureKey,JSON.stringify([...history].map(([k,v])=>[k,v.rows,v.time])));
+ }catch{}
+}
+const recentRows=loadHistory(false);
 function words(value){
  return String(value||'').normalize('NFKC').toLowerCase().replace(/[أإآ]/g,'ا').replace(/[ً-ْـ]/g,'')
   .replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).match(/[\p{L}\p{N}]+/gu)||[];
@@ -160,16 +183,21 @@ function matchLevel(item,queries){
 function rankFirstPage(rows,scope,terms,restore){
  if(!rows.length)return rows;
  const queries=terms.map(words).filter(q=>q.length);
- const key=fingerprint(JSON.stringify(scope)),past=recentRows.get(key)||[];
- const pool=rows.slice(0,16).map((row,index)=>{
+ const key=fingerprint(JSON.stringify(scope));
+ const category=!!scope[1]&&!terms.some(Boolean);
+ const shared=category&&!restore?loadHistory(true):null;
+ const past=shared?.get(key)?.rows||recentRows.get(key)?.rows||[];
+ const limit=category?leadVisits*2:16;
+ const pool=rows.slice(0,limit).map((row,index)=>{
   const {item}=row;
   const source=item.merchant||item.market_path||item.category_en||'';
   const id=fingerprint(String(row.key));
-  const last=past.findIndex(batch=>batch.slice(0,2).includes(id));
-  // Keep the provider's rank as the baseline. Only close results compete.
-  const penalty=last<0?(past[0]?.includes(id)?5:0):[48,14,8,4][last];
-  const score=index+Math.random()*5+penalty;
-  return {row,id,score,source,level:matchLevel(item,queries),headline:words(item.title).slice(0,3).join(' ')};
+  const lead=past.findIndex(batch=>batch[0]===id||batch[1]===id);
+  const shown=past.findIndex(batch=>batch.includes(id));
+  const leadAge=lead<0?leadVisits:lead;
+  const age=shown<0?leadVisits:shown;
+  const score=index+Math.random()*5;
+  return {row,id,score,leadAge,age,source,level:matchLevel(item,queries),headline:words(item.title).slice(0,3).join(' ')};
  });
  const chosen=[];
  while(pool.length&&chosen.length<6){
@@ -180,25 +208,29 @@ function rankFirstPage(rows,scope,terms,restore){
     return saved<0?1000:saved;
    }
    let value=entry.score;
-   if(!chosen.length&&past[0]?.[0]===entry.id)value+=9;
+   // When a small pool cycles back to the same pair, alternate their positions.
+   if(!chosen.length&&past[entry.leadAge]?.[0]===entry.id)value+=limit+5;
    if(entry.source&&entry.source===previous?.source)value+=6;
    if(entry.headline&&entry.headline===previous?.headline)value+=5;
    return value;
   };
   const best=pool.reduce((a,b)=>{
-   // Exposure and merchant diversity only break ties in title relevance.
-   if(!(restore&&past.length)&&a.level!==b.level)return a.level>b.level?a:b;
+   if(!(restore&&past.length)){
+    if(a.level!==b.level)return a.level>b.level?a:b;
+    // Give each eligible item a first-row turn before repeating a leader.
+    if(chosen.length<2&&a.leadAge!==b.leadAge)return a.leadAge>b.leadAge?a:b;
+    if(a.age!==b.age)return a.age>b.age?a:b;
+   }
    return cost(a)<=cost(b)?a:b;
   });
   chosen.push(best);pool.splice(pool.indexOf(best),1);
  }
  if(!restore||!past.length){
-  recentRows.delete(key);
-  recentRows.set(key,[chosen.map(entry=>entry.id),...past.slice(0,3)]);
-  if(recentRows.size>36)recentRows.delete(recentRows.keys().next().value);
-  try{sessionStorage.setItem(exposureKey,JSON.stringify([...recentRows]))}catch{}
+  const next=[chosen.map(entry=>entry.id),...past.slice(0,leadVisits-1)];
+  remember(recentRows,key,next,false);
+  if(shared)remember(shared,key,next,true);
  }
- return [...chosen,...pool].map(entry=>entry.row).concat(rows.slice(16));
+ return [...chosen,...pool].map(entry=>entry.row).concat(rows.slice(limit));
 }
 const offerKeys=new WeakMap();
 function offerCard(item,lang,seen,currency,listing=false,previewOnly=false){

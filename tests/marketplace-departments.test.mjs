@@ -54,7 +54,7 @@ test('shortcuts are replaced by the corresponding more detailed sections',()=>{
 });
 
 // The Marketplace now uses one store grid, with local cards before global ones.
-function fixture(lang,pages,storage=new Map(),back=false){
+function fixture(lang,pages,storage=new Map(),back=false,shared=new Map()){
   class Element{
     constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.style={};this.classList={add(){}}}
     setAttribute(key,value){this[key]=value}
@@ -85,6 +85,7 @@ function fixture(lang,pages,storage=new Map(),back=false){
   const script=source.replace('/* FINDZIA_DISCOVER_TOPICS */ {}',()=>JSON.stringify(topics))
     .replace('/* FINDZIA_DISCOVER_OPTIONS */ {}',()=>read('discover-options.json'));
   runInNewContext(script,{window,document,Image:Element,fetch,URL,URLSearchParams,AbortController,AbortSignal,
+    localStorage:{getItem:k=>shared.get(k),setItem:(k,v)=>shared.set(k,v)},
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},location:{search:'?branch=crafts'},
     matchMedia:()=>({matches:true}),setInterval(){},setTimeout:(fn,ms)=>ms===0?fn():undefined,clearTimeout(){}});
   const view=window.FindziaDiscover.show(lang,'SA','SAR');
@@ -168,6 +169,49 @@ test('Arts & Crafts rotates both first rows on a new visit, preserves them on ba
     for(const group of [0,1])assert.ok(now[group].slice(0,2).every(id=>!prev[group].slice(0,2).includes(id)));
     prev=now;
   }
+});
+
+test('Saudi crafts cycles the entire lead pool across tabs and languages, keeping Back tab-specific',async()=>{
+  const shared=new Map(), session=new Map();
+  const items=Array.from({length:48},(_,i)=>item('kit'+i,'global','shop'+(i%2)));
+  const pages=ads=>({items:ads?[]:items});
+  const a=fixture('ar',pages,session,false,shared), b=fixture('en',pages,new Map(),false,shared);
+  const read=async f=>{
+    f.view.restore('crafts','','');
+    await tick();
+    return f.names();
+  };
+  const leads=new Set();
+  let previous;
+  for(let i=0;i<24;i++){
+    const results=await read(i%2?b:a);
+    assert.equal(new Set(results).size,48);
+    if(previous)assert.ok(results.slice(0,6).every(id=>!previous.slice(0,6).includes(id)));
+    for(const id of results.slice(0,2)){
+      assert.ok(!leads.has(id),'repeated leader '+id+' on visit '+(i+1));
+      leads.add(id);
+    }
+    if(i===1)assert.deepEqual(await read(fixture('ar',pages,session,true,shared)),previous);
+    previous=results;
+  }
+  assert.equal(leads.size,48);
+  const reopened=await read(fixture('ar',pages,new Map(),false,shared));
+  assert.ok(reopened.slice(0,2).every(id=>!previous.slice(0,2).includes(id)));
+  assert.ok(shared.size>0);
+  assert.doesNotMatch(JSON.stringify([...shared]),/crafts|example.com|kit/);
+});
+
+test('Small categories rotate in memory when both storage APIs are blocked',async()=>{
+  const blocked={get(){throw Error('disabled')},set(){throw Error('disabled')}};
+  const {view,names}=fixture('ar',ads=>({items:ads?[]:[item('a'),item('b'),item('c'),item('d')]}),blocked,false,blocked);
+  const pairs=[];
+  for(let i=0;i<3;i++){
+    view.restore('crafts','','');
+    await tick();
+    pairs.push(names().slice(0,2));
+  }
+  assert.equal(new Set([...pairs[0],...pairs[1]]).size,4);
+  assert.deepEqual(pairs[2],pairs[0].reverse());
 });
 
 test('Repeat submit favors exact matches, rotates equally relevant offers and keeps the tail',async()=>{
