@@ -288,7 +288,7 @@ function startBulk(){
    seen.add(p.ig_key);return true;
   });
   chosen.clear();igGrid.replaceChildren();if(mode===2)check.checked=false;
-  igNote.textContent=igItems.length?(name?'@'+name+' · ':'')+say('اختَر صور المنتجات. نعرض صورة لكل منشور، حتى ١٠٠ منشور.','Choose product photos. One photo per post from up to 100 posts.'):
+  igNote.textContent=igItems.length?(name?'@'+name+' · ':'')+say('اختر حتى ١٠٠ منشور. نجهّز الاسم والوصف والسعر من نص كل منشور إذا توفّر.','Choose up to 100 posts. We’ll use the name, description and price from each caption when available.'):
    say('ما لقينا صور منشورات جديدة.','No new post photos found.');
   for(const [index,p] of igItems.entries()){
    const b=make('button','',()=>{
@@ -352,13 +352,7 @@ function startBulk(){
   finally{igBusy=false;igControls();}
  };
  function instagramProduct(p){
-  const currency=markets[fields.country.value];
-  const text=(p.caption||'').replace(/[٠-٩]/g,x=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(x))).replace(/٫/g,'.');
-  const unit=currency==='KWD'?'(?:KWD|KD|د[.]?\\s?ك[.]?)':currency;
-  const num='([0-9]{1,8}(?:[.][0-9]{1,3})?)';
-  const candidates=[...text.matchAll(new RegExp('(?:^|\\s)(?:'+unit+'\\s*'+num+'|'+num+'\\s*'+unit+')(?=\\s|$)','gi'))];
-  const price=candidates.length===1?candidates[0][1]||candidates[0][2]:'';
-  return {...p,price};
+  return {...p,...instagramDraft(p.caption,markets[fields.country.value],validPrice)};
  }
  if(!instagram)pick(0);
  function sync(){
@@ -443,7 +437,13 @@ function startBulk(){
   const desc=el('textarea','');desc.rows=3;desc.dir='auto';desc.maxLength=300;desc.placeholder=t('description');desc.setAttribute('aria-label',t('description'));
   desc.value=(product.description||'').slice(0,300);
   const more=el('details','');
-  more.append(el('summary',t('editDetails')),desc);
+  const summary=el('summary',t('editDetails'));
+  more.append(summary,desc);
+  if(product.ig_key){
+   more.open=true;
+   summary.textContent=t('description');
+   if(product.shortened)more.append(el('small',say('اختصرنا الوصف إلى ٣٠٠ حرف. راجعه قبل الإرسال.','Description shortened to 300 characters. Review before submitting.')));
+  }
   const pic=el('img','');pic.alt='';pic.hidden=true;
   const replace=input('file',t('replace'));replace.accept='image/*';
   const picker=el('label','','batch-photo');picker.append(pic,el('span',say('صورة','Photo')),replace);
@@ -462,7 +462,10 @@ function startBulk(){
   replace.onchange=async()=>{
    if(!replace.files.length||sending)return;
    const replacement=replace.files[0];replace.value='';
-   if(row.product.ig_key)price.value='';
+   if(row.product.ig_key){
+    price.value='';inputs.querySelector('small')?.remove();
+    more.querySelector('small')?.remove();
+   }
    row.product={file:replacement};row.photo='';row.keywords='';row.category.set('');pic.hidden=true;pic.removeAttribute('src');
    title.value=desc.value='';fields.consent.checked=false;
    await run([row],populate,t('loading'));
@@ -481,7 +484,7 @@ function startBulk(){
   if(!r.photo){r.note.textContent=errors.bulk_image;return;}
   r.pic.src=dataUrl(r.photo);r.pic.hidden=false;
   preview.src=r.pic.src;cover.hidden=false;
-  if(!draftLimited&&(!r.title.value||!r.desc.value)){
+  if(!draftLimited&&(p.ig_key||!r.title.value||!r.desc.value)){
    try{
     const {suggestion:s}=await post('/product-draft',{...contact(),language,photo:r.photo,bulk:true});
     if(s){r.title.value||=s.title;r.desc.value||=s.description;r.keywords=s.keywords||'';r.category.suggest(s.market_path);}
@@ -590,6 +593,65 @@ function startBulk(){
   if(verify){resetPhone();goStep(1);message('verify_phone');}
   else goStep(3);
  };
+}
+
+// Instagram supplies one caption per post, including for albums. Parse in the
+// browser so draft generation only needs the photo, not the seller's caption.
+function instagramDraft(caption,currency,validatePrice){
+ const normalizeDigits=s=>s.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/٫/g,'.');
+ // Respect the same free-text restrictions as the listings API.
+ const lines=(typeof caption==='string'?caption:'').replace(/\r\n?/g,'\n')
+  .replace(/[^\S\n]+/g,' ').replace(/[<>]|(?![\n\u200c\u200d])[\p{Cc}\p{Cf}]/gu,'')
+  .replace(/(?:https?:\/\/|www\.)\S+|[\w.+-]*@[\p{L}\d_.-]+/giu,' ')
+  .replace(/\+?(?:\p{Nd}[ ()-]*){8,}/gu,' ')
+  .split(/\n|[|｜]| +(?:[–—-] +)?(?=(?:الوصف|السعر|description|price) *[:：=])/i)
+  .map(s=>s.replace(/ +/g,' ').trim()).filter(s=>s&&!/^(?:للطلب|للتواصل|واتساب|whatsapp|contact) *[:：-]?$/i.test(s));
+ const units={
+  KWD:String.raw`(?:KWD|KD|د\.? *ك\.?|(?:دنانير|دينار)(?: +كويتي)?(?! +(?:بحريني|عراقي|أردني|اردني|تونسي)))`,
+  SAR:String.raw`(?:SAR|ر\.? *س\.?|ريال سعودي)`,
+  AED:String.raw`(?:AED|د\.? *إ\.?|درهم إماراتي)`,
+  USD:'(?:USD|\\$)',GBP:'(?:GBP|£)',EUR:'(?:EUR|€)'
+ };
+ const unit=units[currency]||currency;
+ const amount=String.raw`\d{1,7}(?:\.\d{1,3}|,\d{1,2})?`;
+ const label=String.raw`(?:(?:ال)?سعر(?: المنتج|ه|ها)?|بسعر|price)(?: *[:=：-] *| +)`;
+ const money=new RegExp(String.raw`(?<![\p{L}\p{N}.,])(?:${label})?(?:${unit} *(${amount})|(${amount}) *${unit}(?! *\d))(?![\p{L}\p{N}]|[.,]\d)`,'giu');
+ const labeled=new RegExp(String.raw`^${label}(${amount})[.!، ]*$`,'iu');
+ const hasLabel=new RegExp('^'+label,'iu');
+ const values=[];
+ let ambiguous=false;
+ const details=lines.map(line=>{
+  const numeric=normalizeDigits(line);
+  const matches=[...numeric.matchAll(money)];
+  const bare=numeric.match(labeled);
+  if(!matches.length&&!bare){
+   if(hasLabel.test(numeric)&&/\d/.test(numeric))ambiguous=true;
+   return line;
+  }
+  // Don't use a range, instalment, shipping fee or discount as the asking price.
+  if(/\d *(?:[-–—/]|إلى|الى|أو|او|to|or) *\d|توصيل|شحن|دفعة|قسط|شهري|خصم|delivery|shipping|deposit|monthly|discount/iu.test(numeric))ambiguous=true;
+  if(bare){values.push(bare[1]);return '';}
+  for(const m of matches)values.push(m[1]||m[2]);
+  // Remove the price from the copy so an edited amount won't conflict with it.
+  const m=matches[0];
+  const rest=(line.slice(0,m.index)+' '+line.slice(m.index+m[0].length)).replace(/ +/g,' ').replace(/[\s:،,–—-]+$/u,'').trim();
+  return /[\p{L}\p{N}]/u.test(rest)&&rest!=='فقط'?rest:'';
+ });
+ const value=!ambiguous&&values.length===1?values[0].replace(',','.'):'';
+ const price=value&&validatePrice({value})?value:'';
+ const text=(price?details:lines).filter(Boolean);
+ const named=/^(?:اسم المنتج|الاسم|العنوان|المنتج|product(?: name)?|title|name) *[:：=-] */i;
+ const descriptionLabel=/^(?:الوصف|وصف المنتج|description) *[:：=-] */i;
+ const first=text.find(s=>named.test(s))||text.find(s=>!s.startsWith('#')&&!hasLabel.test(s)&&!normalizeDigits(s).match(money))||'';
+ const heading=first.replace(named,'').split(/\s+[–—-]\s+|[،!؟?]|\s+#/u)[0]
+  .replace(/^[^\p{L}\p{N}]+|[\s:：,.-]+$/gu,'').trim();
+ const title=heading.length>=2&&heading.length<=90&&/\p{L}/u.test(heading)&&
+  !/^(?:للطلب|للتواصل|واتس|whatsapp\b|contact\b|order\b)/i.test(heading)&&!descriptionLabel.test(first)?heading:'';
+ const separateTitle=title&&(named.test(first)||text.some(line=>descriptionLabel.test(line)));
+ const body=text.filter(s=>!separateTitle||s!==first)
+  .map(s=>s.replace(descriptionLabel,'')).join('\n').trim();
+ const description=body.slice(0,300).replace(/[\uD800-\uDBFF]$/,'').trimEnd();
+ return {title,description,price,shortened:body.length>300};
 }
 
 // Read only post images and the matching post index from a local Instagram export.

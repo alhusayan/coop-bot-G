@@ -131,7 +131,7 @@ import io, sys, zipfile, json
 data=io.BytesIO()
 with zipfile.ZipFile(data,'w',zipfile.ZIP_DEFLATED) as z:
  for i,src in enumerate(sys.argv[1:]): z.write(src, 'media/posts/%d.webp'%i)
- posts=[dict(media=[dict(uri='media/posts/%d.webp'%i)],title='KD 4.50') for i in range(2)]
+ posts=[dict(media=[dict(uri='media/posts/%d.webp'%i)],title=('اسم المنتج: كوب أزرق | الوصف: زجاج مقاوم للحرارة | السعر: ٤٫٥٠ د.ك' if i==0 else 'KD 4.50')) for i in range(2)]
  z.writestr('your_instagram_activity/content/posts_1.json',json.dumps(posts))
 sys.stdout.buffer.write(data.getvalue())`,...[1,3].map(n=>join(__dirname,'../source/hub-art/market-spot-'+n+'.webp'))]);
   await page.setInputFiles('.ig-export input',{name:'instagram.zip',mimeType:'application/zip',buffer:archive});
@@ -148,6 +148,14 @@ sys.stdout.buffer.write(data.getvalue())`,...[1,3].map(n=>join(__dirname,'../sou
   assert.equal(await cards.count(),2);
   assert.equal(batch.length,2);
   for(const card of await cards.all())assert.equal(await card.locator('.amount input').inputValue(),'4.50');
+  const imported=cards.first(),fallback=cards.last();
+  assert.equal(await imported.locator('.batch-fields input').first().inputValue(),'كوب أزرق');
+  assert.equal(await imported.locator('textarea').inputValue(),'زجاج مقاوم للحرارة');
+  assert.ok(await imported.locator('textarea').isVisible());
+  assert.equal(await fallback.locator('textarea').inputValue(),suggestion.description);
+  assert.equal(await fallback.locator('.batch-fields input').first().inputValue(),suggestion.title);
+  await imported.locator('textarea').fill('وصف معدّل');
+  await imported.locator('.amount input').fill('6.25');
   await page.tap('#step-next');
   await page.tap('#submit-listing');
   await page.waitForSelector('#consent-note');
@@ -164,6 +172,10 @@ sys.stdout.buffer.write(data.getvalue())`,...[1,3].map(n=>join(__dirname,'../sou
   await page.waitForSelector('#receipt');
   assert.equal(batch.length,4);
   assert.ok(batch.every(ad=>ad.consent));
+  const edited=batch.find(row=>row.title==='كوب أزرق');
+  assert.equal(edited.description,'وصف معدّل');
+  assert.equal(edited.price,'6.25');
+  assert.ok(!('caption' in edited));
   assert.match(batch[2].ig_key,/^[a-f0-9]{64}$/);
   assert.equal(batch[2].market_path,'kitchen.drinkware.glasses');
   assert.deepEqual(errors,[]);
@@ -195,6 +207,11 @@ test('guest signs in once through Instagram and returns to posts, or sees export
    if(u.pathname==='/api/listings/bulk/instagram-preview'){
     return route.fulfill({json:{allowed:req.postDataJSON().preview_access==='owner-fixture'}});
    }
+   if(u.pathname==='/api/listings/bulk/import')return route.fulfill({json:{photo:readFileSync(join(__dirname,'../source/hub-art/market-spot-3.webp')).toString('base64')}});
+   if(u.pathname==='/api/listings/product-draft'){
+    assert.ok(!('caption' in req.postDataJSON()));
+    return route.fulfill({json:{suggestion:{title:'AI title',description:'AI description',market_path:'kitchen.drinkware.glasses'}}});
+   }
    if(u.pathname==='/api/listings/bulk/instagram-login'){
     assert.equal(req.postDataJSON().preview_access,'owner-fixture');
     const body=req.postDataJSON();
@@ -209,7 +226,7 @@ test('guest signs in once through Instagram and returns to posts, or sees export
     assert.equal(require('node:crypto').createHash('sha256').update(body.verifier).digest('base64url'),binding);
     if(scenario.startsWith('ig_'))return route.fulfill({status:scenario==='ig_permission'?403:502,json:{detail:scenario}});
     return route.fulfill({json:{session:{member:{id:'fixture',provider:'instagram'},access_token:'session',expires_at:Date.now()/1000+3600},
-     username:'shop',items:[{ig_key:'a'.repeat(64),image:'data:image/webp;base64,'+readFileSync(join(__dirname,'../source/hub-art/market-spot-3.webp')).toString('base64')}]}});
+     username:'shop',items:[{ig_key:'a'.repeat(64),caption:'كوب زجاجي 🎁\nلون أزرق\nالسعر ١٢٫٥٠٠ د.ك\n+965 5555 0000 https://example.com',image:'data:image/webp;base64,'+readFileSync(join(__dirname,'../source/hub-art/market-spot-3.webp')).toString('base64')}]}});
    }
    return route.fulfill({json:{ok:true,country:'KW',providers:{google:true,apple:true}}});
   });
@@ -233,6 +250,16 @@ test('guest signs in once through Instagram and returns to posts, or sees export
     assert.match(await page.locator('.ig-panel [role=status]').innerText(),/shop/);
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('fz-ig-return')),null);
     assert.ok(!page.url().includes('code='));
+    await page.tap('.ig-tile');
+    await page.check('.batch .check input');
+    await page.click('.batch > button.primary');
+    const card=page.locator('.batch-card');
+    await card.waitFor();
+    assert.equal(await card.locator('.batch-fields input').first().inputValue(),'كوب زجاجي 🎁');
+    assert.equal(await card.locator('.amount input').inputValue(),'12.500');
+    assert.equal(await card.locator('textarea').inputValue(),'كوب زجاجي 🎁\nلون أزرق');
+    assert.match(await card.locator('.category-trigger').innerText(),/كاسات/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    }else if(scenario.startsWith('ig_')){
     const expected={ig_profile:'قراءة بيانات الحساب',ig_permission:'إذن قراءة الحساب',ig_media:'تحميل المنشورات'};
     await page.waitForFunction(msg=>document.querySelector('.ig-login-note')?.innerText.includes(msg),expected[scenario]);
@@ -247,4 +274,25 @@ test('guest signs in once through Instagram and returns to posts, or sees export
   assert.deepEqual(errors,[]);
   await page.close();
  }
+});
+
+test('caption suggestions leave ambiguous prices for review and keep valid listing text',()=>{
+ const context={};
+ require('node:vm').runInNewContext(readFileSync(join(__dirname,'../source/listing-bulk.js'),'utf8'),context);
+ const draft=(text,currency='KWD')=>context.instagramDraft(text,currency,({value})=>Number(value)>0);
+ for(const input of ['iPhone 15 Pro 256GB','١٠ دك أو ١٢ دك','10–15 KD','KD 5 / 10','Price: 50 USD','توصيل ٢ دك','1,200 د.ك','خصم ٣ دك','٥ دينار بحريني']){
+  assert.equal(draft(input).price,'',input);
+ }
+ assert.equal(draft('AirPods Pro - KD 35').title,'AirPods Pro');
+ assert.equal(draft('السعر: ۲۵').price,'25');
+ assert.equal(draft('Price: $9.99','USD').price,'9.99');
+ assert.equal(draft('سماعة ١٥دك').price,'15');
+ assert.equal(draft('سماعة السعر: ١٠').price,'10');
+ assert.equal(draft('حقيبة 0 KD').price,'');
+ assert.equal(draft('10 KD أو 20 KD').title,'');
+ assert.equal(draft('Item\nContact: test@example.org\n@shop').description,'Item');
+ const long=draft('x'.repeat(299)+'🎁');
+ assert.equal(long.description.length,299);
+ assert.equal(long.shortened,true);
+ assert.equal(draft('').price,'');
 });
