@@ -33,8 +33,9 @@ _listings = install_listings(original.app, original.COUNTRY_CURRENCIES, original
                                                                          model=original.PHOTO_IDENTITY_MODEL),
                              service_writer=lambda image, lang: draft_service(image, lang, key=original.GEMINI_API_KEY,
                                                                               model=original.PHOTO_IDENTITY_MODEL),
-                             writer=lambda image, lang: draft_product(image, lang, key=original.GEMINI_API_KEY,
-                                                                      model=original.PHOTO_IDENTITY_MODEL))
+                             writer=lambda image, lang, instagram_hint=None: draft_product(
+                                 image, lang, key=original.GEMINI_API_KEY, model=original.PHOTO_IDENTITY_MODEL,
+                                 instagram_hint=instagram_hint))
 from findzia_review_access import install_review_access
 from findzia_account_deletion import install_account_deletion
 install_review_access(original.app, original.app.state.findzia_accounts, original.app.state.findzia_credits)

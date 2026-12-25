@@ -252,17 +252,17 @@ function categoryField(box,onChange){
  trigger.type='button';trigger.setAttribute('aria-haspopup','dialog');
  trail.setAttribute('aria-live','polite');
  header.append(hint);trigger.append(trail);box.append(header,trigger);
- function set(path,chosen=false){
+ function set(path,chosen=false,fromText=false){
   value=categoryNodes.has(path)?path:'';
   manual=!!value&&chosen;
-  hint.textContent=value&&!manual?sayFlow('اقتراح الذكاء الاصطناعي','AI suggestion'):'';
+  hint.textContent=value&&!manual?(fromText?sayFlow('من نص المنشور','From post text'):sayFlow('اقتراح الذكاء الاصطناعي','AI suggestion')):'';
   trail.textContent=categoryText(value)||sayFlow('اختر التصنيف','Choose category');
   trigger.setAttribute('aria-label',categoryName+' · '+trail.textContent);
  }
  trigger.onclick=()=>chooseCategory(value,path=>{set(path,true);onChange();});
  set('');
  return {set,get path(){return value;},get manual(){return manual;},
-  suggest(path){if(!manual)set(path);}};
+  suggest(path,fromText=false){if(!manual)set(path,false,fromText);}};
 }
 function chooseCategory(initial,apply){
  const dialog=el('dialog','','category-dialog');

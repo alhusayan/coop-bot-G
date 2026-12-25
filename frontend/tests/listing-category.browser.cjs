@@ -210,7 +210,8 @@ test('guest signs in once through Instagram and returns to posts, or sees export
    if(u.pathname==='/api/listings/bulk/import')return route.fulfill({json:{photo:readFileSync(join(__dirname,'../source/hub-art/market-spot-3.webp')).toString('base64')}});
    if(u.pathname==='/api/listings/product-draft'){
     assert.ok(!('caption' in req.postDataJSON()));
-    return route.fulfill({json:{suggestion:{title:'AI title',description:'AI description',market_path:'kitchen.drinkware.glasses'}}});
+    assert.equal(req.postDataJSON().instagram_hint,'electronics.audio');
+    return route.fulfill({json:{suggestion:{title:'سماعات رأس فوق الأذن',description:'AI description',market_path:'electronics.audio.over'}}});
    }
    if(u.pathname==='/api/listings/bulk/instagram-login'){
     assert.equal(req.postDataJSON().preview_access,'owner-fixture');
@@ -226,7 +227,7 @@ test('guest signs in once through Instagram and returns to posts, or sees export
     assert.equal(require('node:crypto').createHash('sha256').update(body.verifier).digest('base64url'),binding);
     if(scenario.startsWith('ig_'))return route.fulfill({status:scenario==='ig_permission'?403:502,json:{detail:scenario}});
     return route.fulfill({json:{session:{member:{id:'fixture',provider:'instagram'},access_token:'session',expires_at:Date.now()/1000+3600},
-     username:'shop',items:[{ig_key:'a'.repeat(64),caption:'كوب زجاجي 🎁\nلون أزرق\nالسعر ١٢٫٥٠٠ د.ك\n+965 5555 0000 https://example.com',image:'data:image/webp;base64,'+readFileSync(join(__dirname,'../source/hub-art/market-spot-3.webp')).toString('base64')}]}});
+     username:'shop',items:[{ig_key:'a'.repeat(64),caption:'لقيت السماعة اللي تبيها؟ عطني دقيقة قبل لا تطلبها 🎧\nالسعر ١٢٫٥٠٠ د.ك\n+965 5555 0000 https://example.com',image:'data:image/webp;base64,'+readFileSync(join(__dirname,'../source/hub-art/market-spot-3.webp')).toString('base64')}]}});
    }
    return route.fulfill({json:{ok:true,country:'KW',providers:{google:true,apple:true}}});
   });
@@ -255,10 +256,10 @@ test('guest signs in once through Instagram and returns to posts, or sees export
     await page.click('.batch > button.primary');
     const card=page.locator('.batch-card');
     await card.waitFor();
-    assert.equal(await card.locator('.batch-fields input').first().inputValue(),'كوب زجاجي 🎁');
+    assert.equal(await card.locator('.batch-fields input').first().inputValue(),'سماعات رأس فوق الأذن');
     assert.equal(await card.locator('.amount input').inputValue(),'12.500');
-    assert.equal(await card.locator('textarea').inputValue(),'كوب زجاجي 🎁\nلون أزرق');
-    assert.match(await card.locator('.category-trigger').innerText(),/كاسات/);
+    assert.equal(await card.locator('textarea').inputValue(),'لقيت السماعة اللي تبيها؟ عطني دقيقة قبل لا تطلبها 🎧');
+    assert.equal(await card.locator('.category-trigger').innerText(),'إلكترونيات ‹ سماعات ‹ فوق الأذن');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    }else if(scenario.startsWith('ig_')){
     const expected={ig_profile:'قراءة بيانات الحساب',ig_permission:'إذن قراءة الحساب',ig_media:'تحميل المنشورات'};
@@ -274,6 +275,32 @@ test('guest signs in once through Instagram and returns to posts, or sees export
   assert.deepEqual(errors,[]);
   await page.close();
  }
+});
+
+test('social hooks never displace visual names or valid category suggestions',()=>{
+ const categoryNodes=new Map(Object.entries({
+  'electronics.audio':{label:'سماعات'},'electronics.audio.over':{label:'فوق الأذن'},
+  'fashion.bag':{label:'حقائب'},'beauty.perfume':{label:'عطور'}
+ }));
+ const c={categoryNodes,sayFlow:ar=>ar};
+ require('node:vm').runInNewContext(readFileSync(join(__dirname,'../source/listing-bulk.js'),'utf8'),c);
+ const draft=(text,ai)=>{
+  const post=c.instagramDraft(text,'KWD',()=>true);
+  return c.instagramSuggestion(post,ai,c.instagramCategory(text));
+ };
+ const hook='لقيت السماعة اللي تبيها؟ عطني دقيقة';
+ const fallback=draft(hook,null);
+ assert.equal(fallback.title,'سماعات');
+ assert.equal(fallback.path,'electronics.audio');
+ assert.ok(fallback.fromText);
+ assert.equal(draft('منو يعرف نجّار؟',null).title,'');
+ assert.equal(draft('Looking for your next bag?',null).title,'حقائب');
+ assert.equal(draft('عطر و حقيبة',null).path,'');
+ assert.equal(draft('هديتك جاهزة',{title:'سماعات رأس فوق الأذن',market_path:'invented'}).path,'electronics.audio.over');
+ assert.equal(draft('عطر',{title:'عطر ورد',market_path:'beauty.perfume'}).title,'عطر ورد');
+ assert.equal(draft('iPhone 15 Pro',{title:'هاتف ذكي'}).title,'iPhone 15 Pro');
+ assert.equal(draft(hook,{title:'لقيت السماعة اللي تبيها',market_path:'electronics.audio'}).title,'سماعات');
+ assert.equal(draft(hook,{title:'هذه جملة إعلانية طويلة جدا لا تصلح عنوانا للمنتج'}).title,'سماعات');
 });
 
 test('caption suggestions leave ambiguous prices for review and keep valid listing text',()=>{

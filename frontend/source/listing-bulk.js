@@ -484,13 +484,29 @@ function startBulk(){
   if(!r.photo){r.note.textContent=errors.bulk_image;return;}
   r.pic.src=dataUrl(r.photo);r.pic.hidden=false;
   preview.src=r.pic.src;cover.hidden=false;
+  const hint=p.ig_key?instagramCategory(p.title+' '+p.description):'';
+  let suggestion;
   if(!draftLimited&&(p.ig_key||!r.title.value||!r.desc.value)){
    try{
-    const {suggestion:s}=await post('/product-draft',{...contact(),language,photo:r.photo,bulk:true});
-    if(s){r.title.value||=s.title;r.desc.value||=s.description;r.keywords=s.keywords||'';r.category.suggest(s.market_path);}
+    ({suggestion}=await post('/product-draft',{...contact(),language,photo:r.photo,bulk:true,
+     ...(p.ig_key?{instagram_hint:hint}:{})}));
    }catch(e){if(e.code==='draft_limit')draftLimited=true;}
   }
-  if(!r.title.value)r.note.textContent=say('أدخل اسم المنتج.','Enter a product name.');
+  if(suggestion){
+   r.desc.value||=suggestion.description||'';
+   r.keywords=suggestion.keywords||'';
+  }
+  if(p.ig_key){
+   const draft=instagramSuggestion(p,suggestion,hint);
+   r.title.value=draft.title;
+   r.category.suggest(draft.path,draft.fromText);
+  }else if(suggestion){
+   r.title.value||=suggestion.title;
+   r.category.suggest(suggestion.market_path);
+  }
+  if(p.ig_key&&!r.category.path){
+   r.note.textContent=say('ما قدرنا نحدّد المنتج بدقة. راجع الاسم والتصنيف.','We could not identify the product reliably. Check its name and category.');
+  }else if(!r.title.value)r.note.textContent=say('أدخل اسم المنتج.','Enter a product name.');
  }
  async function prepareRows(items){
   const usable=items.filter(p=>p.file||p.image?.trim());
@@ -595,8 +611,60 @@ function startBulk(){
  };
 }
 
-// Instagram supplies one caption per post, including for albums. Parse in the
-// browser so draft generation only needs the photo, not the seller's caption.
+// Never turn a social hook into a title by cutting it at the question mark.
+function instagramName(text){
+ const name=(text||'').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,' ').replace(/\s+/g,' ').trim();
+ if(name.length<2||name.length>50||name.split(' ').length>6||!/\p{L}/u.test(name)||/[%٪$€£]|\b(?:KD|KWD|USD|AED|SAR)\b|(?:^|[\s\d])د\.?ك(?!\p{L})/iu.test(name)||
+    /[?؟!،@#\n]|(?:^| )(?:اللي|تبيها?|تحتاج|تدور|تبحث|عندنا|عطن[اي]|اطلبها?|اكتشف|تواصل|اشتري|متوفر|للبيع|خصم|للطلب|للتواصل|واتس|لقيت|منو|شنو|شلون|وين|هل|قبل|الحين|اليوم|عروض|whatsapp|contact|order|shop|buy|sale|discover|your|you|we|our|looking|find|now)(?: |$)/iu.test(name))return '';
+ return name;
+}
+
+// Hints for common singular names and dialect words missing from the plural
+// category labels. No model, price or connectivity is inferred from a slogan.
+function instagramCategory(text){
+ const words=' '+text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'')
+  .replace(/[^\p{L}\p{N}]+/gu,' ').replace(/(^| )ال(?=[ء-ي])/gu,'$1').trim()+' ';
+ if(/ (?:غطاء|كفر|جراب|حافظة|شاحن|كيبل|تصليح|صيانة|case|cover|charger|repair|replacement) /.test(words))return '';
+ const rules=[
+  ['electronics.audio',/ (?:سماعة|سماعات|هيدفون|ايربودز|headphones?|headsets?|earbuds?|airpods) /],
+  ['electronics.phones.iphone',/ (?:ايفون|iphone) /],
+  ['electronics.computers.laptops',/ (?:لابتوب|لابتوبات|ماكبوك|laptops?|macbook) /],
+  ['electronics.camera',/ (?:كاميرا|كاميرات|cameras?) /],
+  ['fashion.bag',/ (?:حقيبة|حقائب|شنطة|جنطة|شنط|handbags?|backpacks?|bags?) /],
+  ['fashion.shoes',/ (?:حذاء|احذية|جوتي|شوز|shoes?|sneakers?) /],
+  ['fashion.watch',/ (?:ساعة يد|ساعة ذكية|watches|wristwatch|smartwatch) /],
+  ['beauty.perfume',/ (?:عطر|عطور|perfumes?|fragrances?) /],
+  ['kitchen.drinkware',/ (?:كوب|اكواب|كاسات|cups?|mugs?) /],
+  ['home.furniture.sofa',/ (?:كنبة|كنب|اريكة|صوفا|sofas?|couch) /],
+  ['home.furniture.chairs',/ (?:كرسي|كراسي|chairs?) /],
+  ['home.furniture.tables',/ (?:طاولة|طاولات|tables?) /]
+ ];
+ const matches=rules.filter(([,pattern])=>pattern.test(words));
+ if(matches.length!==1)return '';
+ let path=matches[0][0];
+ if(path==='electronics.audio'){
+  if(/ (?:فوق اذن|over ear) /.test(words))path+='.over';
+  else if(/ (?:داخل اذن|ايربودز|earbuds?|airpods) /.test(words))path+='.buds';
+ }
+ return categoryNodes.has(path)?path:'';
+}
+
+function instagramSuggestion(post,ai,hint){
+ const name=instagramName(ai?.title);
+ const visualPath=categoryNodes.has(ai?.market_path)?ai.market_path:instagramCategory(name);
+ const path=visualPath||hint;
+ // Keep a concise, explicitly labelled name or model. Otherwise prefer vision.
+ const specific=post.namedTitle||/[a-z][ -]?\d/iu.test(post.title);
+ const label=categoryNodes.get(path)?.label||'';
+ const fallback=path==='electronics.audio.over'?sayFlow('سماعات رأس فوق الأذن','Over-ear headphones'):
+  path==='electronics.audio.buds'?sayFlow('سماعات داخل الأذن','Earbuds'):path===hint?label:'';
+ const shortName=post.title.split(' ').length<=3&&instagramCategory(post.title)?post.title:'';
+ const title=(specific&&post.title)||name||shortName||instagramName(fallback);
+ return {title,path,fromText:!!path&&!visualPath};
+}
+
+// Instagram supplies one caption per post, including for albums. Only the
+// image and an optional category key are used for model inference.
 function instagramDraft(caption,currency,validatePrice){
  const normalizeDigits=s=>s.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/٫/g,'.');
  // Respect the same free-text restrictions as the listings API.
@@ -645,13 +713,12 @@ function instagramDraft(caption,currency,validatePrice){
  const first=text.find(s=>named.test(s))||text.find(s=>!s.startsWith('#')&&!hasLabel.test(s)&&!normalizeDigits(s).match(money))||'';
  const heading=first.replace(named,'').split(/\s+[–—-]\s+|[،!؟?]|\s+#/u)[0]
   .replace(/^[^\p{L}\p{N}]+|[\s:：,.-]+$/gu,'').trim();
- const title=heading.length>=2&&heading.length<=90&&/\p{L}/u.test(heading)&&
-  !/^(?:للطلب|للتواصل|واتس|whatsapp\b|contact\b|order\b)/i.test(heading)&&!descriptionLabel.test(first)?heading:'';
+ const title=!/[؟?]/.test(first)&&!descriptionLabel.test(first)?instagramName(heading):'';
  const separateTitle=title&&(named.test(first)||text.some(line=>descriptionLabel.test(line)));
  const body=text.filter(s=>!separateTitle||s!==first)
   .map(s=>s.replace(descriptionLabel,'')).join('\n').trim();
  const description=body.slice(0,300).replace(/[\uD800-\uDBFF]$/,'').trimEnd();
- return {title,description,price,shortened:body.length>300};
+ return {title,namedTitle:!!title&&named.test(first),description,price,shortened:body.length>300};
 }
 
 // Read only post images and the matching post index from a local Instagram export.

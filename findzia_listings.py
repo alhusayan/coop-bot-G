@@ -1146,7 +1146,10 @@ def install_listings(app, currencies, decimals, moderator, path=None, *, writer=
             batch_phone=batch_contact(data) if data.get('bulk') is True and not service else None
             await asyncio.to_thread(store.use_draft, member, batch_phone)
             try:
-                result = await asyncio.to_thread(suggest, image, language)
+                options = {}
+                if batch_phone is not None and isinstance(data.get('instagram_hint'), str):
+                    options['instagram_hint'] = data['instagram_hint'] if data['instagram_hint'] in market_tree.NODES else ''
+                result = await asyncio.to_thread(suggest, image, language, **options)
                 if not result:
                     return reply({'suggestion':None})
                 description = field(result, 'description', 2, 300)

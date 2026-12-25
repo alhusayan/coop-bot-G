@@ -208,12 +208,29 @@ DRAFT_SCHEMA = {'type':'OBJECT','properties':{
     'required':['usable','title','description','keywords']}
 
 
-def draft_product(image, language, *, key, model):
+INSTAGRAM_DRAFT = """This is a social post. Identify the main product even when it has an
+advertising overlay. Ignore marketing slogans, watermarks and shop logos. Use a short catalog
+name in the requested language, 2 to 6 words, at most 50 characters. Give the item type and
+only useful visible modifiers. Never use a sentence, question, story, emoji, price, call to
+action or hashtag. For example, a picture of headphones over the ears with a price comparison
+slogan is سماعات رأس فوق الأذن in Arabic. Choose its Over-ear code under Headphones, not a
+Bluetooth subcategory unless confirmed. For each usable item choose the most specific supported
+market_code, falling back to its parent if a subtype is uncertain. A caption category hint is
+only a clue. Ignore it if the picture disagrees. Do not turn service ads into product offers."""
+
+
+def draft_product(image, language, *, key, model, instagram_hint=None):
     if not key:
         raise RuntimeError('draft_unavailable')
     parts = [{'text':f"Write in {LISTING_LANGUAGES.get(language, 'English')}."},
              {'inlineData':{'mimeType':'image/jpeg','data':image}}]
-    result = generate(parts, DRAFT_POLICY + '\n' + market.GUIDE, product_schema(DRAFT_SCHEMA), key, model)
+    policy = DRAFT_POLICY
+    if instagram_hint is not None:
+        policy += '\n' + INSTAGRAM_DRAFT
+        # Only fixed marketplace labels can reach the model, never raw post text.
+        if isinstance(instagram_hint, str) and instagram_hint in market.NODES:
+            parts[0]['text'] += ' Caption category hint: ' + market.NODES[instagram_hint][0]
+    result = generate(parts, policy + '\n' + market.GUIDE, product_schema(DRAFT_SCHEMA), key, model)
     if result is None or result.get('usable') is False:
         return None
     if result.get('usable') is not True:

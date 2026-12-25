@@ -31,6 +31,24 @@ class ListingMarketTests(unittest.TestCase):
                 'Glass Bottle','','0.150','KWD','',0,?,?,?,0,?,?)""",
                 (f'{number:032x}',str(number),kind,country,img.getvalue(),state,number,path,expires))
 
+    def test_instagram_photo_uses_only_an_approved_category_hint(self):
+        path = 'electronics.audio.over'
+        result = dict(usable=True, market_code=code(path), title='سماعات رأس فوق الأذن',
+                      description='سماعات رأس', keywords=['سماعات'])
+        with patch.object(review, 'generate', return_value=result) as generate:
+            def draft(hint):
+                return review.draft_product('photo', 'ar', key='test', model='test', instagram_hint=hint)
+            self.assertEqual(draft('electronics.audio')['market_path'], path)
+            parts, policy, *_ = generate.call_args.args
+            self.assertIn('Caption category hint: Headphones', parts[0]['text'])
+            self.assertIn(review.INSTAGRAM_DRAFT, policy)
+            draft('untrusted free text')
+            self.assertNotIn('untrusted free text', str(generate.call_args))
+            draft(None)
+            self.assertNotIn(review.INSTAGRAM_DRAFT, generate.call_args.args[1])
+            generate.return_value = {'usable': False}
+            self.assertIsNone(draft('electronics.audio'))
+
     def test_product(self):
         path='grocery.beverages'
         result=dict(usable=True,market_code=code(path),title='Coca Cola',description='Glass Bottle',keywords=['Cola'],
