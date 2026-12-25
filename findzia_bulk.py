@@ -3,6 +3,7 @@ import asyncio
 import base64
 import csv
 import hashlib
+import hmac
 import io
 import ipaddress
 import json
@@ -184,9 +185,11 @@ def ig_settings(origin):
     return dict(client_id=client,client_secret=secret,redirect_uri=origin+'/instagram/callback')
 
 
-def ig_request(url, *, fields=None, token=None):
-    # Only log the operation and numeric status. Graph URLs, bodies, exception
-    # messages and headers can contain private data or credentials.
+IG_GRAPH='https://graph.instagram.com/v27.0'
+
+
+def ig_request(url, *, fields=None, token=None, secret=None):
+    # Only log fixed categories and numbers. Provider messages can contain tokens.
     operation='exchange' if fields else ('feed' if '/media?' in url else 'profile')
     headers={'Accept':'application/json'}
     if token:
@@ -195,29 +198,51 @@ def ig_request(url, *, fields=None, token=None):
         headers['Authorization']='Bearer '+token
     with urllib3.PoolManager(cert_reqs='CERT_REQUIRED') as pool:
         def send(target, auth_headers):
-            return pool.request('POST' if fields else 'GET',target,fields=fields,headers=auth_headers,
-                                retries=False,redirect=False,timeout=urllib3.Timeout(connect=3,read=6))
-        try:
-            response=send(url, headers)
-            # Some Instagram Graph endpoints require the access_token parameter.
-            # Never follow redirects, send a secret to another host or retry a code.
-            if token and response.status in (400,401):
-                response=send(url+('&' if '?' in url else '?')+urlencode({'access_token':token}),
-                              {'Accept':'application/json'})
-        except Exception:
-            print('instagram_request',operation,'transport_error',flush=True)
-            raise ValueError() from None
-        try:
-            body=json.loads(response.data) if len(response.data)<=3_000_000 else None
-        except (ValueError,TypeError):
-            body=None
-        if response.status!=200 or not isinstance(body,dict) or 'error' in body:
-            error=body.get('error') if isinstance(body,dict) else None
-            code=error.get('code') if isinstance(error,dict) else None
-            print('instagram_request',operation,'status',response.status,
-                  'provider_code',code if type(code)==int else '-',flush=True)
+            try:
+                response=pool.request('POST' if fields else 'GET',target,fields=fields,headers=auth_headers,
+                                      retries=False,redirect=False,timeout=urllib3.Timeout(connect=3,read=6))
+            except Exception:
+                print('instagram_request',operation,'transport_error',flush=True)
+                raise ValueError() from None
+            try:
+                body=json.loads(response.data) if len(response.data)<=3_000_000 else None
+            except (ValueError,TypeError):
+                body=None
+            return response.status,body if isinstance(body,dict) else {}
+
+        status,body=send(url,headers)
+        # Never retry a code exchange. Some Graph endpoints expect access_token
+        # as a parameter, and some app configurations also require a proof.
+        if token and status in (400,401):
+            query={'access_token':token}
+            error=body.get('error')
+            if secret and isinstance(error,dict) and 'appsecret_proof' in str(error.get('message')).lower():
+                query['appsecret_proof']=hmac.new(secret.encode(),token.encode(),'sha256').hexdigest()
+            status,body=send(url+('&' if '?' in url else '?')+urlencode(query),{'Accept':'application/json'})
+        if status!=200 or not body or 'error' in body:
+            error=body.get('error')
+            error=error if isinstance(error,dict) else {}
+            code,sub=error.get('code'),error.get('error_subcode')
+            message=str(error.get('message','')).lower()
+            reason=next((tag for key,tag in (
+                ('appsecret_proof','proof'),('unsupported get','unsupported_get'),
+                ('unsupported request','unsupported_method'),('nonexisting field','field'),
+                ('permission','permission'),('access token','token'),
+                ('developer role','role'),('parameter','parameter')) if key in message),'other')
+            print('instagram_request',operation,'status',status,'provider_code',code if type(code)==int else '-',
+                  'subcode',sub if type(sub)==int else '-', 'reason',reason,flush=True)
             raise ValueError()
         return body
+
+
+def ig_record(result):
+    # Instagram can wrap a single exchange or /me result in a data array.
+    if 'data' not in result:
+        return result
+    rows=result['data']
+    if not isinstance(rows,list) or len(rows)!=1 or not isinstance(rows[0],dict):
+        raise ValueError()
+    return rows[0]
 
 
 def instagram_authorization(settings,state):
@@ -227,19 +252,28 @@ def instagram_authorization(settings,state):
 
 
 def instagram_media(settings,code):
-    auth=ig_request('https://api.instagram.com/oauth/access_token',
-                    fields={**settings,'grant_type':'authorization_code','code':code})
-    if 'data' in auth:
-        auth=auth['data'][0]
+    auth=ig_record(ig_request('https://api.instagram.com/oauth/access_token',
+                              fields={**settings,'grant_type':'authorization_code','code':code}))
     token=auth['access_token']
     uid=str(auth['user_id'])
     if not uid.isdigit() or not token:
         raise ValueError()
-    # The exchange identifier is for our login identity. Resolve the Graph
-    # owner from the granted token instead of treating that ID as a Graph node.
-    base='https://graph.instagram.com/v24.0/me'
-    profile=ig_request(base+'?fields=username',token=token)
-    name=profile['username']
+    permissions=auth.get('permissions')
+    if isinstance(permissions,str):
+        permissions=re.split(r'[, ]+',permissions)
+    if isinstance(permissions,list) and 'instagram_business_basic' not in permissions:
+        raise HTTPException(403,'ig_permission')
+    # Keep the app-scoped login ID distinct from the professional media owner ID.
+    credentials=dict(token=token,secret=settings['client_secret'])
+    try:
+        profile=ig_record(ig_request(IG_GRAPH+'/me?fields=user_id,username',**credentials))
+        name=profile.get('username')
+        media_owner=str(profile.get('user_id','me'))
+        if not isinstance(name,str) or not name or (media_owner!='me' and not re.fullmatch('[0-9]+',media_owner)):
+            raise ValueError()
+    except ValueError:
+        raise HTTPException(502,'ig_profile') from None
+    base=IG_GRAPH+'/'+media_owner
     pilot=os.getenv('FINDZIA_INSTAGRAM_TEST_USERNAME','').strip().lstrip('@').lower()
     if pilot and name.lower()!=pilot:
         raise HTTPException(403,'ig_pilot')
@@ -247,11 +281,13 @@ def instagram_media(settings,code):
     items={}
     for caption in (True,False):
         try:
-            feed=ig_request(base+'/media?'+urlencode(dict(limit=100,fields=fields+(',caption' if caption else ''))),token=token)
+            feed=ig_request(base+'/media?'+urlencode(dict(limit=100,fields=fields+(',caption' if caption else ''))),**credentials)
             break
         except ValueError:
             if not caption:
-                raise
+                raise HTTPException(502,'ig_media') from None
+    if not isinstance(feed.get('data'),list):
+        raise HTTPException(502,'ig_media')
     for post in feed['data'][:100]:
         images=post.get('children',{}).get('data',[]) if post.get('media_type')=='CAROUSEL_ALBUM' else [post]
         image=next((m['media_url'] for m in images if m.get('media_type')=='IMAGE' and m.get('media_url')),None)

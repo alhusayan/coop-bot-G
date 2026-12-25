@@ -179,7 +179,7 @@ test('guest signs in once through Instagram and returns to posts, or sees export
  const browser=await chromium.launch({executablePath:process.env.FINDZIA_TEST_CHROME});
  t.after(()=>browser.close());
  const state='Z'.repeat(43);
- for(const scenario of ['success','cancel','export']){
+ for(const scenario of ['success','cancel','export','ig_profile','ig_permission','ig_media']){
   const page=await browser.newPage({locale:'ar',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   page.setDefaultTimeout(5000);
   let binding,finishes=0;
@@ -207,6 +207,7 @@ test('guest signs in once through Instagram and returns to posts, or sees export
     assert.equal(body.state,state);
     assert.equal(body.code,'fixture');
     assert.equal(require('node:crypto').createHash('sha256').update(body.verifier).digest('base64url'),binding);
+    if(scenario.startsWith('ig_'))return route.fulfill({status:scenario==='ig_permission'?403:502,json:{detail:scenario}});
     return route.fulfill({json:{session:{member:{id:'fixture',provider:'instagram'},access_token:'session',expires_at:Date.now()/1000+3600},
      username:'shop',items:[{ig_key:'a'.repeat(64),image:'data:image/webp;base64,'+readFileSync(join(__dirname,'../source/hub-art/market-spot-3.webp')).toString('base64')}]}});
    }
@@ -232,6 +233,12 @@ test('guest signs in once through Instagram and returns to posts, or sees export
     assert.match(await page.locator('.ig-panel [role=status]').innerText(),/shop/);
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('fz-ig-return')),null);
     assert.ok(!page.url().includes('code='));
+   }else if(scenario.startsWith('ig_')){
+    const expected={ig_profile:'قراءة بيانات الحساب',ig_permission:'إذن قراءة الحساب',ig_media:'تحميل المنشورات'};
+    await page.waitForFunction(msg=>document.querySelector('.ig-login-note')?.innerText.includes(msg),expected[scenario]);
+    assert.equal(finishes,1);
+    assert.equal(await page.locator('.ig-tile').count(),0);
+    assert.equal(await page.locator('.ig-signin').isEnabled(),true);
    }else{
     await page.waitForFunction(()=>document.querySelector('.ig-login-note')?.innerText.includes('ما اكتمل'));
     assert.equal(finishes,0);

@@ -2,6 +2,12 @@
 function startBulk(){
  const instagram=location.pathname==='/preview/instagram' && !!previewAccess;
  const say=(ar,en)=>language==='ar'?ar:en;
+ const igErrors={
+  ig_pilot:say('هذا الحساب خارج التجربة.','This account is outside the pilot.'),
+  ig_permission:say('ما حصلنا على إذن قراءة الحساب. وافق على مشاركة معلومات الحساب في إنستغرام.','Allow access to your Instagram profile to continue.'),
+  ig_profile:say('تعذّرت قراءة بيانات الحساب من إنستغرام. تأكد إنك اخترت حساب التجربة المهني.','Could not read the Instagram profile. Check that you chose the professional account in the pilot.'),
+  ig_media:say('تعرّفنا على الحساب، لكن تعذّر تحميل المنشورات. تقدر تستخدم ملف إنستغرام ZIP.','Account confirmed, but posts could not be loaded. You can use an Instagram ZIP instead.')
+ };
  const errors={
   batch_limit:say('الحد ١٠٠ منتج في الدفعة.','Choose up to 100 products.'),
   bulk_daily:say('وصلت لحد ١٠٠ إعلان خلال ٢٤ ساعة.','Limit of 100 listings in 24 hours reached.'),
@@ -198,8 +204,7 @@ function startBulk(){
    available=config.available===true;
   }catch(e){
    if(e.code==='ig_setup')available=false;
-   error=e.code==='ig_pilot'?say('هذا الحساب خارج التجربة.','This account is outside the pilot.'):
-    pending?say('ما اكتمل تسجيل الدخول. تقدر تحاول مرة ثانية.','Sign-in was not completed. Try again.'):'';
+   error=igErrors[e.code]||(pending?say('ما اكتمل تسجيل الدخول. تقدر تحاول مرة ثانية.','Sign-in was not completed. Try again.'):'');
   }
   status.textContent=error;
   enter.hidden=!available;exportNow.hidden=available;alternate.hidden=false;
@@ -328,7 +333,7 @@ function startBulk(){
    const feed=await post('/bulk/instagram',{...contact(),action:'finish',state,code});
    showInstagram(feed.items,feed.username);
   }catch(e){
-   igNote.textContent=e.code==='ig_pilot'?say('هذا الحساب غير مشمول بالتجربة.','This account is outside the pilot.'):say('ما اكتمل الربط. جرّب مرة ثانية أو اختر ملف إنستغرام.','Connection incomplete. Try again or choose an Instagram export.');
+   igNote.textContent=igErrors[e.code]||say('ما اكتمل الربط. جرّب مرة ثانية أو اختر ملف إنستغرام.','Connection incomplete. Try again or choose an Instagram export.');
    if(e.code==='verify_phone'){resetPhone();goStep(1);message('verify_phone');}
   }finally{
    cancelConnect=null;clearTimeout(timeout);channel?.close();try{popup.close();}catch{}

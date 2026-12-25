@@ -95,7 +95,7 @@ class InstagramLogin(unittest.TestCase):
             mock.side_effect=[{'data':[{'user_id':'1234','access_token':'fixture-token'}]},
                               {'id':'789','username':'pilot'}, {'data':[]}]
             self.assertEqual(self.post('finish',**self.start()).status_code,200)
-            for call, path in zip(mock.call_args_list[-2:],('/v24.0/me','/v24.0/me/media')):
+            for call, path in zip(mock.call_args_list[-2:],('/v27.0/me','/v27.0/me/media')):
                 self.assertEqual(urlsplit(call.args[0]).path,path)
                 self.assertEqual(call.kwargs['token'],'fixture-token')
 
@@ -105,7 +105,7 @@ class InstagramLogin(unittest.TestCase):
         bad=SimpleNamespace(status=400,data=b'{"error":{"code":190}}')
         ok=SimpleNamespace(status=200,data=b'{"username":"pilot"}')
         request.side_effect=[bad,ok,bad]
-        url='https://graph.instagram.com/v24.0/me?fields=username'
+        url='https://graph.instagram.com/v27.0/me?fields=username'
         self.assertEqual(bulk.ig_request(url,token='fixture+token')['username'],'pilot')
         first,second=request.call_args_list
         self.assertNotIn('fixture',first.args[1])
@@ -138,3 +138,50 @@ class InstagramLogin(unittest.TestCase):
         with self.accounts.connect() as db:
             db.execute('DELETE FROM fz_sessions')
         self.assertEqual(gate(self.owner).status_code,403)
+
+    @patch('findzia_bulk.urllib3.PoolManager')
+    def test_graph_profile_and_media_owner(self, pool):
+        request=pool.return_value.__enter__.return_value.request
+        request.side_effect=[
+            SimpleNamespace(status=200,data=b'{"data":[{"user_id":"1234","access_token":"fixture-token","permissions":"instagram_business_basic"}]}'),
+            SimpleNamespace(status=400,data=b'{"error":{"code":100,"message":"Requires appsecret_proof"}}'),
+            SimpleNamespace(status=200,data=b'{"data":[{"user_id":"9876","username":"pilot"}]}'),
+            SimpleNamespace(status=200,data=b'{"data":[{"id":"55","media_type":"IMAGE","media_url":"https://example.org/media.jpg"}]}')]
+        with patch.dict(os.environ, FINDZIA_INSTAGRAM_TEST_USERNAME='Pilot'):
+            response=self.post('finish',**self.start())
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(len(response.json()['items']),1)
+        self.assertNotIn('fixture-token',response.text)
+        exchange,profile,proof,media=request.call_args_list
+        self.assertEqual(exchange.args[0],'POST')
+        self.assertEqual(profile.args[1],'https://graph.instagram.com/v27.0/me?fields=user_id,username')
+        self.assertRegex(parse_qs(urlsplit(proof.args[1]).query)['appsecret_proof'][0],r'^[a-f0-9]{64}$')
+        self.assertEqual(urlsplit(media.args[1]).path,'/v27.0/9876/media')
+        self.assertTrue(all(not call.kwargs['redirect'] for call in request.call_args_list))
+
+    @patch('findzia_bulk.urllib3.PoolManager')
+    def test_profile_error_no_session_no_leaks(self,pool):
+        request=pool.return_value.__enter__.return_value.request
+        denied=SimpleNamespace(status=400,data=b'{"error":{"code":100,"error_subcode":33,"message":"Unsupported get request: sensitive-value"}}')
+        request.side_effect=[SimpleNamespace(status=200,data=b'{"user_id":"123","access_token":"private-value"}'),denied,denied]
+        with patch('builtins.print') as log:
+            response=self.post('finish',**self.start())
+        self.assertEqual(response.status_code,502)
+        self.assertEqual(response.json(),{'detail':'ig_profile'})
+        self.assertIn('unsupported_get',str(log.call_args))
+        self.assertNotIn('sensitive-value',str(log.call_args))
+        self.assertNotIn('private-value',str(log.call_args))
+        self.assertEqual(request.call_count,3)
+        with self.accounts.connect() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM fz_sessions').fetchone()[0],1)
+
+    @patch('findzia_bulk.ig_request')
+    def test_permissions_and_profile_validation(self,mock):
+        auth={'access_token':'fixture','user_id':123}
+        for records,detail in [
+            ([dict(auth,permissions=[])],'ig_permission'),
+            ([auth,{'data':[]}],'ig_profile'),
+            ([auth,{'username':'pilot','user_id':'../me'}],'ig_profile'),
+            ([auth,{'username':'pilot'},ValueError(),ValueError()],'ig_media')]:
+            mock.side_effect=records
+            self.assertEqual(self.post('finish',**self.start()).json(),{'detail':detail})
