@@ -664,7 +664,7 @@ function clearForm() {
  $('submit-listing').disabled=false; $('take-photo').value='';countries(preferredCountry); message('');
 }
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{if(b.dataset.kind!==kind)clearForm();configure(b.dataset.kind);});
-$('instagram-choice').href='/sell?kind=bulk&import=instagram&from=market'+(language==='ar'?'&lang=ar':'');
+if($('instagram-choice'))$('instagram-choice').href='/sell?kind=bulk&import=instagram&from=market'+(language==='ar'?'&lang=ar':'');
 $('bulk-choice').onclick=()=>location.assign('/sell?kind=bulk');
 $('change-kind').onclick=()=>{if(!sending)show('choose');};
 fields.country.onchange=()=>{countryTouched=true;if(verificationOnly){resetPhone();return;}$('currency').textContent=markets[fields.country.value]||'';resetPhone();saveDraft();};

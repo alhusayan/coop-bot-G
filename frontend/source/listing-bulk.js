@@ -1,6 +1,6 @@
 // A batch is private in this tab until the seller explicitly submits it.
 function startBulk(){
- const instagram=params.get('import')==='instagram';
+ const instagram=!!$('instagram-choice')&&params.get('import')==='instagram';
  const say=(ar,en)=>language==='ar'?ar:en;
  const igErrors={
   ig_permission:say('ما حصلنا على إذن قراءة الحساب. وافق على مشاركة معلومات الحساب في إنستغرام.','Allow access to your Instagram profile to continue.'),

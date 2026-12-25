@@ -90,6 +90,16 @@ function gulfStoryHome(params, headers, now) {
 
 export function createServer(env=process.env, now=Date.now) {
   const spaces=env.SPACES_PUBLIC_LAUNCH==='true';
+  const instagramEnabled=env.FINDZIA_INSTAGRAM_IMPORT_ENABLED==='true';
+  // Omit the import links before first paint, including alternate storefront URLs.
+  const siteRoutes=new Map(routes);
+  if(!instagramEnabled){
+    for(const [url,entry] of routes){
+      if(entry.type!==types.html || !entry.body.includes('import=instagram'))continue;
+      const body=Buffer.from(entry.body.toString().replace(/<a href="[^"]*import=instagram[^"]*"[^>]*>[\s\S]*?<\/a>/g,''));
+      siteRoutes.set(url,{...entry,body,hash:createHash('sha256').update(body).digest('hex')});
+    }
+  }
   const provider = String(env.FINDZIA_PAYMENT_PROVIDER ?? 'paddle').trim().toLowerCase();
   if (!applePayFiles.has(provider)) throw Error('FINDZIA_PAYMENT_PROVIDER must be paddle or myfatoorah');
   const measurementId=String(env.FINDZIA_GA4_MEASUREMENT_ID||'').trim();
@@ -107,6 +117,15 @@ export function createServer(env=process.env, now=Date.now) {
       res.writeHead(302, {...common, Location:'/?project=space', 'Cache-Control':'no-store'});
       res.end();
       return;
+    }
+    if(!instagramEnabled && ['GET','HEAD'].includes(req.method)){
+      const query=new URLSearchParams(req.url.split('?').slice(1).join('?'));
+      if(['/preview/instagram','/preview/instagram/','/instagram/callback','/instagram/callback/'].includes(requestPath) ||
+          (['/sell','/sell/','/listing','/listing/'].includes(requestPath) && query.getAll('import').includes('instagram'))){
+        res.writeHead(302,{...common,Location:'/marketplace'+(query.get('lang')==='ar'?'?lang=ar':''),
+          'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'});
+        res.end();return;
+      }
     }
     if (requestPath==='/instagram/callback' && req.method==='GET') {
       // One-time same-tab handoff, with a separate popup relay for signed-in sellers.
@@ -168,7 +187,7 @@ export function createServer(env=process.env, now=Date.now) {
       }
     }
     const paymentReturn = ['/', '/home', '/home/'].includes(path) && (returnParams.has('fz_mf_intent') || returnParams.has('paymentId'));
-    const entry = paymentReturn ? (routes.get('/search') || routes.get('/')) : path==='/analytics-config.json' ? analyticsEntry : path===association ? selectedFile : path==='/healthz' ? healthEntry : ['/trial/original','/trial/original/'].includes(path) ? {...(routes.get('/search')||routes.get('/')),preview:true} : routes.get(path);
+    const entry = paymentReturn ? (routes.get('/search') || routes.get('/')) : path==='/analytics-config.json' ? analyticsEntry : path===association ? selectedFile : path==='/healthz' ? healthEntry : ['/trial/original','/trial/original/'].includes(path) ? {...(routes.get('/search')||routes.get('/')),preview:true} : siteRoutes.get(path);
     if (!entry) {
       const page = routes.get('/404.html');
       res.writeHead(404, {...common, 'Content-Type':types.html, 'Cache-Control':'no-store', 'Content-Length':page.body.length});

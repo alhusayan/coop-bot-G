@@ -142,7 +142,7 @@ class MarketplaceTests(unittest.TestCase):
         with patch.dict(os.environ,{'FINDZIA_INSTAGRAM_APP_ID':'','FINDZIA_INSTAGRAM_APP_SECRET':''}):
             self.assertFalse(client.post(url,json={'action':'status'}).json()['available'])
             self.assertEqual(client.post(url,json=dict(data,action='start')).status_code,503)
-        with patch.dict(os.environ,{'FINDZIA_INSTAGRAM_APP_ID':'123','FINDZIA_INSTAGRAM_APP_SECRET':'private',
+        with patch.dict(os.environ,{'FINDZIA_INSTAGRAM_IMPORT_ENABLED':'true','FINDZIA_INSTAGRAM_APP_ID':'123','FINDZIA_INSTAGRAM_APP_SECRET':'private',
                                     'FINDZIA_INSTAGRAM_TEST_USERNAME':'oz_test'}):
             self.assertEqual(client.post(url,json=dict(data,action='start')).status_code,403)
             self.verify('owner','+96560000007')

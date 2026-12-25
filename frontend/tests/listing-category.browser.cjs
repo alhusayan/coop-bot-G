@@ -4,8 +4,27 @@ const {chromium}=require('playwright');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 
+test('paused Instagram import is absent and old links return to the market',async t=>{
+ const site=(await import('../server.mjs')).createServer({});
+ await new Promise(r=>site.listen(0,'127.0.0.1',r));
+ t.after(()=>new Promise(r=>site.close(r)));
+ const origin='http://127.0.0.1:'+site.address().port;
+ for(const path of ['/','/marketplace','/sell','/listing/','/sell?kind=bulk']){
+  const res=await fetch(origin+path);
+  assert.equal(res.status,200);
+  const body=await res.text();
+  assert.doesNotMatch(body,/<a [^>]*(?:import=instagram|pick-instagram|market-instagram|instagram-choice)/);
+  assert.match(body,/pick-bulk/);
+ }
+ for(const path of ['/preview/instagram','/sell?kind=bulk&import=instagram&from=market','/listing/?import=instagram','/instagram/callback?code=example']){
+  const res=await fetch(origin+path,{redirect:'manual'});
+  assert.equal(res.status,302);
+  assert.equal(res.headers.get('location'),'/marketplace');
+ }
+});
+
 test('sellers can review, search, change and keep a complete Marketplace path',async t=>{
- const site=(await import('../server.mjs')).createServer();
+ const site=(await import('../server.mjs')).createServer({FINDZIA_INSTAGRAM_IMPORT_ENABLED:'true'});
  await new Promise(r=>site.listen(0,'127.0.0.1',r));
  t.after(()=>new Promise(r=>site.close(r)));
  const origin='http://127.0.0.1:'+site.address().port;
@@ -195,7 +214,7 @@ sys.stdout.buffer.write(data.getvalue())`,...[1,3].map(n=>join(__dirname,'../sou
 });
 
 test('guest signs in once through Instagram and returns to posts, or sees export when unavailable',async t=>{
- const site=(await import('../server.mjs')).createServer();
+ const site=(await import('../server.mjs')).createServer({FINDZIA_INSTAGRAM_IMPORT_ENABLED:'true'});
  await new Promise(r=>site.listen(0,'127.0.0.1',r));
  t.after(()=>new Promise(r=>site.close(r)));
  const origin='http://127.0.0.1:'+site.address().port;

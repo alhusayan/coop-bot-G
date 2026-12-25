@@ -30,7 +30,7 @@ class InstagramLogin(unittest.TestCase):
         bulk.install(app, store, signed_in, self.accounts.body, None, JSONResponse)
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
-        cfg = patch.dict(os.environ, FINDZIA_INSTAGRAM_APP_ID='123', FINDZIA_INSTAGRAM_APP_SECRET='fixture',
+        cfg = patch.dict(os.environ, FINDZIA_INSTAGRAM_IMPORT_ENABLED='true', FINDZIA_INSTAGRAM_APP_ID='123', FINDZIA_INSTAGRAM_APP_SECRET='fixture',
                          FINDZIA_INSTAGRAM_TEST_USERNAME='', FINDZIA_INSTAGRAM_OWNER_PHONE='+96550000001')
         cfg.start()
         self.addCleanup(cfg.stop)
@@ -77,6 +77,13 @@ class InstagramLogin(unittest.TestCase):
         self.assertEqual(self.post('finish',**flow).status_code,502)
         with self.accounts.connect() as db:
             self.assertEqual(db.execute('SELECT count(*) FROM fz_sessions').fetchone()[0],0)
+
+    def test_paused_even_with_credentials(self):
+        with patch.dict(os.environ):
+            os.environ.pop('FINDZIA_INSTAGRAM_IMPORT_ENABLED', None)
+            self.assertFalse(self.post('status').json()['available'])
+            for action in ('start','finish'):
+                self.assertEqual(self.post(action).status_code,503)
 
     def test_not_configured(self):
         with patch.dict(os.environ,FINDZIA_INSTAGRAM_APP_SECRET=''):

@@ -178,6 +178,8 @@ def spreadsheet(encoded):
 
 # One-time, read-only Instagram Login. Never store access tokens or return them to the browser.
 def ig_settings(origin):
+    if os.getenv('FINDZIA_INSTAGRAM_IMPORT_ENABLED') != 'true':
+        return None
     client=os.getenv('FINDZIA_INSTAGRAM_APP_ID','').strip()
     secret=os.getenv('FINDZIA_INSTAGRAM_APP_SECRET','').strip()
     if origin not in ('https://findzia.com','https://www.findzia.com') or not client.isdigit() or not secret:
