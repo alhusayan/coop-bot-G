@@ -144,8 +144,10 @@ function loadHistory(shared){
    if(!Array.isArray(record))continue;
    const [key,rows,time]=record;
    if(shared&&(!Number.isFinite(time)||time<Date.now()-86400000))continue;
+   // Older visits have just a product ID. New category visits also record a photo ID.
+   const valid=value=>Number.isInteger(value)||(Array.isArray(value)&&value.length===2&&value.every(Number.isInteger));
    if(Number.isInteger(key)&&Array.isArray(rows)&&rows.length<=leadVisits&&
-      rows.every(row=>Array.isArray(row)&&row.length<=6&&row.every(Number.isInteger))){
+      rows.every(row=>Array.isArray(row)&&row.length<=6&&row.every(valid))){
     history.set(key,{rows,time});
    }
   }
@@ -180,6 +182,15 @@ function matchLevel(item,queries){
  }
  return level;
 }
+function photoId(image){
+ if(!image)return null;
+ try{
+  const url=new URL(image);
+  for(const key of ['width','height','w','h','quality','v','format'])url.searchParams.delete(key);
+  url.searchParams.sort();
+  return fingerprint(url.origin+url.pathname+url.search);
+ }catch{return null}
+}
 function rankFirstPage(rows,scope,terms,restore){
  if(!rows.length)return rows;
  const queries=terms.map(words).filter(q=>q.length);
@@ -187,29 +198,40 @@ function rankFirstPage(rows,scope,terms,restore){
  const category=!!scope[1]&&!terms.some(Boolean);
  const shared=category&&!restore?loadHistory(true):null;
  const past=shared?.get(key)?.rows||recentRows.get(key)?.rows||[];
+ const product=value=>Array.isArray(value)?value[0]:value;
+ const leaders=new Map(),photos=new Map(),shown=new Map();
+ past.forEach((batch,age)=>batch.forEach((value,slot)=>{
+  const id=product(value);
+  if(!shown.has(id))shown.set(id,age);
+  if(slot>=2)return;
+  if(!leaders.has(id))leaders.set(id,age);
+  if(Array.isArray(value)&&!photos.has(value[1]))photos.set(value[1],age);
+ }));
  const limit=category?leadVisits*2:16;
  const pool=rows.slice(0,limit).map((row,index)=>{
   const {item}=row;
   const source=item.merchant||item.market_path||item.category_en||'';
   const id=fingerprint(String(row.key));
-  const lead=past.findIndex(batch=>batch[0]===id||batch[1]===id);
-  const shown=past.findIndex(batch=>batch.includes(id));
-  const leadAge=lead<0?leadVisits:lead;
-  const age=shown<0?leadVisits:shown;
+  const photo=category?photoId(item.image):null;
+  const leadAge=leaders.get(id)??leadVisits;
+  const age=shown.get(id)??leadVisits;
+  if(photo!==null)photos.set(photo,Math.min(leadAge,photos.get(photo)??leadVisits));
   const score=index+Math.random()*5;
-  return {row,id,score,leadAge,age,source,level:matchLevel(item,queries),headline:words(item.title).slice(0,3).join(' ')};
+  return {row,id,photo,score,leadAge,age,source,level:matchLevel(item,queries),headline:words(item.title).slice(0,3).join(' ')};
  });
  const chosen=[];
+ const repeated=entry=>entry.photo!==null&&chosen.some(other=>other.photo===entry.photo);
+ const visualAge=entry=>photos.get(entry.photo)??entry.leadAge;
  while(pool.length&&chosen.length<6){
   const previous=chosen.at(-1);
   const cost=entry=>{
    if(restore&&past.length){
-    const saved=past[0].indexOf(entry.id);
+    const saved=past[0].findIndex(value=>product(value)===entry.id);
     return saved<0?1000:saved;
    }
    let value=entry.score;
    // When a small pool cycles back to the same pair, alternate their positions.
-   if(!chosen.length&&past[entry.leadAge]?.[0]===entry.id)value+=limit+5;
+   if(!chosen.length&&product(past[entry.leadAge]?.[0])===entry.id)value+=limit+5;
    if(entry.source&&entry.source===previous?.source)value+=6;
    if(entry.headline&&entry.headline===previous?.headline)value+=5;
    return value;
@@ -217,7 +239,9 @@ function rankFirstPage(rows,scope,terms,restore){
   const best=pool.reduce((a,b)=>{
    if(!(restore&&past.length)){
     if(a.level!==b.level)return a.level>b.level?a:b;
-    // Give each eligible item a first-row turn before repeating a leader.
+    // Sellers can reuse the same photo for several distinct offers. Keep every price.
+    if(repeated(a)!==repeated(b))return repeated(a)?b:a;
+    if(chosen.length<2&&visualAge(a)!==visualAge(b))return visualAge(a)>visualAge(b)?a:b;
     if(chosen.length<2&&a.leadAge!==b.leadAge)return a.leadAge>b.leadAge?a:b;
     if(a.age!==b.age)return a.age>b.age?a:b;
    }
@@ -226,7 +250,8 @@ function rankFirstPage(rows,scope,terms,restore){
   chosen.push(best);pool.splice(pool.indexOf(best),1);
  }
  if(!restore||!past.length){
-  const next=[chosen.map(entry=>entry.id),...past.slice(0,leadVisits-1)];
+  const batch=chosen.map(({id,photo})=>photo===null?id:[id,photo]);
+  const next=[batch,...past.slice(0,leadVisits-1)];
   remember(recentRows,key,next,false);
   if(shared)remember(shared,key,next,true);
  }

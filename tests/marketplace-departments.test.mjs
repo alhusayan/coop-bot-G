@@ -201,6 +201,25 @@ test('Saudi crafts cycles the entire lead pool across tabs and languages, keepin
   assert.doesNotMatch(JSON.stringify([...shared]),/crafts|example.com|kit/);
 });
 
+test('Four distinct offers sharing one photo take one visual turn while all prices remain available',async()=>{
+  const shared=new Map(), seen=new Set();
+  const offers=Array.from({length:34},(_,i)=>({...item('listing'+i,'global','eBay'),
+    image:'https://example.com/'+Math.max(3,i)+'.jpg?width='+(i+200),price:i+1}));
+  for(let visit=0;visit<15;visit++){
+    const f=fixture('ar',ads=>({items:ads?[]:offers}),new Map(),false,shared);
+    f.view.restore('crafts','','');
+    await tick();
+    const images=f.names().map(name=>offers[Number(name.slice(7))].image.split('?')[0]);
+    assert.equal(new Set(f.names()).size,34);
+    assert.equal(new Set(images.slice(0,6)).size,6);
+    for(const image of images.slice(0,2)){
+      assert.ok(!seen.has(image));
+      seen.add(image);
+    }
+  }
+  assert.equal(seen.size,30);
+});
+
 test('Small categories rotate in memory when both storage APIs are blocked',async()=>{
   const blocked={get(){throw Error('disabled')},set(){throw Error('disabled')}};
   const {view,names}=fixture('ar',ads=>({items:ads?[]:[item('a'),item('b'),item('c'),item('d')]}),blocked,false,blocked);
