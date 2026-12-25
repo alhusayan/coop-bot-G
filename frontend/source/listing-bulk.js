@@ -121,10 +121,22 @@ function startBulk(){
  const countryLabel=fields.country.closest('label');
  const intro=el('div','','ig-intro inbox-login');
  const changeContact=stepAction(say('تغيير طريقة التواصل','Change contact options'),()=>goStep(1));
+ const removed=new Map(),empty=el('section','','ig-empty');
  if(instagram){
   $('compose').classList.add('instagram-import');
   const mark=el('span','','ig-mark');mark.setAttribute('aria-hidden','true');
-  $('form-top').prepend(mark);
+  const nav=el('div','','ig-nav'),exit=el('a',say('الخروج إلى السوق','Exit to marketplace'),'text-btn ig-exit');
+  exit.href='/marketplace';
+  nav.append(mark,exit);
+  $('form-top').prepend(nav);
+  empty.hidden=true;
+  empty.append(el('p',say('منشوراتك على إنستغرام ما تغيّرت.','Your Instagram posts haven’t changed.')),
+   make('button',say('اختيار منشورات','Choose posts'),()=>goStep(2),'primary'),
+   make('button',say('تراجع عن الإزالة','Undo all removals'),()=>{
+    restore(removed.keys());
+    goStep(3);
+   },'secondary'));
+  form.before(empty);
   if(!token())void guestInstagram();
   $('contact-fields').before(intro);
   tabs.hidden=true;
@@ -214,6 +226,7 @@ function startBulk(){
    'Direct connection is unavailable. Export posts to your device as JSON, then return with the ZIP. Import requires a Findzia account.');
  }
  const rows=new Set();
+ let nextRow=0;
  const accepted=new Map();
  const ig=el('div','','ig-panel'), connect=make('button',say('ربط حساب إنستغرام','Connect Instagram'),connectInstagram,'primary');
  const igNote=el('p','','inline-note'),igGrid=el('div','','ig-grid'),igTools=el('div','','ig-tools');
@@ -242,19 +255,26 @@ function startBulk(){
  const fileHint=el('p',say('اختر «تصدير إلى الجهاز» ثم «المنشورات» بصيغة JSON. بعد التنزيل، ارجع هني واختر ملف ZIP.',
   'Export to your device. Choose Posts in JSON format, then return here with the downloaded ZIP.'));
  guide.append(exportLink,fileHint,help,zipPicker,privateNote);
- ig.append(igNote,connect,cancel,guide,igTools,igGrid,reset);
- let igReady=false,igBusy=false,igChecked=false,igItems=[];
- const hint=()=>igReady?say('اربط حساب أعمال أو منشئ محتوى لاختيار منشوراتك، أو استورد ملف إنستغرام.',
-  'Connect a business or creator account to select posts, or import an Instagram export.'):'';
+ const alternate=el('details','','ig-alternative');
+ alternate.append(el('summary',say('استيراد من ملف إنستغرام','Import from an Instagram file')));
+ ig.append(igNote,connect,cancel,alternate,guide,igTools,igGrid,reset);
+ let igReady=false,igBusy=false,igChecked=false,igChecking=false,igItems=[];
+ const hint=()=>igReady?say('اربط حساب أعمال أو منشئ محتوى لاختيار منشوراتك.',
+  'Connect a business or creator account to choose posts.'):'';
  const chosen=new Set();
  function igControls(){
   const loaded=!!igItems.length;
   cancel.hidden=!cancelConnect;
   connect.hidden=loaded||!igReady;
   connect.disabled=zip.disabled=igBusy;
-  guide.hidden=loaded||igBusy;
+  alternate.hidden=loaded||igBusy||!igReady;
+  if(igReady&&guide.parentNode!==alternate)alternate.append(guide);
+  if(!igReady&&guide.parentNode!==ig)alternate.after(guide);
+  guide.hidden=loaded||igBusy||igChecking;
   exportLink.className=(igReady?'secondary':'primary')+' ig-open';
   if(mode===2){
+   limit.hidden=igChecking||(loaded?!chosen.size:igReady);
+   countryLabel.hidden=step===2&&!loaded;
    prepare.textContent=say('تجهيز الإعلانات','Prepare listings')+(chosen.size?' ('+flowCount(chosen.size)+')':'');
    prepare.disabled=!chosen.size||igBusy||sending;
    estimate(chosen.size);
@@ -270,10 +290,11 @@ function startBulk(){
  }
  async function checkInstagram(){
   if(igChecked||igBusy||igItems.length)return;
-  igChecked=true;
-  igNote.textContent=hint();
+  igChecked=igChecking=true;
+  igNote.textContent=t('loading');igControls();
   try{igReady=(await post('/bulk/instagram',{action:'status'})).available===true;}catch{igChecked=false;}
-  if(!igBusy&&!igItems.length){if(igReady)igNote.textContent=hint();if(mode===2)igControls();}
+  igChecking=false;
+  if(!igBusy&&!igItems.length){igNote.textContent=hint();if(mode===2)igControls();}
  }
  function selectPosts(){
   warn('');
@@ -352,7 +373,7 @@ function startBulk(){
   finally{igBusy=false;igControls();}
  };
  function instagramProduct(p){
-  return {...p,...instagramDraft(p.caption,markets[fields.country.value],validPrice)};
+  return {...p,originalPost:p,...instagramDraft(p.caption,markets[fields.country.value],validPrice)};
  }
  if(!instagram)pick(0);
  function sync(){
@@ -371,6 +392,14 @@ function startBulk(){
   display:n=>{
    box.hidden=n!==2;review.hidden=n!==3;
    if(instagram){
+    form.hidden=false;empty.hidden=true;
+    if(n===2&&removed.size){
+     // Reuse the original posts, including ZIP thumbnails, without a new login.
+     const posts=[...removed.keys()].sort((a,b)=>a.order-b.order).map(row=>row.originalPost);
+     for(const slot of removed.values())slot.remove();
+     removed.clear();
+     showInstagram([...igItems,...posts]);
+    }
     if(n===2&&mode!==2)pick(2);
     const guest=n===1&&!token();
     intro.hidden=!guest;
@@ -457,8 +486,12 @@ function startBulk(){
   const categoryBox=el('div','');
   const category=categoryField(categoryBox,()=>{fields.consent.checked=false;note.textContent='';});
   const row={card,product,pic,title,desc,price,category,keywords:'',photo:'',note};
-  const remove=make('button','×',()=>{drop(row);sync();if(!rows.size)goStep(2);},'batch-remove');
-  remove.setAttribute('aria-label',say('حذف المنتج','Remove product'));
+  const remove=make('button',instagram?say('إزالة','Remove'):'×',()=>{
+   if(instagram){exclude(row);return;}
+   drop(row);sync();if(!rows.size)goStep(2);
+  },'batch-remove');
+  if(instagram){row.originalPost=product.originalPost;row.order=nextRow++;}
+  remove.setAttribute('aria-label',instagram?say('إزالة من القائمة','Remove from list'):say('حذف المنتج','Remove product'));
   replace.onchange=async()=>{
    if(!replace.files.length||sending)return;
    const replacement=replace.files[0];replace.value='';
@@ -470,11 +503,36 @@ function startBulk(){
    title.value=desc.value='';fields.consent.checked=false;
    await run([row],populate,t('loading'));
   };
-  card.append(picker,inputs,remove,categoryBox,note,more);list.append(card);rows.add(row);
+  if(instagram){
+   const media=el('div','','ig-product');
+   media.append(picker,remove);card.append(media,inputs);
+  }else card.append(picker,inputs,remove);
+  card.append(categoryBox,note,more);list.append(card);rows.add(row);
   card.addEventListener('input',()=>{note.textContent='';fields.consent.checked=false;});
   return row;
  }
  function drop(row){row.card.remove();rows.delete(row);}
+ function exclude(row){
+  const slot=el('div','','ig-removed');
+  const undo=stepAction(say('تراجع','Undo'),()=>{
+   restore([row]);sync();row.card.querySelector('.batch-remove').focus();
+  });
+  slot.append(el('span',say('تمت الإزالة من القائمة','Removed from list')),undo);
+  row.card.replaceWith(slot);removed.set(row,slot);rows.delete(row);
+  fields.consent.checked=false;result.textContent='';message('');sync();
+  if(rows.size){undo.focus();return;}
+  form.hidden=true;empty.hidden=false;$('stepbar').hidden=true;
+  const heading=$('form-title');
+  heading.textContent=say('القائمة فاضية','Your list is empty');
+  heading.focus({preventScroll:true});window.scrollTo(0,0);
+ }
+ function restore(items){
+  for(const row of items){
+   removed.get(row).replaceWith(row.card);removed.delete(row);rows.add(row);
+  }
+  const ordered=[...rows].sort((a,b)=>a.order-b.order);
+  rows.clear();for(const item of ordered)rows.add(item);
+ }
  async function populate(r){
   r.note.textContent='';
   const p=r.product;

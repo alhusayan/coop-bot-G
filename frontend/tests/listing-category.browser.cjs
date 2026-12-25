@@ -160,6 +160,21 @@ sys.stdout.buffer.write(data.getvalue())`,...[1,3].map(n=>join(__dirname,'../sou
   assert.equal(await fallback.locator('.batch-fields input').first().inputValue(),suggestion.title);
   await imported.locator('textarea').fill('وصف معدّل');
   await imported.locator('.amount input').fill('6.25');
+  await imported.locator('.batch-remove').tap();
+  assert.equal(await cards.count(),1);
+  await page.tap('.ig-removed button');
+  assert.equal(await imported.locator('.amount input').inputValue(),'6.25');
+  await imported.locator('.batch-remove').tap();
+  await fallback.locator('.batch-remove').tap();
+  await page.waitForSelector('.ig-empty');
+  assert.equal(await page.isVisible('.ig-guide'),false);
+  assert.equal(await page.isVisible('#step-next'),false);
+  assert.equal(await page.isVisible('.ig-exit'),true);
+  await page.tap('.ig-empty .secondary');
+  assert.equal(await cards.count(),2);
+  assert.equal(await imported.locator('textarea').inputValue(),'وصف معدّل');
+  assert.equal(await imported.locator('.amount input').inputValue(),'6.25');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.tap('#step-next');
   await page.tap('#submit-listing');
   await page.waitForSelector('#consent-note');
@@ -195,12 +210,12 @@ test('guest signs in once through Instagram and returns to posts, or sees export
  const browser=await chromium.launch({executablePath:process.env.FINDZIA_TEST_CHROME});
  t.after(()=>browser.close());
  const state='Z'.repeat(43);
- for(const scenario of ['success','cancel','export','ig_profile','ig_permission','ig_media','limit','wait','resume']){
+ for(const scenario of ['success','cancel','export','ig_profile','ig_permission','ig_media','limit','wait','resume','connected']){
   const page=await browser.newPage({locale:'ar',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   page.setDefaultTimeout(5000);
   let binding,finishes=0,sends=0,deliveries=0;
   if(scenario==='wait')await page.clock.install();
-  if(scenario==='resume')await page.addInitScript(()=>{
+  if(scenario==='resume'||scenario==='connected')await page.addInitScript(()=>{
    sessionStorage.setItem('findzia-account-v1-session',JSON.stringify({access_token:'owner-fixture',expires_at:Date.now()/1000+3600}));
   });
   const errors=[];
@@ -238,6 +253,7 @@ test('guest signs in once through Instagram and returns to posts, or sees export
    if(u.pathname==='/api/listings/bulk/instagram-preview'){
     return route.fulfill({json:{allowed:req.postDataJSON().preview_access==='owner-fixture'}});
    }
+   if(u.pathname==='/api/listings/bulk/instagram')return route.fulfill({json:{available:scenario==='connected'}});
    if(u.pathname==='/api/listings/bulk/import')return route.fulfill({json:{photo:readFileSync(join(__dirname,'../source/hub-art/market-spot-3.webp')).toString('base64')}});
    if(u.pathname==='/api/listings/product-draft'){
     assert.ok(!('caption' in req.postDataJSON()));
@@ -263,7 +279,13 @@ test('guest signs in once through Instagram and returns to posts, or sees export
    return route.fulfill({json:{ok:true,country:'KW',providers:{google:true,apple:true}}});
   });
   await page.goto(origin+'/preview/instagram?from=market&lang=ar');
-  if(scenario==='resume'){
+  if(scenario==='resume'||scenario==='connected'){
+   if(scenario==='connected'){
+    await page.waitForSelector('.ig-panel > button.primary');
+    assert.equal(await page.isVisible('.ig-open'),false);
+    assert.equal(await page.isVisible('.ig-exit'),true);
+    await page.tap('.ig-panel .ig-alternative > summary');
+   }
    await page.waitForSelector('.ig-open');
    assert.equal(sends,0);
    assert.equal(await page.locator('#preview-lock').count(),0);
@@ -327,6 +349,20 @@ test('guest signs in once through Instagram and returns to posts, or sees export
     assert.equal(await card.locator('textarea').inputValue(),'لقيت السماعة اللي تبيها؟ عطني دقيقة قبل لا تطلبها 🎧');
     assert.equal(await card.locator('.category-trigger').innerText(),'إلكترونيات ‹ سماعات ‹ فوق الأذن');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await card.locator('.batch-remove').tap();
+    await page.waitForSelector('.ig-empty');
+    assert.equal(await page.isVisible('.ig-open'),false);
+    await page.tap('.ig-empty .primary');
+    await page.waitForSelector('.ig-tile[aria-pressed=false]');
+    assert.equal(await page.isChecked('.batch .check input'),false);
+    assert.equal(await page.isVisible('.ig-open'),false);
+    assert.equal(finishes,1);
+    await page.tap('.ig-tile');
+    await page.check('.batch .check input');
+    await page.click('.batch > button.primary');
+    await card.locator('.batch-remove').tap();
+    await page.tap('.ig-exit');
+    await page.waitForURL(origin+'/marketplace');
    }else if(scenario.startsWith('ig_')){
     const expected={ig_profile:'قراءة بيانات الحساب',ig_permission:'إذن قراءة الحساب',ig_media:'تحميل المنشورات'};
     await page.waitForFunction(msg=>document.querySelector('.ig-login-note')?.innerText.includes(msg),expected[scenario]);
