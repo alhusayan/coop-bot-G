@@ -185,15 +185,39 @@ def ig_settings(origin):
 
 
 def ig_request(url, *, fields=None, token=None):
+    # Only log the operation and numeric status. Graph URLs, bodies, exception
+    # messages and headers can contain private data or credentials.
+    operation='exchange' if fields else ('feed' if '/media?' in url else 'profile')
     headers={'Accept':'application/json'}
     if token:
+        if urlsplit(url).netloc!='graph.instagram.com' or not url.startswith('https://'):
+            raise ValueError()
         headers['Authorization']='Bearer '+token
     with urllib3.PoolManager(cert_reqs='CERT_REQUIRED') as pool:
-        response=pool.request('POST' if fields else 'GET',url,fields=fields,headers=headers,
-                              retries=False,redirect=False,timeout=urllib3.Timeout(connect=3,read=6))
-        if response.status!=200 or len(response.data)>3_000_000:
+        def send(target, auth_headers):
+            return pool.request('POST' if fields else 'GET',target,fields=fields,headers=auth_headers,
+                                retries=False,redirect=False,timeout=urllib3.Timeout(connect=3,read=6))
+        try:
+            response=send(url, headers)
+            # Some Instagram Graph endpoints require the access_token parameter.
+            # Never follow redirects, send a secret to another host or retry a code.
+            if token and response.status in (400,401):
+                response=send(url+('&' if '?' in url else '?')+urlencode({'access_token':token}),
+                              {'Accept':'application/json'})
+        except Exception:
+            print('instagram_request',operation,'transport_error',flush=True)
+            raise ValueError() from None
+        try:
+            body=json.loads(response.data) if len(response.data)<=3_000_000 else None
+        except (ValueError,TypeError):
+            body=None
+        if response.status!=200 or not isinstance(body,dict) or 'error' in body:
+            error=body.get('error') if isinstance(body,dict) else None
+            code=error.get('code') if isinstance(error,dict) else None
+            print('instagram_request',operation,'status',response.status,
+                  'provider_code',code if type(code)==int else '-',flush=True)
             raise ValueError()
-        return json.loads(response.data)
+        return body
 
 
 def instagram_authorization(settings,state):
@@ -211,7 +235,9 @@ def instagram_media(settings,code):
     uid=str(auth['user_id'])
     if not uid.isdigit() or not token:
         raise ValueError()
-    base='https://graph.instagram.com/v24.0/'+uid
+    # The exchange identifier is for our login identity. Resolve the Graph
+    # owner from the granted token instead of treating that ID as a Graph node.
+    base='https://graph.instagram.com/v24.0/me'
     profile=ig_request(base+'?fields=username',token=token)
     name=profile['username']
     pilot=os.getenv('FINDZIA_INSTAGRAM_TEST_USERNAME','').strip().lstrip('@').lower()

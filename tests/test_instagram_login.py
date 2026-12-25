@@ -80,3 +80,36 @@ class InstagramLogin(unittest.TestCase):
         with patch.dict(os.environ,FINDZIA_INSTAGRAM_APP_SECRET=''):
             self.assertFalse(self.post('status').json()['available'])
             self.assertEqual(self.post('start').status_code,503)
+
+    @patch('findzia_bulk.ig_request')
+    def test_token_owner_and_pilot(self, mock):
+        with patch.dict(os.environ, FINDZIA_INSTAGRAM_TEST_USERNAME='Pilot'):
+            mock.side_effect=[{'user_id':1234,'access_token':'fixture-token'},
+                              {'username':'other'}]
+            self.assertEqual(self.post('finish',**self.start()).status_code,403)
+            self.assertEqual(mock.call_count,2)
+            mock.side_effect=[{'data':[{'user_id':'1234','access_token':'fixture-token'}]},
+                              {'id':'789','username':'pilot'}, {'data':[]}]
+            self.assertEqual(self.post('finish',**self.start()).status_code,200)
+            for call, path in zip(mock.call_args_list[-2:],('/v24.0/me','/v24.0/me/media')):
+                self.assertEqual(urlsplit(call.args[0]).path,path)
+                self.assertEqual(call.kwargs['token'],'fixture-token')
+
+    @patch('findzia_bulk.urllib3.PoolManager')
+    def test_graph_auth_compatibility(self, pool):
+        request=pool.return_value.__enter__.return_value.request
+        bad=SimpleNamespace(status=400,data=b'{"error":{"code":190}}')
+        ok=SimpleNamespace(status=200,data=b'{"username":"pilot"}')
+        request.side_effect=[bad,ok,bad]
+        url='https://graph.instagram.com/v24.0/me?fields=username'
+        self.assertEqual(bulk.ig_request(url,token='fixture+token')['username'],'pilot')
+        first,second=request.call_args_list
+        self.assertNotIn('fixture',first.args[1])
+        self.assertEqual(parse_qs(urlsplit(second.args[1]).query)['access_token'],['fixture+token'])
+        self.assertNotIn('Authorization',second.kwargs['headers'])
+        self.assertFalse(second.kwargs['redirect'])
+        with self.assertRaises(ValueError):
+            bulk.ig_request('https://example.com/me',token='fixture')
+        with self.assertRaises(ValueError):
+            bulk.ig_request('https://api.instagram.com/oauth/access_token',fields={'code':'fixture'})
+        self.assertEqual(request.call_count,3)
