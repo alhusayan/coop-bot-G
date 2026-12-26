@@ -276,13 +276,29 @@ function startBulk(){
  zipCount.dir=say('rtl','ltr');zipSize.dir='ltr';
  zipMeta.append(el('b','ZIP'),zipName,zipSize);
  zipStatus.append(zipStage,zipCount);
- let zipJob=null;
+ let zipJob=null,recoveryFile=null;
+ const browseZip=make('button',say('اختيار الصور من نفس الملف','Choose photos from this ZIP'),()=>readSelection(recoveryFile,true),'primary ig-browse-zip');
+ const albumLabel=say('اختيار صور من الجهاز','Choose photos from device');
+ const album=input('file',albumLabel);
+ album.accept='image/*';album.multiple=true;album.hidden=true;
+ const browseAlbum=make('button',albumLabel,()=>album.click(),'secondary ig-browse-album');
+ album.onchange=()=>{
+  const photos=Array.from(album.files);
+  if(!photos.length||igBusy)return;
+  if(photos.length>100){album.value='';warn(errors.batch_limit);return;}
+  readSelection(null,true,photos);
+ };
+ function clearRecovery(){
+  recoveryFile=null;
+  browseZip.hidden=browseAlbum.hidden=true;
+ }
+ clearRecovery();
  const stopZip=make('button',say('إلغاء','Cancel'),()=>zipJob?.stop(),'text-btn');
- zipCard.append(zipMeta,zipStatus,zipMeter,zipMessage,stopZip);
+ zipCard.append(zipMeta,zipStatus,zipMeter,zipMessage,stopZip,browseZip,browseAlbum,album);
  zipCard.hidden=true;
  const localCopy=say('احفظ نسخة من الملف على جهازك، ثم اخترها من «على الـ iPhone» أو من مجلد التنزيلات.',
   'Save a copy on your device, then choose it from On My iPhone or your local Downloads folder.');
- function zipError(reason){
+ function zipError(reason,available=0){
   const problem={
    timeout:[say('توقفت القراءة','Reading timed out'),localCopy],
    unavailable:[say('الملف غير متاح للقراءة','File unavailable'),localCopy],
@@ -293,7 +309,7 @@ function startBulk(){
    missing:[say('فهرس المنشورات موجود والصور ناقصة','Post photos missing from this ZIP'),
     say('الفهرس يشير لصور ما لقيناها هني. إذا فيه أكثر من ملف ZIP، اختر الجزء اللي فيه الصور.','The index refers to photos we couldn’t find here. If you have multiple ZIPs, choose the one with the photos.')],
    other:[say('لقينا صور ما قدرنا نربطها بمنشورات','Couldn’t match photos to posts'),
-    say('للخصوصية نتخطّى الصور اللي ما تأكدنا إنها من المنشورات. صدّر «المنشورات» فقط بصيغة JSON.','For privacy we skip photos we can’t identify as posts. Export just Posts in JSON format.')],
+    say('ما لقينا صور منتجات نقدر نعرضها بأمان. اختر صور من جهازك أو صدّر «المنشورات» فقط بصيغة JSON.','No eligible photos found. Choose photos from your device or export just Posts in JSON format.')],
    html:[say('لقينا فهرس HTML بدون صور منشورات معروفة','HTML index without matching post photos'),
     say('غيّر الصيغة من HTML إلى JSON وصدّر «المنشورات» مع الصور.','Switch the export format from HTML to JSON and include Posts with photos.')],
    format:[say('صيغة الصور غير مدعومة','Unsupported photo format'),
@@ -305,8 +321,16 @@ function startBulk(){
   }[reason]||[say('تعذّر فتح ملف ZIP','Couldn’t open the ZIP'),
    say('تأكد إن التنزيل اكتمل واختر الملف الأصلي بدون فك الضغط.','Check that the download finished and choose the original ZIP without unzipping it.')];
   zipStage.textContent=problem[0];zipMessage.textContent=problem[1];
+  browseAlbum.hidden=false;
+  browseAlbum.className=(available?'text-btn':'primary')+' ig-browse-album';
+  if(available){
+   browseZip.hidden=false;
+   zipStage.textContent=say('صور متاحة للاختيار','Photos available to review')+' · '+flowCount(available);
+   zipMessage.textContent=say('ما لقينا وصف المنشورات. تقدر تعاين الصور على جهازك، وقد تشمل صور الستوري والريلز. نرفع بس اللي تختاره عند التجهيز.',
+    'No matching captions. Preview photos on this device, including possible stories and reel covers. Only photos you choose are uploaded for preparation.');
+  }
   zipCount.textContent='';zipMeter.hidden=stopZip.hidden=true;
-  zipAction.textContent=say('اختيار ملف ZIP مرة ثانية','Choose ZIP again');
+  zipAction.textContent=available?say('اختيار ملف ZIP آخر','Choose a different ZIP'):say('اختيار ملف ZIP مرة ثانية','Choose ZIP again');
   ig.classList.add('ig-file-error');
  }
  ig.append(igNote,zipCard,connect,cancel,alternate,guide,igTools,igGrid,reset);
@@ -338,6 +362,7 @@ function startBulk(){
   rights.hidden=mode===2&&!loaded;
   if(!loaded)return;
   count.textContent=say('المحدد · ','Selected · ')+flowCount(chosen.size);
+  selectAll.hidden=!chosen.size&&igItems.some(p=>p.manual);
   selectAll.textContent=chosen.size?say('إلغاء التحديد','Clear selection'):say('تحديد الكل','Select all');
   for(const b of igGrid.children)b.setAttribute('aria-pressed',String(chosen.has(b.dataset.key)));
  }
@@ -364,6 +389,8 @@ function startBulk(){
   chosen.clear();igGrid.replaceChildren();if(mode===2)check.checked=false;
   igNote.textContent=igItems.length?(name?'@'+name+' · ':'')+say('اختر حتى ١٠٠ منشور. نجهّز الاسم والوصف والسعر من نص كل منشور إذا توفّر.','Choose up to 100 posts. We’ll use the name, description and price from each caption when available.'):
    say('ما لقينا صور منشورات جديدة.','No new post photos found.');
+  if(igItems.some(p=>p.manual))igNote.textContent=say('اختر صور المنتجات فقط. عند التجهيز نقترح الاسم والتصنيف من الصورة، وتراجعها قبل النشر.',
+   'Choose product photos only. Review the suggested names and categories before publishing.');
   for(const [index,p] of igItems.entries()){
    const b=make('button','',()=>{
     warn('');
@@ -384,7 +411,7 @@ function startBulk(){
  }
  async function connectInstagram(){
   if(igBusy||!igReady)return;
-  zipCard.hidden=true;ig.classList.remove('ig-file-error');zipAction.textContent=zipLabel;
+  clearRecovery();zipCard.hidden=true;ig.classList.remove('ig-file-error');zipAction.textContent=zipLabel;
   warn('');
   const popup=window.open('about:blank','_blank');
   if(!popup){warn(say('اسمح بفتح نافذة إنستغرام ثم جرّب مرة ثانية.','Allow pop-ups and try again.'));return;}
@@ -415,17 +442,19 @@ function startBulk(){
    igBusy=false;igControls();
   }
  }
- zip.onchange=async()=>{
-  const file=zip.files[0];
-  if(!file||igBusy)return;
+ zip.onchange=()=>readSelection(zip.files[0]);
+ async function readSelection(file,manual=false,photos=null){
+  if((!file&&!photos)||igBusy)return;
+  clearRecovery();
   const controller=new AbortController();
   const {signal}=controller;
   let slow,timeout;
-  function finish(reason){
+  function finish(reason,available=0){
    if(zipJob!==job)return;
    clearTimeout(slow);clearTimeout(timeout);
-   zipJob=null;zip.value='';igBusy=false;
-   if(reason)zipError(reason);
+   zipJob=null;zip.value=album.value='';igBusy=false;
+   if(available)recoveryFile=file;
+   if(reason)zipError(reason,available);
    else zipCard.hidden=true;
    igControls();
   }
@@ -438,25 +467,31 @@ function startBulk(){
   }};
   function report(done=0,total=0){
    if(signal.aborted)return;
-   zipStage.textContent=total?say('تجهيز معاينة الصور','Preparing previews'):say('فحص الملف على جهازك','Checking ZIP on this device');
+   zipStage.textContent=total||photos?say('تجهيز معاينة الصور','Preparing previews'):say('فحص الملف على جهازك','Checking ZIP on this device');
    zipMeter.setAttribute('aria-label',zipStage.textContent);
    zipCount.textContent=total?flowCount(done)+say(' من ',' of ')+flowCount(total):'';
    if(total){zipMeter.max=total;zipMeter.value=done;}
    else zipMeter.removeAttribute('value');
-   zipMessage.textContent=say('خلّ الصفحة مفتوحة. ملفك يبقى على جهازك.','Keep this page open. Your ZIP stays on this device.');
+   zipMessage.textContent=say('خلّ الصفحة مفتوحة. الصور تبقى على جهازك.','Keep this page open. Photos stay on this device.');
    clearTimeout(slow);clearTimeout(timeout);
    slow=setTimeout(()=>{zipMessage.textContent=say('القراءة طولت. إذا الملف على iCloud، جرّب نسخة محفوظة على جهازك.','Taking longer than usual. If the file is in iCloud, try a copy saved on this device.');},8000);
    timeout=setTimeout(()=>job.stop('timeout'),45000);
   }
   zipJob=job;warn('');igBusy=true;igNote.textContent='';
   ig.classList.remove('ig-file-error');zipAction.textContent=zipLabel;
-  zipName.textContent=file.name;zipName.title=file.name;
-  zipSize.textContent=file.size<1048576?Math.ceil(file.size/1024)+' KB':(file.size/1048576).toFixed(1)+' MB';
+  zipMeta.hidden=!!photos;
+  if(file){
+   zipName.textContent=file.name;zipName.title=file.name;
+   zipSize.textContent=file.size<1048576?Math.ceil(file.size/1024)+' KB':(file.size/1048576).toFixed(1)+' MB';
+  }
   zipCard.hidden=zipMeter.hidden=stopZip.hidden=false;
   igControls();report();
   zipCard.scrollIntoView({block:'center'});
   try{
-   const items=await instagramExport(file,report,signal);
+   const items=photos?
+    await previewInstagramEntries(photos.map(entry=>({entry,caption:''})),entry=>entry,report,signal):
+    await instagramExport(file,report,signal,manual);
+   if(manual)for(const item of items)item.manual=true;
    if(signal.aborted)return;
    showInstagram(items);
    if(igItems.length)igNote.textContent=say('الصور الجاهزة · ','Photos ready · ')+flowCount(igItems.length)+' · '+igNote.textContent;
@@ -464,10 +499,10 @@ function startBulk(){
    ig.scrollIntoView({block:'start'});
   }catch(e){
    if(signal.aborted)return;
-   finish(['NotReadableError','NotFoundError','SecurityError','NotAllowedError'].includes(e.name)?'unavailable':e.reason||'archive');
+   finish(['NotReadableError','NotFoundError','SecurityError','NotAllowedError'].includes(e.name)?'unavailable':e.reason||'archive',e.available);
    zipCard.scrollIntoView({block:'center'});
   }
- };
+ }
  function instagramProduct(p){
   return {...p,originalPost:p,...instagramDraft(p.caption,markets[fields.country.value],validPrice)};
  }
@@ -877,7 +912,7 @@ function instagramDraft(caption,currency,validatePrice){
 
 // Read only post images and the matching post index from a local Instagram export.
 // No paths are written to disk. All compressed and expanded reads have size limits.
-async function instagramExport(zip,report,signal){
+async function instagramExport(zip,report,signal,manual=false){
  const invalid=(reason='archive')=>{throw Object.assign(new Error('export'),{reason});};
  const check=()=>{if(signal.aborted)throw new DOMException('Cancelled','AbortError');};
  if(!zip.size)invalid('unavailable');
@@ -897,7 +932,16 @@ async function instagramExport(zip,report,signal){
  report();
  const directory=await view(tail.getUint32(end+16,true),tail.getUint32(end+12,true));
  const decoder=new TextDecoder();
- const images=new Map(),indexes=[];
+ const images=new Map(),indexes=[],candidates=[];
+ // Never auto-preview unlinked images. Only allow manual review of media
+ // folders, not messages, account information, contacts or profile photos.
+ function canReview(path){
+  const parts=path.split('/');
+  const filename=parts.pop();
+  if(!filename||parts.length>8)return false;
+  return /^(?:content\/)?(?:media\/)?(?:other|photos|images|stories|reels|videos|archived_posts|feed|\d{4,8})\//.test(path)
+    ||/^(?:content\/)?media\/[^/]+$/.test(path);
+ }
  const types={jpg:'jpeg',jpeg:'jpeg',jfif:'jpeg',png:'png',webp:'webp',avif:'avif',heic:'heic',heif:'heif',gif:'gif'};
  const imageType=path=>types[path.match(/\.(jpe?g|jfif|png|webp|avif|heic|heif|gif)$/i)?.[1].toLowerCase()];
  const video=/\.(mp4|mov|m4v|webm)$/i;
@@ -910,16 +954,18 @@ async function instagramExport(zip,report,signal){
   if(!path||path.includes(':')||path.startsWith('/')||path.includes('\0')||path.split('/').some(p=>p.startsWith('.')))return '';
   path=path.replace(/^(?:(?:export|data|instagram|instagram-[^/]+)\/){1,3}/,'')
    .replace(/^your_instagram_activity\//,'');
+  if(path.split('/').slice(0,-1).some(p=>/(?:message|inbox|direct|chats?|threads?|private|profile|avatar|contact|account|personal|رسائل|محادث|شخصي)/i.test(p)))return '';
   return path.replace(/^(?:content\/)?(?:media\/)?posts(?:_\d+)?\//,'media/posts/');
  }
  for(let i=0;i<directory.byteLength;){
   if(directory.getUint32(i,true)!==0x02014b50)invalid();
   const len=directory.getUint16(i+28,true);
-  const path=postPath(decoder.decode(new Uint8Array(directory.buffer,i+46,len)));
+  const rawPath=decoder.decode(new Uint8Array(directory.buffer,i+46,len));
+  const path=postPath(rawPath);
   const entry={path,offset:directory.getUint32(i+42,true),method:directory.getUint16(i+10,true),
    compressed:directory.getUint32(i+20,true),size:directory.getUint32(i+24,true)};
   i+=46+len+directory.getUint16(i+30,true)+directory.getUint16(i+32,true);
-  if(!path)continue;
+  if(!path){if(imageType(rawPath))hasOther=true;continue;}
   if(/^(?:content\/|media\/)?posts(?:_\d+)?\.(?:json|html?)$/.test(path)){
    if(!path.endsWith('.json'))hasHtml=true;
    indexes.push(entry);
@@ -928,7 +974,10 @@ async function instagramExport(zip,report,signal){
   if(post&&video.test(path))hasVideo=true;
   if(post&&/\.(tiff?|bmp|dng|jxl)$/.test(path))unsupported=true;
   if(!imageType(path))continue;
-  if(!post)hasOther=true;
+  if(!post){
+   hasOther=true;
+   if(candidates.length<100&&entry.size>0&&entry.size<=20000000&&canReview(path))candidates.push({entry,caption:''});
+  }
   if(post||/^media\/(?:other|photos|\d{6})\//.test(path))images.set(path,entry);
  }
  async function read(e,limit){
@@ -957,6 +1006,7 @@ async function instagramExport(zip,report,signal){
   const type=imageType(e.path)?'image/'+imageType(e.path):'application/octet-stream';
   return new Blob(chunks,{type});
  }
+ if(manual&&candidates.length)return previewInstagramEntries(candidates,read,report,signal);
  const posts=[],used=new Set();
  function add(uri,caption){
   const entry=images.get(uri);
@@ -1009,6 +1059,7 @@ async function instagramExport(zip,report,signal){
  }
  check();
  if(!posts.length){
+  if(candidates.length&&!manual)throw Object.assign(new Error('unlinked'),{reason:'other',available:candidates.length});
   if(missing)invalid('missing');
   if(unsupported)invalid('format');
   if(hasVideo)invalid('video');
@@ -1016,6 +1067,11 @@ async function instagramExport(zip,report,signal){
   if(hasOther)invalid('other');
   invalid('photos');
  }
+ return previewInstagramEntries(posts,read,report,signal);
+}
+
+async function previewInstagramEntries(posts,read,report,signal){
+ const check=()=>{if(signal.aborted)throw new DOMException('Cancelled','AbortError');};
  let budget=150000000;
  const results=[];
  let processed=0,failedReason='preview';
@@ -1035,7 +1091,7 @@ async function instagramExport(zip,report,signal){
   }finally{report(++processed,posts.length);}
  }
  check();
- if(!results.length)invalid(failedReason);
+ if(!results.length)throw Object.assign(new Error('preview'),{reason:failedReason});
  return results;
 }
 

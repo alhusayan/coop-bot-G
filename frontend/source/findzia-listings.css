@@ -540,3 +540,6 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 #compose .ig-file-error .ig-file-status{color:var(--ink)}
 #compose .ig-file-error .ig-export{order:-2}
 #compose .ig-file-error .ig-guide>small{order:-1;margin-bottom:10px}
+#compose .ig-file :is(.ig-browse-zip,.ig-browse-album){width:100%;min-height:48px;white-space:normal;line-height:1.45;padding:10px 14px}
+#compose .ig-file .ig-browse-album.text-btn{margin-top:-6px}
+#compose .ig-file-error .ig-file:has(.ig-browse-zip:not([hidden])){border-color:var(--edge)}

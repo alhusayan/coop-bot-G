@@ -169,7 +169,7 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
   assert.equal(await page.locator('#preview-lock').count(),0);
   await page.waitForSelector('.ig-open');
   assert.equal(await page.locator('.ig-open').getAttribute('href'),'https://accountscenter.instagram.com/info_and_permissions/dyi/');
-  assert.equal(await page.locator('.ig-panel input[accept="image/*"]').count(),0);
+  assert.equal(await page.locator('.ig-panel input[accept="image/*"]:visible').count(),0);
   assert.deepEqual(direct,[]);
   const timing=page.locator('.batch-timing summary');
   assert.match(await timing.innerText(),ar?/٤ دقائق/:/4 minutes/);
@@ -199,7 +199,7 @@ sys.stdout.buffer.write(data.getvalue())`,...[1,3].map(n=>join(__dirname,'../sou
   assert.equal(await panel.locator('progress').getAttribute('value'),null);
   assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.getBoundingClientRect().right<=innerWidth));
   assert.equal(await timing.isVisible(),false);
-  await panel.locator('button').tap();
+  await panel.locator('button:visible').tap();
   assert.equal(await panel.isVisible(),false);
   // Simulate a stalled read and trigger its idle timers without delaying the suite.
   await page.evaluate(()=>{
@@ -235,7 +235,7 @@ with zipfile.ZipFile(data,'w',zipfile.ZIP_DEFLATED) as z:
 sys.stdout.buffer.write(data.getvalue())`,JSON.stringify(files),join(__dirname,'../source/hub-art/market-spot-1.webp')]);
   for(const [files,expected] of [
    [{'media/posts/202601/1.mp4':'video'},ar?/فيديو/:/Found video/],
-   [{'media/stories/private.webp':null,'messages/inbox/photos/1.webp':null,'media/other/unlinked.webp':null},ar?/نربطها/:/match photos/],
+   [{'media/stories/private.webp':null,'messages/inbox/photos/1.webp':null,'media/other/unlinked.webp':null},ar?/صور متاحة/:/Photos available/],
    [{'content/posts_1.json':'[{"uri":"media/posts/absent.jpg"}]'},ar?/الصور ناقصة/:/missing from/],
    [{'content/posts_1.html':'<img src="https://example.invalid/photo.jpg">'},/HTML/]
   ]){
@@ -244,6 +244,30 @@ sys.stdout.buffer.write(data.getvalue())`,JSON.stringify(files),join(__dirname,'
    assert.match(await panel.innerText(),expected);
    assert.equal(await page.locator('.ig-tile').count(),0);
   }
+  const drafts=[];
+  page.on('request',req=>{if(req.url().includes('/product-draft'))drafts.push(req.url());});
+  const chooseAgain=()=>page.getByText(ar?'اختيار ملف آخر':'Choose another file',{exact:true}).tap();
+  const privateFiles={'messages/inbox/photos/1.webp':null,'media/profile/1.webp':null,'media/other/messages/2.webp':null};
+  await upload(fixture(privateFiles));
+  await page.waitForSelector('.ig-file-error');
+  assert.equal(await page.isVisible('.ig-browse-zip'),false);
+  const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.tap('.ig-browse-album')]);
+  await picker.setFiles(join(__dirname,'../source/hub-art/market-spot-1.webp'));
+  await page.waitForSelector('.ig-tile[aria-pressed=false]');
+  assert.equal(await page.isVisible('.ig-tools button'),false);
+  await chooseAgain();
+  await upload(fixture({...privateFiles,'media/other/202612/1.webp':null}));
+  await page.waitForSelector('.ig-browse-zip');
+  assert.match(await page.innerText('.ig-file-status'),ar?/١$/:/1$/);
+  assert.equal(await page.locator('.ig-tile').count(),0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.tap('.ig-browse-zip');
+  await page.waitForSelector('.ig-tile[aria-pressed=false]');
+  assert.equal(await page.isVisible('.ig-tools button'),false);
+  await page.tap('.ig-tile');
+  assert.equal(await page.isChecked('.batch .check input'),false);
+  assert.deepEqual(drafts,[]);
+  await chooseAgain();
   for(const files of [
    {'your_instagram_activity/media/posts_1.html':'<img src="../../media/other/1.webp">','media/other/1.webp':null},
    {'Data/Instagram-test/MEDIA/OTHER/1.WEBP':null,'content/posts_1.json':'{"posts":[{"media":[{"uri":"./media/other/1.webp"}]}]}'},
@@ -325,6 +349,18 @@ sys.stdout.buffer.write(data.getvalue())`,JSON.stringify(files),join(__dirname,'
   assert.ok(!('caption' in edited));
   assert.match(batch[2].ig_key,/^[a-f0-9]{64}$/);
   assert.equal(batch[2].market_path,'kitchen.drinkware.glasses');
+  await page.goto(origin+'/sell?kind=bulk&import=ig-zip&lang='+locale);
+  await page.waitForSelector('.ig-export');
+  await upload(fixture({'media/other/202612/product.webp':null}));
+  await page.tap('.ig-browse-zip');
+  await page.tap('.ig-tile');
+  const before=drafts.length;
+  await page.check('.batch .check input');
+  await page.click('.batch > button.primary');
+  await cards.first().waitFor();
+  assert.equal(drafts.length,before+1);
+  assert.equal(await cards.first().locator('.batch-fields input').first().inputValue(),suggestion.title);
+  assert.equal(batch.length,4);
   assert.deepEqual(errors,[]);
   await page.close();
  }
