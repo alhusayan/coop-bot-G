@@ -36,9 +36,43 @@ async function startChat(){
  let oldest=0,latest=0,nonce='',attempt='',more=false,next=0,initial=true;
  const inboxUrl='/sell?view=messages',urlFor=id=>inboxUrl+'&thread='+id;
  let room=!!(thread||listing),ownListing=false;
- if(room&&window.visualViewport){
-  const resize=()=>{document.body.style.setProperty('--chat-screen',Math.round(visualViewport.height)+'px')};
-  visualViewport.addEventListener('resize',resize);resize();
+ let releaseViewport=()=>{},followLatest=true;
+ function scrollToLatest(){
+  followLatest=true;list.scrollTop=list.scrollHeight;
+ }
+ function attachViewport(){
+  const viewport=window.visualViewport,events=new AbortController(),options={signal:events.signal};
+  const shell=document.body;
+  // iOS can pan the visual viewport without resizing the layout viewport.
+  function fit(){
+   if(viewport&&viewport.scale!==1)return;
+   const height=viewport?.height||window.innerHeight;
+   if(height<=0)return;
+   shell.style.setProperty('--chat-screen',Math.floor(height)+'px');
+   shell.style.setProperty('--chat-top',Math.max(0,viewport?.offsetTop||0)+'px');
+   shell.classList.toggle('chat-compact',height<550||window.innerHeight-height>120);
+  }
+  viewport?.addEventListener('resize',fit,options);
+  viewport?.addEventListener('scroll',fit,options);
+  window.addEventListener('resize',fit,options);
+  window.addEventListener('pageshow',fit,options);
+  list.addEventListener('scroll',()=>{
+   followLatest=list.scrollHeight-list.scrollTop-list.clientHeight<32;
+  },options);
+  // Safari can still drag the page behind a keyboard when a short log has no overflow.
+  shell.addEventListener('touchmove',event=>{
+   if(event.touches.length!==1||!event.cancelable||viewport?.scale>1||event.target.closest('dialog'))return;
+   const scroller=event.target.closest('.chat-list,textarea');
+   if(!scroller||scroller.scrollHeight<=scroller.clientHeight)event.preventDefault();
+  },{signal:events.signal,passive:false});
+  // The list also resizes when the draft wraps or the keyboard changes height.
+  const observer=new ResizeObserver(()=>{if(followLatest)scrollToLatest()});
+  observer.observe(list);
+  fit();
+  return ()=>{
+   events.abort();observer.disconnect();shell.classList.remove('chat-compact');
+   shell.style.removeProperty('--chat-screen');shell.style.removeProperty('--chat-top');
+  };
  }
  const note=el('p',t('loading'),'chat-notice');note.setAttribute('role','status');
  const heading=el('div','','chat-heading'),list=el('div','','chat-list'),controls=el('div','','chat-controls');
@@ -49,7 +83,7 @@ async function startChat(){
  box.replaceChildren(heading,list,note,controls);
  root.fzRefineBridge={api,context:()=>({country:preferredCountry}),accountSaved:()=>[],newSearch:()=>location.assign('/')};
  const sign=()=>{
-  stopped=true;clearTimeout(timer);box.classList.remove('room');
+  stopped=true;clearTimeout(timer);releaseViewport();box.classList.remove('room');
   box.querySelector('.rate-dialog')?.close();box.hidden=true;
   showVerification();void locateCountry();
  };
@@ -61,7 +95,7 @@ async function startChat(){
  const access=token();
  const valid=()=>!stopped&&token()===access;
  root.addEventListener('fz:account-session',()=>{if(!valid())sign()});
- window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(timer);box.replaceChildren()});
+ window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(timer);releaseViewport();box.replaceChildren()});
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
  const format=(stamp,day=false)=>new Intl.DateTimeFormat(language,{hour:'2-digit',minute:'2-digit',
   ...(day?{day:'numeric',month:'short'}:{})}).format(stamp*1000);
@@ -89,20 +123,25 @@ async function startChat(){
  const command=data=>post('/chat/action',{thread,...data});
  const composer=el('form','','chat-compose'),input=el('textarea'),send=el('button',c.send,'primary');
  input.rows=1;input.maxLength=1000;input.placeholder=c.prompt;input.setAttribute('aria-label',c.prompt);
+ input.enterKeyHint='send';
+ // Keep the keyboard open when tapping Send. Keyboard navigation still works.
+ send.onpointerdown=send.onmousedown=e=>{if(document.activeElement===input)e.preventDefault()};
  send.type='submit';send.disabled=true;composer.append(input,send);
  const quick=el('div','','chat-quick'),closed=el('p',c.closed),older=el('button',c.older,'text-btn');
  const actions=el('details','','chat-tools'),tools=el('summary','•••');
  tools.setAttribute('aria-label',c.tools);actions.append(tools);
  const options=el('div'),block=el('button'),report=el('a',c.report);
  options.append(block,report);actions.append(options);
+ const back=el('a','','chat-back');back.href=inboxUrl;back.setAttribute('aria-label',c.inbox);
  const intro=el('div','','chat-intro');intro.hidden=true;
- intro.append(chatIcon(),el('strong',c.welcome),el('span',c.hint));
+ intro.append(chatIcon(),el('strong',c.welcome),el('span',c.hint),quick);
  let previous='',blocked=false,seenInbox='',paged=false,unreadOnly=false,filterVersion=0;
  const filters=el('div','','inbox-filters');
  if(room){
   box.classList.add('room');list.setAttribute('role','log');list.setAttribute('aria-live','polite');
   older.hidden=true;list.append(older,intro);older.onclick=()=>load(true);
-  controls.append(quick,composer,closed,el('small',c.note));controls.hidden=true;
+  controls.append(composer,closed,el('small',c.note));controls.hidden=true;
+  releaseViewport=attachViewport();
  }else setupInbox();
  function setupInbox(ad){
   heading.append(el('h1',ad?c.ownTitle:c.inbox));
@@ -220,7 +259,7 @@ async function startChat(){
   const signature=JSON.stringify([r.thread,r.ad,r.writable,r.blocked,r.rating,!!latest]);
   if(signature===previous)return;
   previous=signature;controls.hidden=false;blocked=r.blocked;
-  heading.replaceChildren(summary(r,true));
+  heading.replaceChildren(back,summary(r,true));
   if(thread){
    block.textContent=blocked?c.unblock:c.block;
    report.href='mailto:info@findzia.com?subject='+encodeURIComponent(c.report+' · '+thread);
@@ -230,10 +269,10 @@ async function startChat(){
    heading.append(actions);
   }
   composer.hidden=!r.writable;closed.hidden=r.writable;
-  quick.hidden=!r.writable||!!latest;quick.replaceChildren();
-  intro.hidden=quick.hidden;
-  if(!quick.hidden)for(const text of r.ad.price?[c.hello,c.price]:[c.service,c.details]){
-   const b=el('button',text);b.onclick=()=>{input.value=text;input.oninput();input.focus()};quick.append(b);
+  intro.hidden=!r.writable||!!latest;
+  quick.hidden=intro.hidden||!!input.value;quick.replaceChildren();
+  if(!intro.hidden)for(const text of r.ad.price?[c.hello,c.price]:[c.service,c.details]){
+   const b=el('button',text);b.onclick=()=>{input.value=text;input.oninput();input.focus({preventScroll:true})};quick.append(b);
   }
  }
  function failure(e){
@@ -268,16 +307,16 @@ async function startChat(){
    const query=new URLSearchParams({lang:language,...(thread?{thread}:{listing}),
      ...(earlier?{before:oldest}:{after:latest})});
    const r=await request('/chat/history?'+query,{},true);
-   if(!valid()||pending||document.hidden||thread&&!query.get('thread')&&r.thread!==thread)return;
+   if(!valid()||version!==filterVersion||pending||document.hidden||thread&&!query.get('thread')&&r.thread!==thread)return;
    if(r.own){
     // A seller can receive enquiries on this listing, but cannot start a thread with themselves.
-    room=false;ownListing=true;box.classList.remove('room');
+    room=false;ownListing=true;releaseViewport();box.classList.remove('room');
     list.removeAttribute('role');list.removeAttribute('aria-live');
     list.replaceChildren();controls.replaceChildren();controls.hidden=false;
     setupInbox(r.ad||{id:listing,active:true});++filterVersion;return;
    }
    if(r.thread)thread=r.thread;
-   const stick=list.scrollHeight-list.scrollTop-list.clientHeight<70;
+   const stick=followLatest;
    const fragment=document.createDocumentFragment(),height=list.scrollHeight;
    for(const item of r.items){
     const bubble=el('div','',item.mine?'bubble mine':'bubble');
@@ -289,7 +328,7 @@ async function startChat(){
    if(earlier)older.after(fragment);else list.append(fragment);
    update(r);
    if(earlier)list.scrollTop+=list.scrollHeight-height;
-   else if(initial||stick||r.items.at(-1)?.mine)list.scrollTop=list.scrollHeight;
+   else if(initial||stick)scrollToLatest();
    initial=false;more=!earlier&&r.more&&query.get('after')!=='0';
    if(unreadThrough&&list.scrollHeight-list.scrollTop-list.clientHeight<80){
     const through=unreadThrough;await command({action:'read',through});unreadThrough=0;
@@ -302,19 +341,50 @@ async function startChat(){
    if(valid()&&!paged)timer=setTimeout(()=>load(),more?350:room?4500:12000);
   }
  }
- input.oninput=()=>{send.disabled=pending||!input.value.trim();input.style.height='auto';input.style.height=Math.min(110,input.scrollHeight+2)+'px'};
+ input.oninput=()=>{
+  send.disabled=pending||!input.value.trim();
+  quick.hidden=!!latest||composer.hidden||!!input.value;
+  input.style.height='46px';input.style.height=Math.min(110,input.scrollHeight+2)+'px';
+ };
  input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();composer.requestSubmit()}};
  composer.onsubmit=async e=>{
-  e.preventDefault();const body=input.value.trim();
+  e.preventDefault();const draft=input.value,body=draft.trim();
   if(!body||pending||!valid())return;
-  pending=true;send.disabled=true;input.readOnly=true;notice('');
+  pending=true;notice('');input.focus({preventScroll:true});
+  input.value='';input.oninput();scrollToLatest();
+  send.setAttribute('aria-busy','true');
   if(attempt!==body){attempt=body;nonce=crypto.randomUUID().replaceAll('-','')}
   try{
    const saved=await command({action:'send',listing,body,nonce});
    if(!valid())return;
-   thread=saved.thread;attempt='';input.value='';history.replaceState(null,'',urlFor(thread));
-  }catch(e){failure(e)}
-  finally{pending=false;input.readOnly=false;input.oninput();if(!attempt)void load()}
+   thread=saved.thread;attempt='';history.replaceState(null,'',urlFor(thread));
+  }catch(e){
+   failure(e);
+   if(valid()&&attempt){
+    if(!input.value)input.value=draft;
+    else{
+     // A second draft may already be in progress. Keep both locally.
+     const recover=el('button','','chat-recover');
+     recover.type='button';recover.dir='auto';
+     const restore=ar?'استرجاع':'Restore';
+     let unsent=draft;
+     const label=()=>{recover.textContent=restore+' · '+unsent};
+     label();
+     recover.onclick=()=>{
+      const current=input.value;input.value=unsent;
+      if(current){unsent=current;label()}else recover.remove();
+      input.oninput();input.focus({preventScroll:true});
+     };
+     list.append(recover);scrollToLatest();
+    }
+   }
+  }finally{
+   pending=false;send.removeAttribute('aria-busy');input.oninput();
+   if(!attempt&&valid()){
+    // Invalidate any history poll that was in flight before this send.
+    ++filterVersion;void load();
+   }
+  }
  };
  block.onclick=async()=>{
   if(!valid()||pending)return;

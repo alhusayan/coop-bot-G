@@ -2,10 +2,20 @@
 #contacts .chat-cta{width:100%;border-radius:30px;min-height:49px}
 .chat-inbox{margin:0 auto 12px;color:var(--accent)}
 #messages{margin:0 auto;overflow-wrap:anywhere}
-#messages.room{display:flex;flex-direction:column;height:min(82dvh,820px);padding:0;overflow:hidden}
-body:has(#messages.room){height:100dvh;display:flex;flex-direction:column}
-body:has(#messages.room) #listing-app{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;margin:0 auto;padding-bottom:max(10px,env(safe-area-inset-bottom))}
-#messages.room{flex:1;width:100%;min-height:0;max-height:880px}
+/* Only the message log should scroll, even when Safari pans to the caret. */
+html:has(#messages.room){overflow:hidden;overscroll-behavior:none}
+body:has(#messages.room){
+ position:fixed;inset-inline:0;top:var(--chat-top,0px);height:var(--chat-screen,100dvh);
+ overflow:hidden;overscroll-behavior:none;display:flex;flex-direction:column;
+}
+body:has(#messages.room) #listing-app{
+ width:100%;flex:1;min-height:0;display:flex;flex-direction:column;margin:0 auto;
+ padding-bottom:max(10px,env(safe-area-inset-bottom));
+}
+#messages.room{display:flex;flex-direction:column;padding:0;overflow:hidden;flex:1;width:100%;min-height:0}
+.room :is(.chat-controls,.chat-heading,.chat-notice){flex:none}
+.room .chat-heading,body:has(#messages.room) .listing-header{touch-action:pinch-zoom}
+.room textarea{overscroll-behavior:contain}
 .chat-heading,.chat-summary,.chat-compose,.chat-quick{display:flex;gap:11px;align-items:center}
 .chat-heading h1{margin:0 0 10px}
 .chat-summary{padding:15px 0;min-width:0;line-height:1.55;border-bottom:1px solid var(--line)}
@@ -26,31 +36,31 @@ html[dir=ltr] .chat-snippet>*{text-align:left}
 .chat-tools summary::-webkit-details-marker{display:none}
 .chat-tools>div{position:absolute;inset-inline-end:0;top:100%;z-index:1;border:1px solid var(--line);background:var(--surface);border-radius:15px;padding:5px;box-shadow:0 6px 24px #0002}
 .chat-tools :is(a,button){display:block;padding:10px 15px;white-space:nowrap;background:none;border:0;font-size:15px;text-align:start}
-.room .chat-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;background:var(--page);overflow-anchor:none}
+.room .chat-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:none;padding:12px;background:var(--page);overflow-anchor:none}
 .bubble{max-width:84%;width:fit-content;padding:9px 14px;margin-block:6px;border:1px solid var(--line);border-radius:18px;border-end-start-radius:4px;background:var(--surface)}
 .bubble.mine{margin-inline-start:auto;background:var(--accent);border-color:transparent;color:var(--on-accent);border-end-start-radius:18px;border-end-end-radius:4px}
 .bubble span{white-space:pre-wrap;display:block;text-align:start;unicode-bidi:plaintext}
 .bubble time{display:block;font-size:11px;opacity:.78;text-align:end;margin-top:2px}
 .chat-notice{text-align:center;font-size:14px;margin:6px}
 .chat-controls{padding:12px;text-align:center}
-.chat-quick{flex-wrap:wrap;margin-bottom:10px;gap:6px}
+.chat-quick{flex-wrap:wrap;justify-content:center;margin-top:18px;gap:8px}
 .chat-quick button{font-size:14px;padding:7px 12px;border-radius:18px;border:1px solid var(--line);background:var(--tint);color:var(--accent)}
 .chat-compose{gap:8px;align-items:end}
 .chat-compose textarea{resize:none;min-height:46px;height:46px;flex:1;min-width:0;line-height:24px;border-radius:23px;padding:10px 14px;font-size:16px;max-height:110px}
 .chat-compose button.primary{border-radius:23px;width:auto;padding-inline:16px}
 .chat-controls small{display:block;margin-top:9px;line-height:1.45}
 @media(max-width:600px){body:has(#messages.room) #listing-app{padding-inline:6px}#messages.room{border-radius:18px}.chat-quick button{font-size:13px}.chat-controls small{font-size:12px}}
-@media(max-height:520px){body:has(#messages.room) .listing-header{display:none}.chat-controls small{display:none}.room .chat-summary{padding-block:6px}}
+
 body:has(#messages.room) .listing-header{width:100%;flex:none;margin-block:0}
 body:has(#messages.room) .logo{white-space:nowrap}
-.chat-list:has(.chat-intro:not([hidden])){display:grid;place-items:center}
-.chat-intro{max-width:260px;text-align:center;color:var(--muted);line-height:1.55}
+.chat-list:has(.chat-intro:not([hidden])){display:flex;flex-direction:column}.chat-intro{margin:auto}
+.chat-intro{max-width:420px;text-align:center;color:var(--muted);line-height:1.55}
 .chat-intro svg{display:block;margin:0 auto 10px;width:40px;height:40px}
 .chat-intro strong{display:block;font-size:19px;color:var(--ink);margin-bottom:5px}
 .chat-intro span{font-size:14px}
 .chat-list .text-btn{display:block;margin:auto}
 .chat-list .text-btn[hidden]{display:none}
-body:has(#messages.room){height:var(--chat-screen,100dvh)}
+
 
 #messages:not(.room) .chat-heading{display:block}
 #messages .own-listing{border:0;padding:6px 0 0;align-items:start}
@@ -101,3 +111,32 @@ body:has(#messages.room){height:var(--chat-screen,100dvh)}
 .room .chat-heading{position:relative}
 .rate-confirmation{position:absolute;inset-block-start:calc(100% + 8px);inset-inline:0;max-width:95%;width:max-content;margin-inline:auto;z-index:2;pointer-events:none;background:var(--accent);color:var(--on-accent,#fff);font-size:14px;font-weight:600;padding:8px 16px;border-radius:20px;text-align:center}
 .rate-confirmation:empty{display:none}
+
+.chat-back{display:none;place-items:center;flex:none;width:44px;height:44px;color:var(--accent)}
+.chat-back:before{content:"";width:11px;height:11px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(45deg)}
+[dir=rtl] .chat-back:before{transform:rotate(225deg)}
+.chat-compose textarea:focus{border-color:var(--accent);outline:1px solid var(--accent);outline-offset:0}
+.chat-compose button.primary{line-height:24px;touch-action:manipulation}
+.chat-compose button[aria-busy=true]{opacity:.75}
+.chat-recover{display:block;flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--tint);color:var(--accent);border:0;padding:8px 14px;border-radius:15px;margin:0 auto 8px}
+@media(max-width:600px){
+ body:has(#messages.room) .listing-header{min-height:0;padding-block:max(6px,env(safe-area-inset-top)) 6px}
+ body:has(#messages.room) .logo{font-size:31px}
+ .room .chat-summary{padding-block:10px}
+ .room .chat-controls{padding:10px}
+}
+body.chat-compact:has(#messages.room) .listing-header,.chat-compact .room .chat-controls small,
+.chat-compact .chat-intro>:is(svg,span){display:none}
+body.chat-compact:has(#messages.room) #listing-app{
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.chat-compact #messages.room{border-radius:0;border:0}
+.chat-compact .room .chat-heading{gap:4px;padding-inline:0 8px}
+.chat-compact .chat-back{display:grid}
+.chat-compact .room .chat-summary{padding-block:6px;gap:8px;font-size:14px}
+.chat-compact .room .chat-summary :is(img,.chat-placeholder){width:36px;height:36px;border-radius:10px}
+.chat-compact .chat-controls{padding:8px 10px}
+.chat-compact .chat-compose textarea{max-height:clamp(46px,calc(var(--chat-screen) * .23),110px)}
+.room:has(textarea:not(:placeholder-shown)) .chat-intro>span{display:none}
+.chat-compact .chat-quick{margin-top:10px}
+.chat-compact .chat-list{padding-block:6px}
