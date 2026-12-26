@@ -287,7 +287,17 @@ function startBulk(){
    timeout:[say('توقفت القراءة','Reading timed out'),localCopy],
    unavailable:[say('الملف غير متاح للقراءة','File unavailable'),localCopy],
    photos:[say('ما لقينا صور منشورات','No post photos found'),
-    say('اختر الجزء اللي فيه صور المنشورات، أو صدّر المنشورات من إنستغرام بصيغة JSON مع الصور.','Choose the ZIP containing your post photos or export posts with photos in JSON format.')],
+    say('تأكد من حساب إنستغرام، واختر «المنشورات» و«كل الوقت» عند التصدير بصيغة JSON.','Check the Instagram account and export Posts for All time in JSON format.')],
+   video:[say('لقينا فيديو بدون صور منشورات','Found video but no post photos'),
+    say('الاستيراد الحالي للصور فقط. اختر ملف فيه صور منشورات، أو أضف صورة المنتج من ألبومك.','Only photos can be imported. Choose a ZIP with post photos or add a product photo from your gallery.')],
+   missing:[say('فهرس المنشورات موجود والصور ناقصة','Post photos missing from this ZIP'),
+    say('الفهرس يشير لصور ما لقيناها هني. إذا فيه أكثر من ملف ZIP، اختر الجزء اللي فيه الصور.','The index refers to photos we couldn’t find here. If you have multiple ZIPs, choose the one with the photos.')],
+   other:[say('لقينا صور ما قدرنا نربطها بمنشورات','Couldn’t match photos to posts'),
+    say('للخصوصية نتخطّى الصور اللي ما تأكدنا إنها من المنشورات. صدّر «المنشورات» فقط بصيغة JSON.','For privacy we skip photos we can’t identify as posts. Export just Posts in JSON format.')],
+   html:[say('لقينا فهرس HTML بدون صور منشورات معروفة','HTML index without matching post photos'),
+    say('غيّر الصيغة من HTML إلى JSON وصدّر «المنشورات» مع الصور.','Switch the export format from HTML to JSON and include Posts with photos.')],
+   format:[say('صيغة الصور غير مدعومة','Unsupported photo format'),
+    say('جرّب صور JPG أو PNG أو WebP.','Try JPG, PNG or WebP photos.')],
    preview:[say('تعذّر فتح الصور','Couldn’t open the photos'),
     say('جرّب تصدير دفعة أصغر بصور JPG أو PNG أو WebP، لغاية ٢٠ ميغابايت للصورة.','Try a smaller export with JPG, PNG or WebP photos up to 20 MB each.')],
    size:[say('الملف كبير أو مقسّم','Large or split archive'),
@@ -888,7 +898,20 @@ async function instagramExport(zip,report,signal){
  const directory=await view(tail.getUint32(end+16,true),tail.getUint32(end+12,true));
  const decoder=new TextDecoder();
  const images=new Map(),indexes=[];
- const postPath=path=>typeof path==='string'?path.replace(/^instagram-[^/]+\//i,'').replace(/^your_instagram_activity\/(?=media\/posts\/)/i,''):'';
+ const types={jpg:'jpeg',jpeg:'jpeg',jfif:'jpeg',png:'png',webp:'webp',avif:'avif',heic:'heic',heif:'heif',gif:'gif'};
+ const imageType=path=>types[path.match(/\.(jpe?g|jfif|png|webp|avif|heic|heif|gif)$/i)?.[1].toLowerCase()];
+ const video=/\.(mp4|mov|m4v|webm)$/i;
+ let hasVideo=false,hasOther=false,hasHtml=false,unsupported=false,missing=false;
+ // Keep a narrow set of post paths. Do not treat arbitrary folders as posts,
+ // even when a ZIP also contains a message archive or private media.
+ function postPath(value){
+  if(typeof value!=='string'||value.length>2048)return '';
+  let path=value.normalize('NFC').replace(/\\/g,'/').replace(/^(?:\.\/)+/,'').toLowerCase();
+  if(!path||path.includes(':')||path.startsWith('/')||path.includes('\0')||path.split('/').some(p=>p.startsWith('.')))return '';
+  path=path.replace(/^(?:(?:export|data|instagram|instagram-[^/]+)\/){1,3}/,'')
+   .replace(/^your_instagram_activity\//,'');
+  return path.replace(/^(?:content\/)?(?:media\/)?posts(?:_\d+)?\//,'media/posts/');
+ }
  for(let i=0;i<directory.byteLength;){
   if(directory.getUint32(i,true)!==0x02014b50)invalid();
   const len=directory.getUint16(i+28,true);
@@ -896,8 +919,17 @@ async function instagramExport(zip,report,signal){
   const entry={path,offset:directory.getUint32(i+42,true),method:directory.getUint16(i+10,true),
    compressed:directory.getUint32(i+20,true),size:directory.getUint32(i+24,true)};
   i+=46+len+directory.getUint16(i+30,true)+directory.getUint16(i+32,true);
-  if(/^media\/posts\/[^\\\0]+\.(jpe?g|png|webp)$/i.test(path)&&!path.split('/').some(p=>p.startsWith('.')))images.set(path,entry);
-  if(/^(?:your_instagram_activity\/)?(?:content\/|media\/)?posts(_\d+)?\.json$/i.test(path))indexes.push(entry);
+  if(!path)continue;
+  if(/^(?:content\/|media\/)?posts(?:_\d+)?\.(?:json|html?)$/.test(path)){
+   if(!path.endsWith('.json'))hasHtml=true;
+   indexes.push(entry);
+  }
+  const post=path.startsWith('media/posts/');
+  if(post&&video.test(path))hasVideo=true;
+  if(post&&/\.(tiff?|bmp|dng|jxl)$/.test(path))unsupported=true;
+  if(!imageType(path))continue;
+  if(!post)hasOther=true;
+  if(post||/^media\/(?:other|photos|\d{6})\//.test(path))images.set(path,entry);
  }
  async function read(e,limit){
   if(!e.size||e.size>limit||e.compressed>limit||![0,8].includes(e.method))invalid();
@@ -922,7 +954,7 @@ async function instagramExport(zip,report,signal){
    }
   }finally{signal.removeEventListener('abort',cancel);}
   if(n!==e.size)invalid();
-  const type=/\.json$/i.test(e.path)?'application/json':/\.png$/i.test(e.path)?'image/png':/\.webp$/i.test(e.path)?'image/webp':'image/jpeg';
+  const type=imageType(e.path)?'image/'+imageType(e.path):'application/octet-stream';
   return new Blob(chunks,{type});
  }
  const posts=[],used=new Set();
@@ -932,20 +964,58 @@ async function instagramExport(zip,report,signal){
   used.add(uri);
   posts.push({caption:typeof caption==='string'?caption.slice(0,1500):'',entry});
  }
+ function reference(value){
+  const uri=postPath(value);
+  if(video.test(uri))hasVideo=true;
+  if(!imageType(uri))return '';
+  if(!images.has(uri)){missing=true;return '';}
+  return uri;
+ }
+ // A photo in media/other is eligible only when a post explicitly references it.
+ // Read HTML as inert text, never insert markup or fetch external image URLs.
+ indexes.sort((a,b)=>Number(b.path.endsWith('.json'))-Number(a.path.endsWith('.json')));
  for(const index of indexes.slice(0,3)){
   check();report();
   if(posts.length>=100)break;
+  let text;
+  try{text=await (await read(index,8000000)).text();}catch(e){
+   check();
+   if(e.name==='NotReadableError'||e.name==='NotFoundError')throw e;
+   continue;
+  }
+  if(!index.path.endsWith('.json')){
+   for(const match of text.matchAll(/<img\b[^>]{0,2048}?\ssrc\s*=\s*["']([^"']{1,2048})["']/gi)){
+    const path=reference(match[1].replace(/^(?:\.\.\/){1,4}(?=media\/)/i,''));
+    if(path)add(path,'');
+    if(posts.length>=100)break;
+   }
+   continue;
+  }
   let data;
-  try{data=JSON.parse(await (await read(index,8000000)).text());}catch{continue;}
-  for(const p of Array.isArray(data)?data:Array.isArray(data?.ig_media)?data.ig_media:[]){
+  try{data=JSON.parse(text);}catch{continue;}
+  const list=[data,data?.ig_media,data?.posts,data?.ig_posts].find(Array.isArray)||[];
+  for(const p of list){
+   if(posts.length>=100)break;
    if(!p)continue;
-   const photo=(Array.isArray(p.media)?p.media:[p]).find(m=>m&&images.has(postPath(m.uri)));
-   if(photo)add(postPath(photo.uri),p.title||photo.title);
+   for(const photo of Array.isArray(p.media)?p.media:[p]){
+    const path=reference(photo?.uri);
+    if(path){add(path,p.title||photo.title||p.caption);break;}
+   }
   }
  }
- if(!posts.length)for(const uri of images.keys())add(uri,'');
+ if(!posts.length)for(const uri of images.keys()){
+  if(uri.startsWith('media/posts/'))add(uri,'');
+  if(posts.length>=100)break;
+ }
  check();
- if(!posts.length)invalid('photos');
+ if(!posts.length){
+  if(missing)invalid('missing');
+  if(unsupported)invalid('format');
+  if(hasVideo)invalid('video');
+  if(hasHtml)invalid('html');
+  if(hasOther)invalid('other');
+  invalid('photos');
+ }
  let budget=150000000;
  const results=[];
  let processed=0,failedReason='preview';

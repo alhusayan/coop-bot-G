@@ -223,6 +223,38 @@ sys.stdout.buffer.write(data.getvalue())`,...[1,3].map(n=>join(__dirname,'../sou
   assert.equal(await page.locator('.ig-export').isVisible(),true);
   await upload(Buffer.from([80,75,5,6,...Array(18).fill(0)]));
   await page.waitForFunction(()=>/ما لقينا صور|No post photos/.test(document.querySelector('.ig-file-status').textContent));
+  // Some exports store the post photos outside media/posts. Never infer
+  // that every photo in the export belongs to a post.
+  const fixture=files=>require('node:child_process').execFileSync('python3',['-c',`
+import io, sys, zipfile, json
+data=io.BytesIO()
+with zipfile.ZipFile(data,'w',zipfile.ZIP_DEFLATED) as z:
+ for path,value in json.loads(sys.argv[1]).items():
+  if value is None: z.write(sys.argv[2],path)
+  else: z.writestr(path,value)
+sys.stdout.buffer.write(data.getvalue())`,JSON.stringify(files),join(__dirname,'../source/hub-art/market-spot-1.webp')]);
+  for(const [files,expected] of [
+   [{'media/posts/202601/1.mp4':'video'},ar?/فيديو/:/Found video/],
+   [{'media/stories/private.webp':null,'messages/inbox/photos/1.webp':null,'media/other/unlinked.webp':null},ar?/نربطها/:/match photos/],
+   [{'content/posts_1.json':'[{"uri":"media/posts/absent.jpg"}]'},ar?/الصور ناقصة/:/missing from/],
+   [{'content/posts_1.html':'<img src="https://example.invalid/photo.jpg">'},/HTML/]
+  ]){
+   await upload(fixture(files));
+   await page.waitForSelector('.ig-file-error');
+   assert.match(await panel.innerText(),expected);
+   assert.equal(await page.locator('.ig-tile').count(),0);
+  }
+  for(const files of [
+   {'your_instagram_activity/media/posts_1.html':'<img src="../../media/other/1.webp">','media/other/1.webp':null},
+   {'Data/Instagram-test/MEDIA/OTHER/1.WEBP':null,'content/posts_1.json':'{"posts":[{"media":[{"uri":"./media/other/1.webp"}]}]}'},
+   {'./content/posts/202612/1.webp':null}
+  ]){
+   await upload(fixture(files));
+   await page.waitForSelector('.ig-tile');
+   assert.equal(await page.locator('.ig-tile').count(),1);
+   await page.getByText(ar?'اختيار ملف آخر':'Choose another file',{exact:true}).tap();
+   await page.waitForSelector('.ig-export');
+  }
   await page.evaluate(()=>{
    const original=HTMLImageElement.prototype.decode;
    let n=0;
