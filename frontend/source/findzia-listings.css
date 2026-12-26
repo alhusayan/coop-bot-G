@@ -519,3 +519,24 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 #compose .ig-alternative summary{cursor:pointer;min-height:48px;padding:12px 0;font-weight:650;color:var(--accent)}
 #compose .ig-zip-login{display:grid;gap:15px;padding:8px 0}
 #compose .ig-zip-login p{font-size:.94rem}
+
+/* Instagram ZIP preview. Keep the file, state and action together on mobile. */
+#compose .ig-file{display:grid;min-width:0;gap:12px;padding:18px;border:1px solid var(--line);border-radius:20px;background:var(--surface);text-align:start}
+#compose .ig-file-meta,#compose .ig-file-status{display:flex;align-items:center;gap:10px;min-width:0}
+#compose .ig-file-meta{border-bottom:1px solid var(--line);padding-bottom:14px}
+#compose .ig-file-meta b{font-size:.74rem;letter-spacing:.04em;padding:9px 7px;border-radius:10px;color:var(--accent);background:var(--tint)}
+#compose .ig-file-meta bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:.94rem}
+#compose .ig-file-meta small,#compose .ig-file-status bdi{margin-inline-start:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#compose .ig-file-status{justify-content:space-between;flex-wrap:wrap;color:var(--accent)}
+#compose .ig-file progress{appearance:none;width:100%;height:8px;border:none;border-radius:8px;background:var(--line);color:var(--accent);overflow:hidden;accent-color:var(--accent)}
+#compose .ig-file progress::-webkit-progress-bar{background:transparent}
+#compose .ig-file progress::-webkit-progress-value{border-radius:8px;background:var(--accent)}
+#compose .ig-file progress::-moz-progress-bar{background:var(--accent);border-radius:8px}
+#compose .ig-file progress:indeterminate{background:linear-gradient(var(--accent),var(--accent)) no-repeat center/35% 100% var(--line);animation:ig-scan 1.25s ease-in-out infinite alternate}
+@keyframes ig-scan{from{background-position:0% 50%}to{background-position:100% 50%}}
+@media(prefers-reduced-motion:reduce){#compose .ig-file progress:indeterminate{animation:none}}
+#compose .ig-file .text-btn{justify-self:center;min-width:92px;min-height:44px}
+#compose .ig-file-error .ig-file{border-color:var(--orange)}
+#compose .ig-file-error .ig-file-status{color:var(--ink)}
+#compose .ig-file-error .ig-export{order:-2}
+#compose .ig-file-error .ig-guide>small{order:-1;margin-bottom:10px}

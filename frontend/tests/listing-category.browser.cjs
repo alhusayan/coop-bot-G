@@ -182,12 +182,60 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
 import io, sys, zipfile, json
 data=io.BytesIO()
 with zipfile.ZipFile(data,'w',zipfile.ZIP_DEFLATED) as z:
- for i,src in enumerate(sys.argv[1:]): z.write(src, 'media/posts/%d.webp'%i)
- posts=[dict(media=[dict(uri='media/posts/%d.webp'%i)],title=('اسم المنتج: كوب أزرق | الوصف: زجاج مقاوم للحرارة | السعر: ٤٫٥٠ د.ك' if i==0 else 'KD 4.50')) for i in range(2)]
+ for i,src in enumerate(sys.argv[1:]): z.write(src, ('media/posts/%d.webp' if i==0 else 'instagram-test/your_instagram_activity/media/posts/صورة-%d.webp')%i)
+ posts=[dict(media=[dict(uri=('media/posts/%d.webp' if i==0 else 'media/posts/صورة-%d.webp')%i)],title=('اسم المنتج: كوب أزرق | الوصف: زجاج مقاوم للحرارة | السعر: ٤٫٥٠ د.ك' if i==0 else 'KD 4.50')) for i in range(2)]
  z.writestr('your_instagram_activity/content/posts_1.json',json.dumps(posts))
 sys.stdout.buffer.write(data.getvalue())`,...[1,3].map(n=>join(__dirname,'../source/hub-art/market-spot-'+n+'.webp'))]);
-  await page.setInputFiles('.ig-export input',{name:'instagram.zip',mimeType:'application/zip',buffer:archive});
+  const upload=buffer=>page.setInputFiles('.ig-export input',{name:'instagram-2026-12-26-long-export-name.zip',mimeType:'application/zip',buffer});
+  const panel=page.locator('.ig-file');
+  await page.evaluate(()=>{
+   const original=Blob.prototype.arrayBuffer;
+   const blocked=new Promise(resolve=>window.releaseZip=()=>{Blob.prototype.arrayBuffer=original;resolve();});
+   Blob.prototype.arrayBuffer=async function(){await blocked;return original.call(this);};
+  });
+  await upload(archive);
+  await panel.waitFor();
+  assert.match(await panel.innerText(),/long-export-name.zip/);
+  assert.equal(await panel.locator('progress').getAttribute('value'),null);
+  assert.ok(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth&&e.getBoundingClientRect().right<=innerWidth));
+  assert.equal(await timing.isVisible(),false);
+  await panel.locator('button').tap();
+  assert.equal(await panel.isVisible(),false);
+  // Simulate a stalled read and trigger its idle timers without delaying the suite.
+  await page.evaluate(()=>{
+   const timer=window.setTimeout;
+   window.zipTimers={};
+   window.setTimeout=(fn,ms,...args)=>{
+    if(ms===8000||ms===45000)window.zipTimers[ms]=fn;
+    return timer(fn,ms,...args);
+   };
+   window.restoreTimers=()=>{window.setTimeout=timer;};
+  });
+  await upload(archive);
+  await page.evaluate(()=>{window.restoreTimers();window.zipTimers[8000]();});
+  assert.match(await panel.innerText(),/iCloud/);
+  await page.evaluate(()=>window.zipTimers[45000]());
+  assert.match(await panel.innerText(),ar?/توقفت القراءة/:/Reading timed out/);
+  await page.evaluate(()=>window.releaseZip());
+  await upload(Buffer.from('incomplete'));
+  await page.waitForSelector('.ig-file-error');
+  assert.match(await panel.innerText(),ar?/تعذّر فتح ملف/:/open the ZIP/);
+  assert.equal(await page.locator('.ig-export').isVisible(),true);
+  await upload(Buffer.from([80,75,5,6,...Array(18).fill(0)]));
+  await page.waitForFunction(()=>/ما لقينا صور|No post photos/.test(document.querySelector('.ig-file-status').textContent));
+  await page.evaluate(()=>{
+   const original=HTMLImageElement.prototype.decode;
+   let n=0;
+   const blocked=new Promise(resolve=>window.releasePreview=()=>{HTMLImageElement.prototype.decode=original;resolve();});
+   HTMLImageElement.prototype.decode=async function(){if(++n===2)await blocked;return original.call(this);};
+  });
+  await upload(archive);
+  await page.waitForSelector('.ig-file progress[value="1"][max="2"]');
+  assert.equal(await page.locator('.ig-file-error').count(),0);
+  await page.evaluate(()=>window.releasePreview());
   await page.waitForSelector('.ig-tile:nth-child(2)');
+  assert.equal(await panel.isVisible(),false);
+  assert.match(await page.locator('.ig-panel .inline-note').innerText(),ar?/الصور الجاهزة/:/Photos ready/);
   assert.equal(await page.locator('.ig-tile[aria-pressed=true]').count(),0);
   await page.tap('.ig-tile:first-child');
   assert.match(await timing.innerText(),ar?/٥ ثوان/:/5 seconds/);
