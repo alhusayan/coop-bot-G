@@ -51,6 +51,8 @@ test('seller page offers upload and Instagram file import without looping', asyn
   now = Date.parse('2026-12-26T12:00:00+03:00');
   const html = await (await request('/sell/start',ig)).text();
   assert.match(html,/اعرض منتجاتك مجاناً/);
+  assert.match(html,/فايندزيا سوق للبيع والشراء/);
+  assert.match(html,/<a class="market-link" href="\/">\s*تصفّح السوق/);
   assert.doesNotMatch(html,/__ASSET_|__FONTS__|__ACTIVITY__|__PALETTE__|__ANALYTICS__/);
   const actions = [...html.matchAll(/href="(\/sell\?[^"]+)"/g)].map(m=>m[1].replaceAll('&amp;','&'));
   assert.deepEqual(actions,[url+'&from=market&lang=ar','/sell?kind=bulk&import=ig-zip&from=market&lang=ar']);
