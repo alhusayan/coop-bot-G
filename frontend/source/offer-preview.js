@@ -692,6 +692,37 @@
     }
     return preview(a,u,id,onExit);
   }};
+  // Safari can pan the document behind a modal even with overflow hidden.
+  // Pin the page at its current offset, leaving native sheet scrolling intact.
+  const openSheets=new Set();
+  let restorePage;
+  function showListingDialog(dialog){
+    if(openSheets.has(dialog)&&dialog.open)return;
+    if(!openSheets.size){
+      const x=window.scrollX,y=window.scrollY,undo=[];
+      function pin(element,styles){
+        for(const [name,value] of Object.entries(styles)){
+          const style=element.style,old=style.getPropertyValue(name),priority=style.getPropertyPriority(name);
+          undo.push(()=>style.setProperty(name,old,priority));
+          style.setProperty(name,value,'important');
+        }
+      }
+      pin(document.documentElement,{overflow:'hidden','overscroll-behavior':'none'});
+      pin(document.body,{position:'fixed',top:-y+'px',left:-x+'px',width:'100%',overflow:'hidden'});
+      restorePage=()=>{
+        for(const reset of undo)reset();
+        window.scrollTo({left:x,top:y,behavior:'instant'});
+      };
+    }
+    openSheets.add(dialog);
+    function release(){
+      if(dialog.open)return;
+      dialog.removeEventListener('close',release,true);
+      if(openSheets.delete(dialog)&&!openSheets.size){restorePage();restorePage=null;}
+    }
+    dialog.addEventListener('close',release,true);
+    try{dialog.showModal();}catch(error){release();throw error;}
+  }
   function preview(a,url,id,onExit,draft) {
     const doc=document.documentElement;
     const lang=(a.closest('.fz-home')?.dataset.lang||doc.lang||'en').split('-')[0];
@@ -758,12 +789,13 @@
       else if(a.isConnected)a.focus({preventScroll:true});
     };
     document.body.append(dialog);
-    try {dialog.showModal()} catch {dialog.onclose=null;dialog.dispatchEvent(new Event('close'));dialog.remove();return false}
+    try {if(document.getElementById('listing-app'))showListingDialog(dialog);else dialog.showModal()} catch {dialog.onclose=null;dialog.dispatchEvent(new Event('close'));dialog.remove();return false}
     doc.setAttribute('data-offer-open','');
     if(id)listingBody(a,id,dialog,content,footer,lang,!!onExit,draft);
     return true;
   }
   if(document.getElementById('listing-app')){
+    window.FindziaShowListingDialog=showListingDialog;
     window.FindziaPreviewDraft=(trigger,id,label,note,read)=>preview(trigger,null,id,null,{label,note,read});
     window.FindziaPublicListing=(root,id,onExit)=>preview(root,new URL(location.href),id,onExit);
   }

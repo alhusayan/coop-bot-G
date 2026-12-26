@@ -92,6 +92,10 @@ test('owners preview unpublished ads privately and open the matching live Market
     for(const query of ['id='+id,'view=mine']){
       await page.goto(origin+'/sell?'+query);
       const preview=page.getByRole('button',{name:label});
+      await preview.waitFor();
+      await page.evaluate(()=>{document.body.style.paddingBottom='150vh';window.scrollTo(0,80);});
+      await preview.scrollIntoViewIfNeeded();
+      const offset=await page.evaluate(()=>window.scrollY);
       await preview.click();
       const dialog=page.locator('#fz-offer-preview');
       await dialog.locator('.op-title').waitFor();
@@ -100,7 +104,12 @@ test('owners preview unpublished ads privately and open the matching live Market
       assert.equal(await dialog.locator('.op-save,.op-contact,.op-report,a').count(),0);
       assert.ok(!(await dialog.innerText()).includes('private-number'));
       assert.equal(await dialog.locator('.op-thumb').count(),state==='queued'?2:0);
+      assert.equal(await page.evaluate(()=>getComputedStyle(document.body).position),'fixed');
+      assert.match(await dialog.locator('.op-footer').innerText(),state==='changes'
+        ? /Remove personal information|احذف البيانات الخاصة/ : /Only you can see|هذه المعاينة لك/);
       await dialog.locator('.op-x').click();
+      await page.waitForFunction(()=>document.body.style.position!=='fixed');
+      assert.equal(await page.evaluate(()=>window.scrollY),offset);
       assert.ok(await preview.isVisible());
       state='queued';
     }

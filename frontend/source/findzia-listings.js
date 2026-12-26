@@ -273,11 +273,14 @@ function chooseCategory(initial,apply){
  const confirm=el('button',sayFlow('اعتماد التصنيف','Use category'),'primary');
  confirm.type='button';confirm.onclick=()=>{if(path){apply(path);dialog.close();}};
  let path=initial;
- function render(){
-  levels.replaceChildren();
+ // Keep the live control: replacing it and focusing its copy reopens
+ // the native iOS picker. Only the levels below the selection change.
+ function render(keep=0){
+  while(levels.children.length>keep)levels.lastElementChild.remove();
   const selected=ancestors(path);
-  let rows=categoryTree,parent='';
-  for(let depth=0;rows.length;depth++){
+  let parent=selected[keep-1]?.path||'';
+  let rows=keep?(selected[keep-1]?.children||[]):categoryTree;
+  for(let depth=keep;rows.length;depth++){
    const label=el('label',depth===0?sayFlow('القسم الرئيسي','Main category'):
      depth===1?sayFlow('القسم الفرعي','Subcategory'):sayFlow('ضمن ','Within ')+selected[depth-1].label);
    const select=el('select','');
@@ -290,10 +293,8 @@ function chooseCategory(initial,apply){
    const prefix=parent;
    select.onchange=()=>{
     path=select.value||prefix;
-    render();
-    const controls=levels.querySelectorAll('select');
-    controls[depth].focus({preventScroll:true});
-    (controls[depth+1]||controls[depth]).scrollIntoView({block:'nearest'});
+    render(depth+1);
+    levels.children[depth+1]?.scrollIntoView({block:'nearest'});
    };
    label.append(select);levels.append(label);
    if(!selected[depth])break;
@@ -319,7 +320,7 @@ function chooseCategory(initial,apply){
    option.onclick=()=>{
     path=item.path;search.value='';search.oninput();render();
     const last=levels.querySelector('label:last-child select');
-    last.focus();last.scrollIntoView({block:'nearest'});
+    confirm.focus({preventScroll:true});last.scrollIntoView({block:'nearest'});
    };
    results.append(option);
   }
@@ -329,7 +330,7 @@ function chooseCategory(initial,apply){
  results.hidden=true;render();
  dialog.append(head,search,levels,results,confirm);
  dialog.onclose=()=>dialog.remove();
- document.body.append(dialog);dialog.showModal();
+ document.body.append(dialog);window.FindziaShowListingDialog(dialog);
 }
 const listingCategory=categoryField($('listing-category'),()=>saveDraft());
 function contactLink(channel,shortLabel,label,href){
@@ -691,7 +692,7 @@ function renderPhotos(){
    $('photo-name').textContent=index?t('photos')+' · '+(index+1):t('cover');
    $('make-cover').hidden=!index;
    $('rewrite-cover').hidden=!!index||drafting;
-   $('photo-editor').showModal();
+   window.FindziaShowListingDialog($('photo-editor'));
   },'photo-tile');
   const img=new Image();img.src=dataUrl(data);img.alt=index?t('photos')+' '+(index+1):t('cover');
   btn.replaceChildren(img);
@@ -953,7 +954,8 @@ function listingViewAction(ad,primary=false){
  const {id,state}=ad;
  if(state==='approved')return link('publicLink','/listing?from=market&id='+id+(language==='ar'?'&lang=ar':''),primary?'primary':'secondary');
  if(!['queued','changes','rejected'].includes(state)||!window.FindziaPreviewDraft)return null;
- const note=state==='queued'?sayFlow('هذه المعاينة لك فقط.','Only you can see this preview.'):t('privateNote');
+ const note=state==='queued'?sayFlow('هذه المعاينة لك فقط.','Only you can see this preview.'):
+  ad.reason?t(state)+' · '+reviewReason(ad):t('privateNote');
  const trigger=button('previewListing',()=>{
   window.FindziaPreviewDraft(trigger,id,t('privateLabel'),note,async()=>{
    if(!token())throw Error('sign in required');
@@ -1394,7 +1396,7 @@ function renderSummary(){
   rows.tabIndex=0;
   dialog.append(header,rows);
   const preview=stepAction(sayFlow('عرض المنتجات','View products'),()=>{
-   dialog.showModal();rows.scrollTop=0;
+   window.FindziaShowListingDialog(dialog);rows.scrollTop=0;
   });
   preview.className='batch-preview-open';
   preview.setAttribute('aria-haspopup','dialog');
