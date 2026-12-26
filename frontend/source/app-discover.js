@@ -570,7 +570,7 @@ function show(lang,country,currency,prefill){
  const input=$('market-query');
  let currentPath=[],order=new Map(),term='';
  const prompt=()=>{
-  const hint=ar?'ابحث مجانًا في السوق':'Search Marketplace for free';
+  const hint=ar?'ابحث في السوق...':'Search Marketplace for free';
   input.placeholder=hint;input.setAttribute('aria-label',hint);
  };
  const picks=new Map();
