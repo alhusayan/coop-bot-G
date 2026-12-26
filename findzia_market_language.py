@@ -148,19 +148,21 @@ class MarketLanguage:
             return result if isinstance(result, dict) else {}
 
     async def run(self, system, data, budget, timeout):
-        if not self.key or self.slots.locked() or os.getenv('MARKET_LANGUAGE_ENABLED') == '0':
+        if not self.key or os.getenv('MARKET_LANGUAGE_ENABLED') == '0':
             return {}
-        now = time.monotonic()
-        while self.calls and now-self.calls[0] >= 60:
-            self.calls.popleft()
-        if len(self.calls) >= 120:
+        try:
+            # A page may contain more batches than there are translation slots.
+            # Include queue time in the deadline and charge only actual attempts.
+            async with asyncio.timeout(timeout), self.slots:
+                now = time.monotonic()
+                while self.calls and now-self.calls[0] >= 60:
+                    self.calls.popleft()
+                if len(self.calls) >= 120:
+                    return {}
+                self.calls.append(now)
+                return await self._generate(system, data, budget)
+        except (httpx.HTTPError, asyncio.TimeoutError, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
             return {}
-        self.calls.append(now)
-        async with self.slots:
-            try:
-                return await asyncio.wait_for(self._generate(system, data, budget), timeout)
-            except (httpx.HTTPError, asyncio.TimeoutError, OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
-                return {}
 
     async def interpret(self, text, country, category):
         # A frequent Gulf expression has a precise catalog equivalent even offline.
@@ -216,24 +218,37 @@ class MarketLanguage:
                            "trout = سمك التروتة, catch and release = الصيد وإعادة الإطلاق, "
                            "fly fishing = الصيد بالذباب الاصطناعي, handmade = مصنوعة يدويًا.")
 
+        def localized(title, candidate):
+            value = translated_card(title, candidate, target)
+            # A response can just reformat the English title, e.g. "30ml" to "30 ml".
+            if target.split('-')[0] == 'ar' and re.search('[a-zA-Z]', title) and not any(
+                    c.isalpha() and unicodedata.name(c, '').startswith('ARABIC ') for c in value):
+                return None
+            if value == title and candidate != title:
+                return None
+            return value
+
         async def batch(names):
             source = {str(i): title for i, title in enumerate(names)}
             result = await self.run(prompt, dict(target=target, titles=source), 2800, 6.5)
             retry = {}
             for key, title in source.items():
-                value = translated_card(title, result.get(key), target)
-                if value == title and result.get(key) != title:
+                value = localized(title, result.get(key))
+                if value is None:
                     retry[key] = title
                 elif value != title:
                     for item in groups[title]:
                         item['display_title'] = value
             # A missing or malformed entry should not discard its neighbours.
-            if retry and result:
-                fixed = await self.run(prompt + ' Preserve all digits. No new brands.',
-                                       dict(target=target, titles=retry), 2000, 3.8)
+            if retry:
+                await asyncio.sleep(0)  # Give other first attempts priority.
+                correction = (' Translate the product type and features, including when a brand is in English.'
+                              ' Preserve every digit and model code. Keep spelled-out quantities in words.'
+                              ' Do not add brands or specifications.')
+                fixed = await self.run(prompt + correction, dict(target=target, titles=retry), 2800, 3.8)
                 for key, title in retry.items():
-                    value = translated_card(title, fixed.get(key), target)
-                    if value != title:
+                    value = localized(title, fixed.get(key))
+                    if value and value != title:
                         for item in groups[title]:
                             item['display_title'] = value
 

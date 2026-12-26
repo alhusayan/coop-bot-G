@@ -46,6 +46,9 @@ test('guests can start a ZIP import from the marketplace without Instagram login
  await page.tap('.pick-instagram');
  await page.waitForURL('**/sell?kind=bulk&import=ig-zip**');
  await page.waitForSelector('.ig-export-start');
+ const heading=await page.locator('#form-title').boundingBox();
+ const button=await page.locator('.ig-export-start').boundingBox();
+ assert.ok(button.y-heading.y-heading.height>=16,'export button needs space below the heading');
  assert.equal(await page.isVisible('.ig-signin'),false);
  await page.tap('.ig-alternative summary');
  await page.waitForSelector('.ig-zip-login .ig-options');

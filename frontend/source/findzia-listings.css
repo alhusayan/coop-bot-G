@@ -489,7 +489,6 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 .ig-removed{padding:4px 14px;border-radius:14px;background:var(--tint);font-size:.93rem}
 #compose .ig-product .batch-remove{width:100%;min-height:44px;margin:4px 0 0;border-radius:14px;font-size:.88rem;font-weight:650;padding:0}
 #compose.instagram-import .batch-card .batch-fields label:first-child>span{padding-inline-end:0}
-#compose.instagram-import #form-title{margin:0}
 .ig-intro{display:grid;gap:20px}
 .ig-intro p{margin:0;font-size:1rem;line-height:1.65}
 #compose.instagram-import .ig-options{margin:0;color:var(--accent)}

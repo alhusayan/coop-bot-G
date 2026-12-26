@@ -102,10 +102,43 @@ class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(rows[0]['display_title'], 'شبكة Insta-Net زرقاء')
         self.assertEqual(language._generate.await_args.args[1]['titles'], {'1':original})
 
+    async def test_retry_untranslated_ebay_cards_only(self):
+        language = MarketLanguage()
+        language.key = 'test'
+        bundle = 'Set of three beauty products brand new'
+        serum = 'Beauty of Joseon Calming Barrier Serum 30ml'
+        rows = [dict(title=t, merchant='eBay') for t in [bundle, serum, 'Face oil']]
+        language._generate = AsyncMock(side_effect=[
+            {'0': bundle, '1': serum.replace('30ml', '30 ml'), '2': 'زيت للوجه'},
+            {'0': 'مجموعة من ثلاثة منتجات تجميل جديدة', '1': 'سيروم مهدئ Beauty of Joseon، 30 مل'}])
+        await language.titles(rows, 'ar-KW')
+        self.assertEqual(language._generate.await_args.args[1]['titles'], {'0':bundle, '1':serum})
+        self.assertEqual([r['display_title'] for r in rows],
+                         ['مجموعة من ثلاثة منتجات تجميل جديدة', 'سيروم مهدئ Beauty of Joseon، 30 مل', 'زيت للوجه'])
+
+    async def test_empty_result_retries_and_busy_batches_wait(self):
+        language = MarketLanguage()
+        language.key = 'test'
+        language.slots = asyncio.Semaphore(1)
+        attempts = set()
+
+        async def generate(prompt, data, budget):
+            await asyncio.sleep(0)
+            if data['titles']['0'] not in attempts:
+                attempts.add(data['titles']['0'])
+                return {}
+            return {k: t.replace('Serum', 'سيروم') for k, t in data['titles'].items()}
+
+        language._generate = generate
+        rows = [dict(title=f'Serum {i}') for i in range(24)]
+        await language.titles(rows, 'ar')
+        self.assertEqual([r['display_title'] for r in rows], [f'سيروم {i}' for i in range(24)])
+        self.assertEqual(len(language.calls), 6)
+
     async def test_failed_batch_does_not_drop_other_titles(self):
         language = MarketLanguage()
         language.key = 'test'
-        language._generate = AsyncMock(side_effect=[ValueError(), {str(i): f'كرسي {i+10}' for i in range(7)}])
+        language._generate = AsyncMock(side_effect=[ValueError(), {str(i): f'كرسي {i+10}' for i in range(7)}, {}])
         rows = [dict(title=f'chair {i}') for i in range(17)]
         await language.titles(rows, 'ar-KW')
         self.assertNotIn('display_title', rows[0])
