@@ -28,3 +28,11 @@ test('the affiliate notice precedes the first product and each link has both lab
     assert.match(article, /رابط عمولة/);
   }
 });
+
+test('the guide uses the storefront wordmark with a separately coloured dot', () => {
+  const logo = read('findzia-hub.html').match(/<a id="home-link"[^>]*>(.*?)<\/a>/)[1];
+  assert.ok(page.includes('>' + logo + '</a>'));
+  const dot = read('findzia-hub.css').match(/\.brand-i:before\{[^}]+\}/)[0];
+  assert.ok(page.includes(dot));
+  assert.match(page, /\.wordmark\{font:400 /);
+});

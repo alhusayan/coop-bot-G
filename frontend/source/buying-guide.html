@@ -28,8 +28,12 @@ a:focus-visible{outline:3px solid var(--spot);outline-offset:4px}
 nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 0;border-bottom:1px solid var(--line);font-size:15px}
 nav a{padding:8px 0;justify-self:start}
 nav a:last-child{justify-self:end}
-.brand{font:600 34px Georgia,serif;letter-spacing:-2px;color:var(--ink);text-decoration:none}
-.brand i{color:var(--spot);font-style:normal}
+.wordmark{font:400 46px/1 Georgia,'Times New Roman',serif;letter-spacing:-2.5px;padding:0 0 3px;color:#1d2c24;text-decoration:none}
+.wordmark .brand-i{color:inherit;position:relative}
+.brand-i:before{content:"";position:absolute;top:.19em;left:50%;width:.09em;height:.09em;border-radius:50%;background:#e9a372;transform:translateX(-50%)}
+@media(prefers-color-scheme:dark){.wordmark{color:#f4f4e9}}
+@media(max-width:720px){.wordmark{font-size:38px;letter-spacing:-2px}}
+@media(max-width:360px){.wordmark{font-size:34px}}
 header{margin:clamp(28px,5vw,60px) auto 24px;max-width:720px;text-align:center}
 strong{color:var(--spot);font-weight:700}
 h1{margin:8px 0 12px;font-size:clamp(28px,5vw,48px);line-height:1.35;letter-spacing:-.025em}
@@ -46,13 +50,13 @@ article a{margin-top:auto;width:100%;padding:12px 8px;text-align:center;backgrou
 article a:hover{text-decoration:underline}
 small{align-self:center;margin-top:8px;color:var(--soft)}
 footer{margin-top:24px;text-align:center;font-size:15px;color:var(--soft)}
-@media(max-width:820px){body{max-width:560px}section{grid-template-columns:1fr}nav{font-size:14px}.brand{font-size:30px}header p{font-size:16px}article{padding:22px}article p{margin:10px 0 18px}}
+@media(max-width:820px){body{max-width:560px}section{grid-template-columns:1fr}nav{font-size:14px}header p{font-size:16px}article{padding:22px}article p{margin:10px 0 18px}}
 </style>
 </head>
 <body>
 <nav>
 <a href="/"><span lang="ar">الرئيسية</span><span lang="en">Home</span></a>
-<a href="/" class="brand" dir="ltr">Findz<i>i</i>a</a>
+<a href="/" class="wordmark" dir="ltr" aria-label="Findzia" translate="no">Findz<span class="brand-i">ı</span>a</a>
 <div style="justify-self:end"><a lang="en" href="?lang=ar" hreflang="ar">عربي</a><a lang="ar" href="?lang=en" hreflang="en">English</a></div>
 </nav>
 <main>
