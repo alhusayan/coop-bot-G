@@ -91,12 +91,13 @@ function gulfStoryHome(params, headers, now) {
 export function createServer(env=process.env, now=Date.now) {
   const spaces=env.SPACES_PUBLIC_LAUNCH==='true';
   const instagramEnabled=env.FINDZIA_INSTAGRAM_IMPORT_ENABLED==='true';
-  // Omit the import links before first paint, including alternate storefront URLs.
+  // When direct login is off, keep only the local ZIP option in the listing picker.
   const siteRoutes=new Map(routes);
   if(!instagramEnabled){
     for(const [url,entry] of routes){
       if(entry.type!==types.html || !entry.body.includes('import=instagram'))continue;
-      const body=Buffer.from(entry.body.toString().replace(/<a href="[^"]*import=instagram[^"]*"[^>]*>[\s\S]*?<\/a>/g,''));
+      const body=Buffer.from(entry.body.toString().replace(/<a href="[^"]*import=instagram[^"]*"[^>]*>[\s\S]*?<\/a>/g,
+        link=>link.includes('pick-instagram')?link.replace('import=instagram','import=ig-zip').replace('importIgHint','importIgZipHint'):''));
       siteRoutes.set(url,{...entry,body,hash:createHash('sha256').update(body).digest('hex')});
     }
   }

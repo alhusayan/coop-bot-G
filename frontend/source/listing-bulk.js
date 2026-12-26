@@ -1,6 +1,9 @@
 // A batch is private in this tab until the seller explicitly submits it.
 function startBulk(){
- const instagram=!!$('instagram-choice')&&params.get('import')==='instagram';
+ const fileOnly=params.get('import')==='ig-zip';
+ const instagram=!!$('instagram-choice')&&(fileOnly||params.get('import')==='instagram');
+ const exportHint=()=>say('اختر حسابك، ثم «تصدير إلى الجهاز». حدّد المنشورات فقط بصيغة JSON. نزّل ملف ZIP وارجع هني بدون فك الضغط.',
+  'Choose your profile and export to your device. Select only posts in JSON format. Download the ZIP and come back without unzipping it.');
  const say=(ar,en)=>language==='ar'?ar:en;
  const igErrors={
   ig_permission:say('ما حصلنا على إذن قراءة الحساب. وافق على مشاركة معلومات الحساب في إنستغرام.','Allow access to your Instagram profile to continue.'),
@@ -93,7 +96,7 @@ function startBulk(){
    say('ضع السعر ورابط صورة HTTPS لكل منتج في أول ورقة.','Use the first sheet with a price and HTTPS image link per row.'),
   ];
   warn('');
-  if(i===2){source.replaceChildren(ig);igControls();checkInstagram();return;}
+  if(i===2){source.replaceChildren(ig);igControls();if(!fileOnly)checkInstagram();return;}
   rights.hidden=false;prepare.disabled=false;
   prepare.textContent=say('تجهيز المنتجات','Prepare products');
   prepare.hidden=rows.size>=100;
@@ -168,6 +171,11 @@ function startBulk(){
   const exportNow=el('a',say('افتح إنستغرام لتصدير المنشورات','Export posts on Instagram'),'primary ig-export-start');
   exportNow.href='https://accountscenter.instagram.com/info_and_permissions/dyi/';
   exportNow.target='_blank';exportNow.rel='noopener noreferrer';
+  if(fileOnly){
+   detail.textContent=exportHint();
+   intro.append(exportNow,detail,alternate);
+   return;
+  }
   enter.hidden=alternate.hidden=exportNow.hidden=true;
   intro.append(detail,enter,exportNow,status,alternate);
   let pending;
@@ -247,13 +255,13 @@ function startBulk(){
  help.append(el('summary',say('خطوات التصدير من إنستغرام','Instagram export instructions')),steps);
  let cancelConnect;
  const cancel=make('button',say('إلغاء الربط','Cancel connection'),()=>cancelConnect?.(),'text-btn');
- const reset=make('button',say('تغيير المصدر','Change source'),()=>{showInstagram([]);igNote.textContent=hint();},'text-btn');
+ const reset=make('button',fileOnly?say('اختيار ملف آخر','Choose another file'):say('تغيير المصدر','Change source'),()=>{showInstagram([]);igNote.textContent=hint();},'text-btn');
  const privateNote=el('small',say('الملف يبقى على جهازك. نرفع الصور اللي تختارها عند التجهيز.','The ZIP stays on your device. Only selected photos are uploaded for preparation.'));
  zipPicker.classList.add('ig-export');
  const guide=el('div','','ig-guide');
- const fileHint=el('p',say('اختر «تصدير إلى الجهاز» ثم «المنشورات» بصيغة JSON. بعد التنزيل، ارجع هني واختر ملف ZIP.',
-  'Export to your device. Choose Posts in JSON format, then return here with the downloaded ZIP.'));
+ const fileHint=el('p',exportHint());
  guide.append(exportLink,fileHint,help,zipPicker,privateNote);
+ if(fileOnly)help.remove();
  const alternate=el('details','','ig-alternative');
  alternate.append(el('summary',say('استيراد من ملف إنستغرام','Import from an Instagram file')));
  ig.append(igNote,connect,cancel,alternate,guide,igTools,igGrid,reset);

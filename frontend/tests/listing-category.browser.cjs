@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 
-test('paused Instagram import is absent and old links return to the market',async t=>{
+test('only ZIP import is offered when Instagram login is paused and old links return to the market',async t=>{
  const site=(await import('../server.mjs')).createServer({});
  await new Promise(r=>site.listen(0,'127.0.0.1',r));
  t.after(()=>new Promise(r=>site.close(r)));
@@ -13,7 +13,9 @@ test('paused Instagram import is absent and old links return to the market',asyn
   const res=await fetch(origin+path);
   assert.equal(res.status,200);
   const body=await res.text();
-  assert.doesNotMatch(body,/<a [^>]*(?:import=instagram|pick-instagram|market-instagram|instagram-choice)/);
+  assert.doesNotMatch(body,/<a [^>]*(?:import=instagram|market-instagram)/);
+  assert.match(body,/import=ig-zip/);
+  assert.match(body,/importIgZipHint/);
   assert.match(body,/pick-bulk/);
  }
  for(const path of ['/preview/instagram','/sell?kind=bulk&import=instagram&from=market','/listing/?import=instagram','/instagram/callback?code=example']){
@@ -23,8 +25,37 @@ test('paused Instagram import is absent and old links return to the market',asyn
  }
 });
 
+test('guests can start a ZIP import from the marketplace without Instagram login',async t=>{
+ const site=(await import('../server.mjs')).createServer({});
+ await new Promise(r=>site.listen(0,'127.0.0.1',r));
+ t.after(()=>new Promise(r=>site.close(r)));
+ const origin='http://127.0.0.1:'+site.address().port;
+ const browser=await chromium.launch({executablePath:process.env.FINDZIA_TEST_CHROME});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({locale:'ar',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ page.setDefaultTimeout(5000);
+ const direct=[];
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.pathname.includes('/bulk/instagram'))direct.push(url.pathname);
+  return url.origin===origin?route.continue():route.abort();
+ });
+ await page.goto(origin+'/marketplace?lang=ar');
+ await page.tap('#app-post');
+ assert.match(await page.innerText('.pick-instagram'),/ZIP/);
+ await page.tap('.pick-instagram');
+ await page.waitForURL('**/sell?kind=bulk&import=ig-zip**');
+ await page.waitForSelector('.ig-export-start');
+ assert.equal(await page.isVisible('.ig-signin'),false);
+ await page.tap('.ig-alternative summary');
+ await page.waitForSelector('.ig-zip-login .ig-options');
+ assert.deepEqual(direct,[]);
+ await page.tap('.ig-exit');
+ await page.waitForURL(origin+'/marketplace');
+});
+
 test('sellers can review, search, change and keep a complete Marketplace path',async t=>{
- const site=(await import('../server.mjs')).createServer({FINDZIA_INSTAGRAM_IMPORT_ENABLED:'true'});
+ const site=(await import('../server.mjs')).createServer({});
  await new Promise(r=>site.listen(0,'127.0.0.1',r));
  t.after(()=>new Promise(r=>site.close(r)));
  const origin='http://127.0.0.1:'+site.address().port;
@@ -127,13 +158,16 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
   await page.waitForFunction(()=>!document.querySelector('.batch-card'));
   assert.deepEqual(batch.map(row=>row.market_path).sort(),['kitchen.drinkware.bottles','kitchen.drinkware.glasses']);
   await page.goto(origin+'/sell');
+  const direct=[];
+  page.on('request',req=>{if(req.url().includes('/bulk/instagram'))direct.push(req.url());});
   await page.tap('#instagram-choice');
-  await page.waitForURL('**/sell?kind=bulk&import=instagram**');
-  assert.equal(new URL(page.url()).searchParams.get('import'),'instagram');
+  await page.waitForURL('**/sell?kind=bulk&import=ig-zip**');
+  assert.equal(new URL(page.url()).searchParams.get('import'),'ig-zip');
   assert.equal(await page.locator('#preview-lock').count(),0);
   await page.waitForSelector('.ig-open');
   assert.equal(await page.locator('.ig-open').getAttribute('href'),'https://accountscenter.instagram.com/info_and_permissions/dyi/');
   assert.equal(await page.locator('.ig-panel input[accept="image/*"]').count(),0);
+  assert.deepEqual(direct,[]);
   const timing=page.locator('.batch-timing summary');
   assert.match(await timing.innerText(),ar?/٤ دقائق/:/4 minutes/);
   await timing.click();

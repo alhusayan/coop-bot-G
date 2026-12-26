@@ -159,8 +159,8 @@ if(actionsByLanguage[language]){
  const [callShort,smsShort,emailShort,report,mine,sellerLabel]=actionsByLanguage[language];
  messages[language]={callShort,smsShort,emailShort,report,mine,sellerLabel,call:callShort,sms:smsShort,emailLabel:emailShort};
 }
-Object.assign(messages.en,{bulk:'Add multiple products',bulkHint:'Photos, Excel or CSV',importIg:'Sell from Instagram',importIgHint:'Turn your posts into listings',expired:'Expired'});
-Object.assign(messages.ar,{bulk:'إضافة عدة منتجات',bulkHint:'صور أو ملفات Excel وCSV',importIg:'من إنستغرام إلى السوق',importIgHint:'حوّل منشوراتك إلى إعلانات',expired:'انتهى العرض'});
+Object.assign(messages.en,{bulk:'Add multiple products',bulkHint:'Photos, Excel or CSV',importIg:'Sell from Instagram',importIgHint:'Turn your posts into listings',importIgZipHint:'Import posts from a ZIP file',expired:'Expired'});
+Object.assign(messages.ar,{bulk:'إضافة عدة منتجات',bulkHint:'صور أو ملفات Excel وCSV',importIg:'من إنستغرام إلى السوق',importIgHint:'حوّل منشوراتك إلى إعلانات',importIgZipHint:'استورد منشوراتك من ملف ZIP',expired:'انتهى العرض'});
 const t = key => messages[language]?.[key] || messages.en[key] || '';
 document.documentElement.lang = language;
 document.documentElement.dir = ['ar','ur'].includes(language) ? 'rtl' : 'ltr';
@@ -664,7 +664,11 @@ function clearForm() {
  $('submit-listing').disabled=false; $('take-photo').value='';countries(preferredCountry); message('');
 }
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{if(b.dataset.kind!==kind)clearForm();configure(b.dataset.kind);});
-if($('instagram-choice'))$('instagram-choice').href='/sell?kind=bulk&import=instagram&from=market'+(language==='ar'?'&lang=ar':'');
+if($('instagram-choice')&&language==='ar'){
+ const target=new URL($('instagram-choice').href);
+ target.searchParams.set('lang','ar');
+ $('instagram-choice').href=target.pathname+target.search;
+}
 $('bulk-choice').onclick=()=>location.assign('/sell?kind=bulk');
 $('change-kind').onclick=()=>{if(!sending)show('choose');};
 fields.country.onchange=()=>{countryTouched=true;if(verificationOnly){resetPhone();return;}$('currency').textContent=markets[fields.country.value]||'';resetPhone();saveDraft();};
