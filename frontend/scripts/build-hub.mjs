@@ -41,6 +41,9 @@ function listingCategories(){
  return branch(layout);
 }
 const assets={};
+// Static editorial page, independent of queries, search providers and user data.
+emit('/guides','guides/index.html',readFileSync(resolve(source,'buying-guide.html')),'html');
+manifest.routes['/guides/']=manifest.routes['/guides'];
 emit('/sms/delivery-v2.js','sms/delivery-v2.js',readFileSync(resolve(source,'sms-delivery-v2.js')),'js');
 emit('/sms/verify','sms/verify.html','<!doctype html><html lang="en"><meta charset="utf-8"><title>Findzia</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#f7f6f0;color:#20362d;text-align:center;font:17px system-ui;margin:24vh auto;padding:1rem}h1{font:600 42px Georgia,serif;letter-spacing:-2px}a{display:inline-block;margin:1rem auto;padding:.85rem 1.5rem;border-radius:2rem;background:#24533f;color:white;text-decoration:none}a[hidden]{display:none}.grecaptcha-badge{visibility:hidden!important}#sms-status{display:flex;align-items:center;justify-content:center;gap:.6rem}#sms-status[aria-busy=true]:before{content:"";width:1rem;height:1rem;border:2px solid #24533f;border-right-color:transparent;border-radius:50%}#sms-status.sent:before{content:"✓";color:#24533f}@media(prefers-reduced-motion:no-preference){#sms-status[aria-busy=true]:before{animation:turn .8s linear infinite}}@keyframes turn{to{transform:rotate(1turn)}}small{display:block;margin-top:1rem;color:#52645b;font-size:13px}html:lang(ar) [lang=en],html:not(:lang(ar)) [lang=ar]{display:none}</style><main><h1>Findzia</h1><p role="status" id="sms-status" aria-busy="true">…</p><a hidden id="sms-return">Return to Findzia</a><small><span lang="en">This site is protected by reCAPTCHA.</span><span lang="ar">هذا الموقع محمي بواسطة <bdi>reCAPTCHA</bdi>.</span></small></main><script type="module" src="/sms/delivery-v2.js"></script></html>','html');
 const siteMarkets=JSON.parse(readFileSync(resolve(source,'findzia-markets.json'),'utf8'));

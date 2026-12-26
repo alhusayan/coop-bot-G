@@ -124,11 +124,12 @@ html:has(#hub-menu[open]),body:has(#hub-menu[open]){overflow:hidden}
 #hub-menu .nav-shortcuts .icon,#hub-menu .nav-options .icon:first-child{color:var(--accent)}
 #hub-menu #classic-inbox .mail-count{margin:0;margin-inline-start:auto}
 .nav-options{margin-top:12px}
-#hub-menu .nav-options button{width:100%;font-weight:500;padding-block:10px;gap:14px}
-#hub-menu .nav-options button+button{border-top:1px solid var(--line);border-radius:0}
-#hub-menu :is(.nav-options button,#classic-activity) .icon:last-child{width:16px;height:16px;color:var(--quiet)}
+html:lang(ar) #classic-guide [lang=en],html:not(:lang(ar)) #classic-guide [lang=ar]{display:none}
+#hub-menu .nav-options :is(button,a){width:100%;font-weight:500;padding-block:10px;gap:14px}
+#hub-menu .nav-options :is(button,a)+:is(button,a){border-top:1px solid var(--line);border-radius:0}
+#hub-menu :is(.nav-options :is(button,a),#classic-activity) .icon:last-child{width:16px;height:16px;color:var(--quiet)}
 #hub-menu .nav-options .icon:last-child{margin-inline-start:auto}
-#hub-menu:dir(rtl) :is(.nav-options button,#classic-activity) .icon:last-child{transform:scaleX(-1)}
+#hub-menu:dir(rtl) :is(.nav-options :is(button,a),#classic-activity) .icon:last-child{transform:scaleX(-1)}
 #hub-menu .classic-menu nav :is(button,a):active{opacity:.72}
 @media(hover:hover){#hub-menu .classic-menu nav :is(button,a):hover{background:var(--soft)}}
 @media(max-width:420px){
