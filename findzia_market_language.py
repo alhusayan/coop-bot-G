@@ -23,7 +23,7 @@ def numbers(value):
 # Measurements may be typeset or translated, unlike opaque product codes.
 _MEASURE = re.compile(
     r'[0-9]+(?:[x-][0-9]+)*-?(?:mm|cm|km|m|ft|in|yd|oz|lbs?|kg|g|ml|l|mah|hz|khz|ghz|gb|tb|mb|w|v|'
-    r'pcs?|pieces?|pack|sets?|layers?|stage|fold|ply|fingers?|inch(?:es)?|feet|foot|yards?|count|pairs?|way|speed|port|tier|seater|sided|colors?)',
+    r'ea|pcs?|pieces?|pack|sets?|layers?|stage|fold|ply|fingers?|inch(?:es)?|feet|foot|yards?|count|pairs?|way|speed|port|tier|seater|sided|colors?)',
     re.I)
 
 
@@ -67,7 +67,8 @@ def checked(original, value, limit, *, query=False):
     # Slashes also separate variants and measurements (50m/100m, Long/4").
     pattern = r'[a-zA-Z0-9]+(?:[-/][a-zA-Z0-9]+)*' if query else r'[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*'
     for code in re.findall(pattern, source):
-        if not query and _MEASURE.fullmatch(code):
+        if not query and (_MEASURE.fullmatch(code) or (
+                re.fullmatch(r'\d+fl', code, re.I) and re.search(re.escape(code) + r'\s+oz\b', source, re.I))):
             continue
         if re.search('[a-zA-Z]', code) and re.search('[0-9]', code) and code.lower() not in value.lower():
             return original
@@ -117,6 +118,42 @@ def translated_card(title, value, target):
         result = re.sub(r'(?<![.\d])1 قطعة$', 'قطعة واحدة', result)
         result = re.sub(r',\s+', '، ', result)
     return result
+
+
+# Retail quantities can turn into words (e.g. "2pc" becomes a dual noun),
+# or a translator may omit the secondary size. Separate them on Arabic retry.
+_CARD_UNITS = {
+    'ml': 'مل', 'fl oz': 'أونصة سائلة', 'oz': 'أونصة', 'g': 'غ', 'kg': 'كغ',
+    'pc': 'قطعة', 'pcs': 'قطعة', 'ea': 'قطعة', 'drop': 'قطرة', 'drops': 'قطرة',
+}
+_CARD_SIZE = re.compile(
+    r'(?<![\w.\-+/])([0-9]+(?:[.,][0-9]+)?)\s*(fl\s*oz|oz|ml|kg|g|pcs?|ea|drops?)\b'
+    r'(?!\s*(?:/\s*[a-z]|[-+%]))(\s+ea\b)?', re.I)
+
+
+def separate_sizes(title):
+    if re.search(r'\d\s*[-+×x/]\s*\d|\d\s*[-+]\s*\w', title):
+        return title, ''
+    specs = []
+
+    def extract(match):
+        n, unit, each = match.groups()
+        unit = re.sub(r'fl\s*oz', 'fl oz', unit.lower())
+        label = _CARD_UNITS[unit]
+        if n in ('3','4','5','6','7','8','9','10'):
+            label = {'قطعة':'قطع','قطرة':'قطرات'}.get(label, label)
+        specs.append(n + ' ' + label + (' لكل قطعة' if each else ''))
+        return ' '
+
+    name = _CARD_SIZE.sub(extract, title)
+    if not specs:
+        return title, ''
+    name = re.sub(r'\(\s*/?\s*\)', ' ', name)
+    name = re.sub(r'\s+[x×]\s*$', '', name)
+    name = ' '.join(name.split()).strip(' |,/-')
+    if not re.search('[a-zA-Z]{3}', name) or re.search(r'\d\s*(?:[-+×x/]|إلى)\s*$', name):
+        return title, ''
+    return name, '، ' + '، '.join(specs)
 
 
 class MarketLanguage:
@@ -245,9 +282,15 @@ class MarketLanguage:
                 correction = (' Translate the product type and features, including when a brand is in English.'
                               ' Preserve every digit and model code. Keep spelled-out quantities in words.'
                               ' Do not add brands or specifications.')
-                fixed = await self.run(prompt + correction, dict(target=target, titles=retry), 2800, 3.8)
+                parts = {k: separate_sizes(t) if target.split('-')[0] == 'ar' else (t, '')
+                         for k, t in retry.items()}
+                labels = {k: pair[0] for k, pair in parts.items()}
+                fixed = await self.run(prompt + correction, dict(target=target, titles=labels), 2800, 3.8)
                 for key, title in retry.items():
-                    value = localized(title, fixed.get(key))
+                    name, suffix = parts[key]
+                    value = localized(name, fixed.get(key))
+                    if value and suffix:
+                        value = localized(title, value + suffix)
                     if value and value != title:
                         for item in groups[title]:
                             item['display_title'] = value

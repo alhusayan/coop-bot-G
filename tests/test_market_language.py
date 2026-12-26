@@ -110,11 +110,27 @@ class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
         rows = [dict(title=t, merchant='eBay') for t in [bundle, serum, 'Face oil']]
         language._generate = AsyncMock(side_effect=[
             {'0': bundle, '1': serum.replace('30ml', '30 ml'), '2': 'زيت للوجه'},
-            {'0': 'مجموعة من ثلاثة منتجات تجميل جديدة', '1': 'سيروم مهدئ Beauty of Joseon، 30 مل'}])
+            {'0': 'مجموعة من ثلاثة منتجات تجميل جديدة', '1': 'سيروم مهدئ Beauty of Joseon'}])
         await language.titles(rows, 'ar-KW')
-        self.assertEqual(language._generate.await_args.args[1]['titles'], {'0':bundle, '1':serum})
+        self.assertEqual(language._generate.await_args.args[1]['titles'], {'0':bundle, '1':'Beauty of Joseon Calming Barrier Serum'})
         self.assertEqual([r['display_title'] for r in rows],
                          ['مجموعة من ثلاثة منتجات تجميل جديدة', 'سيروم مهدئ Beauty of Joseon، 30 مل', 'زيت للوجه'])
+
+    async def test_arabic_sizes_on_retry(self):
+        language = MarketLanguage()
+        language.key = 'test'
+        rows = [dict(title=t) for t in [
+            'Eye Serum (1.01fl oz / 30ml)', '2pc Revive Eye Serum 50ml',
+            'Serum 30ml | Green Tea + Panthenol | 1 drop', 'Discovery Kit 10ml x 4ea',
+            '2 New Serums, 1.01 fl oz ea', 'Serum ZX-42 20ml']]
+        language._generate = AsyncMock(side_effect=[{}, {
+            '0':'سيروم عين', '1':'سيروم عين', '2':'سيروم بالشاي الأخضر والبانثينول',
+            '3':'مجموعة تجريبية', '4':'سيروم جديد × 2', '5':'سيروم ZX-43'}])
+        await language.titles(rows, 'ar')
+        self.assertEqual([r.get('display_title') for r in rows], [
+            'سيروم عين، 1.01 أونصة سائلة، 30 مل', 'سيروم عين، 2 قطعة، 50 مل',
+            'سيروم بالشاي الأخضر والبانثينول، 30 مل، 1 قطرة', 'مجموعة تجريبية، 10 مل، 4 قطع',
+            'سيروم جديد × 2، 1.01 أونصة سائلة لكل قطعة', None])
 
     async def test_empty_result_retries_and_busy_batches_wait(self):
         language = MarketLanguage()
