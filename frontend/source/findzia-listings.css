@@ -543,3 +543,44 @@ body:has(:is(#choose,#compose):not([hidden])) #mine-link{display:none}
 #compose .ig-file :is(.ig-browse-zip,.ig-browse-album){width:100%;min-height:48px;white-space:normal;line-height:1.45;padding:10px 14px}
 #compose .ig-file .ig-browse-album.text-btn{margin-top:-6px}
 #compose .ig-file-error .ig-file:has(.ig-browse-zip:not([hidden])){border-color:var(--edge)}
+
+/* ZIP import: one decision at a time, with less frequently used controls tucked away. */
+#compose.ig-simple .ig-nav{position:relative;justify-content:center;margin-block:12px 18px}
+#compose.ig-simple .ig-exit{position:absolute;inset-inline-end:0;display:flex;align-items:center;justify-content:center;min-width:50px;text-decoration:none;font-size:.94rem}
+#compose.ig-simple #form-title{text-align:center;text-wrap:balance;line-height:1.35}
+#compose.ig-simple[data-step="2"] #step-label{display:none}
+#compose.ig-simple .step-heading .ig-exit{position:static;justify-content:flex-start}
+#compose.ig-simple[data-ig-view] :is(.batch,.ig-panel,.ig-guide,.ig-more,.ig-file){min-width:0}
+#compose.ig-simple[data-ig-view] .batch{max-width:480px;margin-inline:auto;width:100%;gap:12px}
+#compose.ig-simple:is([data-ig-view=pick],[data-ig-view=ready]) .ig-nav{margin-block:clamp(20px,5svh,56px) 20px}
+#compose.ig-simple:is([data-ig-view=pick],[data-ig-view=ready]) .ig-mark{width:62px;height:62px}
+#compose.ig-simple .ig-file{border:none;background:none;padding:0;gap:14px;text-align:center}
+#compose.ig-simple .ig-file-status{justify-content:center}
+#compose.ig-simple .ig-file-status bdi:empty{display:none}
+#compose.ig-simple[data-ig-view=ready] .ig-file-status strong{font-weight:400;color:var(--muted);font-size:.95rem;text-wrap:balance;line-height:1.55}
+#compose.ig-simple[data-ig-view=ready] .ig-file{gap:28px}
+#compose.ig-simple .ig-panel :is(.ig-export,.primary){border:0;border-radius:32px;min-height:52px;padding:12px 18px;background:var(--accent);color:var(--on-accent);font-size:1rem;font-weight:650}
+#compose.ig-simple .ig-export b{display:none}
+#compose.ig-simple .ig-guide{text-align:center;gap:12px}
+#compose.ig-simple .ig-guide .ig-help{margin:4px 0 0}
+#compose.ig-simple :is(.ig-more,.ig-help,.ig-alternative)>summary{list-style:none;cursor:pointer;min-height:44px;padding:10px 0;text-align:center;color:var(--accent);font-size:.94rem;font-weight:550;line-height:1.55}
+#compose.ig-simple :is(.ig-more,.ig-help,.ig-alternative)>summary::-webkit-details-marker{display:none}
+#compose.ig-simple :is(.ig-more,.ig-help,.ig-alternative)>summary::after{display:inline-block;content:"";width:7px;height:7px;margin-inline-start:10px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-3px) rotate(45deg)}
+#compose.ig-simple details[open]:is(.ig-more,.ig-help,.ig-alternative)>summary::after{transform:rotate(225deg)}
+#compose.ig-simple :is(.ig-help ol,.ig-help p){text-align:start;font-size:.92rem;color:var(--muted)}
+#compose.ig-simple .ig-more{width:100%;text-align:center}
+#compose.ig-simple .ig-more>summary{color:var(--muted);font-weight:450}
+#compose.ig-simple .ig-more[open]{border-top:1px solid var(--line);padding-top:6px}
+#compose.ig-simple .ig-more>label{margin:10px 0;text-align:start}
+#compose.ig-simple .ig-more>button{display:block;margin:0 auto;min-height:44px;text-decoration:none}
+#compose.ig-simple .ig-more .ig-export,#compose.ig-simple[data-ig-view=error] .ig-export{background:var(--tint);color:var(--accent);order:0}
+#compose.ig-simple .ig-more .ig-guide>small{display:none}
+#compose.ig-simple .ig-panel .ig-open{background:var(--tint);color:var(--accent)}
+#compose.ig-simple[data-ig-view=select] .ig-panel{gap:6px}
+#compose.ig-simple[data-ig-view=select] .ig-grid:has(:only-child){grid-template-columns:min(64%,210px);justify-content:center}
+#compose.ig-simple .ig-panel .ig-grid .ig-tile:only-child{border-radius:20px}
+#compose.ig-simple .ig-tile:only-child::after{inset-block-start:10px;inset-inline-end:10px;width:28px;height:28px}
+#compose.ig-simple .batch>.check{background:none;border:none;align-items:center;padding:6px 0;font-size:.93rem}
+#compose.ig-simple .batch-timing{text-align:center}
+#compose.ig-simple .batch-timing summary{font-size:.86rem;font-weight:450;color:var(--muted)}
+#compose.ig-simple .review-count{text-align:center}

@@ -167,15 +167,16 @@ test('sellers can review, search, change and keep a complete Marketplace path',a
   await page.waitForURL('**/sell?kind=bulk&import=ig-zip**');
   assert.equal(new URL(page.url()).searchParams.get('import'),'ig-zip');
   assert.equal(await page.locator('#preview-lock').count(),0);
+  await page.waitForSelector('.ig-export');
+  assert.equal(await page.isVisible('.ig-open'),false);
+  await page.tap('.ig-guide summary');
   await page.waitForSelector('.ig-open');
+  await page.tap('.ig-guide summary');
   assert.equal(await page.locator('.ig-open').getAttribute('href'),'https://accountscenter.instagram.com/info_and_permissions/dyi/');
   assert.equal(await page.locator('.ig-panel input[accept="image/*"]:visible').count(),0);
   assert.deepEqual(direct,[]);
   const timing=page.locator('.batch-timing summary');
-  assert.match(await timing.innerText(),ar?/٤ دقائق/:/4 minutes/);
-  await timing.click();
-  assert.match(await page.locator('.batch-timing small').innerText(),ar?/٤٥ ثانية/:/45 seconds/);
-  await timing.click();
+  assert.equal(await timing.isVisible(),false);
   assert.equal(await page.locator('.batch-tabs').isVisible(),false);
   assert.equal(await page.locator('.ig-panel button:visible').count(),0);
   const archive=require('node:child_process').execFileSync('python3',['-c',`
@@ -235,7 +236,7 @@ with zipfile.ZipFile(data,'w',zipfile.ZIP_DEFLATED) as z:
 sys.stdout.buffer.write(data.getvalue())`,JSON.stringify(files),join(__dirname,'../source/hub-art/market-spot-1.webp')]);
   for(const [files,expected] of [
    [{'media/posts/202601/1.mp4':'video'},ar?/فيديو/:/Found video/],
-   [{'media/stories/private.webp':null,'messages/inbox/photos/1.webp':null,'media/other/unlinked.webp':null},ar?/صور متاحة/:/Photos available/],
+   [{'media/stories/private.webp':null,'messages/inbox/photos/1.webp':null,'media/other/unlinked.webp':null},ar?/عرض الصور/:/View photos/],
    [{'content/posts_1.json':'[{"uri":"media/posts/absent.jpg"}]'},ar?/الصور ناقصة/:/missing from/],
    [{'content/posts_1.html':'<img src="https://example.invalid/photo.jpg">'},/HTML/]
   ]){
@@ -246,7 +247,11 @@ sys.stdout.buffer.write(data.getvalue())`,JSON.stringify(files),join(__dirname,'
   }
   const drafts=[];
   page.on('request',req=>{if(req.url().includes('/product-draft'))drafts.push(req.url());});
-  const chooseAgain=()=>page.getByText(ar?'اختيار ملف آخر':'Choose another file',{exact:true}).tap();
+  const chooseAgain=async()=>{
+   await page.tap('.ig-more summary');
+   await page.getByText(ar?'اختيار ملف آخر':'Choose another file',{exact:true}).tap();
+   await page.waitForSelector('.ig-export');
+  };
   const privateFiles={'messages/inbox/photos/1.webp':null,'media/profile/1.webp':null,'media/other/messages/2.webp':null};
   await upload(fixture(privateFiles));
   await page.waitForSelector('.ig-file-error');
@@ -258,7 +263,16 @@ sys.stdout.buffer.write(data.getvalue())`,JSON.stringify(files),join(__dirname,'
   await chooseAgain();
   await upload(fixture({...privateFiles,'media/other/202612/1.webp':null}));
   await page.waitForSelector('.ig-browse-zip');
-  assert.match(await page.innerText('.ig-file-status'),ar?/١$/:/1$/);
+  assert.equal(await page.innerText('#form-title'),ar?'صورة واحدة':'1 photo');
+  assert.equal(await page.locator('#compose .primary:visible').count(),1);
+  assert.equal(await page.isVisible('.ig-open'),false);
+  assert.equal(await page.isVisible('.ig-file-meta'),false);
+  assert.equal(await page.isVisible('.ig-export'),false);
+  assert.equal(await page.isVisible('.ig-browse-album'),false);
+  await page.tap('.ig-more summary');
+  assert.equal(await page.isVisible('.ig-export'),true);
+  assert.equal(await page.isVisible('.ig-browse-album'),true);
+  await page.tap('.ig-more summary');
   assert.equal(await page.locator('.ig-tile').count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.tap('.ig-browse-zip');
@@ -276,8 +290,7 @@ sys.stdout.buffer.write(data.getvalue())`,JSON.stringify(files),join(__dirname,'
    await upload(fixture(files));
    await page.waitForSelector('.ig-tile');
    assert.equal(await page.locator('.ig-tile').count(),1);
-   await page.getByText(ar?'اختيار ملف آخر':'Choose another file',{exact:true}).tap();
-   await page.waitForSelector('.ig-export');
+   await chooseAgain();
   }
   await page.evaluate(()=>{
    const original=HTMLImageElement.prototype.decode;
@@ -291,10 +304,13 @@ sys.stdout.buffer.write(data.getvalue())`,JSON.stringify(files),join(__dirname,'
   await page.evaluate(()=>window.releasePreview());
   await page.waitForSelector('.ig-tile:nth-child(2)');
   assert.equal(await panel.isVisible(),false);
-  assert.match(await page.locator('.ig-panel .inline-note').innerText(),ar?/الصور الجاهزة/:/Photos ready/);
+  assert.equal(await page.innerText('#form-title'),ar?'اختر صور المنتجات':'Select product photos');
   assert.equal(await page.locator('.ig-tile[aria-pressed=true]').count(),0);
   await page.tap('.ig-tile:first-child');
   assert.match(await timing.innerText(),ar?/٥ ثوان/:/5 seconds/);
+  await timing.click();
+  assert.match(await page.locator('.batch-timing small').innerText(),ar?/٤٥ ثانية/:/45 seconds/);
+  await timing.click();
   await page.tap('.ig-tile:nth-child(2)');
   await page.tap('.batch > button.primary');
   assert.equal(await cards.count(),0);
@@ -358,6 +374,7 @@ sys.stdout.buffer.write(data.getvalue())`,JSON.stringify(files),join(__dirname,'
   await page.check('.batch .check input');
   await page.click('.batch > button.primary');
   await cards.first().waitFor();
+  assert.equal(await page.innerText('.review-count'),ar?'منتج واحد':'1 product');
   assert.equal(drafts.length,before+1);
   assert.equal(await cards.first().locator('.batch-fields input').first().inputValue(),suggestion.title);
   assert.equal(batch.length,4);

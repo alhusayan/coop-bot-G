@@ -73,7 +73,7 @@ function startBulk(){
  function estimate(count){
   const capacity=say('حتى ١٠٠ منتج بالدفعة','Up to 100 products per batch');
   const time=duration(Math.ceil((count||100)/workers)*initialDraftMs);
-  summary.textContent=count?say('وقت التجهيز التقديري · ','Estimated preparation · ')+time:
+  summary.textContent=count?say('وقت التجهيز ','About ')+time+say(' تقريبًا',''):
    capacity+say(' · حوالي '+time+' لتجهيزها',' · About '+time+' for all 100');
  }
  estimate(0);
@@ -126,8 +126,10 @@ function startBulk(){
  const removed=new Map(),empty=el('section','','ig-empty');
  if(instagram){
   $('compose').classList.add('instagram-import');
+  if(fileOnly)$('compose').classList.add('ig-simple');
   const mark=el('span','','ig-mark');mark.setAttribute('aria-hidden','true');
   const nav=el('div','','ig-nav'),exit=el('a',say('الخروج إلى السوق','Exit to marketplace'),'text-btn ig-exit');
+  if(fileOnly)exit.textContent=say('خروج','Exit');
   exit.href='/marketplace';
   nav.append(mark,exit);
   $('form-top').prepend(nav);
@@ -173,7 +175,9 @@ function startBulk(){
   exportNow.target='_blank';exportNow.rel='noopener noreferrer';
   if(fileOnly){
    detail.textContent=exportHint();
-   intro.append(exportNow,detail,alternate);
+   const instructions=el('details','','ig-help');
+   instructions.append(el('summary',say('كيف أحصل على الملف؟','How do I get the file?')),detail);
+   intro.append(exportNow,alternate,instructions);
    return;
   }
   enter.hidden=alternate.hidden=exportNow.hidden=true;
@@ -242,7 +246,7 @@ function startBulk(){
  igTools.append(count,selectAll);
  const zipPicker=el('label','','source-pick'),zip=input('file',say('اختر ملف إنستغرام','Choose Instagram ZIP'));
  zip.accept='.zip,application/zip';
- const zipLabel=say('اختر ملف إنستغرام ZIP من الملفات','Choose Instagram ZIP from Files');
+ const zipLabel=fileOnly?say('اختر ملف ZIP','Choose ZIP file'):say('اختر ملف إنستغرام ZIP من الملفات','Choose Instagram ZIP from Files');
  const zipAction=el('span',zipLabel);
  zipPicker.append(el('b','＋'),zipAction,zip);
  const help=el('details','','ig-help');
@@ -263,7 +267,12 @@ function startBulk(){
  const guide=el('div','','ig-guide');
  const fileHint=el('p',exportHint());
  guide.append(exportLink,fileHint,help,zipPicker,privateNote);
- if(fileOnly)help.remove();
+ if(fileOnly){
+  help.firstChild.textContent=say('كيف أحصل على الملف؟','How do I get the file?');
+  help.append(exportLink);
+  privateNote.textContent=say('نرفع بس الصور اللي تختارها.','Only the photos you select are uploaded.');
+  guide.replaceChildren(zipPicker,privateNote,help);
+ }
  const alternate=el('details','','ig-alternative');
  alternate.append(el('summary',say('استيراد من ملف إنستغرام','Import from an Instagram file')));
  // The system file picker and iCloud sync are outside the browser. Only show
@@ -277,6 +286,22 @@ function startBulk(){
  zipMeta.append(el('b','ZIP'),zipName,zipSize);
  zipStatus.append(zipStage,zipCount);
  let zipJob=null,recoveryFile=null;
+ const more=el('details','','ig-more');
+ more.append(el('summary',say('خيارات أخرى','More options')));
+ const compose=$('compose');
+ const quantity=(n,one,two,few,many,en)=>say(n===1?one:n===2?two:flowCount(n)+' '+(n>=3&&n<=10?few:many),
+  n+' '+en+(n===1?'':'s'));
+ let availableTitle='';
+ function importTitle(){
+  if(!fileOnly)return say('استيراد منشورات إنستغرام','Import Instagram posts');
+  switch(compose.dataset.igView){
+   case 'ready':return availableTitle;
+   case 'select':return igItems.length===1?say('اختر الصورة','Select the photo'):say('اختر صور المنتجات','Select product photos');
+   case 'reading':return say('قراءة الملف','Reading file');
+   case 'error':return say('استيراد الصور','Import photos');
+   default:return say('صور إنستغرام','Instagram photos');
+  }
+ }
  const browseZip=make('button',say('اختيار الصور من نفس الملف','Choose photos from this ZIP'),()=>readSelection(recoveryFile,true),'primary ig-browse-zip');
  const albumLabel=say('اختيار صور من الجهاز','Choose photos from device');
  const album=input('file',albumLabel);
@@ -325,9 +350,16 @@ function startBulk(){
   browseAlbum.className=(available?'text-btn':'primary')+' ig-browse-album';
   if(available){
    browseZip.hidden=false;
-   zipStage.textContent=say('صور متاحة للاختيار','Photos available to review')+' · '+flowCount(available);
-   zipMessage.textContent=say('ما لقينا وصف المنشورات. تقدر تعاين الصور على جهازك، وقد تشمل صور الستوري والريلز. نرفع بس اللي تختاره عند التجهيز.',
+   if(fileOnly){
+    availableTitle=quantity(available,'صورة واحدة','صورتان','صور','صورة','photo');
+    browseZip.textContent=available===1?say('عرض الصورة','View photo'):say('عرض الصور','View photos');
+    zipStage.textContent=say('المعاينة خاصة وقد تشمل الستوري والريلز.','Private preview. May include stories and reel covers.');
+    zipMeta.hidden=true;
+   }else{
+    zipStage.textContent=say('صور متاحة للاختيار','Photos available to review')+' · '+flowCount(available);
+    zipMessage.textContent=say('ما لقينا وصف المنشورات. تقدر تعاين الصور على جهازك، وقد تشمل صور الستوري والريلز. نرفع بس اللي تختاره عند التجهيز.',
     'No matching captions. Preview photos on this device, including possible stories and reel covers. Only photos you choose are uploaded for preparation.');
+   }
   }
   zipCount.textContent='';zipMeter.hidden=stopZip.hidden=true;
   zipAction.textContent=available?say('اختيار ملف ZIP آخر','Choose a different ZIP'):say('اختيار ملف ZIP مرة ثانية','Choose ZIP again');
@@ -338,6 +370,30 @@ function startBulk(){
  const hint=()=>igReady?say('اربط حساب أعمال أو منشئ محتوى لاختيار منشوراتك.',
   'Connect a business or creator account to choose posts.'):'';
  const chosen=new Set();
+ // Keep one primary action visible. Move the existing controls, retaining their
+ // input handlers and the seller's contact preferences across steps.
+ function importView(loaded){
+  const view=zipJob?'reading':loaded?'select':zipCard.hidden?'pick':browseZip.hidden?'error':'ready';
+  if(compose.dataset.igView!==view){
+   compose.dataset.igView=view;
+   more.open=help.open=false;
+   more.hidden=view==='reading';
+   if(view==='ready')more.firstChild.after(browseAlbum,guide);
+   else{
+    zipCard.insertBefore(browseAlbum,album);
+    alternate.after(guide);
+   }
+   zipMessage.hidden=view==='ready';
+   $('form-title').textContent=importTitle();
+  }
+  if(loaded){
+   igTools.hidden=igItems.length===1;
+   if(!chosen.size)check.checked=false;
+   if(chosen.size===1)prepare.textContent=say('تجهيز الإعلان','Prepare listing');
+   rights.hidden=!chosen.size;
+   prepare.hidden=!chosen.size||igBusy||rows.size>=100;
+  }
+ }
  function igControls(){
   const loaded=!!igItems.length;
   cancel.hidden=!cancelConnect;
@@ -346,11 +402,11 @@ function startBulk(){
   connect.disabled=zip.disabled=igBusy;
   alternate.hidden=loaded||igBusy||!igReady;
   if(igReady&&guide.parentNode!==alternate)alternate.append(guide);
-  if(!igReady&&guide.parentNode!==ig)alternate.after(guide);
+  if(!fileOnly&&!igReady&&guide.parentNode!==ig)alternate.after(guide);
   guide.hidden=loaded||igBusy||igChecking;
   exportLink.className=(igReady?'secondary':'primary')+' ig-open';
   if(mode===2){
-   limit.hidden=!zipCard.hidden||igChecking||(loaded?!chosen.size:igReady);
+   limit.hidden=fileOnly?!chosen.size:!zipCard.hidden||igChecking||(loaded?!chosen.size:igReady);
    countryLabel.hidden=step===2&&!loaded;
    prepare.textContent=say('تجهيز الإعلانات','Prepare listings')+(chosen.size?' ('+flowCount(chosen.size)+')':'');
    prepare.disabled=!chosen.size||igBusy||sending;
@@ -360,8 +416,9 @@ function startBulk(){
   igTools.hidden=igGrid.hidden=reset.hidden=!loaded;
   prepare.hidden=rows.size>=100||(mode===2&&(!loaded||igBusy));
   rights.hidden=mode===2&&!loaded;
+  count.textContent=say('المحدد','Selected')+' ('+flowCount(chosen.size)+')';
+  if(fileOnly&&step===2)importView(loaded);
   if(!loaded)return;
-  count.textContent=say('المحدد · ','Selected · ')+flowCount(chosen.size);
   selectAll.hidden=!chosen.size&&igItems.some(p=>p.manual);
   selectAll.textContent=chosen.size?say('إلغاء التحديد','Clear selection'):say('تحديد الكل','Select all');
   for(const b of igGrid.children)b.setAttribute('aria-pressed',String(chosen.has(b.dataset.key)));
@@ -391,6 +448,7 @@ function startBulk(){
    say('ما لقينا صور منشورات جديدة.','No new post photos found.');
   if(igItems.some(p=>p.manual))igNote.textContent=say('اختر صور المنتجات فقط. عند التجهيز نقترح الاسم والتصنيف من الصورة، وتراجعها قبل النشر.',
    'Choose product photos only. Review the suggested names and categories before publishing.');
+  if(fileOnly&&igItems.length)igNote.textContent='';
   for(const [index,p] of igItems.entries()){
    const b=make('button','',()=>{
     warn('');
@@ -494,9 +552,9 @@ function startBulk(){
    if(manual)for(const item of items)item.manual=true;
    if(signal.aborted)return;
    showInstagram(items);
-   if(igItems.length)igNote.textContent=say('الصور الجاهزة · ','Photos ready · ')+flowCount(igItems.length)+' · '+igNote.textContent;
+   if(!fileOnly&&igItems.length)igNote.textContent=say('الصور الجاهزة · ','Photos ready · ')+flowCount(igItems.length)+' · '+igNote.textContent;
    finish();
-   ig.scrollIntoView({block:'start'});
+   (fileOnly?$('stepbar'):ig).scrollIntoView({block:'start'});
   }catch(e){
    if(signal.aborted)return;
    finish(['NotReadableError','NotFoundError','SecurityError','NotAllowedError'].includes(e.name)?'unavailable':e.reason||'archive',e.available);
@@ -513,13 +571,13 @@ function startBulk(){
   add.hidden=rows.size>=100;igControls();
   resume.hidden=!rows.size;
   resume.textContent=say('العودة للمنتجات','Back to products')+' ('+flowCount(rows.size)+')';
-  reviewCount.textContent=say('عدد المنتجات · ','Products · ')+flowCount(rows.size);
+  reviewCount.textContent=quantity(rows.size,'منتج واحد','منتجان','منتجات','منتج','product');
   result.hidden=!result.textContent;
   stepButtons();
  }
  batchFlow={
   count:()=>rows.size,
-  instagram,
+  instagram,importTitle,
   display:n=>{
    box.hidden=n!==2;review.hidden=n!==3;
    if(instagram){
@@ -535,7 +593,20 @@ function startBulk(){
     const guest=n===1&&!token();
     intro.hidden=!guest;
     if(guest)$('contact-fields').hidden=true;
-    if(n===2)box.insertBefore(countryLabel,changeContact);
+    if(fileOnly){
+     const exit=compose.querySelector('.ig-exit');
+     if(n===2){
+      $('step-label').before(exit);
+      box.append(more);
+      more.firstChild.after(reset);
+      more.append(countryLabel,changeContact,$('change-kind'));
+      prepare.after(limit);
+     }else{
+      compose.querySelector('.ig-nav').append(exit);
+      delete compose.dataset.igView;
+      form.append($('change-kind'));
+     }
+    }else if(n===2)box.insertBefore(countryLabel,changeContact);
     if(n===1)$('phone-fields').prepend(countryLabel);
    }
    sync();
@@ -572,7 +643,7 @@ function startBulk(){
    // Use actual throughput from this batch once a pair has completed.
    const left=tasks.length-done;
    remaining.textContent=done>=workers&&left?
-    say('الوقت المتبقي تقريباً · ','Estimated time left · ')+duration((performance.now()-started)*left/done):'';
+    say('الوقت المتبقي تقريباً ','Estimated time left ')+duration((performance.now()-started)*left/done):'';
    meter.max=tasks.length;meter.value=done;meter.setAttribute('aria-label',caption);
   };
   async function worker(){
@@ -731,7 +802,7 @@ function startBulk(){
  async function loadBatch(){
   if(sending)return;
   if(!contactReady()){goStep(1);return;}
-  if(instagram&&!fields.country.value){fields.country.reportValidity();return;}
+  if(instagram&&!fields.country.value){if(fileOnly)more.open=true;fields.country.reportValidity();return;}
   warn('');
   if(mode===2&&!chosen.size){warn(say('اختر صور المنتجات أولاً.','Select product photos first.'));return;}
   if(mode!==2&&!(mode===0?file:sheet).files.length){

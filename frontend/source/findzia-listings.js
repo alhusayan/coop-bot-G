@@ -1356,7 +1356,7 @@ function goStep(target){
   step===1?t('photos'):t(kind==='product'?'productTitle':'serviceTitle');
  if(bulk&&batchFlow.instagram){
   if(step===1&&!token())$('form-title').textContent=t('importIg');
-  if(step===2)$('form-title').textContent=sayFlow('استيراد منشورات إنستغرام','Import Instagram posts');
+  if(step===2)$('form-title').textContent=batchFlow.importTitle();
  }
  if(step===4)renderSummary();
  stepButtons();message('');
