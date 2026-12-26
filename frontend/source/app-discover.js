@@ -518,6 +518,14 @@ function connectListingCamera(banner,sell,cta,country,ar){
  };
 }
 
+const marketSearchHints={
+ ar:'ابحث في السوق...',en:'Search Marketplace...',fr:'Rechercher sur la marketplace...',
+ de:'Auf dem Marktplatz suchen...',es:'Buscar en el mercado...',it:'Cerca nel marketplace...',
+ pt:'Pesquisar no marketplace...',tr:'Pazar yerinde ara...',ru:'Поиск по маркетплейсу...',
+ zh:'在市场中搜索...',ja:'マーケットプレイスで検索...',ko:'마켓플레이스에서 검색...',
+ hi:'मार्केटप्लेस में खोजें...',ur:'مارکیٹ پلیس میں تلاش کریں...',
+ id:'Cari di marketplace...',ms:'Cari di pasaran...',nl:'Zoeken op de marktplaats...'
+};
 const spotAction={
  ar:'صوّرها',en:'Snap it',fr:'Photographie-le',de:'Mach ein Foto',es:'Toma una foto',
  it:'Scatta una foto',pt:'Tire uma foto',tr:'Fotoğrafını çek',ru:'Сделай фото',
@@ -570,7 +578,7 @@ function show(lang,country,currency,prefill){
  const input=$('market-query');
  let currentPath=[],order=new Map(),term='';
  const prompt=()=>{
-  const hint=ar?'ابحث في السوق...':'Search Marketplace for free';
+  const hint=marketSearchHints[lang]||marketSearchHints.en;
   input.placeholder=hint;input.setAttribute('aria-label',hint);
  };
  const picks=new Map();
