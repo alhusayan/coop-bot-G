@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f5ef">
+<meta name="robots" content="noindex,follow">
+<title>اعرض منتجاتك مجاناً · Findzia</title>
+<meta name="description" content="صوّر منتجك والباقي علينا. أضف منتجك أو استورد منتجاتك من إنستغرام.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="image" href="__ASSET_market-tiles.webp__">
+<script src="__ASSET_findzia-boot.js__"></script>
+<style>
+__PALETTE__
+*{box-sizing:border-box}
+body{margin:0;background:var(--fz-ui-paper);color:var(--fz-ui-text);font-family:Cairo,system-ui,sans-serif;text-align:center;
+ min-height:100vh;min-height:100svh;display:flex;flex-direction:column;align-items:center;
+ padding:max(env(safe-area-inset-top),18px) 18px max(env(safe-area-inset-bottom),22px)}
+a{color:inherit;text-decoration:none;touch-action:manipulation}
+a:focus-visible{outline:3px solid var(--fz-ui-copper);outline-offset:5px}
+.logo{font:38px/1 Georgia,'Times New Roman',serif;letter-spacing:-2px;padding:6px 14px}
+.logo span{position:relative}
+.logo span:before{content:"";position:absolute;border-radius:50%;background:#e9a372;left:50%;transform:translateX(-50%);top:.19em;width:.09em;height:.09em}
+main{margin:auto;width:min(100%,420px);padding:clamp(20px,5svh,56px) 0}
+.photos{direction:ltr;position:relative;width:min(88%,46vh,346px);aspect-ratio:1.82;margin:0 auto clamp(26px,5svh,50px)}
+.photos i{display:block;position:absolute;top:16%;width:41%;aspect-ratio:1;border-radius:21%;overflow:hidden;
+ border:clamp(3px,1vw,5px) solid var(--fz-ui-panel);box-shadow:0 11px 24px -8px #142a2333,0 2px 5px #142a2312}
+.photos i:before{content:"";position:absolute;inset:-1.5%;background:url("__ASSET_market-tiles.webp__") var(--tile) /400% 400%}
+.phones{left:3%;transform:rotate(-13deg);--tile:0% 0%}
+.bag{right:3%;transform:rotate(13deg);--tile:33.3333% 0%}
+.photos .perfume{width:48%;top:0;left:26%;--tile:100% 0%}
+h1{font-size:clamp(1.58rem,7.5vw,2.15rem);font-weight:800;line-height:1.48;margin:0;text-wrap:balance}
+p{font-size:clamp(1.05rem,4.6vw,1.25rem);line-height:1.6;color:var(--fz-ui-secondary);margin:6px 0 clamp(22px,4.5svh,36px)}
+.action{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;font-size:1.08rem;
+ line-height:1.5;font-weight:700;padding:13px 16px;border-radius:64px;color:var(--fz-ui-action)}
+.action svg{width:23px;height:23px;flex:none}
+.primary{background:var(--fz-ui-action);color:var(--fz-ui-on-action);font-size:1.17rem}
+.instagram{margin-top:12px;border:1px solid var(--fz-ui-line);background:var(--fz-ui-panel)}
+.action:hover{filter:brightness(.94)}
+@media(prefers-reduced-motion:no-preference){.action{transition:transform .16s ease}.action:active{transform:scale(.98)}}
+@media(min-width:800px){.logo{font-size:46px;letter-spacing:-2.5px}}
+@media(max-height:550px) and (orientation:landscape){.photos{display:none}main{padding:12px 0}p{margin-bottom:12px}}
+</style>
+__FONTS__
+__ACTIVITY__
+__ANALYTICS__
+</head>
+<body>
+<a class="logo" dir="ltr" href="/" aria-label="Findzia — السوق">Findz<span>ı</span>a</a>
+<main>
+ <div class="photos" aria-hidden="true"><i class="phones"></i><i class="bag"></i><i class="perfume"></i></div>
+ <h1>اعرض منتجاتك مجاناً</h1>
+ <p>صوّر منتجك والباقي علينا.</p>
+ <a class="action primary" href="/sell?kind=product&amp;from=market&amp;lang=ar">
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 5.5 9.5 3.5h5L16 5.5h3A2.5 2.5 0 0 1 21.5 8v10a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 18V8A2.5 2.5 0 0 1 5 5.5Z"/><circle cx="12" cy="12.5" r="4"/></svg>
+  أضف منتجك الآن
+ </a>
+ <a class="action instagram" href="/sell?kind=bulk&amp;import=ig-zip&amp;from=market&amp;lang=ar">
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><defs><radialGradient id="ig" cx="20%" cy="105%" r="120%"><stop stop-color="#ffdb66"/><stop offset=".32" stop-color="#ff6436"/><stop offset=".6" stop-color="#ec166d"/><stop offset="1" stop-color="#6b38ba"/></radialGradient></defs><rect width="24" height="24" rx="6" fill="url(#ig)"/><g stroke="white" stroke-width="1.65"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.9"/></g><circle cx="17" cy="7" r="1.1" fill="white"/></svg>
+  استيراد منتجاتك من إنستغرام
+ </a>
+</main>
+</body>
+</html>

@@ -60,7 +60,7 @@ function encodingFor(header) {
 
 // The active Gulf Instagram boost uses a locked, untagged seller URL.
 // Expire the fallback at the end of its last day in Kuwait.
-function gulfStoryHome(params, headers, now) {
+function gulfStoryLanding(params, headers, now) {
   if (now >= Date.parse('2026-12-28T00:00:00+03:00') ||
       params.get('kind') !== 'product' || params.getAll('kind').length !== 1) return '';
   const campaign = '120262076940450059', ad = '120262076945370059';
@@ -85,7 +85,7 @@ function gulfStoryHome(params, headers, now) {
   const instagram = /(^|\.)instagram\.com$/.test(ref) || (!ref && /\bInstagram\b/i.test(headers['user-agent'] || ''));
   const click = tags.get('fbclid') && !ref && !['fb','facebook'].includes(source);
   if (!(tagged || instagram || ['ig','instagram'].includes(source) || click)) return '';
-  return tags.size ? '/?' + tags.toString() : '/';
+  return '/sell/start' + (tags.size ? '?' + tags.toString() : '');
 }
 
 export function createServer(env=process.env, now=Date.now) {
@@ -180,9 +180,9 @@ export function createServer(env=process.env, now=Date.now) {
       res.end();return;
     }
     if (path === '/sell' || path === '/sell/') {
-      const home = gulfStoryHome(returnParams, req.headers, now());
-      if (home) {
-        res.writeHead(302, {...common, Location:home, 'Cache-Control':'private, no-store'});
+      const landing = gulfStoryLanding(returnParams, req.headers, now());
+      if (landing) {
+        res.writeHead(302, {...common, Location:landing, 'Cache-Control':'private, no-store'});
         res.end();
         return;
       }

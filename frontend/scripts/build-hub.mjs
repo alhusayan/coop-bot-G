@@ -89,6 +89,14 @@ for(const url of ['/trial/one-55321448a0352f1ff18b','/trial/services']){
  writeFileSync(resolve(out,entry.file),html);for(const route of Object.values(manifest.routes))if(route.file===entry.file)route.sha256=hash(html);
 }
 const analytics=[...original.matchAll(/<script src="[^"]*findzia-(?:ads|analytics)\.[^"]+" defer><\/script>/g)].map(match=>match[0]).join('');
+// The Arabic seller campaign has its own lightweight page, separate from the market.
+const sellerStart=readFileSync(resolve(source,'seller-start.html'),'utf8')
+ .replace('__PALETTE__',()=>readFileSync(resolve(source,'findzia-palette.css'),'utf8'))
+ .replace('__FONTS__',()=>fonts).replace('__ACTIVITY__',()=>pageActivity)
+ .replace('__ANALYTICS__',()=>analytics)
+ .replace(/__ASSET_(.*?)__/g,(_,name)=>{if(!assets[name])throw Error('Missing seller asset: '+name);return assets[name];});
+emit('/sell/start','sell/start/index.html',sellerStart,'html');
+manifest.routes['/sell/start/']=manifest.routes['/sell/start'];
 let html=readFileSync(resolve(source,'findzia-hub.html'),'utf8').replace('__ANALYTICS__',analytics);
 html=html.replace(/__ASSET_(.*?)__/g,(_,name)=>{if(!assets[name])throw Error('Missing hub asset: '+name);return assets[name];});
 if(/__ASSET_|__ANALYTICS__/.test(html))throw Error('Unresolved hub asset');

@@ -14,15 +14,15 @@ const ig = {referer:'https://l.instagram.com/'};
 const request = (path, headers = {}, method = 'GET') =>
   fetch(origin + path, {headers, method, redirect:'manual', signal:AbortSignal.timeout(3000)});
 
-test('Gulf boost lands on home and keeps attribution without changing internal listing navigation', async () => {
+test('Gulf boost lands on seller start and keeps attribution without changing internal listing navigation', async () => {
   now = Date.parse('2026-12-20T19:30:00+03:00');
   for (const [path,headers,expected] of [
-    [url,ig,'/'],
-    [url,{'user-agent':'Mozilla/5.0 Instagram 366.0'},'/'],
-    [url+'&fbclid=sample',{},'/?fbclid=sample'],
+    [url,ig,'/sell/start'],
+    [url,{'user-agent':'Mozilla/5.0 Instagram 366.0'},'/sell/start'],
+    [url+'&fbclid=sample',{},'/sell/start?fbclid=sample'],
     [url+'&utm_source=ig&utm_medium=paid&utm_id=120262076940450059&utm_content=120262076945370059',
-      {},'/?utm_source=ig&utm_medium=paid&utm_id=120262076940450059&utm_content=120262076945370059'],
-    [url+'&utm_campaign=findzia_sellers_gcc',{},'/?utm_campaign=findzia_sellers_gcc']
+      {},'/sell/start?utm_source=ig&utm_medium=paid&utm_id=120262076940450059&utm_content=120262076945370059'],
+    [url+'&utm_campaign=findzia_sellers_gcc',{},'/sell/start?utm_campaign=findzia_sellers_gcc']
   ]) {
     const r=await request(path,headers);
     assert.equal(r.status,302);
@@ -47,7 +47,23 @@ test('Gulf boost lands on home and keeps attribution without changing internal l
   }
 });
 
+test('seller page offers upload and Instagram file import without looping', async () => {
+  now = Date.parse('2026-12-26T12:00:00+03:00');
+  const html = await (await request('/sell/start',ig)).text();
+  assert.match(html,/اعرض منتجاتك مجاناً/);
+  assert.doesNotMatch(html,/__ASSET_|__FONTS__|__ACTIVITY__|__PALETTE__|__ANALYTICS__/);
+  const actions = [...html.matchAll(/href="(\/sell\?[^"]+)"/g)].map(m=>m[1].replaceAll('&amp;','&'));
+  assert.deepEqual(actions,[url+'&from=market&lang=ar','/sell?kind=bulk&import=ig-zip&from=market&lang=ar']);
+  for (const action of actions) {
+    const response=await request(action,{'user-agent':'Instagram'});
+    assert.equal(response.status,200);
+    assert.match(await response.text(),/id="listing-app"/);
+  }
+  assert.doesNotMatch(await (await request('/',ig)).text(),/اعرض منتجاتك مجاناً/);
+});
+
 test('end of Gulf promotion restores the original link', async () => {
   now = Date.parse('2026-12-28T00:00:00+03:00');
   assert.equal((await request(url,ig)).status,200);
+  assert.equal((await request('/sell/start/')).status,200);
 });
