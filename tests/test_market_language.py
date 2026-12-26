@@ -122,15 +122,17 @@ class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
         rows = [dict(title=t) for t in [
             'Eye Serum (1.01fl oz / 30ml)', '2pc Revive Eye Serum 50ml',
             'Serum 30ml | Green Tea + Panthenol | 1 drop', 'Discovery Kit 10ml x 4ea',
-            '2 New Serums, 1.01 fl oz ea', 'Serum ZX-42 20ml']]
+            '2 New Serums, 1.01 fl oz ea', 'Serum ZX-42 20ml',
+            'Glow Serum 100ml/3.38 fl oz - EXP 06/28']]
         language._generate = AsyncMock(side_effect=[{}, {
             '0':'سيروم عين', '1':'سيروم عين', '2':'سيروم بالشاي الأخضر والبانثينول',
-            '3':'مجموعة تجريبية', '4':'سيروم جديد × 2', '5':'سيروم ZX-43'}])
+            '3':'مجموعة تجريبية', '4':'سيروم جديد × 2', '5':'سيروم ZX-43', '6':'سيروم إشراقة'}])
         await language.titles(rows, 'ar')
         self.assertEqual([r.get('display_title') for r in rows], [
             'سيروم عين، 1.01 أونصة سائلة، 30 مل', 'سيروم عين، 2 قطعة، 50 مل',
             'سيروم بالشاي الأخضر والبانثينول، 30 مل، 1 قطرة', 'مجموعة تجريبية، 10 مل، 4 قطع',
-            'سيروم جديد × 2، 1.01 أونصة سائلة لكل قطعة', None])
+            'سيروم جديد × 2، 1.01 أونصة سائلة لكل قطعة', None,
+            'سيروم إشراقة، 100 مل، 3.38 أونصة سائلة، تاريخ الانتهاء 06/28'])
 
     async def test_empty_result_retries_and_busy_batches_wait(self):
         language = MarketLanguage()

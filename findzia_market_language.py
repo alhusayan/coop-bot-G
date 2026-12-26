@@ -132,8 +132,12 @@ _CARD_SIZE = re.compile(
 
 
 def separate_sizes(title):
+    expiry = re.search(r'\bexp(?:iry)?[.: ]+((?:0?[1-9]|1[012])/(?:[0-9]{2}|[0-9]{4}))\s*$', title, re.I)
+    original = title
+    if expiry:
+        title = title[:expiry.start()].rstrip(' |-')
     if re.search(r'\d\s*[-+×x/]\s*\d|\d\s*[-+]\s*\w', title):
-        return title, ''
+        return original, ''
     specs = []
 
     def extract(match):
@@ -145,14 +149,17 @@ def separate_sizes(title):
         specs.append(n + ' ' + label + (' لكل قطعة' if each else ''))
         return ' '
 
+    title = re.sub(r'(?i)(\d\s*ml)\s*/\s*(?=\d+(?:[.,]\d+)?\s*fl\s*oz\b)', r'\1 / ', title)
     name = _CARD_SIZE.sub(extract, title)
+    if expiry:
+        specs.append('تاريخ الانتهاء ' + expiry[1])
     if not specs:
-        return title, ''
+        return original, ''
     name = re.sub(r'\(\s*/?\s*\)', ' ', name)
     name = re.sub(r'\s+[x×]\s*$', '', name)
     name = ' '.join(name.split()).strip(' |,/-')
     if not re.search('[a-zA-Z]{3}', name) or re.search(r'\d\s*(?:[-+×x/]|إلى)\s*$', name):
-        return title, ''
+        return original, ''
     return name, '، ' + '، '.join(specs)
 
 
