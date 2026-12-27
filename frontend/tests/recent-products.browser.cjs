@@ -63,11 +63,22 @@ test('Marketplace resumes only products opened in a preview, with no search or o
   assert.equal(await recent.first().locator('img').getAttribute('src'),items[0].image);
   assert.ok(await recent.first().locator('.recent-price').innerText());
   const previous=queries;
-  await recent.nth(1).click();
+  await recent.nth(1).tap();
   assert.equal(await dialog.locator('.op-go').getAttribute('href'),items[1].url);
   assert.equal(await dialog.locator('.op-title').innerText(),items[1].title);
-  await dialog.locator('.op-save').click();
+  await dialog.locator('.op-save').tap();
+  await dialog.locator('.op-x').tap();
+  await dialog.waitFor({state:'detached'});
+  // Do not force a focus ring onto a replacement card after a touch on iOS.
+  assert.equal(await page.locator('.recent-product:focus').count(),0);
+  await recent.nth(1).press('Enter');
+  await dialog.locator('.op-title').waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'detached'});
+  assert.equal(await page.locator('.recent-product:focus-visible .recent-name').innerText(),items[0].title);
+  await recent.nth(1).click();
   await close();
+  assert.equal(await page.locator('.recent-product:focus').count(),0);
   assert.equal(await recent.first().locator('.recent-name').innerText(),items[1].title);
   assert.equal(previous,queries);
   await page.reload();
@@ -86,6 +97,7 @@ test('Marketplace resumes only products opened in a preview, with no search or o
   await recent.first().click();
   assert.equal(await dialog.locator('.op-title').innerText(),ad.title);
   await close();
+  assert.equal(await page.locator('.recent-product:focus').count(),0);
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('findzia-recent-offers-v1:KW').includes('00000000')),false);
   assert.equal(await page.evaluate(()=>window.FindziaBookmarks.recent('SA').length),0);
   for(const width of [320,390,428,1024]){
@@ -95,7 +107,8 @@ test('Marketplace resumes only products opened in a preview, with no search or o
    assert.equal(a.x>b.x,lang==='ar');
    assert.ok(a.width<=width/3&&a.height<185);
   }
-  await page.locator('.recent-clear').click();
+  await page.locator('.recent-clear').tap();
+  assert.equal(await page.locator('.market-shuffle:focus').count(),0);
   assert.equal(await recent.count(),0);
   await page.reload();
   await page.locator('.market-welcome').waitFor();

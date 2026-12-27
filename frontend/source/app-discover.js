@@ -680,22 +680,26 @@ function show(lang,country,currency,prefill){
   deck=deck.filter(item=>item!==path);
   term=input.value='';select(path);again.hidden=false;
  }
+ // Rebuilding the strip removes the trigger. Restore focus only for keyboard or assistive activation.
+ const needsFocusReturn=event=>event.detail===0&&!event.pointerType;
  function drawRecent(){
   if(welcome.hidden)return;
   const products=window.FindziaBookmarks?.recent?.(country)||[];
   recent.replaceChildren();recent.hidden=!products.length;
   if(recent.hidden)return;
   const row=node('div','','market-row-title');
-  const clear=button(ar?'مسح':'Clear','recent-clear',()=>{
+  const clear=button(ar?'مسح':'Clear','recent-clear',event=>{
    window.FindziaBookmarks.clearRecent(country);
-   shuffle.focus({preventScroll:true});
+   if(needsFocusReturn(event))shuffle.focus({preventScroll:true});
   });
   clear.setAttribute('aria-label',ar?'مسح المنتجات التي شاهدتها':'Clear recently viewed products');
   row.append(node('h2',ar?'كمّل تصفّحك':'Pick up where you left off'),clear);
   const strip=node('div','','recent-strip');
   for(const product of products){
-   const chip=button('','recent-product',()=>{
+   const chip=button('','recent-product',event=>{
+    const restoreFocus=needsFocusReturn(event);
     window.FindziaBookmarks.open(product,currency,()=>{
+     if(!restoreFocus)return;
      const target=Array.from(recent.querySelectorAll('.recent-product')).find(el=>el.productURL===product.url);
      (target||shuffle).focus({preventScroll:true});
     });
