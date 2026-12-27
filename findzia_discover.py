@@ -367,6 +367,28 @@ def install(app, store, currencies, reply, catalog):
     store.smart_offers = smart_offers
     store.offer_signer = getattr(catalog, 'signer', None)
 
+    @app.post('/api/listings/discover/titles')
+    async def preview_titles(request: Request):
+        # Only the visible product names, never a history lookup or a new search.
+        admit(request, 'preview-titles')
+        raw = bytearray()
+        async for chunk in request.stream():
+            raw.extend(chunk)
+            if len(raw) > 10000:
+                raise HTTPException(413, 'too large')
+        try:
+            data = json.loads(raw)
+            lang, titles = data['lang'], data['titles']
+            if (lang not in ('ar', 'en') or not isinstance(titles, list) or not 1 <= len(titles) <= 6
+                    or any(not isinstance(t, str) or not 1 <= len(t.strip()) <= 300
+                           or len(t) > 300 or re.search(r'://|www\.|@', t, re.I) for t in titles)):
+                raise ValueError()
+        except (ValueError, TypeError, KeyError):
+            raise HTTPException(400, 'invalid titles')
+        rows = [{'title': t} for t in titles]
+        await translator.titles(rows, lang)
+        return reply({'titles': [row.get('display_title') for row in rows]})
+
     @app.get('/api/listings/discover/album')
     async def album(request: Request, key: str):
         admit(request, 'album')

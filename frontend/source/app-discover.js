@@ -682,6 +682,36 @@ function show(lang,country,currency,prefill){
  }
  // Rebuilding the strip removes the trigger. Restore focus only for keyboard or assistive activation.
  const needsFocusReturn=event=>event.detail===0&&!event.pointerType;
+ const pendingNames=new Map();
+ function translateRecent(cards){
+  if(!['ar','en'].includes(lang))return;
+  const missing=cards.filter(({product:p})=>{
+   if(p.names?.[lang]||/https?:|www\.|@/i.test(p.title))return false;
+   if(/amazon|amzn\.|etsy/i.test(p.store+' '+new URL(p.url).hostname))return false;
+   const arabic=/\p{Script=Arabic}/u.test(p.title);
+   return lang==='ar'?!arabic&&/[a-z]/i.test(p.title):arabic;
+  });
+  const titles=[...new Set(missing.map(c=>c.product.title))].filter(t=>!pendingNames.has(t));
+  if(titles.length){
+   const task=fetch(api+'/discover/titles',{method:'POST',credentials:'omit',signal:AbortSignal.timeout(14000),
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({lang,titles})})
+    .then(res=>res.ok?res.json():null).then(data=>{
+     const names=new Map();
+     titles.forEach((t,i)=>{
+      const text=data?.titles?.[i];
+      if(typeof text==='string'&&text.trim()&&text.length<=300&&
+         (lang==='ar'?/\p{Script=Arabic}/u.test(text):!/\p{Script=Arabic}/u.test(text)))names.set(t,text);
+     });
+     if(names.size)window.FindziaBookmarks.cacheNames(country,lang,names);
+     return names;
+    }).catch(()=>null).finally(()=>titles.forEach(t=>pendingNames.delete(t)));
+   for(const t of titles)pendingNames.set(t,task);
+  }
+  for(const card of missing)pendingNames.get(card.product.title).then(names=>{
+   const text=names?.get(card.product.title);
+   if(text&&context===lang+country)card.update(text);
+  });
+ }
  function drawRecent(){
   if(welcome.hidden)return;
   const products=window.FindziaBookmarks?.recent?.(country)||[];
@@ -694,16 +724,26 @@ function show(lang,country,currency,prefill){
   });
   clear.setAttribute('aria-label',ar?'مسح المنتجات التي شاهدتها':'Clear recently viewed products');
   row.append(node('h2',ar?'كمّل تصفّحك':'Pick up where you left off'),clear);
-  const strip=node('div','','recent-strip');
+  const strip=node('div','','recent-strip'),cards=[];
   for(const product of products){
+   let preview;
+   const name=node('span',product.names?.[lang]||product.title,'recent-name');name.dir='auto';
    const chip=button('','recent-product',event=>{
     const restoreFocus=needsFocusReturn(event);
-    window.FindziaBookmarks.open(product,currency,()=>{
+    window.FindziaBookmarks.open({...product,title:name.textContent},currency,()=>{
      if(!restoreFocus)return;
      const target=Array.from(recent.querySelectorAll('.recent-product')).find(el=>el.productURL===product.url);
      (target||shuffle).focus({preventScroll:true});
     });
+    preview=document.querySelector('#fz-offer-preview');
    });
+   cards.push({product,update(text){
+    name.textContent=text;
+    const heading=preview?.querySelector('.op-title');
+    if(heading?.isConnected&&heading.textContent===product.title){
+     heading.textContent=text;preview.setAttribute('aria-label',text);
+    }
+   }});
    chip.productURL=product.url;
    chip.dataset.marketAction='resume';
    chip.setAttribute('aria-haspopup','dialog');
@@ -714,12 +754,12 @@ function show(lang,country,currency,prefill){
     const img=new Image();img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
     img.onerror=fallback;img.src=product.image;photo.append(img);
    }else fallback();
-   const name=node('span',product.title,'recent-name');name.dir='auto';
    const price=product.price?new Intl.NumberFormat(lang,{style:'currency',currency:product.currency,minimumFractionDigits:0}).format(product.price):product.price_text;
    chip.append(photo,name,node('bdi',price||product.store,'recent-price'));
    strip.append(chip);
   }
   recent.append(row,strip);
+  translateRecent(cards);
  }
  function drawRoots(){
   const tiles=roots.map(root=>{

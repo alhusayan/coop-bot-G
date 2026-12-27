@@ -164,6 +164,21 @@ class MarketLanguageTests(unittest.IsolatedAsyncioTestCase):
 
 
 class MarketFlowTests(unittest.TestCase):
+    def test_recent_title_batch(self):
+        with TemporaryDirectory() as tmp, patch('findzia_discover.providers', return_value=[]):
+            app = FastAPI()
+            language = install(app, SimpleNamespace(path=Path(tmp)/'ads.db'), {'kw':'KWD'}, lambda x:x, None)
+            language.key = 'test'
+            language._generate = AsyncMock(return_value={'0':'حامل هاتف للسيارة','1':'حقيبة CAMP15'})
+            with TestClient(app) as client:
+                def post(titles):
+                    return client.post('/api/listings/discover/titles', json=dict(lang='ar', titles=titles))
+                for bad in [[], ['a']*7, ['a'*301], [1], ['https://example.org'], [' ']]:
+                    self.assertEqual(post(bad).status_code, 400)
+                self.assertEqual(post(['Car Phone Holder','CAMP15 Bag']).json()['titles'],
+                                 ['حامل هاتف للسيارة','حقيبة CAMP15'])
+                language._generate.assert_awaited_once()
+
     def test_request_bound_translation(self):
         with TemporaryDirectory() as tmp, patch('findzia_discover.providers', return_value=[]):
             app = FastAPI()

@@ -12,13 +12,13 @@ test('Marketplace resumes only products opened in a preview, with no search or o
  t.after(()=>browser.close());
  for(const lang of ['ar','en']){
   const page=await browser.newPage({locale:lang,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  const errors=[],visits=[];
+  const errors=[],visits=[],batches=[];
   let queries=0;
   page.setDefaultTimeout(4000);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('popup',p=>visits.push(p.url()));
   await page.addInitScript(language=>{
-   localStorage.setItem('findzia-lang',language);
+   if(!localStorage.getItem('findzia-lang'))localStorage.setItem('findzia-lang',language);
    localStorage.setItem('findzia_manual_market_v1','KW');
   },lang);
   const title=lang==='ar'?'سماعات لاسلكية':'Wireless headphones';
@@ -36,6 +36,11 @@ test('Marketplace resumes only products opened in a preview, with no search or o
     return route.fulfill({path:path.join(__dirname,'../source/hub-art/airpods.webp')});
    }
    if(u.hostname!=='api.findzia.com')return route.abort();
+   if(u.pathname==='/api/listings/discover/titles'){
+    const body=route.request().postDataJSON();
+    batches.push(body);
+    return route.fulfill({json:{titles:body.titles.map(t=>t.replace('Wireless headphones','سماعات لاسلكية'))}});
+   }
    const data={ok:true,country:'KW',items:[],rates:{KWD:1}};
    if(u.pathname==='/api/listings/discover'&&u.searchParams.get('q')){queries++;data.items=items}
    if(u.pathname==='/api/listings/browse'&&u.searchParams.get('q'))data.items=[ad];
@@ -84,6 +89,22 @@ test('Marketplace resumes only products opened in a preview, with no search or o
   await page.reload();
   await recent.first().waitFor();
   assert.equal(await recent.count(),2);
+  if(lang==='en'){
+   const switchTo=async language=>{
+    await page.evaluate(v=>localStorage.setItem('findzia-lang',v),language);
+    await page.reload();await recent.first().waitFor();
+   };
+   await switchTo('ar');
+   await recent.first().getByText('سماعات لاسلكية 1',{exact:true}).waitFor();
+   assert.deepEqual(batches,[{lang:'ar',titles:[items[1].title,items[0].title]}]);
+   await recent.first().tap();
+   assert.equal(await dialog.locator('.op-title').innerText(),'سماعات لاسلكية 1');
+   assert.equal(await dialog.locator('.op-go').getAttribute('href'),items[1].url);
+   await close();await switchTo('en');
+   assert.equal(await recent.first().locator('.recent-name').innerText(),items[1].title);
+   assert.equal(batches.length,1);
+   assert.equal(previous,queries);
+  }
   await page.fill('#market-query','coffee');
   await page.press('#market-query','Enter');
   for(let i=2;i<8;i++)await open(i);

@@ -632,6 +632,7 @@
     if((u.origin===location.origin||/^(www\.)?findzia\.com$/i.test(u.hostname))&&!listingId(u))return null;
     const price=Number(item.price),priced=Number.isFinite(price)&&price>0&&/^[A-Z]{3}$/.test(item.currency);
     return {
+      names:Object.fromEntries(['ar','en'].filter(k=>typeof item.names?.[k]==='string').map(k=>[k,item.names[k].slice(0,300)])),
       expires:Number(item.expires)||undefined,url,title:item.title.slice(0,300),store:String(item.store||u.hostname).slice(0,100),
       image:productLink(item.image),images:Array.isArray(item.images)?item.images.slice(0,12).map(productLink).filter(Boolean):[],
       album_key:/^[\w-]{24}$/.test(item.album_key)?item.album_key:undefined,sponsored:item.sponsored===true,
@@ -646,21 +647,26 @@
     if(!Array.isArray(rows))return [];
     return rows.slice(0,6).map(recentProduct).filter(item=>item&&(!item.expires||item.expires*1000>Date.now()));
   }
-  function writeRecent(country,rows){
+  function writeRecent(country,rows,notify=true){
     const key=previewKey+country;
     try{
       if(rows.length)sessionStorage.setItem(key,JSON.stringify(rows));
       else sessionStorage.removeItem(key);
       fallback.delete(key);
     }catch{fallback.set(key,rows)}
-    window.dispatchEvent(new Event('findzia:recent-products'));
+    if(notify)window.dispatchEvent(new Event('findzia:recent-products'));
   }
   function rememberPreview(item,country){
     if(!historyEnabled()||!/^[A-Z]{2}$/.test(country))return;
     const product=recentProduct(item);
     if(!product)return;
     const id=savedIdentity(product.url);
-    const others=recent(country).filter(row=>savedIdentity(row.url)!==id);
+    const rows=recent(country),prior=rows.find(row=>savedIdentity(row.url)===id);
+    if(prior&&(prior.title===product.title||Object.values(prior.names).includes(product.title))){
+      product.names=prior.names;
+      product.title=prior.title;
+    }
+    const others=rows.filter(row=>row!==prior);
     writeRecent(country,[product,...others].slice(0,6));
   }
   function clearPreviewHistory(){
@@ -747,7 +753,16 @@
     dialog.addEventListener('close',()=>{clearTimeout(timer);window.removeEventListener('storage',refresh)},{once:true});
     return button;
   }
-  window.FindziaBookmarks={recent,clearRecent:country=>writeRecent(country,[]),open(item,currency,onExit){
+  function cacheNames(country,lang,translations){
+    const rows=recent(country);
+    let changed=false;
+    for(const row of rows){
+      const name=translations.get(row.title);
+      if(name&&row.names[lang]!==name){row.names[lang]=name;changed=true}
+    }
+    if(changed)writeRecent(country,rows,false);
+  }
+  window.FindziaBookmarks={recent,cacheNames,clearRecent:country=>writeRecent(country,[]),open(item,currency,onExit){
     const href=safeLink(item.url);
     if(!href||document.getElementById('fz-offer-preview'))return false;
     const u=new URL(href),id=listingId(u);
