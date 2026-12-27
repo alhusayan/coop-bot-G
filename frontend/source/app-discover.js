@@ -666,8 +666,7 @@ function show(lang,country,currency,prefill){
  welcome.append(banner,recent,bar);
  connectListingCamera(banner,sell,cta,country,ar);
  area.insertBefore(welcome,rail);
- // Keep only category paths, in memory and only for the current market.
- let visited=[],deck=[];
+ let deck=[];
  const ideas=['kitchen.coffee.espresso','outdoors.camping.tents','beauty.perfume.unisex',
   'electronics.camera.film-cameras.instant-cameras','fashion.shoes.sports.running',
   'electronics.audio.over','fashion.watch.smart','home.decor.vases','beauty.perfume.oud',
@@ -682,16 +681,38 @@ function show(lang,country,currency,prefill){
   term=input.value='';select(path);again.hidden=false;
  }
  function drawRecent(){
-  recent.replaceChildren();recent.hidden=!visited.length;
+  if(welcome.hidden)return;
+  const products=window.FindziaBookmarks?.recent?.(country)||[];
+  recent.replaceChildren();recent.hidden=!products.length;
   if(recent.hidden)return;
   const row=node('div','','market-row-title');
-  const clear=button(ar?'مسح':'Clear','recent-clear',()=>{visited=[];drawRecent();shuffle.focus({preventScroll:true})});
+  const clear=button(ar?'مسح':'Clear','recent-clear',()=>{
+   window.FindziaBookmarks.clearRecent(country);
+   shuffle.focus({preventScroll:true});
+  });
+  clear.setAttribute('aria-label',ar?'مسح المنتجات التي شاهدتها':'Clear recently viewed products');
   row.append(node('h2',ar?'كمّل تصفّحك':'Pick up where you left off'),clear);
   const strip=node('div','','recent-strip');
-  for(const path of visited){
-   const chip=button('','recent-chip',()=>select(path));
+  for(const product of products){
+   const chip=button('','recent-product',()=>{
+    window.FindziaBookmarks.open(product,currency,()=>{
+     const target=Array.from(recent.querySelectorAll('.recent-product')).find(el=>el.productURL===product.url);
+     (target||shuffle).focus({preventScroll:true});
+    });
+   });
+   chip.productURL=product.url;
    chip.dataset.marketAction='resume';
-   chip.append(tile(path[0].id),node('span',path.slice(-2).map(name).join(ar?' ‹ ':' › ')));
+   chip.setAttribute('aria-haspopup','dialog');
+   const photo=node('span','','recent-photo');
+   const fallback=()=>{photo.textContent=product.store.slice(0,1).toUpperCase()};
+   photo.setAttribute('aria-hidden','true');
+   if(product.image){
+    const img=new Image();img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';
+    img.onerror=fallback;img.src=product.image;photo.append(img);
+   }else fallback();
+   const name=node('span',product.title,'recent-name');name.dir='auto';
+   const price=product.price?new Intl.NumberFormat(lang,{style:'currency',currency:product.currency,minimumFractionDigits:0}).format(product.price):product.price_text;
+   chip.append(photo,name,node('bdi',price||product.store,'recent-price'));
    strip.append(chip);
   }
   recent.append(row,strip);
@@ -791,10 +812,6 @@ function show(lang,country,currency,prefill){
   area.toggleAttribute('data-refining',active);
   welcome.hidden=active;
   again.hidden=true;
-  if(current&&!keep&&!term){
-   const key=path.map(entry=>entry.id).join('.');
-   visited=[path,...visited.filter(row=>row.map(entry=>entry.id).join('.')!==key)].slice(0,6);
-  }
   if(!active)drawRecent();
   rail.hidden=active;panel.hidden=!current;widen.hidden=!(term&&current);
   head.hidden=!active;
@@ -825,7 +842,7 @@ function show(lang,country,currency,prefill){
  drawRoots();
  select(previous?.path||[],true);initial=false;
  view={
-  country,
+  country,drawRecent,
   selection:()=>({path:currentPath,term,filters:[...picks]}),
   restore(key,filters,value){
    const path=lookup(key);
@@ -1100,6 +1117,7 @@ async function badge(){
  }catch{}
 }
 window.FindziaDiscover={offerCard,show,badge,paintInbox,intent,cardLabels,loadingGrid};
+window.addEventListener('findzia:recent-products',()=>view?.drawRecent());
 function refreshInbox(){checked=0;void badge()}
 document.addEventListener('visibilitychange',refreshInbox);
 window.addEventListener('pageshow',refreshInbox);

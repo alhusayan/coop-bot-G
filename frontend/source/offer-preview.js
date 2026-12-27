@@ -408,7 +408,7 @@
     const delays=[1500,2500,4000,6500,10000,15000,20000];
     dialog.addEventListener('close',()=>{clearTimeout(timer);request?.abort()},{once:true});
     function render(ad){
-      if(!draft)dialog.querySelector('.op-save').updateListing({title:ad.title,store:'Findzia',image:ad.has_photo?endpoint+'/photo?small=true':''});
+      if(!draft)dialog.querySelector('.op-save').updateListing({title:ad.title,store:'Findzia',image:ad.has_photo?endpoint+'/photo?small=true':''},ad);
       if(!loaded){
         content.replaceChildren();
         if(draft){
@@ -500,6 +500,11 @@
         if(ad.translating&&refresh<delays.length)timer=setTimeout(load,delays[refresh++]);
       }catch{
         if(!dialog.open||(loaded&&!unavailable))return;
+        if(!draft&&unavailable){
+          const country=previewCountry(),items=recent(country);
+          const keep=items.filter(item=>savedIdentity(item.url)!=='listing:'+id);
+          if(keep.length!==items.length)writeRecent(country,keep);
+        }
         status.removeAttribute('aria-busy');status.textContent=missing;content.replaceChildren(status);footer.replaceChildren();
         if(!unavailable){
           const button=node('button','retry',retry);button.type='button';button.onclick=load;footer.append(button);
@@ -603,6 +608,78 @@
     u.searchParams.sort();
     return u.href;
   }
+  // Product previews belong to this tab, independently of bookmarks and search history.
+  const previewKey='findzia-recent-offers-v1:', fallback=new Map();
+  function historyEnabled(){
+    try{return JSON.parse(localStorage.getItem('findzia-account-v1-preferences'))?.history!==false}catch{return true}
+  }
+  function previewCountry(){
+    const code=window.fzUsageMarket||document.querySelector('[data-profile-market-select]')?.value;
+    if(/^[A-Z]{2}$/.test(code))return code;
+    try{return localStorage.getItem('findzia_manual_market_v1')||localStorage.getItem('findzia-market-country-v1')||'KW'}catch{return 'KW'}
+  }
+  function productLink(raw){
+    const href=safeLink(raw);
+    if(!href)return '';
+    const u=new URL(href);
+    if([...u.searchParams.keys()].some(k=>/^(?:access_token|token|signature|password|session|authorization|x-amz-signature)$/i.test(k)))return '';
+    return href;
+  }
+  function recentProduct(item){
+    const url=productLink(item?.url);
+    if(!url||!item.title||typeof item.title!=='string')return null;
+    const u=new URL(url);
+    if((u.origin===location.origin||/^(www\.)?findzia\.com$/i.test(u.hostname))&&!listingId(u))return null;
+    const price=Number(item.price),priced=Number.isFinite(price)&&price>0&&/^[A-Z]{3}$/.test(item.currency);
+    return {
+      expires:Number(item.expires)||undefined,url,title:item.title.slice(0,300),store:String(item.store||u.hostname).slice(0,100),
+      image:productLink(item.image),images:Array.isArray(item.images)?item.images.slice(0,12).map(productLink).filter(Boolean):[],
+      album_key:/^[\w-]{24}$/.test(item.album_key)?item.album_key:undefined,sponsored:item.sponsored===true,
+      price:priced?price:undefined,currency:priced?item.currency:undefined,price_text:String(item.price_text||'').slice(0,70)
+    };
+  }
+  function recent(country){
+    if(!historyEnabled())return [];
+    const key=previewKey+country;
+    let rows=fallback.get(key);
+    if(!rows)try{rows=JSON.parse(sessionStorage.getItem(key))}catch{}
+    if(!Array.isArray(rows))return [];
+    return rows.slice(0,6).map(recentProduct).filter(item=>item&&(!item.expires||item.expires*1000>Date.now()));
+  }
+  function writeRecent(country,rows){
+    const key=previewKey+country;
+    try{
+      if(rows.length)sessionStorage.setItem(key,JSON.stringify(rows));
+      else sessionStorage.removeItem(key);
+      fallback.delete(key);
+    }catch{fallback.set(key,rows)}
+    window.dispatchEvent(new Event('findzia:recent-products'));
+  }
+  function rememberPreview(item,country){
+    if(!historyEnabled()||!/^[A-Z]{2}$/.test(country))return;
+    const product=recentProduct(item);
+    if(!product)return;
+    const id=savedIdentity(product.url);
+    const others=recent(country).filter(row=>savedIdentity(row.url)!==id);
+    writeRecent(country,[product,...others].slice(0,6));
+  }
+  function clearPreviewHistory(){
+    fallback.clear();
+    try{
+      for(const key of Object.keys(sessionStorage))if(key.startsWith(previewKey))sessionStorage.removeItem(key);
+    }catch{}
+    window.dispatchEvent(new Event('findzia:recent-products'));
+  }
+  document.addEventListener('fz:history-cleared',clearPreviewHistory);
+  window.addEventListener('storage',event=>{
+    if((event.key==='findzia-account-v1-session'&&event.oldValue!==null)||
+        (event.key==='findzia-account-v1-preferences'&&!historyEnabled())){
+      clearPreviewHistory();return;
+    }
+    if(!event.key||event.key.startsWith(previewKey)||event.key==='findzia-account-v1-preferences'){
+      window.dispatchEvent(new Event('findzia:recent-products'));
+    }
+  });
   function bookmark(a,url,id,heading,dialog,lang){
     const labels=saveCopy[lang]||saveCopy.en;
     const button=node('button','save'),notice=node('div','saved-notice');
@@ -641,7 +718,13 @@
       button.setAttribute('aria-pressed',String(active));
       button.title=labels[+active];button.setAttribute('aria-label',button.title);
     }
-    button.updateListing=item=>{button.listing=item;refresh()};
+    const country=previewCountry();
+    button.remember=()=>rememberPreview(snapshot(),country);
+    button.updateListing=(item,ad)=>{
+      button.listing=item;
+      refresh();
+      if(ad.kind==='product')rememberPreview({...item,url:href,price:ad.price,currency:ad.currency,expires:ad.expires_at},String(ad.country||country).toUpperCase());
+    };
     button.onclick=()=>{
       try{
         const groups=read(),remove=groups.some(rows=>rows.some(matches));
@@ -664,7 +747,7 @@
     dialog.addEventListener('close',()=>{clearTimeout(timer);window.removeEventListener('storage',refresh)},{once:true});
     return button;
   }
-  window.FindziaBookmarks={open(item,currency,onExit){
+  window.FindziaBookmarks={recent,clearRecent:country=>writeRecent(country,[]),open(item,currency,onExit){
     const href=safeLink(item.url);
     if(!href||document.getElementById('fz-offer-preview'))return false;
     const u=new URL(href),id=listingId(u);
@@ -792,6 +875,7 @@
     try {if(document.getElementById('listing-app'))showListingDialog(dialog);else dialog.showModal()} catch {dialog.onclose=null;dialog.dispatchEvent(new Event('close'));dialog.remove();return false}
     doc.setAttribute('data-offer-open','');
     if(id)listingBody(a,id,dialog,content,footer,lang,!!onExit,draft);
+    else dialog.querySelector('.op-save')?.remember?.();
     return true;
   }
   if(document.getElementById('listing-app')){
