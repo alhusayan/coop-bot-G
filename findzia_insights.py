@@ -2,6 +2,8 @@
 import asyncio
 import hashlib
 import json
+import os
+import logging
 import re
 import sqlite3
 import time
@@ -167,6 +169,97 @@ def summary(accounts, store, path, days, exclude, now):
     return out
 
 
+# GA4 receives only the allowlisted numeric dashboard rollups. No account,
+# payment, browser, listing, search input or support ticket identifiers.
+def ga_reports(report, days):
+    suffix = f'_{days}d'
+    def event(name, **fields):
+        return {'name':'fz_'+name+suffix, 'params':{
+            'fz_report_day':report['days'][-1]['date'], **fields}}
+    searches, status, paid = report['search'], report['status'], report['paid']
+    def ratio(a, b, factor=1):
+        return round(factor*report[a]/report[b], 4) if report[b] else None
+    def defined(**pairs):
+        return {k:v for k,v in pairs.items() if v is not None}
+    yield event('usage', fz_visitors=report['visitors'], fz_visits=report['sessions'],
+                fz_active_sec=report['seconds'], fz_market_searches=report['market'],
+                fz_all_searches=report['searches']+report['market'],
+                fz_smart_services=report['searches'], fz_text=searches.get('text',0),
+                fz_photo=searches.get('image',0), fz_services=searches.get('services',0),
+                **defined(fz_sec_visit=ratio('seconds','sessions'),
+                          fz_sec_visitor=ratio('seconds','visitors')))
+    yield event('listings', fz_advertisers=report['advertisers'], fz_submitted=report['ads'],
+                fz_publishers=report['publishers'], fz_published=report['published'],
+                fz_active_ads=report['active'],
+                **{'fz_ads_'+k:status.get(k,0) for k in
+                   ('approved','queued','changes','rejected','withdrawn','expired')},
+                **defined(fz_publish_pct=ratio('published','ads',100)))
+    yield event('payments', fz_orders=report['purchases'], fz_buyers=report['buyers'],
+                fz_searchers=report['searchers'], fz_converted=report['converted'],
+                fz_apple=paid.get('apple',0), fz_myfatoorah=paid.get('mf',0),
+                fz_paddle=paid.get('paddle',0),
+                **defined(fz_conversion_pct=ratio('converted','searchers',100)))
+    # Country counts are additive across dates. Keep them separate from totals.
+    if days == 1:
+        for code in sorted(set(report['countries']) | set(report['markets'])):
+            if re.fullmatch('[A-Z]{2}',code):
+                yield event('market',fz_market_code=code,
+                            fz_country_visits=report['countries'].get(code,0),
+                            fz_country_ads=report['markets'].get(code,0))
+
+
+def ga_post(secret, payload):
+    import urllib.request
+    from urllib.parse import urlencode
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+    query = urlencode({'measurement_id':'G-8TE49Q3ZND','api_secret':secret})
+    req = urllib.request.Request('https://www.google-analytics.com/mp/collect?'+query,
+        data=json.dumps(payload,allow_nan=False).encode(),headers={'Content-Type':'application/json'})
+    with urllib.request.build_opener(NoRedirect).open(req,timeout=12) as response:
+        return 200 <= response.status < 300
+
+
+def export_day(accounts, store, path, now, secret):
+    if not secret or not store.ready:
+        return
+    end = kw_day(now)*DAY - OFFSET - 1
+    if now-end < 301:  # allow delayed beacons after Kuwait midnight
+        return
+    day = kw_day(end)
+    with closing(sqlite3.connect(path,timeout=3)) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS ga_delivery(
+            day INTEGER PRIMARY KEY, state TEXT NOT NULL)""")
+        if db.execute('SELECT 1 FROM ga_delivery WHERE day=?',(day,)).fetchone():
+            return
+    events=[]
+    for days in (1,7,30):
+        report=summary(accounts,store,path,days,True,end)
+        if 'search' not in report or 'status' not in report or report['started']>end:
+            return
+        events.extend(ga_reports(report,days))
+    # Reserve once across workers/redeploys. An ambiguous timeout must never
+    # cause an automatic replay of metrics already delivered.
+    with closing(sqlite3.connect(path,timeout=3)) as db, db:
+        if not db.execute("INSERT OR IGNORE INTO ga_delivery VALUES(?,'sending')",(day,)).rowcount:
+            return
+    ok=False
+    try:
+        for i in range(0,len(events),25):
+            # One fixed reporting client, no user ID, sessions, purchase or page views.
+            payload={'client_id':'1885939510.1767225600','timestamp_micros':end*1000000,
+                     'consent':{'ad_user_data':'DENIED','ad_personalization':'DENIED'},
+                     'events':events[i:i+25]}
+            if not ga_post(secret,payload):
+                raise RuntimeError('GA collection failed')
+        ok=True
+    finally:
+        with closing(sqlite3.connect(path,timeout=3)) as db, db:
+            db.execute('UPDATE ga_delivery SET state=? WHERE day=?',
+                       ('sent' if ok else 'check', day))
+
+
 def install_insights(app, accounts, store):
     path = Path(store.path).with_name('findzia-insights.sqlite3')
     ready = False
@@ -185,9 +278,33 @@ def install_insights(app, accounts, store):
                         return False
         return True
 
+    task = None
+
+    async def daily(secret):
+        while True:
+            try:
+                if await initialize():
+                    await asyncio.to_thread(export_day, accounts, store, path, int(time.time()), secret)
+            except Exception:
+                # Never log request URLs, keys or report contents.
+                logging.getLogger(__name__).warning('Check Findzia GA4 delivery')
+            await asyncio.sleep(900)
+
     @app.on_event('startup')
     async def start_measurement():
+        nonlocal task
         await initialize()
+        secret = os.environ.get('FINDZIA_GA4_INSIGHTS_SECRET','').strip()
+        if secret and task is None:
+            task = asyncio.create_task(daily(secret))
+
+    @app.on_event('shutdown')
+    async def stop_measurement():
+        nonlocal task
+        if task:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            task = None
 
     def reply(body):
         return JSONResponse(body, headers={'Cache-Control':'private, no-store', 'Vary':'Authorization, Origin'})

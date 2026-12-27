@@ -25,7 +25,15 @@
       visit_source:source, traffic_type:traffic.internal?'internal':'external',
       page_location:safeURL.href, page_referrer:referrer, page_title:document.title};
   }
+  function suppressed(){
+    try {
+      return traffic.internal || navigator.globalPrivacyControl || navigator.doNotTrack==='1' ||
+        currentURL.searchParams.get('insights')==='1' || localStorage.getItem('findzia-internal-traffic')==='1' ||
+        document.getElementById?.('fz-insights')?.open;
+    }catch(_){return traffic.internal;}
+  }
   function deliver(event) {
+    if(suppressed())return;
     try { window.gtag('event',event.name,{...event.params,send_to:measurementId}); } catch (_) {}
   }
   function emit(name, params={}) {
@@ -33,7 +41,7 @@
       const event = {name,params:{...common(),...params}};
       // Diagnostics contain the same minimal payload and are bounded in memory.
       diagnostics.push(event); if(diagnostics.length>40)diagnostics.shift();
-      if(traffic.internal || stopped)return;
+      if(suppressed() || stopped)return;
       if(measurementId)deliver(event);
       else if(queue.length<60)queue.push(event);
     } catch (_) { /* Analytics must never affect search or navigation. */ }
@@ -53,6 +61,7 @@
     if(!search || search.finished || state.generation!==search.generation)return;
     if(!search.received || state.busy || state.media_pending)return;
     search.finished=true;
+    emit(search.method==='image'?'fz_smart_photo':'fz_smart_text',{...searchParams(search),page_title:'Findzia'});
     emit('fz_search_complete',{...searchParams(search),search_outcome:search.partial?'partial':search.count?'results':'empty'});
   }
   function schedule() { clearTimeout(timer); timer=setTimeout(reconcile,100); }
@@ -118,6 +127,12 @@
   }
   const market=document.getElementById?.('market');
   if(market){
+    window.addEventListener('fz-service-results',()=>emit('fz_service_results',{page_title:'Findzia'}));
+    // Same submission signal as the first-party dashboard, never search text.
+    window.addEventListener('fz-market-submit',()=>{
+      const code=String(window.fzUsageMarket||'').toUpperCase();
+      emit('fz_market_search',{page_title:'Findzia',...(/^[A-Z]{2}$/.test(code)?{fz_market_code:code}:{})});
+    });
     const actions=['department','hotspot','shuffle','resume','sell','listings','listing'];
     const send=(name,fields)=>emit(name,{...fields,ui_language:document.documentElement.lang==='ar'?'ar':'en',
       theme:document.documentElement.dataset.theme==='dark'?'dark':'light'});
@@ -148,7 +163,7 @@
   window.addEventListener('pagehide',()=>cancel('page_exit'));
   window.FindziaAnalytics = {version:1,internal:traffic.internal,diagnostics:()=>diagnostics.map(x=>({name:x.name,params:{...x.params}}))};
   emit('page_view'); if(root)emit('fz_visit');
-  if(traffic.internal){stopped=true;queue=[];return;}
+  if(suppressed()){stopped=true;queue=[];return;}
   // Runtime setting lets deployment precede GA account provisioning safely.
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4000);
   fetch('/analytics-config.json',{credentials:'omit',signal:controller.signal,cache:'no-store'})

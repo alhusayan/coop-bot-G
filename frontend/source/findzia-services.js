@@ -399,6 +399,12 @@ $('#svc-form').addEventListener('submit',async event=>{
   if(!response.ok){if(root.fzBilling.handleSearchError(data)){notice('');return;}throw Error(data.error||'search');}
   if(data.photo&&data.photo.status!=='clear'){notice('');photoChoices(data.photo);return;}
   if(data.photo)$('#svc-query').value=data.query;
+  // Only notify the same-origin hub. Never pass a trade, photo or area.
+  try{
+   if(window.parent!==window && window.parent.location.origin===location.origin){
+    window.parent.dispatchEvent(new window.parent.Event('fz-service-results'));
+   }
+  }catch{}
   liveResultsID={id:'services-'+Date.now()+'-'+generation,generation};
   results={...data,query:$('#svc-query').value.trim()};clearPhoto();notice(data.items.length?'':t('empty'));renderResults();
  }catch(error){if(ticket===generation){notice(t(error.message==='invalid_service_photo'?'photoInvalid':error.message==='service_photo_unavailable'?'photoUnavailable':'failed'));$('#svc-suggestions').hidden=false;}}
