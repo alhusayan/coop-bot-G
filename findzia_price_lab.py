@@ -111,9 +111,19 @@ def ranked(engine, payload):
             any(type(i) is not int or not 0 <= i < len(pool) for i in ids)):
         raise RuntimeError('verification_unavailable')
     model = model.strip()[:110]
-    if not model or (not images and not has_model(model,query)):
+    if not model:
         return {'status':'clarify','offers':[]}
-    matches = [c for c in pool if c['id'] in ids and has_model(model,c['evidence'])]
+    # The model sometimes returns a display name with brand or colour around the SKU.
+    # Listings can put another word between them or translate the colour.
+    # The AI has already checked the variant; independently prove the actual SKU.
+    identifiers = [code for code in requirements(model)
+                   if re.search(r'[a-z]',code) and re.search(r'\d',code)]
+    def proven(evidence):
+        return (all(has_model(code,evidence) for code in identifiers)
+                if identifiers else has_model(model,evidence))
+    if not images and not proven(query):
+        return {'status':'clarify','offers':[]}
+    matches = [c for c in pool if c['id'] in ids and proven(c['evidence'])]
     if not matches:
         return {'status':'empty','offers':[], 'model':model}
     matches = engine.recover_prices({'country':'kw','language':'en'}, matches)
