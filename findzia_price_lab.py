@@ -4,8 +4,10 @@ import hashlib
 import math
 import re
 import threading
+import time
 from urllib.parse import unquote, urlsplit
 
+from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from findzia_choice_identity import contains, normalized, requirements
 
@@ -168,13 +170,51 @@ def ranked(engine, payload):
     return dict(status='ready', offers=distinct, model=model, shipping_included=landed,
                 unconverted=len(priced)-len(offers))
 
+# One link-scoped pool, including one live deployment check. No user sessions
+# or guest claims can be created or linked to this internal billing identity.
+PREVIEW_SEARCHES = 21
+PREVIEW_PATHS = {'/api/search/stream', '/api/search/image/stream', '/api/billing/search-access'}
+
+
+def valid_key(key):
+    return (isinstance(key, str) and re.fullmatch('[a-f0-9]{40}', key) is not None
+            and hashlib.sha256(key.encode()).hexdigest() == LINK_DIGEST)
+
+
+def preview_actor(credits, request, key):
+    if (request.method != 'POST' or request.scope['path'] not in PREVIEW_PATHS
+            or request.headers.get('origin') not in {'https://findzia.com', 'https://www.findzia.com'}
+            or not valid_key(key)):
+        raise HTTPException(401, 'invalid_preview')
+    credits.check()
+    member = 'price_lab:' + LINK_DIGEST
+    grant = 'preview:' + LINK_DIGEST
+    with credits.accounts.connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        existing = db.execute('SELECT provider,subject FROM fz_members WHERE id=?', (member,)).fetchone()
+        if existing:
+            if existing['provider'] != 'price_lab' or existing['subject'] != LINK_DIGEST:
+                raise HTTPException(403, 'invalid_preview')
+            credits.accounts.require_active(db, member)
+        else:
+            now = int(time.time())
+            units = PREVIEW_SEARCHES * (2 if credits.spaces_pricing else 1)
+            plan = 'space_price_lab' if credits.spaces_pricing else 'price_lab'
+            db.execute("""INSERT INTO fz_members(id,provider,subject,email,name,created)
+                          VALUES(?,'price_lab',?,'','Findzia Price Lab',?)""", (member, LINK_DIGEST, now))
+            db.execute("""INSERT INTO fz_credit_grants
+                          (id,member,kind,plan,quantity,remaining,starts,expires,revoked)
+                          VALUES(?,?,'pack',?,?,?,?,NULL,0)""", (grant, member, plan, units, units, now))
+            credits.ledger(db, member, grant, None, units, 'price_lab_allocation', now)
+    return {'id': member}
+
+
 async def compare(engine, payload):
     key = payload.get('preview_key')
     headers = {'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'}
     def reply(body, status=200):
         return JSONResponse(body, status_code=status, headers=headers)
-    if (not isinstance(key,str) or not re.fullmatch('[a-f0-9]{40}',key) or
-            hashlib.sha256(key.encode()).hexdigest() != LINK_DIGEST):
+    if not valid_key(key):
         return reply({'error':'not_found'},404)
     if not SLOTS.acquire(False):
         return reply({'error':'busy'},429)

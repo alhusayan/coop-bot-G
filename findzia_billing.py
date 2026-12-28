@@ -333,6 +333,9 @@ class Credits:
 
     def actor(self,request):
         token=self.accounts.token(request)
+        if token.startswith('fz_price_lab_'):
+            from findzia_price_lab import preview_actor
+            return preview_actor(self, request, token.removeprefix('fz_price_lab_'))
         return self.guest_member(token) if token.startswith('fz_guest_') else self.accounts.member(token)
 
     def link_guest(self,member,token):

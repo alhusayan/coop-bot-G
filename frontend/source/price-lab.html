@@ -33,7 +33,7 @@ h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{d
 @media(prefers-reduced-motion:reduce){#app[data-state=busy] .arc{animation:none;stroke-dasharray:55 100}}
 </style></head>
 <body><main id="app" data-state="idle">
-<header><div class="brand" dir="ltr">Findz<i>ı</i>a</div><span class="tag">صفحة تجريبية</span></header>
+<header><div class="brand" dir="ltr">Findz<i>ı</i>a</div><span class="tag" id="balance">رصيد التجربة</span></header>
 <h1>فحص السعر</h1><p>قارن أسعار نفس الموديل في المتاجر.</p>
 <form id="form">
 <div class="input"><input id="query" type="text" dir="auto" maxlength="220" placeholder="اسم المنتج أو رقم الموديل" aria-label="اسم المنتج أو رقم الموديل" autocomplete="off"><button class="camera" id="pick" type="button" aria-label="إضافة صورة المنتج" title="إضافة صورة المنتج"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h4l1.8-3h6.4l1.8 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="4"/></svg></button></div>
@@ -51,9 +51,11 @@ h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{d
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const api='https://api.findzia.com', guestKey='findzia-guest-v1:'+api;
+const api='https://api.findzia.com';
+const previewKey=location.pathname.split('/').filter(Boolean).at(-1);
+const previewToken='fz_price_lab_'+previewKey;
 const exampleQuery='Sony WH-1000XM5 Midnight Blue';
-const messages={empty:'ما لقينا عرض مطابق للموديل والمواصفات المطلوبة.',no_price:'لقينا الموديل، لكن ما توفر سعر مؤكّد للمقارنة.',clarify:'نحتاج موديل أدق. اكتب رقم الموديل والسعة أو صوّر الملصق اللي عليهم.',fx_unavailable:'تعذّر تحويل أسعار العروض للدينار. جرّب مرة ثانية.',credits_exhausted:'خلص رصيد البحث في Findzia.',session_expired:'انتهت جلسة حسابك. سجّل الدخول إلى Findzia وأعد الفحص.',trial_daily_limit:'وصل البحث المجاني لحد اليوم.',helper_limit:'وصل الفحص لحد الاستخدام المؤقت. جرّب لاحقاً.',busy:'في فحوصات جارية. جرّب بعد شوي.',interrupted:'انقطع الاتصال قبل اكتمال الفحص. جرّب مرة ثانية.',bad_image:'تعذّر فتح الصورة. جرّب صورة بصيغة JPG أو PNG.',no_input:'اكتب اسم المنتج أو أضف صورته.',comparison_unavailable:'تعذّرت مطابقة العروض الحين. جرّب مرة ثانية.'};
+const messages={empty:'ما لقينا عرض مطابق للموديل والمواصفات المطلوبة.',no_price:'لقينا الموديل، لكن ما توفر سعر مؤكّد للمقارنة.',clarify:'نحتاج موديل أدق. اكتب رقم الموديل والسعة أو صوّر الملصق اللي عليهم.',fx_unavailable:'تعذّر تحويل أسعار العروض للدينار. جرّب مرة ثانية.',credits_exhausted:'نفد رصيد فحص الأسعار لهذا الرابط التجريبي.',invalid_preview:'رابط التجربة غير صالح.',search_in_progress:'في فحص شغّال. جرّب بعد ما يخلص.',trial_daily_limit:'وصل البحث المجاني لحد اليوم.',helper_limit:'وصل الفحص لحد الاستخدام المؤقت. جرّب لاحقاً.',busy:'في فحوصات جارية. جرّب بعد شوي.',interrupted:'انقطع الاتصال قبل اكتمال الفحص. جرّب مرة ثانية.',bad_image:'تعذّر فتح الصورة. جرّب صورة بصيغة JPG أو PNG.',no_input:'اكتب اسم المنتج أو أضف صورته.',comparison_unavailable:'تعذّرت مطابقة العروض الحين. جرّب مرة ثانية.'};
 let photo='', busy=false;
 const fmt=new Intl.NumberFormat('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
 const kwd=n=>fmt.format(n)+' د.ك';
@@ -85,15 +87,20 @@ async function post(path,body,signal,token='',rid=''){
   const r=await fetch(api+path,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',cache:'no-store',signal,referrerPolicy:'no-referrer'});
   if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.error||e.detail||(r.status===429?'busy':'interrupted'))}return r
 }
-async function credential(signal){
-  let session;try{session=JSON.parse(sessionStorage.getItem('findzia-account-v1-session'))}catch{}
-  if(session?.expires_at*1000>Date.now()&&session.access_token)return session.access_token;
-  let guest=localStorage.getItem(guestKey);if(guest)return guest;
-  let device=localStorage.getItem('findzia-device-v1');
-  if(!/^[a-zA-Z0-9_-]{20,100}$/.test(device||'')){device=crypto.randomUUID();localStorage.setItem('findzia-device-v1',device)}
-  const data=await (await post('/api/billing/guest',{device_id:device},signal)).json();
-  if(!data.guest_token)throw Error('session_expired');localStorage.setItem(guestKey,data.guest_token);return data.guest_token
+let balanceRevision=0;
+async function refreshBalance(){
+  const revision=++balanceRevision;
+  try{
+    const response=await post('/api/billing/search-access',{},AbortSignal.timeout(12000),previewToken);
+    const data=await response.json();
+    if(revision===balanceRevision && Number.isInteger(data.searches_remaining)){
+      $('balance').textContent='رصيد التجربة · '+data.searches_remaining;
+    }
+  }catch{
+    if(revision===balanceRevision)$('balance').textContent='رصيد التجربة';
+  }
 }
+window.addEventListener('pageshow',refreshBalance);
 function updateRow(map,row){if(row?.url){const previous=map.get(row.url);map.set(row.url,{...previous,...row})}}
 // Only quote provisional prices with a named model, a matching title and a known KWD value.
 function provisionalGauge(rows,query){
@@ -163,17 +170,22 @@ $('form').onsubmit=async ev=>{
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),175000);
   toggle(true);feedback('');$('results').hidden=true;$('scan').hidden=false;$('feed').hidden=true;
   $('count').textContent='0';$('gLabel').textContent='وصل من المتاجر';$('gUnit').textContent='عرض';$('status').textContent=photo?'جاري البحث بالصورة':'جاري البحث عن الموديل';
-  try{const token=await credential(ctl.signal),image=photo.split(',')[1],rows=new Map();
+  try{const image=photo.split(',')[1],rows=new Map();
     const body=image?{country:'kw',lang:'ar',image_base64:image,mime_type:'image/jpeg',caption:query}:{country:'kw',lang:'ar',query,force_specific:true};
-    const response=await post(image?'/api/search/image/stream':'/api/search/stream',body,ctl.signal,token,crypto.randomUUID());
+    const response=await post(image?'/api/search/image/stream':'/api/search/stream',body,ctl.signal,previewToken,crypto.randomUUID());
     await readStream(response,rows,query);$('status').textContent='نطابق الموديل ونقارن الأسعار';$('feed').hidden=true;
     const ranked=[...rows.values()].filter(r=>r.evaluation_token&&!r.hidden&&r.in_stock!==false).sort((a,b)=>Number(!!b.price)-Number(!!a.price));
     if(!ranked.length)throw Error('empty');
-    const data=await (await post('/api/choice',{mode:'price_lab',preview_key:location.pathname.split('/').filter(Boolean).at(-1),
-      query,image_base64:image,offer_tokens:ranked.slice(0,64).map(r=>r.evaluation_token)},ctl.signal,token)).json();
+    const data=await (await post('/api/choice',{mode:'price_lab',preview_key:previewKey,
+      query,image_base64:image,offer_tokens:ranked.slice(0,64).map(r=>r.evaluation_token)},ctl.signal)).json();
     if(data.status!=='ready')throw Error(data.status||'comparison_unavailable');display(data,rows)
-  }catch(error){if(error.message==='guest_session_expired')localStorage.removeItem(guestKey);
-    $('scan').hidden=true;feedback(messages[error.message]||(error.message==='guest_session_expired'?'انتهت جلسة الضيف. اضغط افحص السعر مرة ثانية.':'تعذّر إكمال الفحص. جرّب مرة ثانية.'))}
-  finally{clearTimeout(timer);toggle(false)}
+  }catch(error){
+    $('scan').hidden=true;
+    feedback(messages[error.message]||'تعذّر إكمال الفحص. جرّب مرة ثانية.');
+  }finally{
+    clearTimeout(timer);
+    toggle(false);
+    refreshBalance();
+  }
 };
 </script></main></body></html>
