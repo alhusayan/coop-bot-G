@@ -76,17 +76,19 @@ def ranked(engine, payload):
     pool, seen = [], set()
     requested = requirements(query) + re.findall(r'(?<!\w)\d{8,14}(?!\w)',normalized(query))
     capacity = storage_sizes(query)
-    collection = engine.s.get('_web_collection_url')
+    direct_page = engine.s.get('_web_is_direct_product_page_url')
     for token in tokens:
         try:
             row = engine.s['_fz_evaluation_row'](token)
         except (ValueError, TypeError):
             continue
         url = row['url']
-        if (url in seen or not url.startswith('https://') or row.get('hidden') or
+        host = (urlsplit(url).hostname or '').lower()
+        directory = re.search(r'(^|\.)(pricena|kanbkam|pricerunner|pricespy|idealo|geizhals|shopmania|kelkoo)\.',host)
+        if (directory or url in seen or not url.startswith('https://') or row.get('hidden') or
                 row.get('in_stock') is False or row.get('stock_status') == 'out_of_stock' or
                 row.get('photo_match_status') == 'rejected' or row.get('alternative_visual_status') == 'rejected' or
-                (collection and collection(url))):
+                (direct_page and not direct_page(url,row.get('store','')))):
             continue
         evidence = read_evidence(row)
         if not capacity.issubset(storage_sizes(evidence)) or any(not has_model(code, evidence) for code in requested):
@@ -142,6 +144,8 @@ def ranked(engine, payload):
             continue
         host = (urlsplit(row['url']).hostname or '').removeprefix('www.')
         merchant = row.get('store') or host
+        if host == 'luluhypermarket.com' or host.endswith('.luluhypermarket.com'):
+            merchant = 'Lulu Hypermarket'
         if merchant.casefold() in {'kw','us','uk','en','ar','gcc','store','shop','electronics','kuwait','a'}:
             merchant = host
         offers.append(dict(title=row.get('raw_title') or row.get('title'), url=row['url'],
