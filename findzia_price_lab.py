@@ -20,8 +20,17 @@ photo. Never infer an unreadable generation or capacity from appearance or candi
 Return JSON {"model":"literal model identifier or precise model name from the request/label",
 "status":"ready|clarify","ids":[integer offer IDs]}. Only include direct merchant listings for the
 same model, product type, generation, capacity, requested colour/finish, pack size and condition.
-Do not mix materially different variants. If the input leaves conflicting capacities/editions
-unresolved return clarify. If the input clearly identifies a product but no offers qualify, return
+Do not mix materially different variants. When a model, generation, edition, size or
+storage is unspecified and listings identify concrete options, return
+{"status":"options","variants":[{"model":"exact model name","storage_required":true,"ids":[0,1]}]}.
+This is REQUIRED for phones with no requested storage, even if there is just one match.
+Group eligible IDs by model/edition. Use their exact listing names, not guessed SKUs. Keep
+storage out of model labels; the server extracts capacities separately. Set storage_required
+only for devices with storage variants. Include all matching capacities unless specified.
+Respect explicit qualifiers such as Pro Max. Ignore colour unless requested. Exclude phones
+tied to carrier plans. Never include cases, speculative prices or accessories in options.
+For unclear photos use options only if the pictured product family can be identified.
+Use clarify only when even the family is unclear or the photo conflicts with the caption. If the input clearly identifies a product but no offers qualify, return
 ready with empty ids. Omit accessories, compatible parts, clones, outdated versions, bundles,
 installments, second-hand/refurbished (unless requested), non-purchasable pages, price comparison
 directories and contradictory evidence. Ordinary retail product pages may default to new.
@@ -45,20 +54,123 @@ def words(value):
     return ' '.join(re.findall(r'[^\W_]+', normalized(value)))
 
 def has_model(model, evidence):
-    label = words(model)
+    label = model_words(model)
     if not label:
         return False
-    if (' ' + label + ' ') in (' ' + words(evidence) + ' '):
+    if (' ' + label + ' ') in (' ' + model_words(evidence) + ' '):
         return True
     if re.fullmatch(r'[a-z\d /_-]+', normalized(model)) and re.search(r'\d', normalized(model)):
         return contains(normalized(evidence), normalized(model))
     return False
 
 def storage_sizes(text):
-    units = {'tb':1024, 'تيرابايت':1024, 'تيرا':1024, 'gb':1, 'جيجابايت':1,
+    units = {'tb':1024, 'تيرابايت':1024,'تيرا بايت':1024, 'تيرا':1024, 'gb':1, 'جيجابايت':1, 'جيجا بايت':1,
              'غيغابايت':1, 'جيجا':1, 'قيقا':1}
-    pattern = r'(?<![0-9.])(\d+(?:\.\d+)?)\s*(' + '|'.join(units) + r')(?![^\W_])'
+    pattern = r'(?<![0-9.])(\d+(?:\.\d+)?)[\s_-]*(' + '|'.join(units) + r')(?![^\W_])'
     return {float(n)*units[u] for n,u in re.findall(pattern, normalized(text))}
+
+# Normalize spelling across the user's text, Arabic titles and merchant slugs.
+def model_words(value):
+    value = normalized(value).replace('ـ', '')
+    value = re.sub(r'(?<!\w)(?:[أإآا]ي\s*فون|i[ -]?phone)[ -]*(?=\d|\b)', 'iphone ', value)
+    value = re.sub(r'(?<!\w)برو(?!\w)', 'pro', value)
+    value = re.sub(r'(?<!\w)ماكس(?!\w)', 'max', value)
+    value = re.sub(r'(?<!\w)بلس(?!\w)', 'plus', value)
+    value = re.sub(r'(?<!\w)ميني(?!\w)', 'mini', value)
+    value = re.sub(r'(?<!\w)اير(?!\w)', 'air', value)
+    value = re.sub(r'\b(?:max[ -]*pro|promax)\b', 'pro max', value)
+    return words(value)
+
+
+IPHONE = re.compile(r'\biphone (\d{1,2})(?: (pro max|pro|max|plus|mini|air|e))?\b')
+PHONE_EXCLUSIONS = re.compile(
+    r'\b(?:case|cover|protector|tempered glass|replacement|dummy|replica|empty box|'
+    r'charger|screen guard|at t|t mobile|verizon|straight talk|monthly|installment|'
+    r'كفر|حافظة|غطاء|واقي|جراب|شاحن|تقسيط)\b')
+
+
+def iphone_label(value):
+    match = IPHONE.search(model_words(value))
+    if not match:
+        return ''
+    generation, suffix = match.groups()
+    return ('iPhone ' + generation + ' ' + (suffix or '').title()).strip()
+
+
+def storage_label(size):
+    return f'{size / 1024:g} TB' if size >= 1024 and size % 1024 == 0 else f'{size:g} GB'
+
+
+def variant_options(answer, pool, query):
+    """Only retain choices backed by a signed listing, grouped by model and storage."""
+    variants = answer.get('variants')
+    if not isinstance(variants, list):
+        return []
+    wanted = iphone_label(query)
+    requested_storage = storage_sizes(query)
+    groups = {}
+    for variant in variants[:32]:
+        if not isinstance(variant, dict) or not isinstance(variant.get('model'), str):
+            continue
+        model = variant['model'].strip()[:100]
+        if not model or not isinstance(variant.get('ids'), list):
+            continue
+        for i in variant['ids']:
+            if type(i) is not int or not 0 <= i < len(pool):
+                continue
+            item = pool[i]
+            listing = item['evidence']
+            if wanted:
+                # The pool already enforces the requested family and edition.
+                label = iphone_label(listing)
+            else:
+                label = model
+                if not has_model(model, listing):
+                    continue
+            # A quoted RAM figure cannot become a storage option. Require one
+            # observed capacity and exclude multi-variant entries with one price.
+            sizes = storage_sizes(listing)
+            if len(sizes) > 1:
+                sizes = {size for size in sizes if size >= 64}
+            size = next(iter(sizes)) if len(sizes) == 1 else None
+            if wanted and (not size or size < 32):
+                continue
+            if (variant.get('storage_required') or requested_storage) and not size:
+                continue
+            if requested_storage and size not in requested_storage:
+                continue
+            group = groups.setdefault((label, size), {})
+            group[i] = item
+    # A merchant listing cannot establish two different models.
+    owners = {}
+    for group in groups.values():
+        for i in group:
+            owners[i] = owners.get(i, 0) + 1
+    result = []
+    for (model, size), group in groups.items():
+        items = [item for i, item in group.items() if owners[i] == 1]
+        if items:
+            result.append((model, size, items))
+    return result
+
+
+def compare_groups(engine, groups):
+    # Recover each missing price at most once, with the usual shared time budget.
+    items = [item for _, _, matches in groups for item in matches]
+    engine.recover_prices({'country':'kw','language':'en'}, items)
+    currencies = {item['money']['currency'] for item in items if item['money']}
+    rates = engine.s['get_fx_rates']('KWD') if currencies - {'KWD'} else {}
+    options = []
+    for model, size, matches in groups:
+        result = price_group(matches, model, rates)
+        if result['status'] == 'ready':
+            result['storage'] = storage_label(size) if size else ''
+            options.append((size or 0, result))
+    if not options:
+        return {'status':'no_price','offers':[]}
+    options.sort(key=lambda pair:pair[0])
+    return {'status':'options', 'options':[result for _, result in options]}
+
 
 def ranked(engine, payload):
     query = str(payload.get('query') or '')[:220].strip()
@@ -76,6 +188,9 @@ def ranked(engine, payload):
         images.append(('USER_REFERENCE', inline))
 
     pool, seen = [], set()
+    phone = iphone_label(query)
+    if phone:
+        query = re.sub(r'(?i)\bmax[ -]*pro\b|ماكس\s*برو', 'Pro Max', query)
     requested = requirements(query) + re.findall(r'(?<!\w)\d{8,14}(?!\w)',normalized(query))
     capacity = storage_sizes(query)
     direct_page = engine.s.get('_web_is_direct_product_page_url')
@@ -93,6 +208,12 @@ def ranked(engine, payload):
                 (direct_page and not direct_page(url,row.get('store','')))):
             continue
         evidence = read_evidence(row)
+        if phone:
+            candidate = iphone_label(evidence)
+            if (not candidate or candidate.split()[1] != phone.split()[1]
+                    or (len(phone.split()) > 2 and candidate != phone)
+                    or PHONE_EXCLUSIONS.search(model_words(evidence))):
+                continue
         if not capacity.issubset(storage_sizes(evidence)) or any(not has_model(code, evidence) for code in requested):
             continue
         seen.add(url)
@@ -104,9 +225,23 @@ def ranked(engine, payload):
     if not pool:
         return {'status':'empty','offers':[]}
 
-    answer = engine.s['_refine_ai'](PROMPT, {'request':query, 'offers':[
+    prompt = PROMPT
+    if phone and not images:
+        prompt += ('\nThe phone family is already known. The interface handles edition and '
+                   'storage selection. Return options with all qualifying listing IDs for '
+                   'each matching edition. Do not ask for storage. Omit listings that do '
+                   'not state a storage capacity.')
+    answer = engine.s['_refine_ai'](prompt, {'request':query, 'offers':[
         {'id':c['id'], 'listing':c['evidence'], 'merchant':urlsplit(c['row']['url']).hostname}
         for c in pool]}, images=images, tokens=1400, timeout=14)
+    if phone and answer.get('status') == 'ready' and answer.get('ids'):
+        # Even a single selection must pass the same listing-level storage checks.
+        answer = {'status':'options', 'variants':[{'model':phone, 'ids':answer['ids']}]}
+    if answer.get('status') == 'options':
+        groups = variant_options(answer, pool, query)
+        if groups:
+            return compare_groups(engine, groups)
+        return {'status':'clarify','offers':[]}
     if answer.get('status') == 'clarify':
         return {'status':'clarify','offers':[]}
     model = answer.get('model')
@@ -131,13 +266,18 @@ def ranked(engine, payload):
     if not matches:
         return {'status':'empty','offers':[], 'model':model}
     matches = engine.recover_prices({'country':'kw','language':'en'}, matches)
+    rates = engine.s['get_fx_rates']('KWD') if any(
+        c['money'] and c['money']['currency'] != 'KWD' for c in matches) else {}
+    return price_group(matches, model, rates)
+
+
+def price_group(matches, model, rates):
     priced = [c for c in matches if c['money'] and not (
         c['row'].get('price_source') == 'indexed_offer' and not c['row'].get('price_verified'))]
     if not priced:
         return {'status':'no_price','offers':[], 'model':model}
 
     # One FX snapshot for the whole comparison. Keep the original merchant amount.
-    rates = engine.s['get_fx_rates']('KWD') if any(c['money']['currency'] != 'KWD' for c in priced) else {}
     offers = []
     for c in priced:
         m, row = c['money'], c['row']

@@ -31,6 +31,16 @@ button:disabled,input:disabled{opacity:.6;cursor:wait}.example{background:none;b
 #photoWinner{max-width:min(168px,85%);height:136px;object-fit:contain;display:block;margin:16px auto;border-radius:10px;background:#fff}
 h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{display:block;color:var(--mint);font:750 clamp(28px,7vw,39px)/1.35 system-ui;font-variant-numeric:tabular-nums}.rest,.note,#original{font-size:14px;color:var(--muted)}#saving{margin-top:8px;color:#b3efcc;font-size:14px}.actions{justify-content:center;flex-wrap:wrap;margin-top:16px}.actions>*{flex:1;white-space:nowrap}.offer{color:var(--ink);text-decoration:none;border-top:1px solid var(--line);padding:11px 0;font-size:15px}.offer bdi:first-child{overflow-wrap:anywhere}.offer bdi:last-child{flex-shrink:0;color:#cce6d8}.offer:hover{text-decoration:underline}h3{font-size:16px;margin:16px 0 5px}.note{margin-top:10px}.note:empty{display:none}
 @media(prefers-reduced-motion:reduce){#app[data-state=busy] .arc{animation:none;stroke-dasharray:55 100}}
+#choices{margin-top:16px;border-top:1px solid var(--line)}
+#choices h2{font-size:17px;margin:14px 0 8px}
+.options{display:flex;gap:8px;flex-wrap:wrap}
+.options button{flex:1 1 auto;padding:9px 12px;overflow-wrap:anywhere;font-size:15px}
+.options button[aria-pressed=true]{background:#163c30;color:var(--mint);border-color:var(--mint)}
+#choiceNote{font-size:13px;margin-top:12px}
+#choiceReset{display:block;margin:6px auto 0}
+#app:has(#results:not([hidden])) #choiceReset{display:none}
+#manualStep label{display:block;margin-bottom:8px}
+#manualStep .input{gap:4px}
 </style></head>
 <body><main id="app" data-state="idle">
 <header><div class="brand" dir="ltr">Findz<i>ı</i>a</div><span class="tag" id="balance">رصيد التجربة</span></header>
@@ -42,6 +52,17 @@ h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{d
 <div id="attached" class="thumb" hidden><img id="preview" alt="الصورة المختارة"><span>صورة المنتج</span><button type="button" class="remove" id="remove" aria-label="إزالة الصورة">×</button></div>
 <button type="submit" class="cta" id="submit">افحص السعر</button>
 </form>
+<section id="choices" hidden aria-label="أكمل مواصفات المنتج" aria-live="polite">
+  <div id="modelStep" hidden><h2>أي موديل تقصد؟</h2><div class="options" id="models"></div></div>
+  <div id="sizeStep" hidden><h2>أي سعة تبي؟</h2><div class="options" id="sizes"></div></div>
+  <form id="manualStep" hidden>
+    <label for="detail">أضف رقم الموديل أو المواصفة الناقصة</label>
+    <div class="input"><input type="text" dir="auto" id="detail" maxlength="100" required placeholder="مثلاً 256 GB">
+      <button type="submit" class="cta" id="continue">متابعة</button></div>
+  </form>
+  <p id="choiceNote"></p>
+  <button class="example" type="button" id="choiceReset">فحص جديد</button>
+</section>
 <section id="scan"><div id="gauge" aria-hidden="true"><svg class="dial" viewBox="0 0 240 177"><path id="track" class="track" d="M37 158 A96 96 0 1 1 203 158" pathLength="100"/><path class="arc" d="M37 158 A96 96 0 1 1 203 158" pathLength="100"/></svg><div class="center"><small id="gLabel">حالة الفحص</small><strong id="count">جاهز</strong><small id="gUnit"></small></div></div><div class="status" role="status"><b></b><span id="status">بانتظار المنتج</span></div><div id="feed" hidden></div></section>
 <p id="message" role="status" hidden></p>
 <section id="results" hidden aria-label="نتيجة المقارنة" tabindex="-1"><div class="hero">
@@ -55,7 +76,7 @@ const api='https://api.findzia.com';
 const previewKey=location.pathname.split('/').filter(Boolean).at(-1);
 const previewToken='fz_price_lab_'+previewKey;
 const exampleQuery='Sony WH-1000XM5 Midnight Blue';
-const messages={empty:'ما لقينا عرض مطابق للموديل والمواصفات المطلوبة.',no_price:'لقينا الموديل، لكن ما توفر سعر مؤكّد للمقارنة.',clarify:'نحتاج موديل أدق. اكتب رقم الموديل والسعة أو صوّر الملصق اللي عليهم.',fx_unavailable:'تعذّر تحويل أسعار العروض للدينار. جرّب مرة ثانية.',credits_exhausted:'نفد رصيد فحص الأسعار لهذا الرابط التجريبي.',invalid_preview:'رابط التجربة غير صالح.',search_in_progress:'في فحص شغّال. جرّب بعد ما يخلص.',trial_daily_limit:'وصل البحث المجاني لحد اليوم.',helper_limit:'وصل الفحص لحد الاستخدام المؤقت. جرّب لاحقاً.',busy:'في فحوصات جارية. جرّب بعد شوي.',interrupted:'انقطع الاتصال قبل اكتمال الفحص. جرّب مرة ثانية.',bad_image:'تعذّر فتح الصورة. جرّب صورة بصيغة JPG أو PNG.',no_input:'اكتب اسم المنتج أو أضف صورته.',comparison_unavailable:'تعذّرت مطابقة العروض الحين. جرّب مرة ثانية.'};
+const messages={empty:'ما لقينا عرض مطابق للموديل والمواصفات المطلوبة.',no_price:'لقينا الموديل، لكن ما توفر سعر مؤكّد للمقارنة.',fx_unavailable:'تعذّر تحويل أسعار العروض للدينار. جرّب مرة ثانية.',credits_exhausted:'نفد رصيد فحص الأسعار لهذا الرابط التجريبي.',invalid_preview:'رابط التجربة غير صالح.',search_in_progress:'في فحص شغّال. جرّب بعد ما يخلص.',trial_daily_limit:'وصل البحث المجاني لحد اليوم.',helper_limit:'وصل الفحص لحد الاستخدام المؤقت. جرّب لاحقاً.',busy:'في فحوصات جارية. جرّب بعد شوي.',interrupted:'انقطع الاتصال قبل اكتمال الفحص. جرّب مرة ثانية.',bad_image:'تعذّر فتح الصورة. جرّب صورة بصيغة JPG أو PNG.',no_input:'اكتب اسم المنتج أو أضف صورته.',comparison_unavailable:'تعذّرت مطابقة العروض الحين. جرّب مرة ثانية.'};
 let photo='', busy=false;
 const fmt=new Intl.NumberFormat('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
 const kwd=n=>fmt.format(n)+' د.ك';
@@ -72,14 +93,14 @@ function imageFile(file){
     image.onerror=()=>{URL.revokeObjectURL(url);reject(Error('bad_image'))};image.src=url;
   })
 }
-function toggle(value){busy=value;for(const id of ['submit','query','pick','example','remove'])$(id).disabled=value;
+function toggle(value){busy=value;for(const id of ['submit','query','pick','example','remove','choiceReset','detail'])$(id).disabled=value;
   $('app').dataset.state=value?'busy':'idle';$('submit').textContent=value?'جاري الفحص…':'افحص السعر'}
-function reset(){clearPhoto();feedback('');$('query').value='';$('results').hidden=true;$('scan').hidden=false;$('feed').hidden=true;
+function reset(){clearChoices();clearPhoto();feedback('');$('query').value='';$('results').hidden=true;$('scan').hidden=false;$('feed').hidden=true;
   $('gLabel').textContent='حالة الفحص';$('count').textContent='جاهز';$('gUnit').textContent='';$('status').textContent='بانتظار المنتج';$('query').focus()}
-$('pick').onclick=()=>$('file').click();$('remove').onclick=clearPhoto;$('again').onclick=reset;
+$('pick').onclick=()=>$('file').click();$('remove').onclick=()=>{clearChoices();clearPhoto()};$('again').onclick=reset;
 $('example').onclick=()=>{clearPhoto();$('query').value=exampleQuery;$('query').focus()};
 $('file').onchange=async()=>{const file=$('file').files[0];if(!file)return;toggle(true);
-  try{if(file.size>30*1024*1024)throw Error('bad_image');photo=await imageFile(file);$('preview').src=photo;$('attached').hidden=false;feedback('')}
+  try{if(file.size>30*1024*1024)throw Error('bad_image');photo=await imageFile(file);clearChoices();$('preview').src=photo;$('attached').hidden=false;feedback('')}
   catch{clearPhoto();feedback(messages.bad_image)}finally{toggle(false)}};
 function httpURL(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}}
 async function post(path,body,signal,token='',rid=''){
@@ -164,21 +185,161 @@ function display(data,rows){
   $('notes').textContent=data.unconverted?'اقتصر الترتيب على العروض اللي توفر لها سعر صرف.':'';
   $('scan').hidden=true;$('results').hidden=false;$('results').focus({preventScroll:true})
 }
-$('form').onsubmit=async ev=>{
-  ev.preventDefault();if(busy)return;const query=$('query').value.trim();
+function canonicalQuery(value){
+  const digits=value.trim().replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632));
+  if(!/(?:i[ -]?phone|[اأإآ]ي\s*فون)/i.test(digits))return value.trim();
+  return digits.replace(/(?:i[ -]?phone|[اأإآ]ي\s*فون)\s*(?=\d)/i,'iPhone ')
+    .replace(/\b(?:max[ -]*pro|pro[ -]*max)\b|ماكس\s*برو|برو\s*ماكس/gi,'Pro Max')
+    .replace(/\s+/g,' ');
+}
+
+function clearChoices(){
+  $('manualStep').onsubmit=null;
+  $('choices').hidden=true;
+  $('models').replaceChildren();
+  $('sizes').replaceChildren();
+  $('submit').hidden=false;
+  $('example').hidden=false;
+  $('results').hidden=true;
+  feedback('');
+}
+
+function choiceButton(label,select){
+  const button=document.createElement('button');
+  button.type='button';
+  button.dir='auto';
+  button.className='secondary';
+  button.textContent=label;
+  button.setAttribute('aria-pressed','false');
+  button.onclick=()=>{
+    for(const other of button.parentElement.children){
+      other.setAttribute('aria-pressed',String(other===button));
+    }
+    select();
+  };
+  return button;
+}
+
+function startChoices(){
+  $('models').replaceChildren();
+  $('sizes').replaceChildren();
+  $('scan').hidden=true;
+  $('results').hidden=true;
+  $('choices').hidden=false;
+  $('example').hidden=true;
+  $('submit').hidden=true;
+  $('manualStep').onsubmit=null;
+  $('choiceReset').onclick=reset;
+  $('modelStep').hidden=true;
+  $('sizeStep').hidden=true;
+  $('manualStep').hidden=true;
+  $('choiceNote').textContent='الاختيار من نفس الفحص، بدون خصم إضافي';
+}
+
+function showOptions(options,rows,query){
+  startChoices();
+  const byModel=new Map();
+  for(const option of options){
+    if(!byModel.has(option.model))byModel.set(option.model,[]);
+    byModel.get(option.model).push(option);
+  }
+  function selectModel(model){
+    const variants=byModel.get(model);
+    const base=query.toLowerCase().includes(model.toLowerCase())?query:model;
+    $('query').value=base;
+    $('results').hidden=true;
+    $('sizes').replaceChildren();
+    $('sizeStep').hidden=!variants.some(option=>option.storage);
+    function selectStorage(option){
+      const specified=/[0-9٠-٩]\s*(?:[gt]b|جيجا|قيقا|غيغا|تيرا)/i.test(base);
+      $('query').value=specified?base:[base,option.storage].filter(Boolean).join(' ');
+      display(option,rows);
+    }
+    if($('sizeStep').hidden){
+      selectStorage(variants[0]);
+      return;
+    }
+    for(const option of variants){
+      if(!option.storage)continue;
+      $('sizes').append(choiceButton(option.storage,()=>selectStorage(option)));
+    }
+    if($('sizes').childElementCount===1){
+      $('sizeStep').hidden=true;
+      $('sizes').firstElementChild.click();
+    }
+  }
+  if(options.length===1){
+    clearChoices();
+    selectModel(options[0].model);
+  }else if(byModel.size===1){
+    selectModel(options[0].model);
+  }else{
+    $('modelStep').hidden=false;
+    for(const model of byModel.keys()){
+      $('models').append(choiceButton(model,()=>selectModel(model)));
+    }
+  }
+}
+
+async function compareOffers(rows,query,image){
+  const ranked=[...rows.values()].filter(r=>r.evaluation_token&&!r.hidden&&r.in_stock!==false)
+    .sort((a,b)=>Number(!!b.price)-Number(!!a.price));
+  if(!ranked.length)throw Error('empty');
+  const body={mode:'price_lab',preview_key:previewKey,query,image_base64:image,
+    offer_tokens:ranked.slice(0,64).map(r=>r.evaluation_token)};
+  const data=await (await post('/api/choice',body,AbortSignal.timeout(65000))).json();
+  if(data.status==='options'&&data.options?.length){
+    showOptions(data.options,rows,query);
+    return;
+  }
+  if(data.status==='clarify'){
+    startChoices();
+    $('manualStep').hidden=false;
+    $('detail').value='';
+    $('manualStep').onsubmit=async event=>{
+      event.preventDefault();
+      const detail=$('detail').value.trim();
+      if(busy||!detail)return;
+      const refined=canonicalQuery(query+' '+detail);
+      toggle(true);
+      $('continue').disabled=true;
+      $('continue').textContent='جاري المطابقة…';
+      feedback('');
+      try{
+        await compareOffers(rows,refined,image);
+        if(!$('results').hidden&&$('choices').hidden)$('query').value=refined;
+      }catch(error){
+        feedback(messages[error.message]||messages.comparison_unavailable);
+      }finally{
+        $('continue').disabled=false;
+        $('continue').textContent='متابعة';
+        toggle(false);
+      }
+    };
+    return;
+  }
+  if(data.status!=='ready')throw Error(data.status||'comparison_unavailable');
+  clearChoices();
+  display(data,rows);
+}
+
+$('query').addEventListener('input',clearChoices);
+$('form').onsubmit=async event=>{
+  event.preventDefault();
+  if(busy||!$('choices').hidden)return;
+  const query=canonicalQuery($('query').value);
   if(!query&&!photo){feedback(messages.no_input);$('query').focus();return}
+  $('query').value=query;
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),175000);
   toggle(true);feedback('');$('results').hidden=true;$('scan').hidden=false;$('feed').hidden=true;
   $('count').textContent='0';$('gLabel').textContent='وصل من المتاجر';$('gUnit').textContent='عرض';$('status').textContent=photo?'جاري البحث بالصورة':'جاري البحث عن الموديل';
-  try{const image=photo.split(',')[1],rows=new Map();
+  try{
+    const image=photo.split(',')[1],rows=new Map();
     const body=image?{country:'kw',lang:'ar',image_base64:image,mime_type:'image/jpeg',caption:query}:{country:'kw',lang:'ar',query,force_specific:true};
     const response=await post(image?'/api/search/image/stream':'/api/search/stream',body,ctl.signal,previewToken,crypto.randomUUID());
-    await readStream(response,rows,query);$('status').textContent='نطابق الموديل ونقارن الأسعار';$('feed').hidden=true;
-    const ranked=[...rows.values()].filter(r=>r.evaluation_token&&!r.hidden&&r.in_stock!==false).sort((a,b)=>Number(!!b.price)-Number(!!a.price));
-    if(!ranked.length)throw Error('empty');
-    const data=await (await post('/api/choice',{mode:'price_lab',preview_key:previewKey,
-      query,image_base64:image,offer_tokens:ranked.slice(0,64).map(r=>r.evaluation_token)},ctl.signal)).json();
-    if(data.status!=='ready')throw Error(data.status||'comparison_unavailable');display(data,rows)
+    await readStream(response,rows,query);
+    $('status').textContent='نطابق الموديل ونقارن الأسعار';$('feed').hidden=true;
+    await compareOffers(rows,query,image);
   }catch(error){
     $('scan').hidden=true;
     feedback(messages[error.message]||'تعذّر إكمال الفحص. جرّب مرة ثانية.');
