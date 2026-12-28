@@ -39,31 +39,36 @@ test('only project documents allow same-origin embedding; home and payment files
 });
 // A DOM fixture exercises event handlers and navigation without a browser or real credentials.
 function hubFixture(href='https://findzia.com/',saved={},navigator={},homeProject='market',clock={}){
- class Element{constructor(dataset={}){this.dataset=dataset;this.attributes={};this.listeners={};this.children=[];this.style={setProperty:(key,value)=>this.style[key]=value};this.hidden=false;this.value='';this.textContent='';this.open=false;this.options=[];}addEventListener(name,fn){(this.listeners[name]??=[]).push(fn)}fire(name,event={}){for(const fn of this.listeners[name]||[])fn({target:this,button:0,preventDefault(){},...event})}setAttribute(key,value){this.attributes[key]=value}append(el){this.children.push(el);if(el.tagName==='option')this.options.push(el)}prepend(el){this.children.unshift(el)}remove(){this.removed=true}focus(){this.focused=true}blur(){this.focused=false}show(){this.open=true;this.modal=false}showModal(){this.open=true;this.modal=true}getBoundingClientRect(){return{height:72}}toggleAttribute(key,value){if(value)this.attributes[key]='';else delete this.attributes[key]}replaceChildren(...items){this.children=items;this.options=[]}close(){this.open=false}querySelector(selector){return node(selector)}}
+ class Element{constructor(dataset={}){this.dataset=dataset;this.attributes={};this.listeners={};this.children=[];this.style={setProperty:(key,value)=>this.style[key]=value};this.hidden=false;this.value='';this.textContent='';this.open=false;this.options=[];}addEventListener(name,fn){(this.listeners[name]??=[]).push(fn)}fire(name,event={}){for(const fn of this.listeners[name]||[])fn({target:this,button:0,preventDefault(){},...event})}removeEventListener(name,fn){this.listeners[name]=(this.listeners[name]||[]).filter(cb=>cb!==fn)}setAttribute(key,value){this.attributes[key]=value}append(el){this.children.push(el);if(el.tagName==='option')this.options.push(el)}prepend(el){this.children.unshift(el)}remove(){this.removed=true}focus(){this.focused=true}blur(){this.focused=false}show(){this.open=true;this.modal=false}showModal(){this.open=true;this.modal=true}getBoundingClientRect(){return{height:72}}toggleAttribute(key,value){if(value)this.attributes[key]='';else delete this.attributes[key]}replaceChildren(...items){this.children=items;this.options=[]}close(){this.open=false}querySelector(selector){return node(selector)}}
  const nodes=new Map(),node=key=>{if(!nodes.has(key))nodes.set(key,new Element());return nodes.get(key)};
  const groups={};for(const key of ['language','theme-toggle','account'])groups['[data-'+key+']']=[new Element(),new Element()];groups['[data-t]']=['choose','shop','one','space','services','loading','retry'].map(t=>new Element({t}));groups['[data-language-name]']=[new Element(),new Element()];groups['.account-dot']=[new Element(),new Element()];groups['[data-camera-source]']=['camera','photos'].map(cameraSource=>new Element({cameraSource}));
  groups['[data-experience]']=['space','shop','services'].map(experience=>new Element({experience}));
  if(clock.marketView)groups['[data-experience]'].push(new Element({experience:'market'}));
  const html=new Element();html.dataset.homeProject=homeProject;html.lang='ar';html.dataset.theme='light';const location=new URL(href),messages=[],frames=[],listeners={},stored=new Map(Object.entries(saved)),sessions=new Map(),history=[];
  const document={body:new Element(),documentElement:html,addEventListener(name,fn){const key='document-'+name,prev=listeners[key];listeners[key]=event=>{prev?.(event);fn(event)}},activeElement:node('#home-link'),querySelector:key=>key.startsWith('dialog[open]')&&!node(key).open?null:node(key),querySelectorAll:key=>groups[key]||[],createElement:tag=>{const el=new Element();el.tagName=tag;if(tag==='iframe'){el.contentWindow={postMessage:(data,origin)=>messages.push({data,origin})};frames.push(el)}return el}};
- const window={navigator,dispatchEvent:event=>listeners[event.type]?.(event),setInterval:(fn,ms)=>{listeners['tick-'+ms]=fn},innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
+ const window={navigator,removeEventListener(name,fn){if(listeners[name]===fn)delete listeners[name]},dispatchEvent:event=>listeners[event.type]?.(event),setInterval:(fn,ms)=>{listeners['tick-'+ms]=fn},innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
  window.FindziaMarket={mount:()=>({home(){},show(){},leave(){},canReset:()=>false,path:()=>'/marketplace',...clock.marketView})};
  const context={window,document,location,URL,Event,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},sessionStorage:{getItem:key=>sessions.get(key)},history:{state:null,pushState:(state,_,url)=>{history.push(url);location.href=new URL(url,location).href},replaceState:(state,_,url)=>{location.href=new URL(url,location).href}},setTimeout:()=>1,clearTimeout(){},...clock};
  vm.runInNewContext(read('../source/findzia-home-copy.js'),context);const source=read('../source/app-idle.js')+'\n'+read('../source/findzia-hub.js');
  vm.runInNewContext(clock.marketView?source.replace('/* FINDZIA_MARKETS */ {}',read('../source/findzia-markets.json')):source,context);
  return{nodes,node,groups,html,window,document,location,messages,frames,listeners,stored,history};
 }
-test('iPhone opens directly on Marketplace without a promo strip and keeps the menu download link',()=>{
+test('Marketplace has one dismissible app strip above the logo and keeps the menu download link',()=>{
  const html=read('../source/findzia-hub.html');
- assert.doesNotMatch(html,/iphone-strip|iphone-get|apple-itunes-app/);
+ assert.doesNotMatch(html,/iphone-get|apple-itunes-app/);
+ assert.equal(html.match(/id="iphone-app-link"/g).length,1);
+ assert.match(html,/<header[^>]*id="main-header"[^]*?id="iphone-strip"[^]*?id="iphone-app-link"[^]*?class="header-row"/);
  assert.match(html,/<a class="menu-iphone-link" href="https:\/\/apps\.apple\.com\/app\/id[0-9]+"/);
  const page=hubFixture(undefined,{},{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
  assert.equal(page.html.dataset.activeProject,'market');
- assert.equal(page.nodes.has('#iphone-strip'),false);
+ assert.equal(page.node('#iphone-strip').hidden,false);
+ page.node('#iphone-strip-close').fire('click');
+ assert.equal(page.node('#iphone-strip').hidden,true);
+ assert.equal(hubFixture(undefined,Object.fromEntries(page.stored),{userAgent:'iPhone'}).node('#iphone-strip').hidden,true);
+ assert.equal(hubFixture(undefined,{'findzia-app-strip-until-v1':'1'},{userAgent:'iPhone'}).node('#iphone-strip').hidden,false);
 });
 test('App Store marketplace badge only intercepts plain desktop clicks for the QR dialog',()=>{
  const html=read('../source/findzia-hub.html');
- assert.doesNotMatch(html.match(/<header[^>]*id="main-header"[^]*?<\/header>/)[0],/iphone-app-link|app-store\.svg/);
  assert.match(html,/<img src="__ASSET_app-store\.svg__" width="120" height="40"/);
  assert.match(html,/<a id="iphone-app-link"[^>]*href="https:\/\/apps\.apple\.com\/app\/id6843628069"/);
  for(const navigator of [{userAgent:'iPhone'},{userAgent:'Macintosh',maxTouchPoints:5}]){
@@ -76,7 +81,7 @@ test('App Store marketplace badge only intercepts plain desktop clicks for the Q
  assert.equal(qr.open,false);
  link.fire('click');
  assert.equal(qr.modal,true);
- assert.equal(hubFixture(undefined,{},{userAgent:'Android'}).node('#iphone-app-link').hidden,true);
+ assert.equal(hubFixture(undefined,{},{userAgent:'Android'}).node('#iphone-strip').hidden,true);
 });
 test('open, close, reopen and browser back preserve a single layer; forged messages ignored',()=>{
  const f=hubFixture();assert.equal(f.html.style['--hub-height'],'560px');f.window.visualViewport.height=488;f.listeners['viewport-resize']();assert.equal(f.html.style['--hub-height'],'560px');

@@ -52,6 +52,15 @@ __ANALYTICS__
 </svg>
 <!-- Keep the header above project layers, outside the fixed room's stacking context. -->
 <header class="site-header" id="main-header">
+<div id="iphone-strip" class="iphone-strip" hidden>
+ <div class="iphone-strip-inner">
+  <button type="button" id="iphone-strip-close" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+  <a id="iphone-app-link" class="iphone-app-link" href="https://apps.apple.com/app/id6843628069">
+   <span data-t="appStripTitle">Findzia للآيفون</span>
+   <img src="__ASSET_app-store.svg__" width="120" height="40" alt="Download on the App Store" lang="en">
+  </a>
+ </div>
+</div>
 <div class="header-inner">
 <div class="header-row">
 <div class="header-start"><button id="open-menu" class="icon-button round-button" type="button" aria-label="القائمة" aria-haspopup="dialog" aria-controls="hub-menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -152,13 +161,6 @@ __ANALYTICS__
   <div class="menu-bottom"><button type="button" id="drawer-account"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span data-t="account">حسابي</span></button><a class="menu-iphone-link" href="https://apps.apple.com/app/id6843628069"><svg class="icon" aria-hidden="true"><use href="#i-iphone"/></svg><span data-t="iphoneApp">تطبيق الآيفون</span></a><button id="section-options" type="button" data-ui="sectionOptions" hidden>خيارات القسم</button><button id="menu-preferences" type="button" data-ui="preferences">اللغة والمظهر</button></div>
  </div>
 </dialog>
-<!-- The market moves this link into the welcome section on each rebuild. -->
-<div hidden>
- <a id="iphone-app-link" class="iphone-app-link" href="https://apps.apple.com/app/id6843628069">
-  <img src="__ASSET_app-store.svg__" width="120" height="40" alt="Download on the App Store" lang="en">
-  <span class="sr-only" dir="auto" data-t="appStripTitle">Findzia للآيفون</span>
- </a>
-</div>
 <dialog id="iphone-download" class="hub-sheet iphone-download" aria-labelledby="iphone-title" aria-describedby="iphone-instructions">
   <div class="sheet-head"><img src="__ASSET_findzia-ios-icon.webp__" width="48" height="48" alt="" loading="lazy"><button type="button" class="icon-button" data-dismiss="iphone-download" aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <h2 id="iphone-title" data-t="iphoneApp">تطبيق الآيفون</h2>

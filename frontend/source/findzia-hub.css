@@ -211,12 +211,40 @@ html[data-section-workspace] .project-content{padding-bottom:env(safe-area-inset
 /* A quiet, symmetric masthead. Keep the full hit areas and keyboard outlines. */
 @media(hover:hover){.header-row .round-button:hover{background:var(--fz-ui-soft)}}
 .header-row .market-button{font-size:clamp(18px,5vw,22px)}
-.iphone-app-link{
- display:flex;align-items:center;justify-content:center;width:120px;min-height:44px;
- margin:12px auto 0;border-radius:8px
+/* Only the strip scrolls away. The logo and controls retain their original height. */
+.iphone-strip{display:none}
+@media(min-height:481px){
+ html[data-active-project=market]:not([data-iphone-unavailable]):has(#iphone-strip:not([hidden])):has(#discover:not([hidden],[data-refining])){
+  --app-bar-height:60px;--app-bar-display:block
+ }
+ #market::before{content:"";display:block;height:var(--app-bar-height,0px)}
+ #main-header{top:max(0px,calc(var(--app-bar-height,0px) - var(--app-bar-scroll,0px)))}
+ .iphone-strip{
+  display:var(--app-bar-display,none);position:absolute;inset-inline:0;bottom:calc(100% - env(safe-area-inset-top,0px));height:var(--app-bar-height,0px);
+  clip-path:inset(var(--app-bar-scroll,0px) 0 0);overflow:hidden;background:var(--fz-ui-soft);color:var(--ink)
+ }
 }
-.iphone-app-link img{display:block;width:100%;height:auto}
-html:not([data-iphone-unavailable]) .iphone-app-link:not([hidden]) + .market-recent:empty + .market-row-title{margin-top:6px}
+.iphone-strip-inner{
+ max-width:1020px;margin:auto;display:flex;align-items:center;height:60px;
+ padding-inline:4px 16px
+}
+html[dir=rtl] .iphone-strip-inner{direction:rtl}
+#iphone-strip-close{
+ display:grid;place-items:center;width:44px;height:44px;flex:none;
+ background:none;color:var(--muted);border:0;padding:0;border-radius:50%
+}
+#iphone-strip-close .icon{width:18px;height:18px;stroke-width:1.9}
+.iphone-app-link{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1;
+ min-width:0;min-height:44px;line-height:1.35;font-weight:650;font-size:14px
+}
+.iphone-app-link img{display:block;width:120px;height:40px;flex:none}
+.iphone-strip :focus-visible{outline-offset:0}
+@media(min-width:600px){
+ .iphone-strip-inner{justify-content:center;gap:16px;padding-inline:0}
+ .iphone-app-link{flex:0 1 auto;gap:20px}
+ #iphone-strip-close{order:1}
+}
 .menu-iphone-link,.iphone-store-link{
  display:inline-flex;align-items:center;justify-content:center;gap:8px;
  min-height:44px;font-size:14px;font-weight:600;
