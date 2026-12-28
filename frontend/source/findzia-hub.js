@@ -135,7 +135,11 @@ function measureHeader(){
   html.style.setProperty('--frame-bottom',area.bottom+'px');
  }
 }
-function syncAppMarket(){html.toggleAttribute('data-iphone-unavailable',currentCountry==='CN')}
+// iPadOS can request the desktop site and identify as a Mac.
+const agent=window.navigator?.userAgent||'';
+const appleMobile=!/Android/i.test(agent)&&(/iPhone|iPad|iPod/i.test(agent)||
+ (/Macintosh/i.test(agent)&&window.navigator.maxTouchPoints>1));
+function syncAppMarket(){html.toggleAttribute('data-iphone-unavailable',!appleMobile||currentCountry==='CN')}
 function renderMarkets(){const select=$('#hub-country');select.replaceChildren();let names;try{names=new Intl.DisplayNames([lang],{type:'region'})}catch{}for(const code of marketOptions){if(active==='market'&&code==='CN')continue;const option=document.createElement('option');option.value=code;option.textContent=flag(code)+' '+(names?.of(code)||code);select.append(option)}select.value=currentCountry}
 // Return to the category grid without reloading the site or repeating a paid search.
 const idle=window.FindziaIdle(()=>{
@@ -443,45 +447,47 @@ window.addEventListener('message',event=>{
  if(data.type==='appearance')syncTheme();
  if(data.type==='account-state'){syncAccount();setAccess(false);checkAccess()}
 });
-// Keep the native App Store link on iOS. Only desktops need the QR handoff.
-const appLink=$('#iphone-app-link');
-const agent=window.navigator?.userAgent||'';
-const appleMobile=/iPhone|iPad|iPod/i.test(agent)||(/Macintosh/.test(agent)&&window.navigator.maxTouchPoints>1);
-const android=/Android/i.test(agent);
-const appStrip=$('#iphone-strip'),dismissKey='findzia-app-strip-until-v1';
+// A store visit is sufficient to retire this promotion. It is not proof of an install.
+const appStrip=$('#iphone-strip');
 if(appStrip){
- const market=$('#market');
- appStrip.hidden=android||Number(read(dismissKey))>Date.now();
- // Match the first strip-height of scrolling, without reflowing the marketplace.
- let lastOffset=0;
- const trackStrip=()=>{
-  const offset=Math.min(60,Math.max(0,market.scrollTop));
-  if(offset===lastOffset)return;
-  lastOffset=offset;
-  header.style.setProperty('--app-bar-scroll',offset+'px');
-  appStrip.inert=offset===60;
- };
- if(!appStrip.hidden){
-  market.addEventListener('scroll',trackStrip,{passive:true});
-  window.addEventListener('pageshow',trackStrip);
-  $('#iphone-strip-close').addEventListener('click',()=>{
+ const market=$('#market'),hideKey='findzia-app-strip-hidden-v1';
+ const suppressed=()=>read(hideKey)==='1'||Number(read('findzia-app-strip-until-v1'))>Date.now();
+ appStrip.hidden=!appleMobile||suppressed();
+ if(appleMobile){
+  let lastOffset=0;
+  const trackStrip=()=>{
+   const offset=Math.min(60,Math.max(0,market.scrollTop));
+   if(offset===lastOffset)return;
+   lastOffset=offset;
+   header.style.setProperty('--app-bar-scroll',offset+'px');
+   appStrip.inert=offset===60;
+  };
+  const hide=()=>{
    appStrip.hidden=true;
-   save(dismissKey,String(Date.now()+30*86400000));
    market.removeEventListener('scroll',trackStrip);
-   window.removeEventListener('pageshow',trackStrip);
-   $('#home-link').focus({preventScroll:true});
-  });
+   window.removeEventListener('pageshow',restore);
+   window.removeEventListener('storage',syncSuppression);
+  };
+  const remember=()=>{
+   save(hideKey,'1');
+   hide();
+  };
+  const restore=()=>suppressed()?hide():trackStrip();
+  const syncSuppression=event=>{if(event.key===hideKey && event.newValue==='1')hide()};
+  // Persist synchronously before iOS hands the click to the App Store.
+  for(const selector of ['#iphone-app-link','.menu-iphone-link','.iphone-store-link']){
+   $(selector)?.addEventListener('click',remember);
+  }
+  if(!appStrip.hidden){
+   market.addEventListener('scroll',trackStrip,{passive:true});
+   window.addEventListener('pageshow',restore);
+   window.addEventListener('storage',syncSuppression);
+   $('#iphone-strip-close').addEventListener('click',()=>{
+    remember();
+    $('#home-link').focus({preventScroll:true});
+   });
+  }
  }
-}
-if(appLink && !appleMobile && !android && $('#iphone-download')?.showModal){
- const dialog=$('#iphone-download');
- appLink.setAttribute('aria-haspopup','dialog');
- appLink.setAttribute('aria-controls',dialog.id);
- appLink.addEventListener('click',event=>{
-  if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-  event.preventDefault();
-  dialog.showModal();
- });
 }
 const drawer=window.FindziaDrawer?.mount({
  currency:()=>marketCurrencies[active==='market'&&marketCountry||currentCountry],

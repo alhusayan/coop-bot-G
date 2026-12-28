@@ -67,21 +67,36 @@ test('Marketplace has one dismissible app strip above the logo and keeps the men
  assert.equal(hubFixture(undefined,Object.fromEntries(page.stored),{userAgent:'iPhone'}).node('#iphone-strip').hidden,true);
  assert.equal(hubFixture(undefined,{'findzia-app-strip-until-v1':'1'},{userAgent:'iPhone'}).node('#iphone-strip').hidden,false);
 });
-test('App Store marketplace badge only intercepts plain desktop clicks for the QR dialog',()=>{
+test('only iOS and desktop-mode iPadOS can see the App Store promotion',()=>{
+ for(const navigator of [{userAgent:'Android'},{userAgent:'Macintosh',maxTouchPoints:0},
+  {userAgent:'Windows NT',maxTouchPoints:10},{userAgent:'Linux'},{}]){
+  const f=hubFixture(undefined,{},navigator);
+  assert.equal(f.node('#iphone-strip').hidden,true);
+  assert.ok('data-iphone-unavailable' in f.html.attributes);
+ }
+ for(const navigator of [{userAgent:'iPhone'},{userAgent:'iPad'},{userAgent:'Macintosh',maxTouchPoints:5}]){
+  const f=hubFixture(undefined,{},navigator);
+  assert.equal(f.node('#iphone-strip').hidden,false);
+  assert.equal('data-iphone-unavailable' in f.html.attributes,false);
+ }
+});
+test('store clicks retire the strip without cancelling navigation, even after a reload',()=>{
  const html=read('../source/findzia-hub.html');
  assert.match(html,/<img src="__ASSET_app-store\.svg__" width="120" height="40"/);
  assert.match(html,/<a id="iphone-app-link"[^>]*href="https:\/\/apps\.apple\.com\/app\/id6843628069"/);
- for(const navigator of [{userAgent:'iPhone'},{userAgent:'Macintosh',maxTouchPoints:5}]){
-  const f=hubFixture(undefined,{},navigator);
-  f.node('#iphone-app-link').fire('click',{preventDefault:()=>assert.fail('Expected direct link')});
-  assert.equal(f.node('#iphone-download').open,false);
+ const ios={userAgent:'iPhone'};
+ for(const selector of ['#iphone-app-link','.menu-iphone-link','.iphone-store-link']){
+  const f=hubFixture(undefined,{},ios);
+  f.node(selector).fire('click',{preventDefault:()=>assert.fail('Expected direct link')});
+  assert.equal(f.node('#iphone-strip').hidden,true);
+  assert.equal(f.stored.get('findzia-app-strip-hidden-v1'),'1');
+  const saved=Object.fromEntries(f.stored);
+  assert.equal(hubFixture(undefined,saved,ios).node('#iphone-strip').hidden,true);
  }
- const desktop=hubFixture(),link=desktop.node('#iphone-app-link'),qr=desktop.node('#iphone-download');
- link.fire('click',{metaKey:true});
- assert.equal(qr.open,false);
- link.fire('click');
- assert.equal(qr.modal,true);
- assert.equal(hubFixture(undefined,{},{userAgent:'Android'}).node('#iphone-strip').hidden,true);
+ const recent=hubFixture(undefined,{'findzia-app-strip-until-v1':String(Date.now()+60000)},ios);
+ assert.equal(recent.node('#iphone-strip').hidden,true);
+ recent.node('.menu-iphone-link').fire('click');
+ assert.equal(recent.stored.get('findzia-app-strip-hidden-v1'),'1');
 });
 test('open, close, reopen and browser back preserve a single layer; forged messages ignored',()=>{
  const f=hubFixture();assert.equal(f.html.style['--hub-height'],'560px');f.window.visualViewport.height=488;f.listeners['viewport-resize']();assert.equal(f.html.style['--hub-height'],'560px');
