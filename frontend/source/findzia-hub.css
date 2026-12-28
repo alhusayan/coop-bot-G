@@ -209,14 +209,35 @@ html[data-section-workspace] .project-content{padding-bottom:env(safe-area-inset
 :root:lang(ar){font-family:"Cairo",Tahoma,sans-serif}
 
 /* App discovery sits in the header so the search surface stays clear. */
-.iphone-desktop-link,.menu-iphone-link,.iphone-store-link{
+.iphone-app-link,.menu-iphone-link,.iphone-store-link{
  display:inline-flex;align-items:center;justify-content:center;gap:8px;
  min-height:44px;font-size:14px;font-weight:600;
 }
-.iphone-desktop-link{display:none;border:1px solid var(--line);border-radius:24px;padding:0 15px;white-space:nowrap}
-.iphone-desktop-link .icon,.menu-iphone-link .icon{width:17px;height:19px}
-@media(min-width:820px) and (hover:hover) and (pointer:fine){.iphone-desktop-link{display:inline-flex}}
-.iphone-desktop-link:hover,.menu-iphone-link:hover{background:color-mix(in srgb,var(--ink) 6%,var(--bg))}
+.iphone-app-link{
+ background:var(--ink);color:var(--bg);padding:0 16px;border-radius:24px;
+ white-space:nowrap;line-height:1;font-family:"DM Sans",system-ui,sans-serif;
+}
+.iphone-app-link .icon{width:22px;height:22px;stroke-width:2.6}
+.iphone-app-link:hover{background:var(--accent)}
+.menu-iphone-link .icon{width:17px;height:19px}
+.menu-iphone-link:hover{background:color-mix(in srgb,var(--ink) 6%,var(--bg))}
+@media(max-width:640px){
+ .iphone-app-link{width:40px;min-height:40px;padding:0}
+ .iphone-app-link .store-name{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+/* Preserve the centered wordmark and the same circular targets on both sides. */
+@media(max-width:420px){
+ html:not([data-iphone-unavailable]) .header-row:has(.iphone-app-link:not([hidden])){
+  --action-size:clamp(32px,10vw - 1px,40px);
+  --flag-size:clamp(18px,5.4vw,22px);
+  margin-inline:-5px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+ }
+ html:not([data-iphone-unavailable]) .header-row:has(.iphone-app-link:not([hidden])) :is(.round-button,.iphone-app-link){
+  width:var(--action-size);height:var(--action-size);min-height:0;padding:0;
+ }
+ html:not([data-iphone-unavailable]) .header-row:has(.iphone-app-link:not([hidden])) .wordmark{font-size:clamp(30px,9.2vw,38px)}
+ .header-row .market-button{font-size:var(--flag-size,22px)}
+}
 .menu-iphone-link{justify-content:flex-start;width:100%;padding:4px 12px;border-radius:12px}
 .iphone-download .sheet-head img{border-radius:22%;box-shadow:0 0 0 1px var(--line)}
 .iphone-store-link{border-radius:24px;background:var(--ink);color:var(--bg);padding:0 18px}
@@ -227,7 +248,7 @@ html[data-section-workspace] .project-content{padding-bottom:env(safe-area-inset
 .iphone-qr{display:block;background:white;margin:0 auto 16px;width:185px;height:185px;border-radius:8px;image-rendering:pixelated}
 .iphone-store-link .icon{width:15px;height:15px}
 
-html[data-iphone-unavailable] :is(.iphone-desktop-link,.menu-iphone-link){display:none}
+html[data-iphone-unavailable] :is(.iphone-app-link,.menu-iphone-link){display:none}
 
 /* Owner insights */
 #fz-insights{--fi-panel:#fffefa;--fi-ink:#173b2c;--fi-sub:#526559;--fi-accent:#22533d;--fi-line:#dce3d8;width:min(960px,96vw);max-width:96vw;max-height:92vh;max-height:92dvh;margin:auto;padding:0 clamp(14px,3vw,30px) 22px;overflow:auto;overscroll-behavior:contain;background:#f6f5ee;color:var(--fi-ink);border:0;border-radius:24px;box-shadow:0 18px 70px #08211633;font:500 15px/1.6 system-ui,sans-serif;text-align:start}

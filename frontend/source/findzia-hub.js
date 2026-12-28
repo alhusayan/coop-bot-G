@@ -443,13 +443,21 @@ window.addEventListener('message',event=>{
  if(data.type==='appearance')syncTheme();
  if(data.type==='account-state'){syncAccount();setAccess(false);checkAccess()}
 });
-const appLink=$('#iphone-desktop-link');
-appLink?.addEventListener('click',event=>{
+// Keep the native App Store link on iOS. Only desktops need the QR handoff.
+const appLink=$('#iphone-app-link');
+const agent=window.navigator?.userAgent||'';
+const appleMobile=/iPhone|iPad|iPod/i.test(agent)||(/Macintosh/.test(agent)&&window.navigator.maxTouchPoints>1);
+if(appLink && /Android/i.test(agent))appLink.hidden=true;
+else if(appLink && !appleMobile && $('#iphone-download')?.showModal){
  const dialog=$('#iphone-download');
- if(!dialog?.showModal||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
- event.preventDefault();
- dialog.showModal();
-});
+ appLink.setAttribute('aria-haspopup','dialog');
+ appLink.setAttribute('aria-controls',dialog.id);
+ appLink.addEventListener('click',event=>{
+  if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();
+  dialog.showModal();
+ });
+}
 const drawer=window.FindziaDrawer?.mount({
  currency:()=>marketCurrencies[active==='market'&&marketCountry||currentCountry],
  current:()=>active,

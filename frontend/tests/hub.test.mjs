@@ -45,10 +45,10 @@ function hubFixture(href='https://findzia.com/',saved={},navigator={},homeProjec
  groups['[data-experience]']=['space','shop','services'].map(experience=>new Element({experience}));
  if(clock.marketView)groups['[data-experience]'].push(new Element({experience:'market'}));
  const html=new Element();html.dataset.homeProject=homeProject;html.lang='ar';html.dataset.theme='light';const location=new URL(href),messages=[],frames=[],listeners={},stored=new Map(Object.entries(saved)),sessions=new Map(),history=[];
- const document={documentElement:html,addEventListener(name,fn){const key='document-'+name,prev=listeners[key];listeners[key]=event=>{prev?.(event);fn(event)}},activeElement:node('#home-link'),querySelector:key=>key.startsWith('dialog[open]')&&!node(key).open?null:node(key),querySelectorAll:key=>groups[key]||[],createElement:tag=>{const el=new Element();el.tagName=tag;if(tag==='iframe'){el.contentWindow={postMessage:(data,origin)=>messages.push({data,origin})};frames.push(el)}return el}};
- const window={navigator,setInterval:(fn,ms)=>{listeners['tick-'+ms]=fn},innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
+ const document={body:new Element(),documentElement:html,addEventListener(name,fn){const key='document-'+name,prev=listeners[key];listeners[key]=event=>{prev?.(event);fn(event)}},activeElement:node('#home-link'),querySelector:key=>key.startsWith('dialog[open]')&&!node(key).open?null:node(key),querySelectorAll:key=>groups[key]||[],createElement:tag=>{const el=new Element();el.tagName=tag;if(tag==='iframe'){el.contentWindow={postMessage:(data,origin)=>messages.push({data,origin})};frames.push(el)}return el}};
+ const window={navigator,dispatchEvent:event=>listeners[event.type]?.(event),setInterval:(fn,ms)=>{listeners['tick-'+ms]=fn},innerHeight:620,visualViewport:{height:560,scale:1,addEventListener:(name,fn)=>listeners['viewport-'+name]=fn},FindziaAppearance:{apply:()=>({theme:stored.get('findzia-appearance-v1')||'light'})},addEventListener:(name,fn)=>listeners[name]=fn};
  window.FindziaMarket={mount:()=>({home(){},show(){},leave(){},canReset:()=>false,path:()=>'/marketplace',...clock.marketView})};
- const context={window,document,location,URL,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},sessionStorage:{getItem:key=>sessions.get(key)},history:{state:null,pushState:(state,_,url)=>{history.push(url);location.href=new URL(url,location).href},replaceState:(state,_,url)=>{location.href=new URL(url,location).href}},setTimeout:()=>1,clearTimeout(){},...clock};
+ const context={window,document,location,URL,Event,localStorage:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)},sessionStorage:{getItem:key=>sessions.get(key)},history:{state:null,pushState:(state,_,url)=>{history.push(url);location.href=new URL(url,location).href},replaceState:(state,_,url)=>{location.href=new URL(url,location).href}},setTimeout:()=>1,clearTimeout(){},...clock};
  vm.runInNewContext(read('../source/findzia-home-copy.js'),context);const source=read('../source/app-idle.js')+'\n'+read('../source/findzia-hub.js');
  vm.runInNewContext(clock.marketView?source.replace('/* FINDZIA_MARKETS */ {}',read('../source/findzia-markets.json')):source,context);
  return{nodes,node,groups,html,window,document,location,messages,frames,listeners,stored,history};
@@ -60,6 +60,21 @@ test('iPhone opens directly on Marketplace without a promo strip and keeps the m
  const page=hubFixture(undefined,{},{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
  assert.equal(page.html.dataset.activeProject,'market');
  assert.equal(page.nodes.has('#iphone-strip'),false);
+});
+test('App Store header link only intercepts plain desktop clicks for the QR dialog',()=>{
+ const html=read('../source/findzia-hub.html');
+ assert.match(html,/<a id="iphone-app-link"[^>]*href="https:\/\/apps\.apple\.com\/app\/id6843628069"/);
+ for(const navigator of [{userAgent:'iPhone'},{userAgent:'Macintosh',maxTouchPoints:5}]){
+  const f=hubFixture(undefined,{},navigator);
+  f.node('#iphone-app-link').fire('click',{preventDefault:()=>assert.fail('Expected direct link')});
+  assert.equal(f.node('#iphone-download').open,false);
+ }
+ const desktop=hubFixture(),link=desktop.node('#iphone-app-link'),qr=desktop.node('#iphone-download');
+ link.fire('click',{metaKey:true});
+ assert.equal(qr.open,false);
+ link.fire('click');
+ assert.equal(qr.modal,true);
+ assert.equal(hubFixture(undefined,{},{userAgent:'Android'}).node('#iphone-app-link').hidden,true);
 });
 test('open, close, reopen and browser back preserve a single layer; forged messages ignored',()=>{
  const f=hubFixture();assert.equal(f.html.style['--hub-height'],'560px');f.window.visualViewport.height=488;f.listeners['viewport-resize']();assert.equal(f.html.style['--hub-height'],'560px');
