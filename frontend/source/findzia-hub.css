@@ -12,7 +12,7 @@
 .site-header{position:fixed;inset:0 0 auto;z-index:40;height:auto;display:block;padding:env(safe-area-inset-top) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));background:var(--bg);border-bottom:1px solid transparent}
 html[data-project-open] .site-header{border-bottom-color:var(--line)}
 .header-inner{max-width:1540px;margin:auto}.header-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;height:78px;direction:ltr}
-.header-start,.header-actions{display:flex;align-items:center;gap:7px}.header-actions{justify-content:flex-end}.icon-button{width:44px;height:44px;padding:10px}.round-button{background:color-mix(in srgb,var(--ink) 4%,var(--bg));border-color:var(--line)}.round-button:hover{background:color-mix(in srgb,var(--ink) 9%,var(--bg))}.market-button{font-size:24px;padding:5px}.wordmark{font-size:46px;letter-spacing:-2.5px;padding-bottom:3px}.wordmark .brand-i{color:inherit;position:relative}.brand-i:before{content:"";position:absolute;top:.19em;left:50%;width:.09em;height:.09em;border-radius:50%;background:#e9a372;transform:translateX(-50%)}
+.header-start,.header-actions{display:flex;align-items:center;gap:7px}.header-actions{justify-content:flex-end}.icon-button{width:44px;height:44px;padding:10px}.round-button{border:0;background:transparent}.round-button:active{background:var(--fz-ui-soft)}.market-button{font-size:24px;padding:5px}.wordmark{font-size:46px;letter-spacing:-2.5px;padding-bottom:3px}.wordmark .brand-i{color:inherit;position:relative}.brand-i:before{content:"";position:absolute;top:.19em;left:50%;width:.09em;height:.09em;border-radius:50%;background:#e9a372;transform:translateX(-50%)}
 .header-search{display:flex;align-items:center;gap:2px;max-width:820px;margin:0 auto 12px;padding:5px 6px 5px 16px;border:1px solid var(--line);border-radius:28px;background:color-mix(in srgb,var(--ink) 5%,var(--bg));direction:ltr;transition:border-color .2s,box-shadow .2s}.header-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}.header-search input{min-width:0;flex:1;width:100%;height:42px;background:none;border:0;outline:0!important;font:inherit;font-size:16px;color:var(--ink);padding:0 6px;box-shadow:none}.header-search input::placeholder{color:var(--muted)}html[dir=rtl] .header-search{direction:rtl;padding:5px 16px 5px 6px}.search-divider{height:24px;width:1px;background:var(--line);margin:0 6px}.camera-button{background:var(--fz-ui-action);color:var(--fz-ui-on-action);border:1px solid transparent;transition:transform .2s,background .2s}.camera-button:not(:disabled):hover{background:color-mix(in srgb,var(--fz-ui-action) 93%,var(--fz-ui-text));transform:scale(1.04)}.camera-button:not(:disabled):active{transform:scale(.94)}
 #project-layer{position:fixed;inset:var(--header-height) 0 auto;width:100%;max-width:none;height:calc(var(--hub-height) - var(--header-height));max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;z-index:30;padding:0}#project-layer[open]{animation:layer-in .24s ease-out}.project-content{padding-bottom:env(safe-area-inset-bottom)}html[data-project-open] body{overflow:hidden}
 .hub-sheet{width:min(420px,calc(100% - 24px));max-height:calc(var(--hub-height) - 32px);margin:auto;padding:20px;border:1px solid var(--line);border-radius:26px;background:var(--bg);color:var(--ink);box-shadow:0 20px 80px #0004;overflow:auto}.hub-sheet[open]{animation:layer-in .2s ease-out}.hub-sheet::backdrop{background:#06110c80;backdrop-filter:blur(7px)}.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:10px}.sheet-head h2{margin:0;font-size:20px;font-weight:500}.project-nav{display:grid;gap:3px}.project-nav button,.menu-bottom button,.camera-choices button{font:inherit;color:inherit;border:0;background:none;padding:14px 12px;min-height:48px;text-align:start;border-radius:12px}.project-nav button{display:flex;justify-content:space-between;align-items:center;gap:16px}.project-nav small{font-size:12px;color:var(--muted)}.project-nav button:hover,.menu-bottom button:hover{background:color-mix(in srgb,var(--ink) 6%,var(--bg))}.menu-bottom{border-top:1px solid var(--line);margin-top:14px;padding-top:8px;display:flex;flex-wrap:wrap;gap:6px}.menu-bottom button{font-size:13px}.preference-fields{display:grid;gap:20px;padding:10px 0}.preference-fields label{display:grid;gap:8px;font-size:14px}.preference-fields select{min-height:48px;max-width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--ink);background:var(--bg)}.camera-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:6px}.camera-choices button{text-align:center;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 5%,var(--bg))}#header-notice{position:fixed;z-index:60;top:calc(var(--header-height) + 12px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);border:1px solid var(--line);border-radius:16px;padding:12px 18px;background:var(--bg);box-shadow:0 5px 25px #0002;font-size:14px;text-align:center}
@@ -208,36 +208,21 @@ html[data-section-workspace] .project-content{padding-bottom:env(safe-area-inset
 
 :root:lang(ar){font-family:"Cairo",Tahoma,sans-serif}
 
-/* App discovery sits in the header so the search surface stays clear. */
-.iphone-app-link,.menu-iphone-link,.iphone-store-link{
+/* A quiet, symmetric masthead. Keep the full hit areas and keyboard outlines. */
+@media(hover:hover){.header-row .round-button:hover{background:var(--fz-ui-soft)}}
+.header-row .market-button{font-size:clamp(18px,5vw,22px)}
+.iphone-app-link{
+ display:flex;align-items:center;justify-content:center;width:120px;min-height:44px;
+ margin:12px auto 0;border-radius:8px
+}
+.iphone-app-link img{display:block;width:100%;height:auto}
+html:not([data-iphone-unavailable]) .iphone-app-link:not([hidden]) + .market-recent:empty + .market-row-title{margin-top:6px}
+.menu-iphone-link,.iphone-store-link{
  display:inline-flex;align-items:center;justify-content:center;gap:8px;
  min-height:44px;font-size:14px;font-weight:600;
 }
-.iphone-app-link{
- background:var(--ink);color:var(--bg);padding:0 16px;border-radius:24px;
- white-space:nowrap;line-height:1;font-family:"DM Sans",system-ui,sans-serif;
-}
-.iphone-app-link .icon{width:22px;height:22px;stroke-width:2.6}
-.iphone-app-link:hover{background:var(--accent)}
 .menu-iphone-link .icon{width:17px;height:19px}
 .menu-iphone-link:hover{background:color-mix(in srgb,var(--ink) 6%,var(--bg))}
-@media(max-width:640px){
- .iphone-app-link{width:40px;min-height:40px;padding:0}
- .iphone-app-link .store-name{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-}
-/* Preserve the centered wordmark and the same circular targets on both sides. */
-@media(max-width:420px){
- html:not([data-iphone-unavailable]) .header-row:has(.iphone-app-link:not([hidden])){
-  --action-size:clamp(32px,10vw - 1px,40px);
-  --flag-size:clamp(18px,5.4vw,22px);
-  margin-inline:-5px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
- }
- html:not([data-iphone-unavailable]) .header-row:has(.iphone-app-link:not([hidden])) :is(.round-button,.iphone-app-link){
-  width:var(--action-size);height:var(--action-size);min-height:0;padding:0;
- }
- html:not([data-iphone-unavailable]) .header-row:has(.iphone-app-link:not([hidden])) .wordmark{font-size:clamp(30px,9.2vw,38px)}
- .header-row .market-button{font-size:var(--flag-size,22px)}
-}
 .menu-iphone-link{justify-content:flex-start;width:100%;padding:4px 12px;border-radius:12px}
 .iphone-download .sheet-head img{border-radius:22%;box-shadow:0 0 0 1px var(--line)}
 .iphone-store-link{border-radius:24px;background:var(--ink);color:var(--bg);padding:0 18px}

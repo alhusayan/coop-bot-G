@@ -61,8 +61,10 @@ test('iPhone opens directly on Marketplace without a promo strip and keeps the m
  assert.equal(page.html.dataset.activeProject,'market');
  assert.equal(page.nodes.has('#iphone-strip'),false);
 });
-test('App Store header link only intercepts plain desktop clicks for the QR dialog',()=>{
+test('App Store marketplace badge only intercepts plain desktop clicks for the QR dialog',()=>{
  const html=read('../source/findzia-hub.html');
+ assert.doesNotMatch(html.match(/<header[^>]*id="main-header"[^]*?<\/header>/)[0],/iphone-app-link|app-store\.svg/);
+ assert.match(html,/<img src="__ASSET_app-store\.svg__" width="120" height="40"/);
  assert.match(html,/<a id="iphone-app-link"[^>]*href="https:\/\/apps\.apple\.com\/app\/id6843628069"/);
  for(const navigator of [{userAgent:'iPhone'},{userAgent:'Macintosh',maxTouchPoints:5}]){
   const f=hubFixture(undefined,{},navigator);

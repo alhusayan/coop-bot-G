@@ -13,6 +13,8 @@ const files={
  'market-tiles.webp':'hub-art/market-tiles.webp','market-more.webp':'hub-art/market-more.webp',
  'market-spot.webp':'hub-art/market-spot.webp',
  ...Object.fromEntries(Array.from({length:9},(_,i)=>['market-spot-'+(i+1)+'.webp','hub-art/market-spot-'+(i+1)+'.webp'])),
+ // Apple artwork: https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg
+ 'app-store.svg':'hub-art/app-store.svg',
  'findzia-ios-icon.webp':'hub-art/findzia-ios-icon.webp',
  'findzia-ios-qr.webp':'hub-art/findzia-ios-qr.webp',
  'home-atelier.webp':'hub-art/home-atelier.webp',

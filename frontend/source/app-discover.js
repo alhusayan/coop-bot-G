@@ -593,6 +593,8 @@ function show(lang,country,currency,prefill){
  const chosen=node('div','','discover-picked'),fields=node('div','','discover-fields');
  trail.setAttribute('aria-label',ar?'مسار التصنيف':'Category path');
  panel.append(trail,chosen,fields,groups);
+ // Preserve the badge and its QR handler across language and country changes.
+ const appLink=$('iphone-app-link');
  area.replaceChildren(head,rail,panel,cards);
  const roots=Object.entries(departments).map(([id,entry])=>({...entry,id}));
  // These IDs follow the photo sprite sheets, independently of the grid order.
@@ -663,7 +665,9 @@ function show(lang,country,currency,prefill){
  const again=shuffle.cloneNode(true);
  again.onclick=surprise;again.hidden=true;head.append(again);
  bar.append(node('h2',ar?'تسوّق حسب القسم':'Shop by category'),shuffle);
- welcome.append(banner,recent,bar);
+ welcome.append(banner);
+ if(appLink)welcome.append(appLink);
+ welcome.append(recent,bar);
  connectListingCamera(banner,sell,cta,country,ar);
  area.insertBefore(welcome,rail);
  let deck=[];
