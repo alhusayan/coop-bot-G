@@ -1,6 +1,7 @@
 """Unlisted price comparison using the same signed offers and price rules as Findzia One."""
 import asyncio
 import hashlib
+import hmac
 import math
 import re
 import threading
@@ -321,10 +322,56 @@ def valid_key(key):
             and hashlib.sha256(key.encode()).hexdigest() == LINK_DIGEST)
 
 
+# Separate service identity for the owner's private comparison Site. Its
+# credential is server-only and is never issued to a trial-link visitor.
+OWNER_SITE_DIGEST = '561c8f6e54043660d6ddd0f8c1f5c4048efa329a72d678eae9de5b63bd58afc2'
+
+
+def _owner_site_actor(credits, request):
+    """Renew only this service's allowance, keeping normal reservations,
+    concurrency limits, accounting and rate controls on every search."""
+    credits.check()
+    subject = 'private_comparison_site'
+    member = 'price_lab:' + subject
+    grant = 'preview:' + subject
+    now = int(time.time())
+    # Keep enough for the two permitted concurrent searches. Reservations
+    # and their completion/refund are handled by the normal billing runtime.
+    window = 2 * (2 if credits.spaces_pricing else 1)
+    with credits.accounts.connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        db.execute("""INSERT OR IGNORE INTO fz_members(id,provider,subject,email,name,created)
+                      VALUES(?,'price_lab',?,'','Findzia Private Comparison',?)""", (member, subject, now))
+        identity = db.execute('SELECT provider,subject FROM fz_members WHERE id=?', (member,)).fetchone()
+        if not identity or identity['provider'] != 'price_lab' or identity['subject'] != subject:
+            raise HTTPException(403, 'invalid_preview')
+        credits.accounts.require_active(db, member)
+        plan = 'space_price_lab_owner' if credits.spaces_pricing else 'price_lab_owner'
+        db.execute("""INSERT OR IGNORE INTO fz_credit_grants
+                      (id,member,kind,plan,quantity,remaining,starts,expires,revoked)
+                      VALUES(?,?,'pack',?,0,0,?,NULL,0)""", (grant, member, plan, now))
+        row = db.execute("""SELECT remaining FROM fz_credit_grants
+                            WHERE id=? AND member=? AND kind='pack' AND revoked=0 AND starts<=?
+                            AND (expires IS NULL OR expires>?)""", (grant, member, now, now)).fetchone()
+        if not row:
+            raise HTTPException(403, 'invalid_preview')
+        delta = window - row['remaining']
+        if delta > 0 and request.scope['path'] != '/api/billing/search-access':
+            db.execute('UPDATE fz_credit_grants SET quantity=quantity+?,remaining=remaining+? WHERE id=?',
+                       (delta, delta, grant))
+            credits.ledger(db, member, grant, None, delta, 'private_comparison_allowance', now)
+    return {'id': member}
+
+
 def preview_actor(credits, request, key):
     if (request.method != 'POST' or request.scope['path'] not in PREVIEW_PATHS
-            or request.headers.get('origin') not in {'https://findzia.com', 'https://www.findzia.com'}
-            or not valid_key(key)):
+            or request.headers.get('origin') not in {'https://findzia.com', 'https://www.findzia.com'}):
+        raise HTTPException(401, 'invalid_preview')
+    if isinstance(key, str) and re.fullmatch('owner_[a-f0-9]{64}', key):
+        if not hmac.compare_digest(hashlib.sha256(key[6:].encode()).hexdigest(), OWNER_SITE_DIGEST):
+            raise HTTPException(401, 'invalid_preview')
+        return _owner_site_actor(credits, request)
+    if not valid_key(key):
         raise HTTPException(401, 'invalid_preview')
     credits.check()
     member = 'price_lab:' + LINK_DIGEST
