@@ -694,6 +694,9 @@ def install_choice(app, services):
                 if len(raw) > MAX_BODY:
                     return JSONResponse(dict(ok=False, error='request_too_large'), status_code=413)
             payload = json.loads(raw)
+            if isinstance(payload, dict) and payload.get('mode') == 'price_lab':
+                from findzia_price_lab import compare
+                return await compare(engine, payload)
             context, candidates = engine.prepare(payload)
             print('CHOICE INPUT ' + json.dumps(dict(release=RELEASE, kind=context['kind'],
                   offers=len(payload.get('offer_tokens', [])), eligible=len(candidates),

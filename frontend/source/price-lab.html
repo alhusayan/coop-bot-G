@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#090e0d"><title>فحص السعر · Findzia</title>
+<style>
+:root{color-scheme:dark;--ink:#f4f7f6;--muted:#abb8b3;--line:#2d3934;--mint:#43e2a6;--panel:#141b18;--soft:#1c2621}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px 14px;background:radial-gradient(ellipse at 50% 12%,#102a20 0,transparent 58%),#090e0d;color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,sans-serif}
+main{width:min(100%,480px);background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:clamp(20px,5vw,32px);box-shadow:0 24px 70px #0005}
+header,.actions,.split,.offer,.thumb,.status{display:flex;align-items:center;gap:10px}header,.split,.offer{justify-content:space-between}
+header{padding-bottom:18px;border-bottom:1px solid var(--line)}.brand{font:750 24px/1.1 Georgia,serif;letter-spacing:-1.5px}.brand i{color:var(--mint);font-style:normal}
+.tag{font-size:13px;border:1px solid #385347;border-radius:30px;padding:3px 12px;color:#c4e5d3}
+h1{font-size:clamp(25px,5vw,32px);line-height:1.3;margin:22px 0 6px}p{margin:0;color:var(--muted)}form{margin-top:16px}
+.input{display:flex;align-items:center;border-radius:13px;border:1px solid #425349;background:#0e1612;overflow:hidden}.input:focus-within{border-color:var(--mint)}
+input[type=text]{min-width:0;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;padding:12px;outline:0}
+button,a.cta{font:inherit;font-weight:650;cursor:pointer}.camera,.remove{display:grid;place-items:center;border:0;color:var(--ink);background:transparent;min-width:46px;height:46px}
+.camera{border-inline-start:1px solid var(--line)}.camera svg{width:23px;fill:none;stroke:currentColor;stroke-width:1.7}
+button:focus-visible,a:focus-visible{outline:3px solid #cef9e7;outline-offset:3px}
+button:disabled,input:disabled{opacity:.6;cursor:wait}.example{background:none;border:0;color:#b0c3b9;font-size:13px;padding:7px 2px;text-align:start}
+.cta,.secondary{display:inline-flex;justify-content:center;align-items:center;min-height:46px;padding:9px 16px;border-radius:12px;text-decoration:none;border:0}
+.cta{background:var(--mint);color:#062418}.cta:hover{background:#75edbf}.secondary{background:var(--soft);color:var(--ink);border:1px solid var(--line)}#submit{width:100%;margin-top:7px}
+[hidden]{display:none!important}.thumb{min-height:55px;margin:8px 0;color:var(--muted);font-size:14px}.thumb img{width:48px;height:48px;object-fit:cover;border-radius:8px}.thumb .remove{margin-inline-start:auto}
+#gauge{position:relative;width:min(226px,90%);aspect-ratio:240/177;margin:20px auto 4px}.dial{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round}.track{stroke:#314239;stroke-width:9}.arc{stroke:var(--mint);stroke-width:9;stroke-dasharray:16 100}
+#app[data-state=busy] .arc{animation:sweep 1.65s ease-in-out infinite alternate}
+@keyframes sweep{from{stroke-dasharray:15 100;stroke-dashoffset:0}to{stroke-dasharray:35 100;stroke-dashoffset:-65}}
+.center{position:absolute;inset:29% 5% 0;display:flex;flex-direction:column;align-items:center;justify-content:center}.center small{color:var(--muted);font-size:14px}.center strong{font-size:32px;font-variant-numeric:tabular-nums}
+.status{justify-content:center;text-align:center;color:var(--muted);font-size:14px;min-height:24px}.status b{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint)}
+#feed{padding:8px 13px;background:var(--soft);border-radius:10px;margin:10px 0 0;font-size:14px;overflow-wrap:anywhere}#message{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+#results{margin-top:20px}.hero{text-align:center;border:1px solid #376a50;background:linear-gradient(155deg,#1c3025,#111915);border-radius:20px;padding:20px 16px}.ribbon{color:var(--mint);font-size:14px;font-weight:700}
+#photoWinner{max-width:min(168px,85%);height:136px;object-fit:contain;display:block;margin:16px auto;border-radius:10px;background:#fff}
+h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{display:block;color:var(--mint);font:750 clamp(28px,7vw,39px)/1.35 system-ui;font-variant-numeric:tabular-nums}.rest,.note,#original{font-size:14px;color:var(--muted)}#saving{margin-top:8px;color:#b3efcc;font-size:14px}.actions{justify-content:center;flex-wrap:wrap;margin-top:16px}.actions>*{flex:1;white-space:nowrap}.offer{color:var(--ink);text-decoration:none;border-top:1px solid var(--line);padding:11px 0;font-size:15px}.offer bdi:first-child{overflow-wrap:anywhere}.offer bdi:last-child{flex-shrink:0;color:#cce6d8}.offer:hover{text-decoration:underline}h3{font-size:16px;margin:16px 0 5px}.note{margin-top:10px}.note:empty{display:none}
+@media(prefers-reduced-motion:reduce){#app[data-state=busy] .arc{animation:none;stroke-dasharray:55 100}}
+</style></head>
+<body><main id="app" data-state="idle">
+<header><div class="brand" dir="ltr">Findz<i>ı</i>a</div><span class="tag">صفحة تجريبية</span></header>
+<h1>فحص السعر</h1><p>قارن أسعار نفس الموديل في المتاجر.</p>
+<form id="form">
+<div class="input"><input id="query" type="text" dir="auto" maxlength="220" placeholder="اسم المنتج أو رقم الموديل" aria-label="اسم المنتج أو رقم الموديل" autocomplete="off"><button class="camera" id="pick" type="button" aria-label="إضافة صورة المنتج" title="إضافة صورة المنتج"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h4l1.8-3h6.4l1.8 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="4"/></svg></button></div>
+<input type="file" accept="image/*" id="file" hidden>
+<button id="example" class="example" type="button">جرّب مثال سماعة <bdi>Sony WH-1000XM5</bdi></button>
+<div id="attached" class="thumb" hidden><img id="preview" alt="الصورة المختارة"><span>صورة المنتج</span><button type="button" class="remove" id="remove" aria-label="إزالة الصورة">×</button></div>
+<button type="submit" class="cta" id="submit">افحص السعر</button>
+</form>
+<section id="scan"><div id="gauge" aria-hidden="true"><svg class="dial" viewBox="0 0 240 177"><path id="track" class="track" d="M37 158 A96 96 0 1 1 203 158" pathLength="100"/><path class="arc" d="M37 158 A96 96 0 1 1 203 158" pathLength="100"/></svg><div class="center"><small id="gLabel">حالة الفحص</small><strong id="count">جاهز</strong><small id="gUnit"></small></div></div><div class="status" role="status"><b></b><span id="status">بانتظار المنتج</span></div><div id="feed" hidden></div></section>
+<p id="message" role="status" hidden></p>
+<section id="results" hidden aria-label="نتيجة المقارنة" tabindex="-1"><div class="hero">
+<div class="ribbon" id="ribbon"></div><img id="photoWinner" hidden alt="صورة الموديل المطابق"><h2 id="title" dir="auto"></h2><bdi id="amount"></bdi><div id="original"></div><div id="merchant"></div><p id="basis" class="rest"></p><p id="saving"></p>
+<div class="actions"><a class="cta" id="buy" target="_blank" rel="noopener noreferrer">الانتقال للمتجر</a><button class="secondary" type="button" id="again">فحص جديد</button></div>
+</div><div id="others"></div><p id="notes" class="note"></p></section>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const api='https://api.findzia.com', guestKey='findzia-guest-v1:'+api;
+const exampleQuery='Sony WH-1000XM5 Midnight Blue';
+const messages={empty:'ما لقينا عرض مطابق للموديل والمواصفات المطلوبة.',no_price:'لقينا الموديل، لكن ما توفر سعر مؤكّد للمقارنة.',clarify:'نحتاج موديل أدق. اكتب رقم الموديل والسعة أو صوّر الملصق اللي عليهم.',fx_unavailable:'تعذّر تحويل أسعار العروض للدينار. جرّب مرة ثانية.',credits_exhausted:'خلص رصيد البحث في Findzia.',session_expired:'انتهت جلسة حسابك. سجّل الدخول إلى Findzia وأعد الفحص.',trial_daily_limit:'وصل البحث المجاني لحد اليوم.',helper_limit:'وصل الفحص لحد الاستخدام المؤقت. جرّب لاحقاً.',busy:'في فحوصات جارية. جرّب بعد شوي.',interrupted:'انقطع الاتصال قبل اكتمال الفحص. جرّب مرة ثانية.',bad_image:'تعذّر فتح الصورة. جرّب صورة بصيغة JPG أو PNG.',no_input:'اكتب اسم المنتج أو أضف صورته.',comparison_unavailable:'تعذّرت مطابقة العروض الحين. جرّب مرة ثانية.'};
+let photo='', busy=false;
+const fmt=new Intl.NumberFormat('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+const kwd=n=>fmt.format(n)+' د.ك';
+function feedback(text){$('message').textContent=text;$('message').hidden=!text}
+function clearPhoto(){photo='';$('file').value='';$('preview').removeAttribute('src');$('attached').hidden=true}
+function imageFile(file){
+  return new Promise((resolve,reject)=>{
+    const image=new Image(),url=URL.createObjectURL(file);
+    image.onload=()=>{try{const scale=Math.min(1,1400/Math.max(image.width,image.height)),canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      const data=canvas.toDataURL('image/jpeg',.82);if(data.length>2500000)throw Error();resolve(data);
+    }catch{reject(Error('bad_image'))}finally{URL.revokeObjectURL(url)}};
+    image.onerror=()=>{URL.revokeObjectURL(url);reject(Error('bad_image'))};image.src=url;
+  })
+}
+function toggle(value){busy=value;for(const id of ['submit','query','pick','example','remove'])$(id).disabled=value;
+  $('app').dataset.state=value?'busy':'idle';$('submit').textContent=value?'جاري الفحص…':'افحص السعر'}
+function reset(){clearPhoto();feedback('');$('query').value='';$('results').hidden=true;$('scan').hidden=false;$('feed').hidden=true;
+  $('gLabel').textContent='حالة الفحص';$('count').textContent='جاهز';$('gUnit').textContent='';$('status').textContent='بانتظار المنتج';$('query').focus()}
+$('pick').onclick=()=>$('file').click();$('remove').onclick=clearPhoto;$('again').onclick=reset;
+$('example').onclick=()=>{clearPhoto();$('query').value=exampleQuery;$('query').focus()};
+$('file').onchange=async()=>{const file=$('file').files[0];if(!file)return;toggle(true);
+  try{if(file.size>30*1024*1024)throw Error('bad_image');photo=await imageFile(file);$('preview').src=photo;$('attached').hidden=false;feedback('')}
+  catch{clearPhoto();feedback(messages.bad_image)}finally{toggle(false)}};
+function httpURL(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}}
+async function post(path,body,signal,token='',rid=''){
+  const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;if(rid)headers['X-Findzia-Request-Id']=rid;
+  const r=await fetch(api+path,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',cache:'no-store',signal,referrerPolicy:'no-referrer'});
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.error||e.detail||(r.status===429?'busy':'interrupted'))}return r
+}
+async function credential(signal){
+  let session;try{session=JSON.parse(sessionStorage.getItem('findzia-account-v1-session'))}catch{}
+  if(session?.expires_at*1000>Date.now()&&session.access_token)return session.access_token;
+  let guest=localStorage.getItem(guestKey);if(guest)return guest;
+  let device=localStorage.getItem('findzia-device-v1');
+  if(!/^[a-zA-Z0-9_-]{20,100}$/.test(device||'')){device=crypto.randomUUID();localStorage.setItem('findzia-device-v1',device)}
+  const data=await (await post('/api/billing/guest',{device_id:device},signal)).json();
+  if(!data.guest_token)throw Error('session_expired');localStorage.setItem(guestKey,data.guest_token);return data.guest_token
+}
+function updateRow(map,row){if(row?.url){const previous=map.get(row.url);map.set(row.url,{...previous,...row})}}
+async function readStream(response,rows){
+  const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',done=false;
+  function accept(line){if(!line.trim())return;const e=JSON.parse(line);
+    if(e.event==='error'&&!e.recoverable)throw Error(e.error||'interrupted');
+    if(e.event==='remove')rows.delete(e.url);
+    if(['result','upsert'].includes(e.event))updateRow(rows,e.item);
+    if(e.event==='snapshot'||e.event==='done'){
+      const snapshot=[e.all_results,e.results,e.items].find(a=>Array.isArray(a)&&a.length);
+      if(snapshot){if(e.authoritative)rows.clear();snapshot.forEach(r=>updateRow(rows,r))}
+    }
+    if(e.item?.store){$('feed').hidden=false;$('feed').textContent='وصل عرض من '+e.item.store}
+    $('count').textContent=String(rows.size);if(e.event==='done')done=true;
+  }
+  try{while(!done){const part=await reader.read();buffer+=decoder.decode(part.value,{stream:!part.done});
+    const lines=buffer.split('\n');buffer=lines.pop();lines.forEach(accept);
+    if(part.done){accept(buffer);break}}
+  }finally{await reader.cancel().catch(()=>{})}
+  if(!done)throw Error('interrupted')
+}
+function images(row){
+  const values=[row?.image,row?.thumbnail,...(Array.isArray(row?.media_images)?row.media_images:[]),...(Array.isArray(row?.image_candidates)?row.image_candidates:[])];
+  return values.map(v=>httpURL(typeof v==='string'?v:v?.url||v?.src)).filter(Boolean)
+}
+function display(data,rows){
+  const offers=data.offers.filter(o=>httpURL(o.url)&&Number.isFinite(o.comparison_kwd));
+  if(!offers.length)throw Error('empty');const win=offers[0],more=offers.slice(1);
+  $('title').textContent=win.title;$('ribbon').textContent=more.length?'أقل سعر بين المتاجر المطابقة':'عرض مطابق للموديل';
+  $('amount').textContent=(win.currency==='KWD'?'':'≈ ')+kwd(win.comparison_kwd);
+  $('original').textContent=win.currency!=='KWD'?'سعر المنتج بعملة المتجر · '+new Intl.NumberFormat('en',{style:'currency',currency:win.currency}).format(win.amount):'';
+  $('merchant').textContent=win.store;$('buy').href=win.url;
+  $('basis').textContent=data.shipping_included?'السعر يشمل الشحن المعلن للكويت':'المقارنة بسعر المنتج قبل الشحن والرسوم';
+  const diff=more.length?more[0].comparison_kwd-win.comparison_kwd:0;
+  $('saving').textContent=diff>0?'أقل من المتجر التالي بـ '+kwd(diff):'';
+  const urls=[...new Set(offers.flatMap(o=>images(rows.get(o.url))))],img=$('photoWinner');let i=0;
+  const next=()=>{if(i<urls.length){img.hidden=false;img.src=urls[i++]}else{img.onerror=null;img.hidden=true;img.removeAttribute('src')}};img.onerror=next;next();
+  $('others').replaceChildren();
+  if(more.length){const h=document.createElement('h3');h.textContent='باقي المتاجر المطابقة';$('others').append(h);
+    for(const o of more){const a=document.createElement('a');a.className='offer';a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';
+      const store=document.createElement('bdi'),price=document.createElement('bdi');store.textContent=o.store;price.textContent=(o.currency==='KWD'?'':'≈ ')+kwd(o.comparison_kwd);
+      a.append(store,price);$('others').append(a)}}
+  $('notes').textContent=data.unconverted?'اقتصر الترتيب على العروض اللي توفر لها سعر صرف.':'';
+  $('scan').hidden=true;$('results').hidden=false;$('results').focus({preventScroll:true})
+}
+$('form').onsubmit=async ev=>{
+  ev.preventDefault();if(busy)return;const query=$('query').value.trim();
+  if(!query&&!photo){feedback(messages.no_input);$('query').focus();return}
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),175000);
+  toggle(true);feedback('');$('results').hidden=true;$('scan').hidden=false;$('feed').hidden=true;
+  $('count').textContent='0';$('gLabel').textContent='وصل من المتاجر';$('gUnit').textContent='عرض';$('status').textContent=photo?'جاري البحث بالصورة':'جاري البحث عن الموديل';
+  try{const token=await credential(ctl.signal),image=photo.split(',')[1],rows=new Map();
+    const body=image?{country:'kw',lang:'ar',image_base64:image,mime_type:'image/jpeg',caption:query}:{country:'kw',lang:'ar',query,force_specific:true};
+    const response=await post(image?'/api/search/image/stream':'/api/search/stream',body,ctl.signal,token,crypto.randomUUID());
+    await readStream(response,rows);$('status').textContent='نطابق الموديل ونقارن الأسعار';$('feed').hidden=true;
+    const ranked=[...rows.values()].filter(r=>r.evaluation_token&&!r.hidden&&r.in_stock!==false).sort((a,b)=>Number(!!b.price)-Number(!!a.price));
+    if(!ranked.length)throw Error('empty');
+    const data=await (await post('/api/choice',{mode:'price_lab',preview_key:location.pathname.split('/').filter(Boolean).at(-1),
+      query,image_base64:image,offer_tokens:ranked.slice(0,64).map(r=>r.evaluation_token)},ctl.signal,token)).json();
+    if(data.status!=='ready')throw Error(data.status||'comparison_unavailable');display(data,rows)
+  }catch(error){if(error.message==='guest_session_expired')localStorage.removeItem(guestKey);
+    $('scan').hidden=true;feedback(messages[error.message]||(error.message==='guest_session_expired'?'انتهت جلسة الضيف. اضغط افحص السعر مرة ثانية.':'تعذّر إكمال الفحص. جرّب مرة ثانية.'))}
+  finally{clearTimeout(timer);toggle(false)}
+};
+</script></main></body></html>

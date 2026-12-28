@@ -148,6 +148,8 @@ routes['/trial/services/']=routes['/trial/services'];
 // Keep known landing links working; unknown routes remain a real 404.
 routes['/index.html']=routes['/']; routes['/pages/findzia']=routes['/'];
 routes['/jp']=routes['/']; routes['/jp/']=routes['/'];
+// The private page is served only after the link check in server.mjs.
+writeFileSync(resolve(dest,'price-lab.html'),read('price-lab.html'));
 const policies=[['terms-of-service','Terms of Service'],['privacy-policy','Privacy Policy'],['refund-policy','Refund Policy']];
 const nav=policies.map(([slug,title])=>`<a href="/policies/${slug}">${title}</a>`).join('');
 for (const [slug,title] of policies) {

@@ -114,6 +114,18 @@ export function createServer(env=process.env, now=Date.now) {
   console.log(`FINDZIA_APPLE_PAY_FILE provider=${provider} sha256=${selectedFile.hash}`);
   return http.createServer({maxHeaderSize: 16384, requestTimeout: 30000, headersTimeout: 10000}, (req, res) => {
     const requestPath=(req.url||'/').split('?')[0];
+    if (requestPath.startsWith('/trial/price/')) {
+      const key = /^\/trial\/price\/([a-f0-9]{40})\/?$/.exec(requestPath)?.[1];
+      const valid = key && createHash('sha256').update(key).digest('hex') === 'b51539f4fecbc1da682d54a7a63232437afabc9711131ef4b2d33a4f653fb3d2';
+      const headers = {...common, 'X-Robots-Tag':'noindex, nofollow, noarchive',
+        'Cache-Control':'private, no-store', 'Referrer-Policy':'no-referrer','Content-Type':types.html};
+      if (!valid || !['GET','HEAD'].includes(req.method)) {
+        res.writeHead(404,headers); res.end(); return;
+      }
+      res.writeHead(200,headers);
+      res.end(req.method === 'HEAD' ? undefined : readFileSync(resolve(base,'price-lab.html')));
+      return;
+    }
     if (['GET', 'HEAD'].includes(req.method) && ['/floor-plan', '/floor-plan/'].includes(requestPath)) {
       res.writeHead(302, {...common, Location:'/?project=space', 'Cache-Control':'no-store'});
       res.end();
