@@ -95,7 +95,26 @@ async function credential(signal){
   if(!data.guest_token)throw Error('session_expired');localStorage.setItem(guestKey,data.guest_token);return data.guest_token
 }
 function updateRow(map,row){if(row?.url){const previous=map.get(row.url);map.set(row.url,{...previous,...row})}}
-async function readStream(response,rows){
+// Only quote provisional prices with a named model, a matching title and a known KWD value.
+function provisionalGauge(rows,query){
+  const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+  const terms=query.split(/\s+/).map(normalize).filter(Boolean);
+  const hasCode=terms.some(t=>/\d/.test(t));
+  let lowest=Infinity;
+  if(hasCode)for(const row of rows.values()){
+    const title=normalize(row.raw_title||row.title);
+    if(!terms.every(t=>title.includes(t))||row.hidden||row.in_stock===false||row.price_kind!=='exact'||row.price_verified!==true)continue;
+    const value=row.price_compare_currency==='KWD'?row.price_compare_value:row.currency==='KWD'?row.price_amount:null;
+    if(Number.isFinite(value)&&value>0)lowest=Math.min(lowest,value);
+  }
+  if(Number.isFinite(lowest)){
+    $('gLabel').textContent='أقل سعر أولي قبل المطابقة';$('count').textContent=kwd(lowest);
+    $('gUnit').textContent='عروض وصلت · '+rows.size;
+  }else{
+    $('gLabel').textContent='وصل من المتاجر';$('count').textContent=String(rows.size);$('gUnit').textContent='عرض';
+  }
+}
+async function readStream(response,rows,query){
   const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',done=false;
   function accept(line){if(!line.trim())return;const e=JSON.parse(line);
     if(e.event==='error'&&!e.recoverable)throw Error(e.error||'interrupted');
@@ -106,7 +125,7 @@ async function readStream(response,rows){
       if(snapshot){if(e.authoritative)rows.clear();snapshot.forEach(r=>updateRow(rows,r))}
     }
     if(e.item?.store){$('feed').hidden=false;$('feed').textContent='وصل عرض من '+e.item.store}
-    $('count').textContent=String(rows.size);if(e.event==='done')done=true;
+    provisionalGauge(rows,query);if(e.event==='done')done=true;
   }
   try{while(!done){const part=await reader.read();buffer+=decoder.decode(part.value,{stream:!part.done});
     const lines=buffer.split('\n');buffer=lines.pop();lines.forEach(accept);
@@ -147,7 +166,7 @@ $('form').onsubmit=async ev=>{
   try{const token=await credential(ctl.signal),image=photo.split(',')[1],rows=new Map();
     const body=image?{country:'kw',lang:'ar',image_base64:image,mime_type:'image/jpeg',caption:query}:{country:'kw',lang:'ar',query,force_specific:true};
     const response=await post(image?'/api/search/image/stream':'/api/search/stream',body,ctl.signal,token,crypto.randomUUID());
-    await readStream(response,rows);$('status').textContent='نطابق الموديل ونقارن الأسعار';$('feed').hidden=true;
+    await readStream(response,rows,query);$('status').textContent='نطابق الموديل ونقارن الأسعار';$('feed').hidden=true;
     const ranked=[...rows.values()].filter(r=>r.evaluation_token&&!r.hidden&&r.in_stock!==false).sort((a,b)=>Number(!!b.price)-Number(!!a.price));
     if(!ranked.length)throw Error('empty');
     const data=await (await post('/api/choice',{mode:'price_lab',preview_key:location.pathname.split('/').filter(Boolean).at(-1),

@@ -74,7 +74,7 @@ def ranked(engine, payload):
         images.append(('USER_REFERENCE', inline))
 
     pool, seen = [], set()
-    requested = requirements(query)
+    requested = requirements(query) + re.findall(r'(?<!\w)\d{8,14}(?!\w)',normalized(query))
     capacity = storage_sizes(query)
     collection = engine.s.get('_web_collection_url')
     for token in tokens:
@@ -130,8 +130,12 @@ def ranked(engine, payload):
         rate = 1 if m['currency'] == 'KWD' else rates.get(m['currency'])
         if not isinstance(rate,(int,float)) or not math.isfinite(rate) or rate <= 0:
             continue
+        host = (urlsplit(row['url']).hostname or '').removeprefix('www.')
+        merchant = row.get('store') or host
+        if merchant.casefold() in {'kw','us','uk','en','ar','gcc','store','shop','electronics','kuwait','a'}:
+            merchant = host
         offers.append(dict(title=row.get('raw_title') or row.get('title'), url=row['url'],
-                           store=row.get('store') or urlsplit(row['url']).hostname, currency=m['currency'],
+                           store=merchant, currency=m['currency'],
                            amount=m['amount'], item_kwd=m['amount']/rate, shipping=m['shipping'],
                            shipping_kwd=m['shipping']/rate if m['shipping_known'] else None))
     if not offers:
