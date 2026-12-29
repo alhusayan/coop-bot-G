@@ -9,8 +9,7 @@
 *{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px 14px;background:radial-gradient(ellipse at 50% 12%,#102a20 0,transparent 58%),#090e0d;color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,sans-serif}
 main{width:min(100%,480px);background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:clamp(20px,5vw,32px);box-shadow:0 24px 70px #0005}
 header,.actions,.split,.offer,.thumb,.status{display:flex;align-items:center;gap:10px}header,.split,.offer{justify-content:space-between}
-header{padding-bottom:18px;border-bottom:1px solid var(--line)}.brand{font:750 24px/1.1 Georgia,serif;letter-spacing:-1.5px}.brand i{color:var(--mint);font-style:normal}
-.tag{font-size:13px;border:1px solid #385347;border-radius:30px;padding:3px 12px;color:#c4e5d3}
+header{justify-content:center;padding-bottom:18px;border-bottom:1px solid var(--line)}.brand{font:750 24px/1.1 Georgia,serif;letter-spacing:-1.5px}.brand i{color:var(--mint);font-style:normal}
 h1{font-size:clamp(25px,5vw,32px);line-height:1.3;margin:22px 0 6px}p{margin:0;color:var(--muted)}form{margin-top:16px}
 .input{display:flex;align-items:center;border-radius:13px;border:1px solid #425349;background:#0e1612;overflow:hidden}.input:focus-within{border-color:var(--mint)}
 input[type=text]{min-width:0;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;padding:12px;outline:0}
@@ -36,14 +35,13 @@ h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{d
 .options{display:flex;gap:8px;flex-wrap:wrap}
 .options button{flex:1 1 auto;padding:9px 12px;overflow-wrap:anywhere;font-size:15px}
 .options button[aria-pressed=true]{background:#163c30;color:var(--mint);border-color:var(--mint)}
-#choiceNote{font-size:13px;margin-top:12px}
 #choiceReset{display:block;margin:6px auto 0}
 #app:has(#results:not([hidden])) #choiceReset{display:none}
 #manualStep label{display:block;margin-bottom:8px}
 #manualStep .input{gap:4px}
 </style></head>
 <body><main id="app" data-state="idle">
-<header><div class="brand" dir="ltr">Findz<i>ı</i>a</div><span class="tag" id="balance">رصيد التجربة</span></header>
+<header><div class="brand" dir="ltr">Findz<i>ı</i>a</div></header>
 <h1>فحص السعر</h1><p>قارن أسعار نفس الموديل في المتاجر.</p>
 <form id="form">
 <div class="input"><input id="query" type="text" dir="auto" maxlength="220" placeholder="اسم المنتج أو رقم الموديل" aria-label="اسم المنتج أو رقم الموديل" autocomplete="off"><button class="camera" id="pick" type="button" aria-label="إضافة صورة المنتج" title="إضافة صورة المنتج"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h4l1.8-3h6.4l1.8 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="4"/></svg></button></div>
@@ -60,7 +58,6 @@ h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{d
     <div class="input"><input type="text" dir="auto" id="detail" maxlength="100" required placeholder="مثلاً 256 GB">
       <button type="submit" class="cta" id="continue">متابعة</button></div>
   </form>
-  <p id="choiceNote"></p>
   <button class="example" type="button" id="choiceReset">فحص جديد</button>
 </section>
 <section id="scan"><div id="gauge" aria-hidden="true"><svg class="dial" viewBox="0 0 240 177"><path id="track" class="track" d="M37 158 A96 96 0 1 1 203 158" pathLength="100"/><path class="arc" d="M37 158 A96 96 0 1 1 203 158" pathLength="100"/></svg><div class="center"><small id="gLabel">حالة الفحص</small><strong id="count">جاهز</strong><small id="gUnit"></small></div></div><div class="status" role="status"><b></b><span id="status">بانتظار المنتج</span></div><div id="feed" hidden></div></section>
@@ -76,7 +73,7 @@ const api='https://api.findzia.com';
 const previewKey=location.pathname.split('/').filter(Boolean).at(-1);
 const previewToken='fz_price_lab_'+previewKey;
 const exampleQuery='Sony WH-1000XM5 Midnight Blue';
-const messages={empty:'ما لقينا عرض مطابق للموديل والمواصفات المطلوبة.',no_price:'لقينا الموديل، لكن ما توفر سعر مؤكّد للمقارنة.',fx_unavailable:'تعذّر تحويل أسعار العروض للدينار. جرّب مرة ثانية.',credits_exhausted:'نفد رصيد فحص الأسعار لهذا الرابط التجريبي.',invalid_preview:'رابط التجربة غير صالح.',search_in_progress:'في فحص شغّال. جرّب بعد ما يخلص.',trial_daily_limit:'وصل البحث المجاني لحد اليوم.',helper_limit:'وصل الفحص لحد الاستخدام المؤقت. جرّب لاحقاً.',busy:'في فحوصات جارية. جرّب بعد شوي.',interrupted:'انقطع الاتصال قبل اكتمال الفحص. جرّب مرة ثانية.',bad_image:'تعذّر فتح الصورة. جرّب صورة بصيغة JPG أو PNG.',no_input:'اكتب اسم المنتج أو أضف صورته.',comparison_unavailable:'تعذّرت مطابقة العروض الحين. جرّب مرة ثانية.'};
+const messages={empty:'ما لقينا عرض مطابق للموديل والمواصفات المطلوبة.',no_price:'لقينا الموديل، لكن ما توفر سعر مؤكّد للمقارنة.',fx_unavailable:'تعذّر تحويل أسعار العروض للدينار. جرّب مرة ثانية.',invalid_preview:'رابط التجربة غير صالح.',search_in_progress:'في فحص شغّال. جرّب بعد ما يخلص.',helper_limit:'وصل الفحص لحد الاستخدام المؤقت. جرّب لاحقاً.',busy:'في فحوصات جارية. جرّب بعد شوي.',interrupted:'انقطع الاتصال قبل اكتمال الفحص. جرّب مرة ثانية.',bad_image:'تعذّر فتح الصورة. جرّب صورة بصيغة JPG أو PNG.',no_input:'اكتب اسم المنتج أو أضف صورته.',comparison_unavailable:'تعذّرت مطابقة العروض الحين. جرّب مرة ثانية.'};
 let photo='', busy=false;
 const fmt=new Intl.NumberFormat('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
 const kwd=n=>fmt.format(n)+' د.ك';
@@ -108,20 +105,6 @@ async function post(path,body,signal,token='',rid=''){
   const r=await fetch(api+path,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',cache:'no-store',signal,referrerPolicy:'no-referrer'});
   if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.error||e.detail||(r.status===429?'busy':'interrupted'))}return r
 }
-let balanceRevision=0;
-async function refreshBalance(){
-  const revision=++balanceRevision;
-  try{
-    const response=await post('/api/billing/search-access',{},AbortSignal.timeout(12000),previewToken);
-    const data=await response.json();
-    if(revision===balanceRevision && Number.isInteger(data.searches_remaining)){
-      $('balance').textContent='رصيد التجربة · '+data.searches_remaining;
-    }
-  }catch{
-    if(revision===balanceRevision)$('balance').textContent='رصيد التجربة';
-  }
-}
-window.addEventListener('pageshow',refreshBalance);
 function updateRow(map,row){if(row?.url){const previous=map.get(row.url);map.set(row.url,{...previous,...row})}}
 // Only quote provisional prices with a named model, a matching title and a known KWD value.
 function provisionalGauge(rows,query){
@@ -233,7 +216,6 @@ function startChoices(){
   $('modelStep').hidden=true;
   $('sizeStep').hidden=true;
   $('manualStep').hidden=true;
-  $('choiceNote').textContent='الاختيار من نفس الفحص، بدون خصم إضافي';
 }
 
 function showOptions(options,rows,query){
@@ -346,7 +328,6 @@ $('form').onsubmit=async event=>{
   }finally{
     clearTimeout(timer);
     toggle(false);
-    refreshBalance();
   }
 };
 </script></main></body></html>

@@ -668,7 +668,13 @@ class CreditMiddleware:
             admission_started = time.monotonic()
             member=await service.runtime.run(service.actor,request)
             actor_finished = time.monotonic()
-            if is_search:
+            if is_search and member.get('unmetered_price_lab') is True:
+                from findzia_price_lab import LAB_STREAMS, start_lab_search, end_lab_search
+                if path not in LAB_STREAMS:raise HTTPException(403,'invalid_preview')
+                rid=request.headers.get('x-findzia-request-id','')
+                if not REQUEST_ID.fullmatch(rid):raise HTTPException(400,'request_id_required')
+                start_lab_search(rid)
+            elif is_search:
                 rid=request.headers.get('x-findzia-request-id','')
                 # Shield admission too: a disconnect must not orphan a queued
                 # reservation that later deducts a credit without retrieval.
@@ -718,6 +724,8 @@ class CreditMiddleware:
             if not started:await reply(504,'search_timeout')
             else:await observe({'type':'http.response.body','body':b'','more_body':False})
         finally:
+            if is_search and member.get('unmetered_price_lab') is True:
+                end_lab_search(rid)
             if reserved and not ended:
                 # One completion only, even when a client cancels at done. The
                 # runtime retains it until the outcome is durable.
@@ -749,6 +757,8 @@ def install_billing(app, accounts):
         # transfer, or reserve credits just to draw its navigation.
         accounts.allow_request(request)
         member=await service.runtime.run(service.actor,request)
+        if member.get('unmetered_price_lab') is True:
+            return result(dict(ok=True,unlimited=True,searches_remaining=None))
         data=await service.runtime.run(service.status,member['id'])
         return result(dict(ok=True,searches_remaining=data['searches_remaining'],reserved=data['reserved']))
     @app.post('/api/billing/status')

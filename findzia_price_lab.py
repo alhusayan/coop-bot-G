@@ -311,10 +311,33 @@ def price_group(matches, model, rates):
     return dict(status='ready', offers=distinct, model=model, shipping_included=landed,
                 unconverted=len(priced)-len(offers))
 
-# One link-scoped pool, including one live deployment check. No user sessions
-# or guest claims can be created or linked to this internal billing identity.
-PREVIEW_SEARCHES = 21
-PREVIEW_PATHS = {'/api/search/stream', '/api/search/image/stream', '/api/billing/search-access'}
+# Only the unlisted lab's two search endpoints accept unmetered requests.
+LAB_STREAMS = frozenset({'/api/search/stream', '/api/search/image/stream'})
+PREVIEW_PATHS = LAB_STREAMS | {'/api/billing/search-access'}
+_lab_lock = threading.Lock()
+_lab_active = set()
+_lab_recent = {}
+
+
+def start_lab_search(rid):
+    # Retain the in-flight limit and suppress duplicate submissions without
+    # creating credit reservations, grants or completion journal entries.
+    with _lab_lock:
+        if rid in _lab_active:
+            raise HTTPException(409, 'search_in_progress')
+        if rid in _lab_recent:
+            raise HTTPException(409, 'search_already_processed')
+        if len(_lab_active) >= 2:
+            raise HTTPException(429, 'search_in_progress')
+        _lab_active.add(rid)
+
+
+def end_lab_search(rid):
+    with _lab_lock:
+        _lab_active.discard(rid)
+        _lab_recent[rid] = None
+        if len(_lab_recent) > 512:
+            _lab_recent.pop(next(iter(_lab_recent)))
 
 
 def valid_key(key):
@@ -375,25 +398,16 @@ def preview_actor(credits, request, key):
         raise HTTPException(401, 'invalid_preview')
     credits.check()
     member = 'price_lab:' + LINK_DIGEST
-    grant = 'preview:' + LINK_DIGEST
     with credits.accounts.connect() as db:
-        db.execute('BEGIN IMMEDIATE')
         existing = db.execute('SELECT provider,subject FROM fz_members WHERE id=?', (member,)).fetchone()
         if existing:
             if existing['provider'] != 'price_lab' or existing['subject'] != LINK_DIGEST:
                 raise HTTPException(403, 'invalid_preview')
             credits.accounts.require_active(db, member)
-        else:
-            now = int(time.time())
-            units = PREVIEW_SEARCHES * (2 if credits.spaces_pricing else 1)
-            plan = 'space_price_lab' if credits.spaces_pricing else 'price_lab'
-            db.execute("""INSERT INTO fz_members(id,provider,subject,email,name,created)
-                          VALUES(?,'price_lab',?,'','Findzia Price Lab',?)""", (member, LINK_DIGEST, now))
-            db.execute("""INSERT INTO fz_credit_grants
-                          (id,member,kind,plan,quantity,remaining,starts,expires,revoked)
-                          VALUES(?,?,'pack',?,?,?,?,NULL,0)""", (grant, member, plan, units, units, now))
-            credits.ledger(db, member, grant, None, units, 'price_lab_allocation', now)
-    return {'id': member}
+            if db.execute('SELECT 1 FROM fz_credit_grants WHERE id=? AND revoked!=0',
+                          ('preview:' + LINK_DIGEST,)).fetchone():
+                raise HTTPException(403, 'invalid_preview')
+    return {'id': member, 'unmetered_price_lab': True}
 
 
 async def compare(engine, payload):
