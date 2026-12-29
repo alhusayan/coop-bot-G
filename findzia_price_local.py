@@ -1,9 +1,10 @@
-"""Supplement signed phone groups with current Kuwait retail pages in the private lab."""
+"""Supplement any signed product search with current Kuwait retail pages in the private lab."""
 import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from urllib.parse import urlsplit
+from itertools import zip_longest
 
 # Product URLs are discovery hints. Stock, identity and price must come from
 # a fresh product page. Never use search snippets, ad prices or monthly payments.
@@ -75,7 +76,6 @@ def retail_price(text, host):
 
 
 def read_product(services, url):
-    from findzia_price_lab import iphone_label, storage_sizes, words, PHONE_EXCLUSIONS, NON_NEW
     if not DIRECT.fullmatch(url):
         return None
     host = urlsplit(url).hostname
@@ -92,11 +92,8 @@ def read_product(services, url):
                     if v.parent.name not in ('script','style','noscript') and type(v).__name__!='Comment' and str(v).strip())
     text = re.sub(r'\s+', ' ', body[:2200].replace('\u200f','').replace('\u200e',''))
     # Use only the heading and adjoining specification line for product identity.
-    identity = re.split(r'(?i)you saved|\bKD\b|رمز المنتج|\bsku\b|\bfrom apple\b', text[:145])[0]
-    model = iphone_label(identity)
-    sizes = {n for n in storage_sizes(identity) if n >= 64}
-    if (not model or len(sizes)!=1 or PHONE_EXCLUSIONS.search(words(identity))
-            or NON_NEW.search(words(identity))):
+    identity = re.split(r'(?i)you saved|\bKD\b|رمز المنتج|\bsku\b|\bfrom apple\b', text[:210])[0]
+    if not identity.strip():
         return None
     amount = retail_price(text, host)
     if not amount:
@@ -104,63 +101,148 @@ def read_product(services, url):
     meta = soup.find('meta',property='og:image')
     image = str(meta.get('content','')) if meta else ''
     row = dict(url=url,raw_title=identity.strip(),store=RETAILERS[host],price_verified=True,
-               price_source='page_dom',in_stock=True,product_image=image if image.startswith('https://') else '',
+               price_source='page_dom',price_source_url=url,price_kind='exact',
+               price=str(amount)+' KWD',currency='KWD',country='kw',in_stock=True,product_image=image if image.startswith('https://') else '',
                edition='نسخة اليابان' if 'japan' in url else '')
-    return (model, sizes.pop()), dict(row=row,money=dict(amount=amount,currency='KWD',
-                                                    shipping=None,shipping_known=False))
+    return row
 
 
-def discover(services, model, size):
-    from findzia_price_lab import storage_label
-    data = services['_serper_json']('search',dict(q='Apple '+model+' '+storage_label(size)+' Kuwait Jarir CHIPS',
-                                       gl='kw',hl='en',num=10), 3.5, purpose='listing_price') or {}
+def clean_url(raw):
+    """Keep the merchant's variant parameters. Strip only tracking tags."""
+    try:
+        u = urlsplit(str(raw))
+        if (u.scheme != 'https' or not u.hostname or u.username or u.password
+                or u.port not in (None,443) or not u.path.strip('/') or len(raw)>2048):
+            return ''
+        query = '&'.join(part for part in u.query.split('&') if not re.match(
+            r'(?i)^(?:utm_\w+|gclid|srsltid|fbclid)=',part))
+        return u._replace(query=query,fragment='').geturl()
+    except (ValueError,TypeError):
+        return ''
+
+
+def merchant_url(services, raw):
+    url = clean_url(raw)
+    if not url:
+        return ''
+    if DIRECT.fullmatch(url):
+        return url
+    host = urlsplit(url).hostname
+    if re.search(r'(^|\.)(google|youtube|instagram|facebook|tiktok|pinterest|reddit|labeb|pricena|kanbkam|pricespy|pricerunner|idealo|phones7|geizhals|shopmania|kelkoo)\.',host):
+        return ''
+    direct = services.get('_web_is_direct_product_page_url')
+    return url if direct and direct(url,'') else ''
+
+
+def page_offer(services, url):
+    """Use the main engine's safe merchant fetcher, product metadata and price policy."""
+    if DIRECT.fullmatch(url):
+        offer = read_product(services,url)
+        if offer:
+            return offer
+    if not services.get('_web_verified_page_snapshot'):
+        return None
+    market = dict(country='kw',currency='KWD',currencies=['KWD'])
+    services['MARKET_CTX'].value = market
+    snap = services['_web_verified_page_snapshot'](url, 'kw') or {}
+    if (not snap.get('ok') or not snap.get('is_product') or not snap.get('title')
+            or snap.get('price_unit') or snap.get('price_kind') not in (None,'','exact')
+            or snap.get('currency')!='KWD' or snap.get('price_confidence')!='high'
+            or clean_url(snap.get('url'))!=url):
+        return None
+    host = urlsplit(url).hostname.removeprefix('www.')
+    row = dict(url=url, raw_title=snap['title'][:300], country='kw',currency='KWD',
+               store=RETAILERS.get(urlsplit(url).hostname) or host, market_scope='local',
+               product_image=snap.get('product_image') or snap.get('image') or '')
+    for key in ('card_model','card_brand','card_attributes','condition'):
+        if snap.get(key):
+            row[key]=snap[key]
+    row.update(services['_web_stock_snapshot_facts'](row,snap,market))
+    if (row.get('in_stock') is not True or not row.get('price_verified')
+            or services['_web_price_review_reason'](row,market)):
+        return None
+    return row
+
+
+def discover(services, term, lang):
+    data = services['_serper_json']('search',dict(q=term+(' الكويت' if lang=='ar' else ' Kuwait'),
+                                   gl='kw',hl=lang,num=15),3.5,purpose='listing_price') or {}
     urls = []
-    for item in data.get('organic') or []:
-        url = str(item.get('link') or '').split('?')[0]
-        if DIRECT.fullmatch(url) and url not in urls:
-            urls.append(url)
-    return urls[:4]
+    # The search provider supplies discovery URLs, never comparison prices.
+    for source in ('shopping','organic'):
+        for item in data.get(source) or []:
+            if not isinstance(item,dict):
+                continue
+            url = merchant_url(services,item.get('link') or item.get('url'))
+            if url and url not in urls:
+                urls.append(url)
+    return urls
 
 
-def begin(services, groups):
-    if not services.get('_web_merchant_document') or not services.get('BeautifulSoup'):
-        return None
-    keys = [(model,size) for model,size,items in groups if size and items and
-            re.fullmatch(r'iPhone \d{1,2}(?: (?:Pro Max|Plus|Pro|Mini|Air))?',model)]
-    if not keys:
-        return None
-    pages = {url for key in keys for url in KNOWN_PAGES.get(key,())}
-    for label,size,items in groups:
-        if (label,size) not in keys:
+def terms_for(query, rows, visual):
+    """Use product text only. A photo contributes server-recognised merchant titles."""
+    def clean(value):
+        value = re.split(r'\s+[|—]\s+|https?://|\b(?:buy online|online at best|price in kuwait)\b',
+                         str(value or ''),flags=re.I)[0]
+        return re.sub(r'[^\w/+.\-]+',' ',value).strip()[:120]
+    terms = []
+    text = clean(query)
+    if text:
+        terms.append((text,'ar' if re.search(r'[\u0600-\u06ff]',text) else 'en'))
+    for row in rows:
+        if visual and (row.get('photo_match_status')=='rejected' or row.get('match_type')=='unrelated'):
             continue
-        for item in items:
-            url = item['row']['url'].split('?')[0]
-            if DIRECT.fullmatch(url) and len(pages)<6:
-                pages.add(url)
-    jobs = {url:schedule(url,read_product,services,url) for url in sorted(pages)}
+        name = clean(row.get('raw_title') or row.get('title'))
+        if len(name)<4 or any(name.casefold()==term.casefold() for term,_ in terms):
+            continue
+        terms.append((name,'ar' if re.search(r'[\u0600-\u06ff]',name) else 'en'))
+        if len(terms)==2:
+            break
+    return terms
+
+
+def supplement(engine, rows, query, visual):
+    """Return new page-backed candidates for the same identity review as signed rows."""
+    services = engine.s
+    if not rows or not services.get('_web_merchant_document') or not services.get('BeautifulSoup'):
+        return []
+    from findzia_price_lab import has_model, storage_sizes
+    deadline = time.monotonic()+9
+    existing = {clean_url(r.get('url')) for r in rows}
+    # Historical product links are optional leads, checked against this search
+    # and freshly priced. No product needs to be in this directory to qualify.
+    seeds = []
+    for (model,size),urls in KNOWN_PAGES.items():
+        if any(has_model(model,title) and size in storage_sizes(title) for title in
+               [query]+[str(r.get('raw_title') or r.get('title') or '') for r in rows]):
+            seeds.extend(urls)
+    for url in sorted(existing):
+        if DIRECT.fullmatch(url) and url not in seeds:
+            seeds.append(url)
+    jobs = {url:schedule(url,page_offer,services,url) for url in seeds[:5]}
     lookups = []
     if services.get('_serper_json') and services.get('SERPER_API_KEY'):
-        # Limit paid lookups for a broad family search; do not fan out per colour.
-        for key in sorted(keys, key=lambda k: k in KNOWN_PAGES)[:2]:
-            lookups.append(schedule(key,discover,services,*key))
-    return jobs,lookups,time.monotonic()+9
+        for term,lang in terms_for(query,rows,visual):
+            lookups.append(schedule((term,lang),discover,services,term,lang))
 
-
-def finish(state, services, groups):
-    if not state:
-        return
-    jobs,lookups,deadline = state
     def ready(tasks):
-        done,_ = wait([f for f in tasks if f], timeout=max(0,deadline-time.monotonic()))
-        return [f.result() for f in tasks if f in done and not f.cancelled() and not f.exception() and f.result()]
+        done,_ = wait([f for f in tasks if f],timeout=max(0,deadline-time.monotonic()))
+        for f in tasks:
+            if f in done and not f.cancelled() and not f.exception() and f.result():
+                yield f.result()
+
+    # Give each store one slot before checking additional colours at that store.
+    by_host = {}
     for urls in ready(lookups):
         for url in urls:
-            if url not in jobs and len(jobs)<8:
-                jobs[url]=schedule(url,read_product,services,url)
-    results = ready(jobs.values())
-    for model,size,items in groups:
-        for key,item in results:
-            if key != (model,size):
-                continue
-            items[:] = [c for c in items if c['row']['url'].split('?')[0] != item['row']['url']]
-            items.append(item)
+            if url not in jobs and url not in existing:
+                by_host.setdefault(urlsplit(url).hostname,{}).setdefault(url,None)
+    for batch in zip_longest(*[list(values) for values in by_host.values()]):
+        for url in batch:
+            if url and len(jobs)<10:
+                jobs[url]=schedule(url,page_offer,services,url)
+        if len(jobs)>=10:
+            break
+    pages = list(ready(jobs.values()))
+    print('LAB RETAIL lookups',len(lookups),'checked',len(jobs),'priced',len(pages),flush=True)
+    return pages

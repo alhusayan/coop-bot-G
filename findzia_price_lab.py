@@ -78,6 +78,63 @@ def has_model(model, evidence):
         return contains(normalized(evidence), normalized(model))
     return False
 
+# Independently verify explicit quantities and editions, even when a merchant
+# reverses word order or uses a translated unit in the product title.
+MEASURES = {
+    'ml':('ml',1), 'مل':('ml',1), 'ملليتر':('ml',1), 'ملليلتر':('ml',1),
+    'l':('ml',1000), 'liter':('ml',1000), 'litre':('ml',1000), 'لتر':('ml',1000),
+    'g':('g',1), 'gm':('g',1), 'جرام':('g',1), 'غرام':('g',1),
+    'kg':('g',1000), 'كجم':('g',1000), 'كيلو':('g',1000),
+    'mm':('mm',1), 'cm':('mm',10), 'سم':('mm',10), 'مم':('mm',1),
+    'pcs':('pcs',1), 'pieces':('pcs',1), 'قطعة':('pcs',1),
+    'inch':('inch',1), 'inches':('inch',1), 'بوصة':('inch',1),
+}
+MEASURE = re.compile(r'(?<![\w.])(\d+(?:[.,]\d+)?)\s*[-_]?\s*('+'|'.join(MEASURES)+r')(?![^\W_])')
+
+
+def specs(value):
+    text = normalized(value)
+    out = {}
+    for amount, unit in MEASURE.findall(text):
+        kind, ratio = MEASURES[unit]
+        # "5G" is usually a network standard, not five grams.
+        if unit=='g' and amount in ('3','4','5','6'):
+            continue
+        out.setdefault(kind,set()).add(round(float(amount.replace(',','.'))*ratio,5))
+    for scale,size in re.findall(r'\b(eu|uk|us)\s*(\d{1,2}(?:\.5)?)\b',text):
+        out.setdefault(scale,set()).add(size)
+    for name,pattern in [('edp',r'edp|eau de parfum|او دو بارفان'),
+                         ('edt',r'edt|eau de toilette|او دو تواليت'),
+                         ('edc',r'edc|eau de cologne')]:
+        if re.search(r'\b(?:'+pattern+r')\b', words(text)):
+            out.setdefault('concentration',set()).add(name)
+    return out
+
+
+def matches_specs(required, evidence):
+    if not required:
+        return True
+    observed = specs(evidence)
+    return all(observed.get(key)==values for key,values in required.items())
+
+
+def label_tokens(value):
+    text = normalized(value)
+    text = re.sub(r'\beau de parfum\b','edp',text)
+    text = re.sub(r'\beau de toilette\b','edt',text)
+    text = re.sub(r'\beau de cologne\b','edc',text)
+    return set(words(MEASURE.sub(' ',text)).split())
+
+
+def corroborated(label, evidence):
+    if has_model(label,evidence):
+        return True
+    # Only after the model has approved the exact listing, allow reordered
+    # brand and product words when every label token and quantity is present.
+    tokens = label_tokens(label)
+    return len(tokens)>=2 and tokens.issubset(label_tokens(evidence)) and matches_specs(specs(label),evidence)
+
+
 def storage_sizes(text):
     units = {'tb':1024, 'تيرابايت':1024,'تيرا بايت':1024, 'تيرا':1024, 'gb':1, 'جيجابايت':1, 'جيجا بايت':1,
              'غيغابايت':1, 'جيجا':1, 'قيقا':1}
@@ -182,7 +239,7 @@ def variant_options(answer, pool, query):
                 label = iphone_label(listing)
             else:
                 label = model
-                if not has_model(model, listing):
+                if not corroborated(model, listing):
                     continue
             # A quoted RAM figure cannot become a storage option. Require one
             # observed capacity and exclude multi-variant entries with one price.
@@ -222,12 +279,10 @@ def reference_images(engine, image):
     return [('USER_REFERENCE', inline)]
 
 
-def compare_groups(engine, groups, resale=(), supplement=False):
-    state = local_prices.begin(engine.s, groups) if supplement else None
+def compare_groups(engine, groups, resale=()):
     # Recover each missing price at most once, with the usual shared time budget.
     items = recovery_order(groups)
     engine.recover_prices({'country':'kw','language':'en'}, items)
-    local_prices.finish(state, engine.s, groups)
     items.extend(item for _, _, _, group in resale for item in group)
     currencies = {item['money']['currency'] for item in items if item['money']}
     rates = engine.s['get_fx_rates']('KWD') if currencies - {'KWD'} else {}
@@ -268,26 +323,36 @@ def ranked(engine, payload):
         query = re.sub(r'(?i)\bmax[ -]*pro\b|ماكس\s*برو', 'Pro Max', query)
     # A shoe size is a variant constraint, not part of the manufacturer SKU.
     sku_text = re.sub(r'(?i)\bEU\s*\d{2}(?:\.5)?\b', '', query)
-    requested = requirements(sku_text) + re.findall(r'(?<!\w)\d{8,14}(?!\w)',normalized(query))
+    requested = requirements(MEASURE.sub(' ',normalized(sku_text))) + re.findall(r'(?<!\w)\d{8,14}(?!\w)',normalized(query))
     capacity = storage_sizes(query)
+    explicit = specs(query)
     resale = {}
     family_only = not images and bool(re.fullmatch(r'(?:apple )?iphone(?: [0-9]{1,2})?', model_words(query)))
-    # Keep colour, region, condition, carrier and explicit SKU constraints intact.
-    supplement = not images and bool(re.fullmatch(
-        r'(?:apple )?iphone(?: [0-9]{1,2}(?: pro max| pro| plus| mini| air)?(?: \d+ ?[gt]b)?)?', model_words(query)))
     direct_page = engine.s.get('_web_is_direct_product_page_url')
+    signed = {}
     for token in tokens:
         try:
             row = engine.s['_fz_evaluation_row'](token)
         except (ValueError, TypeError):
             continue
+        if row.get('url') and not row.get('hidden') and row.get('in_stock') is not False:
+            signed[row['url']] = (row, token)
+    # Price-check new merchant pages before the one shared model/variant pass.
+    # Supplement failures must never suppress the original search.
+    try:
+        extra = local_prices.supplement(engine, [r for r,_ in signed.values()], query, bool(images))
+    except Exception as exc:
+        print('LAB RETAIL unavailable',type(exc).__name__,flush=True)
+        extra = []
+    candidates = [(row,None) for row in extra] + list(signed.values())
+    for row, token in candidates:
         url = row['url']
         host = (urlsplit(url).hostname or '').lower()
         directory = re.search(r'(^|\.)(labeb|phones7|pricena|kanbkam|pricerunner|pricespy|idealo|geizhals|shopmania|kelkoo)\.',host)
-        if (directory or url in seen or not url.startswith('https://') or row.get('hidden') or
+        if (directory or local_prices.clean_url(url) in seen or not url.startswith('https://') or row.get('hidden') or
                 row.get('in_stock') is False or row.get('stock_status') == 'out_of_stock' or
                 row.get('photo_match_status') == 'rejected' or row.get('alternative_visual_status') == 'rejected' or
-                (direct_page and not direct_page(url,row.get('store','')))):
+                (direct_page and not local_prices.DIRECT.fullmatch(url) and not direct_page(url,row.get('store','')))):
             continue
         evidence = read_evidence(row)
         if broad_phone and (not re.search(r'\biphone\b',model_words(evidence))
@@ -299,10 +364,14 @@ def ranked(engine, payload):
                     or (len(phone.split()) > 2 and candidate != phone)
                     or PHONE_EXCLUSIONS.search(model_words(evidence))):
                 continue
+        if not matches_specs(explicit,evidence):
+            continue
         if not capacity.issubset(storage_sizes(evidence)) or any(not has_model(code, evidence) for code in requested):
             continue
-        seen.add(url)
         money = engine.money(row, 'kw')
+        if token is None and not money:
+            continue
+        seen.add(local_prices.clean_url(url))
         if phone or broad_phone:
             text = model_words(evidence)
             if re.search(r'(^|\.)(?:ebay|mercari|poshmark)\.', host) and not re.search(
@@ -325,13 +394,17 @@ def ranked(engine, payload):
                         key = (label, next(iter(sizes)), condition)
                         resale.setdefault(key, []).append(dict(row=row, money=quote))
                 continue
-            if not money and family_only:
-                money = catalog_quote(row)
+        elif NON_NEW.search(words(evidence)) and not NON_NEW.search(words(query)):
+            continue
+        if not money and token is not None:
+            money = catalog_quote(row)
         # A lone number from an indexed snippet cannot establish the merchant price.
         if not usable_quote(row):
             money = None
         pool.append(dict(id=len(pool), row=row, evidence=evidence, money=money, token=token))
     alternatives = [(*key, group) for key, group in resale.items()]
+    if extra:
+        print('LAB RETAIL pages',len(extra),'eligible',sum(c['token'] is None for c in pool),flush=True)
     if not pool and alternatives:
         return compare_groups(engine, [], alternatives)
     if not pool:
@@ -346,10 +419,21 @@ def ranked(engine, payload):
             key = (label, tuple(sorted(storage_sizes(item['evidence'])))) if label else (
                 '', words(item['row'].get('raw_title') or item['row'].get('title'))[:90])
             buckets.setdefault(key, []).append(item)
-        pool = recovery_order([('', None, group) for group in buckets.values()], missing_first=False)[:64]
+        diverse = recovery_order([('', None, group) for group in buckets.values()], missing_first=False)
+        # Preserve the small set of newly validated pages alongside diverse originals.
+        pool = sorted(diverse, key=lambda c:c['token'] is not None)[:64]
         for i, item in enumerate(pool):
             item['id'] = i
-    prompt = PROMPT
+    prompt = PROMPT + ('\nPreserve model codes and explicit units. For example eau de parfum (EDP), '
+                       'eau de toilette (EDT), and parfum are different. Product names with words '
+                       'in a different order can match, provided the product line is identical. '
+                       'Give one model name per option, including the size or pack if it distinguishes variants.')
+    if extra:
+        prompt += ('\nInclude all equivalent in-stock retailers for the same variant, including '
+                   'fresh product pages. Do not treat retailer names as variants. Keep different '
+                   'sizes, volumes, concentrations, pack counts, colours explicitly requested '
+                   'and incompatible region versions separate. For a photo, a similar name alone '
+                   'is not proof of the exact item.')
     if family_only:
         prompt += ('\nA generation alone includes its base, Plus, Pro, Pro Max and other '
                    'editions when present. Retain each in its own group, even without a price.')
@@ -425,7 +509,7 @@ def ranked(engine, payload):
                 groups.append((label,None,[pool[i]]))
                 labels.add(model_words(label))
         if groups or alternatives:
-            result = compare_groups(engine, groups, alternatives, supplement=supplement)
+            result = compare_groups(engine, groups, alternatives)
             if images:
                 result['visual'] = True
             return result
@@ -445,7 +529,7 @@ def ranked(engine, payload):
                    if re.search(r'[a-z]',code) and re.search(r'\d',code)]
     def proven(evidence):
         return (all(has_model(code,evidence) for code in identifiers)
-                if identifiers else has_model(model,evidence))
+                if identifiers else corroborated(model,evidence))
     if not images and not proven(query):
         if requested:
             return {'status':'empty','offers':[]}
@@ -458,6 +542,8 @@ def ranked(engine, payload):
     rates = engine.s['get_fx_rates']('KWD') if any(
         c['money'] and c['money']['currency'] != 'KWD' for c in matches) else {}
     result = price_group(matches, model, rates)
+    if len(capacity)==1:
+        result['storage'] = storage_label(next(iter(capacity)))
     if images:
         result['visual'] = True
     return result
@@ -470,7 +556,7 @@ def usable_quote(row):
         return False
     if row.get('price_source') == 'indexed_offer' and not row.get('price_verified'):
         return False
-    if row.get('price_source') in ('page_dom','page_json') and not row.get('price_verified'):
+    if row.get('price_source') in ('page_dom','page_json','next_data') and not row.get('price_verified'):
         return row.get('in_stock') is True or stock.endswith('instock')
     return True
 
