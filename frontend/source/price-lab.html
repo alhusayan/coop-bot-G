@@ -329,7 +329,8 @@ function display(data,rows){
   const offers=data.offers;
   if(!offers.length)throw Error('empty');const win=offers[0],more=offers.slice(1);
   $('title').textContent=win.title;$('ribbon').textContent=more.length?'أقل سعر بين المتاجر المطابقة':'عرض مطابق للموديل';
-  if(data.visual)$('ribbon').textContent=more.length?'أقل سعر للموديل المقترح':'عرض قريب من الصورة';
+  if(data.visual)$('ribbon').textContent=more.length?'أقل سعر للموديل المقترح':'عرض مشابه للصورة';
+  if(data.visual)$('ribbon').textContent+=' · تأكّد من المواصفات';
   $('amount').textContent=(win.currency==='KWD'?'':'≈ ')+kwd(win.comparison_kwd);
   $('original').textContent=win.currency!=='KWD'?'سعر المنتج بعملة المتجر · '+new Intl.NumberFormat('en',{style:'currency',currency:win.currency}).format(win.amount):'';
   $('merchant').textContent=win.store;$('buy').href=win.url;

@@ -255,6 +255,12 @@ def ranked(engine, payload):
         prompt += ('\nThe requested EU shoe size must be explicitly available in the listing. '
                    'Do not treat US or UK sizes as equivalent. Never infer availability.')
     if images:
+        prompt += ('\nAlso return a boolean label_visible=true when the photo clearly shows a '
+                   'model number or UPC. For an unlabeled photo, include related_ids with '
+                   'real same-brand same-category options, including nearby editions with a '
+                   'different colorway if necessary. These are clearly labeled suggestions '
+                   'and will not be merged into exact model prices. Include relevant listings '
+                   'with missing prices too when a direct listing might supply a price.')
         prompt += ('\nIf the user explicitly chose a model in the caption, use that as the '
                    'requested identity unless the photo visibly contradicts it. Do not guess '
                    'a unique style from appearance alone.')
@@ -264,17 +270,41 @@ def ranked(engine, payload):
                    'each matching edition. Do not ask for storage. Omit listings that do '
                    'not state a storage capacity.')
     answer = engine.s['_refine_ai'](prompt, {'request':query, 'offers':[
-        {'id':c['id'], 'listing':c['evidence'], 'price_available':bool(c['money']), 'merchant':urlsplit(c['row']['url']).hostname}
+        {'id':c['id'], 'listing':c['evidence'], 'price_available':bool(c['money']),
+         'vision':c['row'].get('classification_reason') if images else None, 'merchant':urlsplit(c['row']['url']).hostname}
         for c in pool]}, images=images, tokens=1400, timeout=14)
-    # A photo without a product code can have several plausible priced listings.
-    # Keep secondary visual suggestions separate from all same-model comparisons.
+    # The visual search has already evaluated merchant imagery. Retain its strong
+    # candidates even when the title-only grouping favours an unpriced listing.
+    # Alternative variants are shown separately, never priced against each other.
     related = []
-    raw_ids = answer.get('related_ids')
-    if images and not requested and not capacity and isinstance(raw_ids, list):
-        for i in raw_ids[:6]:
-            if type(i) is not int or i<0 or i>=len(pool) or i in related or not pool[i]['money']:
-                continue
-            related.append(i)
+    if images and not requested and not capacity and not answer.get('label_visible'):
+        raw_ids = answer.get('related_ids')
+        if isinstance(raw_ids, list):
+            for i in raw_ids[:6]:
+                if type(i) is int and 0 <= i < len(pool) and i not in related:
+                    related.append(i)
+        if not query:
+            for c in pool:
+                row = c['row']
+                reason = row.get('classification_reason')
+                if (reason not in ('same_product','stable_identity_evidence','different_variant')
+                        or not row.get('classification_final') or not row.get('image_hashes')
+                        or row.get('identity_review_status') != 'completed'
+                        or row.get('match_type') not in ('exact','similar')
+                        or c['id'] in related):
+                    continue
+                if reason == 'different_variant' and not c['money']:
+                    continue
+                description = words(c['evidence'])
+                if re.search(r'\b(used|pre owned|refurbished|damaged|replica|مستعمل|مجدد)\b',description):
+                    continue
+                host = urlsplit(row['url']).hostname or ''
+                if re.search(r'(^|\.)(ebay|etsy|mercari|poshmark)\.',host) and not re.search(
+                        r'\b(new|nib|newcondition|جديد)\b', description):
+                    continue
+                related.append(c['id'])
+                if len(related)>=8:
+                    break
     if phone and answer.get('status') == 'ready' and answer.get('ids'):
         # Even a single selection must pass the same listing-level storage checks.
         answer = {'status':'options', 'variants':[{'model':phone, 'ids':answer['ids']}]}
@@ -288,7 +318,7 @@ def ranked(engine, payload):
             if i in used:
                 continue
             row = pool[i]['row']
-            label = str(row.get('raw_title') or row.get('title') or '').strip()[:110]
+            label = str(row.get('raw_title') or row.get('title') or '').split(' | ')[0].strip()[:110]
             if label and model_words(label) not in labels:
                 groups.append((label,None,[pool[i]]))
                 labels.add(model_words(label))
