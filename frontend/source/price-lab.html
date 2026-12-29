@@ -124,6 +124,14 @@ h2{font-size:19px;line-height:1.4;margin:16px 0;overflow-wrap:anywhere}
 .offer bdi:first-child{overflow-wrap:anywhere;text-align:start}
 .offer bdi:last-child{flex-shrink:0;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .note:not(:empty){margin-top:10px}
+#others details {margin-block:8px;border-top:1px solid var(--line);text-align:start}
+#others summary {display:flex;align-items:center;gap:8px;min-height:50px;font-size:14px;color:var(--mint);cursor:pointer;list-style:none}
+#others summary::-webkit-details-marker {display:none}
+#others summary bdi {margin-inline-start:auto;font-weight:650}
+#others summary::after {content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 4px 0}
+#others details[open] summary::after {transform:rotate(225deg);margin-top:4px}
+#others .check {margin:0 0 5px;font-size:12px;color:var(--muted)}
+#others .marketLink {color:var(--mint)}
 </style></head>
 <body><main id="app" data-state="idle">
 <header><div class="brand" dir="ltr">Findz<i>ı</i>a</div></header>
@@ -426,20 +434,35 @@ function display(data,rows){
   if(!offers.length)throw Error('empty');const win=offers[0],more=offers.slice(1);
   $('title').textContent=optionLabel(data);
   $('buyText').textContent=win.listing?'شوف الإعلان':'زيارة المتجر';
-  $('priceLabel').textContent=win.listing?'سعر المعلن':more.length?'أقل سعر':'عرض واحد';
-  $('ribbon').querySelector('svg').style.display=more.length&&!win.listing?'':'none';
-  $('scope').textContent=win.listing||offers.length===1?'':offers.length===2?'بين متجرين':'بين '+offers.length+(offers.length<11?' متاجر':' متجر');
+  $('priceLabel').textContent=win.listing?'سعر المعلن':win.catalog?'سعر الكتالوج':more.length?'أقل سعر تأكّدنا منه':'عرض واحد';
+  $('ribbon').querySelector('svg').style.display=more.length&&!win.listing&&!win.catalog?'':'none';
+  $('scope').textContent=win.listing||offers.length===1||win.catalog?'':offers.length===2?'بين متجرين':'بين '+offers.length+(offers.length<11?' متاجر':' متجر');
   $('amount').textContent=(win.currency==='KWD'?'':'≈ ')+fmt.format(win.comparison_kwd);
   $('original').textContent=data.photo_amount?'في صورتك · '+kwd(data.photo_amount):win.currency!=='KWD'?new Intl.NumberFormat('en',{style:'currency',currency:win.currency}).format(win.amount):'';
   $('merchant').textContent=[win.store,win.edition].filter(Boolean).join(' · ');$('buy').href=win.url;
-  $('basis').textContent=win.listing?'تأكّد من التوفر':(win.catalog?'سعر الكتالوج · ':'')+(data.shipping_included?'يشمل الشحن':'قبل الشحن');
+  $('basis').textContent=win.listing?'تأكّد من التوفر':win.catalog?'تأكّد من الشحن والتوفر':(data.shipping_included?'يشمل الشحن':'قبل الشحن');
   showProductImage(offers,rows,data.visual,data.leads);
   $('others').replaceChildren();
-  const alternatives=[...more,...(data.marketplace||[]),...(data.catalog_offers||[])].filter(o=>httpURL(o.url)&&Number.isFinite(o.comparison_kwd)&&o.comparison_kwd>0);
-  if(alternatives.length){
-    for(const o of alternatives){const a=document.createElement('a');a.className='offer';a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';
-      const store=document.createElement('bdi'),price=document.createElement('bdi');store.textContent=[o.store,o.edition].filter(Boolean).join(' · ');price.textContent=(o.currency==='KWD'?'':'≈ ')+kwd(o.comparison_kwd);
-      a.append(store,price);$('others').append(a)}}
+  const valid=o=>httpURL(o.url)&&Number.isFinite(o.comparison_kwd)&&o.comparison_kwd>0;
+  const amount=o=>(o.currency==='KWD'?'':'≈ ')+kwd(o.comparison_kwd);
+  function addOffer(parent,o){
+    if(!valid(o))return;
+    const a=document.createElement('a');a.className=o.listing?'offer marketLink':'offer';a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';
+    const store=document.createElement('bdi'),price=document.createElement('bdi');
+    store.textContent=[o.store,o.catalog?'':o.edition].filter(Boolean).join(' · ');
+    price.textContent=amount(o);a.append(store,price);parent.append(a);
+  }
+  for(const o of data.marketplace||[])addOffer($('others'),o);
+  for(const o of more)addOffer($('others'),o);
+  const other=(data.catalog_offers||[]).filter(valid);
+  if(other.length){
+    const box=document.createElement('details'),head=document.createElement('summary'),low=document.createElement('bdi'),note=document.createElement('p');
+    head.textContent='أسعار الكتالوج';low.textContent='من '+amount(other[0]);
+    note.className='check';note.textContent='تأكّد من الشحن والتوفر';
+    head.append(low);box.append(head,note);
+    for(const o of other)addOffer(box,o);
+    $('others').append(box);
+  }
   for(const lead of data.leads||[]){
     if(!httpURL(lead.url))continue;
     const a=document.createElement('a');a.className='offer';a.href=lead.url;a.target='_blank';a.rel='noopener noreferrer';
