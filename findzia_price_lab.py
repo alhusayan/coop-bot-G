@@ -335,7 +335,9 @@ def ranked(engine, payload):
             row = engine.s['_fz_evaluation_row'](token)
         except (ValueError, TypeError):
             continue
-        if row.get('url') and not row.get('hidden') and row.get('in_stock') is not False:
+        if (row.get('url') and not row.get('hidden') and row.get('in_stock') is not False
+                and row.get('stock_status')!='out_of_stock' and row.get('photo_match_status')!='rejected'
+                and row.get('alternative_visual_status')!='rejected'):
             signed[row['url']] = (row, token)
     # Price-check new merchant pages before the one shared model/variant pass.
     # Supplement failures must never suppress the original search.
@@ -371,7 +373,6 @@ def ranked(engine, payload):
         money = engine.money(row, 'kw')
         if token is None and not money:
             continue
-        seen.add(local_prices.clean_url(url))
         if phone or broad_phone:
             text = model_words(evidence)
             if re.search(r'(^|\.)(?:ebay|mercari|poshmark)\.', host) and not re.search(
@@ -401,6 +402,7 @@ def ranked(engine, payload):
         # A lone number from an indexed snippet cannot establish the merchant price.
         if not usable_quote(row):
             money = None
+        seen.add(local_prices.clean_url(url))
         pool.append(dict(id=len(pool), row=row, evidence=evidence, money=money, token=token))
     alternatives = [(*key, group) for key, group in resale.items()]
     if extra:
@@ -432,7 +434,7 @@ def ranked(engine, payload):
         prompt += ('\nInclude all equivalent in-stock retailers for the same variant, including '
                    'fresh product pages. Do not treat retailer names as variants. Keep different '
                    'sizes, volumes, concentrations, pack counts, colours explicitly requested '
-                   'and incompatible region versions separate. For a photo, a similar name alone '
+                   'and explicitly requested region versions separate. For a photo, a similar name alone '
                    'is not proof of the exact item.')
     if family_only:
         prompt += ('\nA generation alone includes its base, Plus, Pro, Pro Max and other '
@@ -542,6 +544,8 @@ def ranked(engine, payload):
     rates = engine.s['get_fx_rates']('KWD') if any(
         c['money'] and c['money']['currency'] != 'KWD' for c in matches) else {}
     result = price_group(matches, model, rates)
+    if model.isdecimal() and query and not images and has_model(model,query):
+        result['model'] = query
     if len(capacity)==1:
         result['storage'] = storage_label(next(iter(capacity)))
     if images:

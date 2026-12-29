@@ -189,12 +189,16 @@ def terms_for(query, rows, visual):
     text = clean(query)
     if text:
         terms.append((text,'ar' if re.search(r'[\u0600-\u06ff]',text) else 'en'))
+    if visual:
+        rows = sorted(rows,key=lambda r:(r.get('match_type')!='exact',
+                           r.get('classification_reason') not in ('same_product','stable_identity_evidence','different_variant')))
     for row in rows:
         if visual and (row.get('photo_match_status')=='rejected' or row.get('match_type')=='unrelated'):
             continue
         name = clean(row.get('raw_title') or row.get('title'))
         if len(name)<4 or any(name.casefold()==term.casefold() for term,_ in terms):
             continue
+        name = ' '.join(name.split()[:11])
         terms.append((name,'ar' if re.search(r'[\u0600-\u06ff]',name) else 'en'))
         if len(terms)==2:
             break
@@ -206,9 +210,10 @@ def supplement(engine, rows, query, visual):
     services = engine.s
     if not rows or not services.get('_web_merchant_document') or not services.get('BeautifulSoup'):
         return []
-    from findzia_price_lab import has_model, storage_sizes
+    from findzia_price_lab import has_model, storage_sizes, usable_quote, words
     deadline = time.monotonic()+9
-    existing = {clean_url(r.get('url')) for r in rows}
+    existing = {clean_url(r.get('url')) for r in rows if r.get('price') and usable_quote(r)}
+    anchors = set(words(query).split())
     # Historical product links are optional leads, checked against this search
     # and freshly priced. No product needs to be in this directory to qualify.
     seeds = []
@@ -216,10 +221,26 @@ def supplement(engine, rows, query, visual):
         if any(has_model(model,title) and size in storage_sizes(title) for title in
                [query]+[str(r.get('raw_title') or r.get('title') or '') for r in rows]):
             seeds.extend(urls)
-    for url in sorted(existing):
-        if DIRECT.fullmatch(url) and url not in seeds:
-            seeds.append(url)
-    jobs = {url:schedule(url,page_offer,services,url) for url in seeds[:5]}
+    # Fill gaps even if the provider returns a link already present without a
+    # usable price. Reserve at least half the page budget for additional stores.
+    def priority(row):
+        title = words(row.get('raw_title') or row.get('title'))
+        common = len(anchors.intersection(title.split()))
+        return (row.get('match_type')=='exact' if visual else False, common)
+    hosts = {urlsplit(url).hostname for url in seeds}
+    for row in sorted(rows,key=priority,reverse=True):
+        if len(seeds)>=5:
+            break
+        if row.get('market_scope')!='local' and row.get('country')!='kw':
+            continue
+        if row.get('photo_match_status')=='rejected' or row.get('alternative_visual_status')=='rejected':
+            continue
+        url = merchant_url(services,row.get('url'))
+        if not url or url in existing or urlsplit(url).hostname in hosts:
+            continue
+        hosts.add(urlsplit(url).hostname)
+        seeds.append(url)
+    jobs = {url:schedule(url,page_offer,services,url) for url in seeds}
     lookups = []
     if services.get('_serper_json') and services.get('SERPER_API_KEY'):
         for term,lang in terms_for(query,rows,visual):
