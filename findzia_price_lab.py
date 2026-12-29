@@ -108,6 +108,14 @@ def specs(value):
                          ('edc',r'edc|eau de cologne')]:
         if re.search(r'\b(?:'+pattern+r')\b', words(text)):
             out.setdefault('concentration',set()).add(name)
+    if 'concentration' in out:
+        # A free-standing 'Eau' can be part of the product line itself. Strip
+        # only concentration phrases, then compare edition markers separately.
+        residual = re.sub(r'\beau (?:de )?(?:parfum|toilette|cologne)\b',' ',words(text))
+        out['edition'] = set(re.findall(
+            r'\b(?:eau|intense|intensement|absolu|absolute|sport|elixir|extrait|extrême|extreme|'
+            r'légère|legere|fraiche|fraîche|noir|oud|lumiere|rose|night|limited edition)\b',
+            residual))
     return out
 
 
@@ -127,12 +135,14 @@ def label_tokens(value):
 
 
 def corroborated(label, evidence):
+    if not matches_specs(specs(label),evidence):
+        return False
     if has_model(label,evidence):
         return True
     # Only after the model has approved the exact listing, allow reordered
     # brand and product words when every label token and quantity is present.
     tokens = label_tokens(label)
-    return len(tokens)>=2 and tokens.issubset(label_tokens(evidence)) and matches_specs(specs(label),evidence)
+    return len(tokens)>=2 and tokens.issubset(label_tokens(evidence))
 
 
 def storage_sizes(text):
