@@ -1,5 +1,7 @@
 """Supplement any signed product search with current Kuwait retail pages in the private lab."""
 import re
+import json
+from html import unescape
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
@@ -134,6 +136,41 @@ def merchant_url(services, raw):
     return url if direct and direct(url,'') else ''
 
 
+def store_api(services,url):
+    """Public WooCommerce Store API for linked merchants. Require one purchasable SKU."""
+    u = urlsplit(url)
+    slug = u.path.strip('/').split('/')[-1]
+    if u.query or not re.fullmatch('[a-z0-9-]+',slug):
+        return None
+    api = u._replace(path='/wp-json/wc/store/v1/products',query='slug='+slug).geturl()
+    doc = services['_web_merchant_document'](api,headers={'Accept':'application/json'},
+        timeout=(2,4),max_bytes=500000,max_redirects=0)
+    print('LAB RETAIL store api',doc.get('status'),doc.get('reason'),flush=True)
+    if doc.get('reason') or doc.get('status')!=200:
+        return None
+    products = json.loads(doc['text'])
+    if not isinstance(products,list) or len(products)!=1:
+        return None
+    item = products[0]
+    prices = item.get('prices') or {}
+    current = str(prices.get('price',''))
+    if (item.get('type')!='simple' or item.get('slug')!=slug
+            or clean_url(item.get('permalink')).rstrip('/')!=url.rstrip('/')
+            or not item.get('name') or item.get('is_in_stock') is not True
+            or item.get('is_purchasable') is not True or item.get('is_on_backorder')
+            or prices.get('currency_code')!='KWD' or prices.get('price_range')
+            or prices.get('currency_minor_unit') not in (2,3)
+            or not re.fullmatch('[0-9]{1,10}',current) or not int(current)):
+        return None
+    amount = int(current)/10**prices['currency_minor_unit']
+    image = (item.get('images') or [{}])[0].get('src','')
+    return dict(url=url,raw_title=unescape(item['name'])[:300],card_model=str(item.get('sku') or '')[:90],
+                store=RETAILERS.get(u.hostname,u.hostname),price_verified=True,market_scope='local',
+                price_source='page_json',price_source_url=url,price_kind='exact',
+                price=str(amount)+' KWD',currency='KWD',country='kw',in_stock=True,
+                product_image=image if image.startswith('https://') else '')
+
+
 def woo_product(services, url):
     """Read the primary WooCommerce buy box. Ignore carousels, old and instalment prices."""
     doc = services['_web_merchant_document'](url, headers=dict(services.get('HEADERS',{})),
@@ -177,6 +214,8 @@ def woo_product(services, url):
 
 def page_offer(services, url):
     """Use the main engine's safe merchant fetcher, product metadata and price policy."""
+    if urlsplit(url).hostname=='mfono.com' and urlsplit(url).path.startswith('/product/'):
+        return store_api(services,url)
     if re.fullmatch(r'/product/[^/]+/?',urlsplit(url).path):
         offer = woo_product(services,url)
         if offer:
@@ -212,8 +251,8 @@ def page_offer(services, url):
     return row
 
 
-def discover(services, term, lang):
-    data = services['_serper_json']('search',dict(q=term+(' الكويت' if lang=='ar' else ' Kuwait'),
+def discover(services, term, lang, channel='search'):
+    data = services['_serper_json'](channel,dict(q=term if channel=='shopping' else term+(' الكويت' if lang=='ar' else ' Kuwait'),
                                    gl='kw',hl=lang,num=15),3.5,purpose='listing_price') or {}
     urls = []
     # The search provider supplies discovery URLs, never comparison prices.
@@ -224,6 +263,9 @@ def discover(services, term, lang):
             url = merchant_url(services,item.get('link') or item.get('url'))
             if url and url not in urls:
                 urls.append(url)
+    print('LAB RETAIL discovery',channel,len(data.get('shopping') or []),len(urls),
+          [(urlsplit(str(it.get('link') or '')).hostname,str(it.get('price',''))[:15]) for it in
+           (data.get('shopping') or [])[:10] if isinstance(it,dict)],flush=True)
     return urls
 
 
@@ -237,6 +279,27 @@ def terms_for(query, rows, visual):
     text = clean(query)
     if text:
         terms.append((text,'ar' if re.search(r'[\u0600-\u06ff]',text) else 'en'))
+    if text and not visual:
+        # A broad search may be dominated by a single variant. Use an
+        # underpriced variant from multiple merchants for the second lookup.
+        from findzia_price_lab import specs,words
+        counts,priced = {},{}
+        for row in rows:
+            if row.get('country')!='kw':
+                continue
+            title = row.get('raw_title') or row.get('title') or ''
+            if not set(words(query).split()).issubset(words(title).split()):
+                continue
+            for unit,values in specs(title).items():
+                if unit in ('inch','ml','g','pcs','mm') and len(values)==1 and unit not in specs(query):
+                    key = f'{next(iter(values)):g} {unit}'
+                    counts.setdefault(key,set()).add(urlsplit(row['url']).hostname)
+                    if row.get('price') and row.get('price_verified'):
+                        priced.setdefault(key,set()).add(urlsplit(row['url']).hostname)
+        gaps = [n for n in counts if len(counts[n])>=2 and len(priced.get(n,()))<len(counts[n])]
+        if gaps:
+            best = min(gaps,key=lambda n:(len(priced.get(n,())),-len(counts[n])))
+            return [terms[0],(text+' '+best,terms[0][1])]
     if visual:
         rows = sorted(rows,key=lambda r:(r.get('match_type')!='exact',
                            r.get('classification_reason') not in ('same_product','stable_identity_evidence','different_variant')))
@@ -244,6 +307,8 @@ def terms_for(query, rows, visual):
         if visual and (row.get('photo_match_status')=='rejected' or row.get('match_type')=='unrelated'):
             continue
         name = clean(row.get('raw_title') or row.get('title'))
+        if text and not visual and not set(words(text).split()).issubset(words(name).split()):
+            continue
         if len(name)<4 or any(name.casefold()==term.casefold() for term,_ in terms):
             continue
         name = ' '.join(name.split()[:11])
@@ -291,7 +356,11 @@ def supplement(engine, rows, query, visual):
     jobs = {url:schedule(url,page_offer,services,url) for url in seeds}
     lookups = []
     if services.get('_serper_json') and services.get('SERPER_API_KEY'):
-        for term,lang in terms_for(query,rows,visual):
+        terms = terms_for(query,rows,visual)
+        if terms:
+            term,lang = terms[0]
+            lookups.append(schedule(('shopping',term,lang),discover,services,term,lang,'shopping'))
+        for term,lang in terms:
             lookups.append(schedule((term,lang),discover,services,term,lang))
 
     def ready(tasks):
