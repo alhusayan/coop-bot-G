@@ -19,7 +19,7 @@ RETAILERS = {'www.jarir.com':'جرير', 'chipsorders.com':'CHIPS'}
 DIRECT = re.compile(r'https://(?:www\.jarir\.com/kw-en/[a-z0-9-]+-\d+\.html|chipsorders\.com/kw-(?:ar|en)/product/[a-z0-9-]+)')
 CART = re.compile(r'\badd to (?:cart|basket)\b|أضف للسلة|أضف إلى السلة', re.I)
 UNAVAILABLE = re.compile(r'out of stock|sold out|notify me|غير متوفر|نفدت الكمية|أبلغني', re.I)
-PRICE = re.compile(r'(?:\bK(?:W)?D\s*([0-9]{1,4}\.\d{3})\b|\b([0-9]{1,4}\.\d{3})\s*(?:KWD|KD|د\s*\.\s*ك))', re.I)
+PRICE = re.compile(r'(?:\bK(?:W)?D\s*([0-9]{1,4}\.\d{1,3})\b|\b([0-9]{1,4}\.\d{1,3})\s*(?:KWD|KD|د\s*\.\s*ك))', re.I)
 _POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix='lab-kw')
 _LOCK = threading.Lock()
 _JOBS = {}
@@ -42,23 +42,31 @@ def schedule(key, fn, *args):
 
 def retail_price(text, host):
     """Only the repeated cash amount in the product's buy box can win."""
-    cart = CART.search(text)
-    if not cart or UNAVAILABLE.search(text[:cart.end()+35]):
+    text = re.sub(r'(?<=\d)\s*\.\s*(?=\d)', '.', text)
+    carts = list(CART.finditer(text))
+    if not carts or UNAVAILABLE.search(text[:carts[0].end()+30]):
         return None
-    before = text[:cart.start()]
     if host == 'www.jarir.com':
-        # Jarir repeats the total immediately after the cart button.
-        repeated = PRICE.match(text[cart.end():].lstrip())
-        if not repeated:
+        # The cart total must agree with the main product price, before financing.
+        cart = carts[0]
+        offers = re.split(r'(?i)starting from|per month|installments?', text[:cart.start()])[0]
+        main = [float(a or b) for a,b in PRICE.findall(offers)]
+        if re.search('you saved',offers,re.I) and len(main)>1:
+            main = main[1:]
+        if not main:
             return None
-        amount = next(v for v in repeated.groups() if v)
-        offers = re.split(r'(?i)starting from|per month|installments?', before)[0]
-        if not any(amount in hit.groups() for hit in PRICE.finditer(offers)):
+        amount = main[0]
+        tail = PRICE.search(text[cart.end():cart.end()+60])
+        if tail:
+            if float(next(v for v in tail.groups() if v))!=amount:
+                return None
+        elif len(main)!=2 or main[1]<=amount or not re.search(r'\d+\s*%',offers):
             return None
     else:
-        # CHIPS repeats the primary price above the payment-plan widget.
-        hits = list(PRICE.finditer(before))
-        if len(hits) < 2 or re.search(r'(?i)دفعات|قسّم|installment|per month',before[:hits[0].start()]):
+        # CHIPS repeats the primary price beside the payment-plan widget.
+        box = re.split(r'نظرة عامة|الوصف|product overview|description',text,flags=re.I)[0]
+        hits = list(PRICE.finditer(box))
+        if len(hits)<2 or re.search(r'(?i)دفعات|قسّم|installment|per month',box[:hits[0].start()]):
             return None
         amount = next(v for v in hits[0].groups() if v)
         if not any(amount in hit.groups() for hit in hits[1:]):
@@ -83,7 +91,7 @@ def read_product(services, url):
         print('LAB RETAIL',host,'no_heading',flush=True)
         return None
     body = ' '.join(str(v).strip() for v in h1.find_all_next(string=True,limit=500)
-                    if v.parent.name not in ('script','style','noscript') and str(v).strip())
+                    if v.parent.name not in ('script','style','noscript') and type(v).__name__!='Comment' and str(v).strip())
     text = re.sub(r'\s+', ' ', body[:2200].replace('\u200f','').replace('\u200e',''))
     # Use only the heading and adjoining specification line for product identity.
     identity = re.split(r'(?i)you saved|\bKD\b|رمز المنتج|\bsku\b|\bfrom apple\b', text[:145])[0]
@@ -95,7 +103,8 @@ def read_product(services, url):
         return None
     amount = retail_price(text, host)
     if not amount:
-        print('LAB RETAIL',host,'price',bool(CART.search(text)),len(PRICE.findall(text)),flush=True)
+        layout = re.findall(r'(?i)KD|\d{1,4}\s*\.\s*\d{1,3}|د\s*\.\s*ك|cart|you saved|starting from|السلة|دفعات|sold out|notify me|out of stock|%|غير متوفر',text[:540])
+        print('LAB RETAIL',host,'price',layout,flush=True)
         return None
     print('LAB RETAIL',host,'quote',flush=True)
     meta = soup.find('meta',property='og:image')
