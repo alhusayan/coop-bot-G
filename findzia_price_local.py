@@ -83,12 +83,10 @@ def read_product(services, url):
                     timeout=(2, 4), max_bytes=3500000)
     if (document.get('reason') or document.get('status') != 200
             or document.get('url','').split('?')[0] != url):
-        print('LAB RETAIL',host,'http',document.get('status'),document.get('reason'),flush=True)
         return None
     soup = services['BeautifulSoup'](document['text'], 'html.parser')
     h1 = soup.find('h1')
     if not h1:
-        print('LAB RETAIL',host,'no_heading',flush=True)
         return None
     body = ' '.join(str(v).strip() for v in h1.find_all_next(string=True,limit=500)
                     if v.parent.name not in ('script','style','noscript') and type(v).__name__!='Comment' and str(v).strip())
@@ -99,14 +97,10 @@ def read_product(services, url):
     sizes = {n for n in storage_sizes(identity) if n >= 64}
     if (not model or len(sizes)!=1 or PHONE_EXCLUSIONS.search(words(identity))
             or NON_NEW.search(words(identity))):
-        print('LAB RETAIL',host,'identity',flush=True)
         return None
     amount = retail_price(text, host)
     if not amount:
-        layout = re.findall(r'(?i)KD|\d{1,4}\s*\.\s*\d{1,3}|د\s*\.\s*ك|cart|you saved|starting from|السلة|دفعات|sold out|notify me|out of stock|%|غير متوفر',text[:540])
-        print('LAB RETAIL',host,'price',layout,flush=True)
         return None
-    print('LAB RETAIL',host,'quote',flush=True)
     meta = soup.find('meta',property='og:image')
     image = str(meta.get('content','')) if meta else ''
     row = dict(url=url,raw_title=identity.strip(),store=RETAILERS[host],price_verified=True,
@@ -143,11 +137,11 @@ def begin(services, groups):
             url = item['row']['url'].split('?')[0]
             if DIRECT.fullmatch(url) and len(pages)<6:
                 pages.add(url)
-    jobs = {url:schedule(url,read_product,services,url) for url in pages}
+    jobs = {url:schedule(url,read_product,services,url) for url in sorted(pages)}
     lookups = []
     if services.get('_serper_json') and services.get('SERPER_API_KEY'):
         # Limit paid lookups for a broad family search; do not fan out per colour.
-        for key in sorted(keys,key=lambda k: k not in KNOWN_PAGES)[:2]:
+        for key in sorted(keys, key=lambda k: k in KNOWN_PAGES)[:2]:
             lookups.append(schedule(key,discover,services,*key))
     return jobs,lookups,time.monotonic()+9
 
@@ -158,7 +152,7 @@ def finish(state, services, groups):
     jobs,lookups,deadline = state
     def ready(tasks):
         done,_ = wait([f for f in tasks if f], timeout=max(0,deadline-time.monotonic()))
-        return [f.result() for f in done if not f.cancelled() and not f.exception() and f.result()]
+        return [f.result() for f in tasks if f in done and not f.cancelled() and not f.exception() and f.result()]
     for urls in ready(lookups):
         for url in urls:
             if url not in jobs and len(jobs)<8:

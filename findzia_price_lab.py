@@ -511,12 +511,16 @@ def price_group(matches, model, rates):
         offer['comparison_kwd'] = round(offer['item_kwd'] + (offer['shipping_kwd'] if landed else 0), 3)
     offers.sort(key=lambda o:o['comparison_kwd'])
     # Count one lowest price per merchant; localized duplicates aren't competing offers.
-    stores, distinct = set(), []
+    stores, names, distinct = set(), set(), []
     for o in offers:
-        key = (urlsplit(o['url']).hostname or '').removeprefix('www.').lower()
-        if key not in stores:
-            stores.add(key)
-            distinct.append(o)
+        host = (urlsplit(o['url']).hostname or '').removeprefix('www.').lower()
+        key = re.sub(r'^(?:[a-z]{2}|[a-z]{2}-[a-z]{2})\.(?=[^.]+\.(?:com|net|org)$)', '', host)
+        name = words(o['store']).replace(' ', '')
+        if key in stores or (name and name in names):
+            continue
+        stores.add(key)
+        names.add(name)
+        distinct.append(o)
     return dict(status='ready', offers=distinct, model=model, shipping_included=landed,
                 unconverted=unconverted)
 
