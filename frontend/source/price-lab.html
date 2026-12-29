@@ -83,40 +83,18 @@ html:has(#scan[open]){overflow:hidden}
 #photoWinner{max-width:min(168px,85%);height:136px;object-fit:contain;display:block;margin:16px auto;border-radius:10px;background:#fff}
 h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{display:block;color:var(--mint);font:750 clamp(28px,7vw,39px)/1.35 system-ui;font-variant-numeric:tabular-nums}.rest,.note,#original{font-size:14px;color:var(--muted)}#saving{margin-top:8px;color:#b3efcc;font-size:14px}.actions{justify-content:center;flex-wrap:wrap;margin-top:16px}.actions>*{flex:1;white-space:nowrap}.offer{color:var(--ink);text-decoration:none;border-top:1px solid var(--line);padding:11px 0;font-size:15px}.offer bdi:first-child{overflow-wrap:anywhere}.offer bdi:last-child{flex-shrink:0;color:#cce6d8}.offer:hover{text-decoration:underline}h3{font-size:16px;margin:16px 0 5px}.note{margin-top:10px}.note:empty{display:none}
 #choices{margin-top:16px;border-top:1px solid var(--line)}
-#choices h2{font-size:17px;margin:14px 0 8px}
-.options{display:flex;gap:8px;flex-wrap:wrap}
-.options button{flex:1 1 auto;padding:9px 12px;overflow-wrap:anywhere;font-size:15px}
-.options button[aria-pressed=true]{background:#163c30;color:var(--mint);border-color:var(--mint)}
-#choiceReset{display:block;margin:6px auto 0}
-#app:has(#results:not([hidden])) #choiceReset{display:none}
-#guide{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
-#guide p{font-size:14px}
-#guide h2{font-size:17px;margin:12px 0 8px}
-#guide .options button{min-height:44px;padding:9px 13px}
-#guide .options button:hover,#guide .options button:focus-visible{border-color:var(--mint)}
-#guide .options button img{width:58px;height:58px;object-fit:contain;background:#fff;border-radius:9px}
-#guide .photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-#guide .photo-grid button{flex-direction:column;gap:7px;font-size:14px;line-height:1.35;min-width:0}
-#guide .photo-grid img{width:100%!important;height:92px!important}
-#guide .crumbs{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#guide .crumbs button{color:var(--mint);font-size:14px;padding:4px 0}
-#guide .queryText{font-weight:650;font-size:18px;overflow-wrap:anywhere;line-height:1.5;color:var(--ink);text-align:start;margin-top:6px}
-#guide .cta{margin-top:12px;width:100%}
-#guide .jump{display:block;margin:6px auto 0;color:var(--mint);text-align:center;font-size:14px;min-height:44px}
-#guide .pending{display:flex;align-items:center;gap:10px;color:var(--ink)}
-.pending:before{content:"";height:16px;width:16px;border:2px solid var(--line);border-top-color:var(--mint);border-radius:50%;animation:roll .75s linear infinite}
-@keyframes roll{to{transform:rotate(360deg)}}
-#guide .link{color:var(--mint);display:flex;justify-content:space-between;padding:9px 0;text-decoration:none;overflow-wrap:anywhere;font-size:14px}
-#guide .link:after{content:'↗'}
-#guide .hint{font-size:13px;margin-top:10px}
-#guide .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:7px}
-#guide .fields button{padding:6px}
-#app:has(#guide .queryText) #form .input,#app:has(#guide .queryText) h1+p{display:none}
-#app:has(#guide .queryText) h1{font-size:22px}
-#guide .queryText{display:flex;align-items:center;justify-content:space-between;background:#0e1612;border:1px solid #394d42;
-  border-radius:12px;padding:12px;gap:8px;width:100%;font-size:16px;color:var(--ink)}
-#guide .queryText svg{flex:none;width:18px;height:18px;stroke:var(--muted);fill:none;stroke-width:1.6}
-#guide .queryText bdi{min-width:0;text-align:start}
+#choices h2{font-size:18px;margin:16px 0 10px}
+#models{display:grid;gap:9px}
+.model{display:flex;align-items:center;text-align:start;gap:12px;border:1px solid var(--line);background:var(--soft);padding:10px 12px;border-radius:15px;color:var(--ink);width:100%;min-height:70px}
+.model:is(:hover,:focus-visible),.model[aria-pressed=true]{border-color:var(--mint);background:#142e26}
+.model img{width:60px;height:60px;object-fit:contain;border-radius:9px;background:white}
+.model span{min-width:0;flex:1}
+.model bdi{display:block;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.model small{display:block;color:var(--mint);font-size:14px;margin-top:4px;font-variant-numeric:tabular-nums}
+.model:after{content:'‹';direction:ltr;font:24px/1 system-ui;color:#9eb5ac}
+#changeModel,#choiceReset{display:block;margin:8px auto 0;min-height:42px;color:var(--mint);font-size:14px}
+#changeModel{margin:0 auto 10px}
+#choices:focus{outline:none}
 </style></head>
 <body><main id="app" data-state="idle">
 <header><div class="brand" dir="ltr">Findz<i>ı</i>a</div></header>
@@ -128,10 +106,9 @@ h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{d
 <div id="attached" class="thumb" hidden><img id="preview" alt="الصورة المختارة"><span>صورة المنتج</span><button type="button" class="remove" id="remove" aria-label="إزالة الصورة">×</button></div>
 <button type="submit" class="cta" id="submit">افحص السعر</button>
 </form>
-<section id="guide" hidden aria-live="polite" aria-label="خيارات البحث"></section>
-<section id="choices" hidden aria-label="أكمل مواصفات المنتج" aria-live="polite">
-  <div id="modelStep" hidden><h2>أي موديل تقصد؟</h2><div class="options" id="models"></div></div>
-  <div id="sizeStep" hidden><h2>أي سعة تبي؟</h2><div class="options" id="sizes"></div></div>
+<section id="choices" aria-labelledby="question" hidden tabindex="-1">
+  <h2 id="question">أي موديل تقصد؟</h2>
+  <div id="models"></div>
   <button class="example" type="button" id="choiceReset">فحص جديد</button>
 </section>
 <dialog id="scan" aria-labelledby="scanTitle" aria-describedby="scanName">
@@ -172,7 +149,7 @@ h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{d
   <button id="stop" type="button">إيقاف الفحص</button>
 </dialog>
 <p id="message" role="status" hidden></p>
-<section id="results" hidden aria-label="نتيجة المقارنة" tabindex="-1"><div class="hero">
+<section id="results" hidden aria-label="نتيجة المقارنة" tabindex="-1"><button id="changeModel" type="button" hidden class="example">تغيير الموديل</button><div class="hero">
 <div class="ribbon" id="ribbon"></div><img id="photoWinner" hidden alt="صورة الموديل المطابق"><h2 id="title" dir="auto"></h2><bdi id="amount"></bdi><div id="original"></div><div id="merchant"></div><p id="basis" class="rest"></p><p id="saving"></p>
 <div class="actions"><a class="cta" id="buy" target="_blank" rel="noopener noreferrer">الانتقال للمتجر</a><button class="secondary" type="button" id="again">فحص جديد</button></div>
 </div><div id="others"></div><p id="notes" class="note"></p></section>
@@ -183,7 +160,7 @@ const api='https://api.findzia.com';
 const previewKey=location.pathname.split('/').filter(Boolean).at(-1);
 const previewToken='fz_price_lab_'+previewKey;
 const exampleQuery='Sony WH-1000XM5 Midnight Blue';
-const messages={empty:'ما لقينا عرض مطابق للموديل والمواصفات المطلوبة.',no_price:'لقينا الموديل، لكن ما توفر سعر مؤكّد للمقارنة.',fx_unavailable:'تعذّر تحويل أسعار العروض للدينار. جرّب مرة ثانية.',invalid_preview:'رابط التجربة غير صالح.',search_in_progress:'في فحص شغّال. جرّب بعد ما يخلص.',helper_limit:'وصل الفحص لحد الاستخدام المؤقت. جرّب لاحقاً.',busy:'في فحوصات جارية. جرّب بعد شوي.',interrupted:'انقطع الاتصال قبل اكتمال الفحص. جرّب مرة ثانية.',bad_image:'تعذّر فتح الصورة. جرّب صورة بصيغة JPG أو PNG.',no_input:'اكتب اسم المنتج أو أضف صورته.',comparison_unavailable:'تعذّرت مطابقة العروض الحين. جرّب مرة ثانية.'};
+const messages={empty:'ما لقينا عرض مطابق للموديل والمواصفات المطلوبة.',no_price:'ما لقينا سعر نقدر نتحقق منه لهالمنتج.',fx_unavailable:'تعذّر تحويل أسعار العروض للدينار. جرّب مرة ثانية.',invalid_preview:'رابط التجربة غير صالح.',search_in_progress:'في فحص شغّال. جرّب بعد ما يخلص.',helper_limit:'وصل الفحص لحد الاستخدام المؤقت. جرّب لاحقاً.',busy:'في فحوصات جارية. جرّب بعد شوي.',interrupted:'انقطع الاتصال قبل اكتمال الفحص. جرّب مرة ثانية.',bad_image:'تعذّر فتح الصورة. جرّب صورة بصيغة JPG أو PNG.',no_input:'اكتب اسم المنتج أو أضف صورته.',comparison_unavailable:'تعذّرت مطابقة العروض الحين. جرّب مرة ثانية.'};
 let photo='', busy=false;
 const fmt=new Intl.NumberFormat('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
 const kwd=n=>fmt.format(n)+' د.ك';
@@ -202,12 +179,10 @@ function imageFile(file){
 }
 function toggle(value){busy=value;for(const id of ['submit','query','pick','example','remove','choiceReset'])$(id).disabled=value;
   $('app').dataset.state=value?'busy':'idle';$('submit').textContent=value?'جاري الفحص…':'افحص السعر'}
-function reset(){lastPlan=null;generated='';clearChoices();clearPhoto();$('query').value='';$('query').focus()}
-$('pick').onclick=()=>$('file').click();$('remove').onclick=()=>{clearChoices();clearPhoto();if(generated)$('query').value='';generated='';lastPlan=null};$('again').onclick=reset;
-$('example').onclick=()=>{clearChoices();lastPlan=null;generated='';clearPhoto();$('query').value=exampleQuery;$('query').focus()};
-$('file').onchange=async()=>{const file=$('file').files[0];if(!file)return;clearChoices();lastPlan=null;
-  if(generated)$('query').value='';
-  generated='';toggle(true);
+function reset(){clearChoices();clearPhoto();$('query').value='';$('query').focus()}
+$('pick').onclick=()=>$('file').click();$('remove').onclick=()=>{clearChoices();clearPhoto()};$('again').onclick=reset;
+$('example').onclick=()=>{clearChoices();clearPhoto();$('query').value=exampleQuery;$('query').focus()};
+$('file').onchange=async()=>{const file=$('file').files[0];if(!file)return;toggle(true);
   try{if(file.size>30*1024*1024)throw Error('bad_image');photo=await imageFile(file);clearChoices();$('preview').src=photo;$('attached').hidden=false;feedback('')}
   catch{clearPhoto();feedback(messages.bad_image)}finally{toggle(false)}};
 function httpURL(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}}
@@ -351,9 +326,10 @@ function images(row){
   return values.map(v=>httpURL(typeof v==='string'?v:v?.url||v?.src)).filter(Boolean)
 }
 function display(data,rows){
-  const offers=data.offers.filter(o=>httpURL(o.url)&&Number.isFinite(o.comparison_kwd));
+  const offers=data.offers;
   if(!offers.length)throw Error('empty');const win=offers[0],more=offers.slice(1);
   $('title').textContent=win.title;$('ribbon').textContent=more.length?'أقل سعر بين المتاجر المطابقة':'عرض مطابق للموديل';
+  if(data.visual)$('ribbon').textContent=more.length?'أقل سعر للموديل المقترح':'عرض قريب من الصورة';
   $('amount').textContent=(win.currency==='KWD'?'':'≈ ')+kwd(win.comparison_kwd);
   $('original').textContent=win.currency!=='KWD'?'سعر المنتج بعملة المتجر · '+new Intl.NumberFormat('en',{style:'currency',currency:win.currency}).format(win.amount):'';
   $('merchant').textContent=win.store;$('buy').href=win.url;
@@ -378,335 +354,79 @@ function canonicalQuery(value){
     .replace(/\s+/g,' ');
 }
 
-// Search phrases are user choices. A suggestion alone is never price evidence.
-let guideRequest=null, generated='', lastPlan=null;
-const guide=$('guide');
-function element(tag,text,cls){
-  const el=document.createElement(tag);
-  if(text)el.textContent=text;
-  if(cls)el.className=cls;
-  return el;
-}
-function action(parent,label,fn,style='secondary'){
-  const btn=element('button',label,style);
-  btn.type='button';btn.dir='auto';
-  btn.onclick=()=>{if(!busy)fn()};
-  parent.append(btn);
-  return btn;
-}
-function closeGuide(){
-  guideRequest?.abort();guideRequest=null;
-  guide.replaceChildren();guide.hidden=true;
-}
-function panel(){
-  clearChoices();
-  guide.hidden=false;
-  $('submit').hidden=$('example').hidden=true;
-}
-function setPhrase(text){
-  generated=text;
-  $('query').value=text;
-  $('query').scrollLeft=0;
-}
-function pickNewPhoto(){
-  $('file').value='';$('file').click();
-}
-function beginGuide(original,plan,rows,auto=false){
-  const trail=[];
-  const fromPhoto=!!photo;
-  const hasListings=!!rows?.size;
-  lastPlan={original,plan,rows};
-  const phone=plan.phone;
-  function render(state){
-    panel();
-    const {step,phrase,model}=state;
-    const go=(next,patch={})=>{trail.push(state);render({...state,...patch,step:next})};
-    setPhrase(phrase);
-    const head=element('div','','crumbs');
-    head.append(element('p',step==='ready'?'جملة البحث':'حدّد المواصفات'));
-    action(head,trail.length?'رجوع':'إلغاء',()=>{
-      if(trail.length)return render(trail.pop());
-      clearChoices();setPhrase(original);generated='';lastPlan=null;
-    },'example');
-    guide.append(head);
-    const summary=action(guide,'',()=>{
-      clearChoices();generated='';lastPlan=null;$('query').focus();
-    },'queryText');
-    summary.append(element('bdi',phrase||'صورة المنتج'));
-    summary.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l4 4M4 20l5-1L21 7a2.83 2.83 0 0 0-4-4L5 15Z"/></svg>');
-    summary.setAttribute('aria-label','تعديل البحث '+phrase);
-    const group=(label,cls='options')=>{
-      const wrap=element('div','',cls);
-      guide.append(element('h2',label),wrap);return wrap;
-    };
-    const skip=(name,fn)=>action(guide,name,fn,'example jump');
-    if(fromPhoto&&!hasListings&&!model&&step!=='model'&&!phone&&!plan.exact){
-      guide.append(element('p','الصورة توضّح النوع، لكن الموديل يحتاج تأكيد.','hint'));
-      action(guide,'اختيار الموديل من صور المتاجر',()=>runSearch(original||plan.base,{discover:true}),'cta');
-      skip('تصوير ملصق الموديل',pickNewPhoto);
-    }
-    if(step==='generation'){
-      const grid=group('أي آيفون تبي؟');
-      for(const gen of [18,17,16,15,14,13,12,11]){
-        action(grid,'iPhone '+gen,()=>go('edition',{gen,phrase:'iPhone '+gen}));
-      }
-      for(const name of ['iPhone Air','iPhone Duo','iPhone SE']){
-        action(grid,name,()=>go('storage',{phrase:name,model:{name,storage:name.endsWith('SE')?['64 GB','128 GB','256 GB']:['256 GB','512 GB','1 TB']}}));
-      }
-      skip('عرض موديلات من المتاجر',()=>runSearch(phrase,{discover:true}));
-      return;
-    }
-    if(step==='edition'){
-      const grid=group('أي إصدار؟');
-      const gen=state.gen;
-      const versions=gen===18?['Pro','Pro Max']:['','Pro','Pro Max'];
-      if(gen>=14&&gen<=16)versions.push('Plus');
-      if(gen===12||gen===13)versions.push('mini');
-      for(const suffix of versions){
-        const name=('iPhone '+gen+' '+suffix).trim();
-        action(grid,name,()=>go('storage',{phrase:name,model:{name,storage:phoneStorage(gen,suffix)}}));
-      }
-      skip('كل الإصدارات',()=>go('ready'));
-      return;
-    }
-    if(step==='model'){
-      const pictures=plan.models.some(m=>m.url&&images(rows?.get(m.url)).length);
-      const grid=group(fromPhoto?'أي موديل أقرب للصورة؟':'أي موديل تقصد؟',pictures?'options photo-grid':'options');
-      for(const item of plan.models){
-        const btn=action(grid,item.name,()=>go(nextField(item),{phrase:item.name,model:item}));
-        const src=images(rows?.get(item.url))[0];
-        if(src){
-          const img=element('img');img.alt='';img.referrerPolicy='no-referrer';
-          img.onerror=()=>img.remove();img.src=src;btn.prepend(img);
-        }
-      }
-      if(fromPhoto)guide.append(element('p',hasListings?'هذي موديلات من نتائج المتاجر.':'هذي اقتراحات من شكل المنتج، تأكّد من الموديل قبل البحث.','hint'));
-      if(!hasListings)skip(fromPhoto?'مو متأكد؟ اعرض لي صور المتاجر':'عرض موديلات من المتاجر',()=>runSearch(original||plan.base,{discover:true}));
-      else skip('بحث بالوصف فقط',()=>go('ready',{phrase:plan.base||original,model:null}));
-      if(fromPhoto)skip('تصوير ملصق الموديل',pickNewPhoto);
-      return;
-    }
-    if(step==='storage'){
-      const grid=group('أي سعة تبي؟');
-      const next=afterSize(model);
-      for(const size of model.storage){
-        action(grid,size,()=>go(next,{phrase:phrase+' '+size}));
-      }
-      skip('كل السعات',()=>go(next));
-      return;
-    }
-    if(step==='size'){
-      const shoe=plan.category==='shoe';
-      const sizes=shoe?Array.from({length:14},(_,i)=>String(35+i)):plan.sizes;
-      const grid=group(shoe?'شنو مقاسك الأوروبي (EU)؟':'أي مقاس؟','options fields');
-      const next=afterSize(model);
-      for(const size of sizes)action(grid,size,()=>go(next,{phrase:phrase+(shoe?' EU ':' ')+size}));
-      skip('كل المقاسات',()=>go(next));
-      return;
-    }
-    if(step==='color'){
-      const grid=group('أي لون تفضّل؟');
-      for(const color of plan.colors)action(grid,color,()=>go('ready',{phrase:phrase+' '+color}));
-      skip('كل الألوان',()=>go('ready'));return;
-    }
-    action(guide,'افحص السعر',()=>runSearch(phrase,{targeted:!!model}),'cta');
-    if(fromPhoto&&model&&!hasListings&&!plan.exact)skip('عرض صور الموديلات من المتاجر',()=>runSearch(original||plan.base,{discover:true}));
-  }
-  function afterSize(item){
-    const phrase=(item?.name||plan.base||'').toLowerCase();
-    return plan.colors?.length>1&&!plan.colors.some(c=>phrase.includes(c.toLowerCase()))?'color':'ready';
-  }
-  function nextField(item){
-    if(item.storage?.length&&!/\d\s*(?:gb|tb)\b/i.test(item.name))return 'storage';
-    if((plan.category==='shoe'||plan.sizes?.length)&&!/(?:EU|UK|US|size)\s*\d/i.test(item.name))return 'size';
-    return afterSize(item);
-  }
-  if(phone)return render(phone);
-  if(plan.models.length&&!plan.exact)return render({step:'model',phrase:original||plan.base});
-  const item=plan.models[0]||{name:plan.base||original};
-  const phrase=original&&plan.exact?original:item.name;
-  const step=nextField(item);
-  if(auto&&!fromPhoto&&plan.exact&&step==='ready'&&!rows)return runSearch(phrase,{targeted:true});
-  render({step,phrase,model:plan.exact?item:null});
-}
-
-function phoneStorage(n,suffix){
-  const pro=suffix.includes('Pro');
-  const values=['256 GB','512 GB'];
-  if(n<17&&!(n>=15&&suffix==='Pro Max')&&!(n===11&&pro))values.unshift('128 GB');
-  if(n<=11&&!pro)values.pop();
-  if((n<=12&&!pro)||(n===11&&pro))values.unshift('64 GB');
-  if(n===12&&!pro)values.pop();
-  if(n>=13&&pro)values.push('1 TB');
-  if((n>=17&&suffix==='Pro Max')||(n===18&&pro))values.push('2 TB');
-  return values;
-}
-function iphoneGuide(query){
-  const match=query.replace(/برو/g,'Pro').replace(/ماكس/g,'Max').replace(/بلس/g,'Plus')
-    .match(/^(?:apple\s+)?(?:i[ -]?phone|[اأإآ]ي\s*فون)\s*(1[1-8])?\s*(pro max|pro|plus|mini)?$/i);
-  if(!match)return null;
-  const gen=Number(match[1]),suffix=match[2]?.toLowerCase().replace(/\b[a-z]/g,m=>m.toUpperCase()).replace('Mini','mini');
-  if(!gen&&suffix)return null;
-  const phrase=['iPhone',match[1],suffix].filter(Boolean).join(' ');
-  const step=!gen?'generation':suffix?'storage':'edition';
-  return {phone:{phrase,gen,step,model:suffix?{name:phrase,storage:phoneStorage(gen,suffix)}:null}};
-}
-function signedRows(rows){
-  return [...rows.values()].filter(r=>r.evaluation_token&&!r.hidden&&r.in_stock!==false)
-    .sort((a,b)=>Number(!!b.price)-Number(!!a.price)).slice(0,64);
-}
-function listingPlan(rows,query){
-  const models=[],seen=new Set();
-  for(const r of signedRows(rows)){
-    const name=String(r.card_model||r.raw_title||r.title||'').split(/\s+\||\.\.\./)[0].trim().slice(0,105);
-    if(name.length<4||seen.has(name.toLowerCase())||/^https?:|\b(case|cover|charger|protector)\b|كفر|شاحن|واقي/i.test(name))continue;
-    seen.add(name.toLowerCase());models.push({name,url:r.url});
-    if(models.length===6)break;
-  }
-  return {models,base:query,category:lastPlan?.plan.category||'other'};
-}
-async function requestPlan(query,rows,signal){
-  const body={mode:'price_lab',action:'guide',preview_key:previewKey,query,image_base64:photo.split(',')[1],
-    offer_tokens:rows?signedRows(rows).map(r=>r.evaluation_token):[]};
-  const data=await (await post('/api/choice',body,signal)).json();
-  if(data.status!=='guide'||!Array.isArray(data.models))throw Error('comparison_unavailable');
-  return data;
-}
-function recovery(reason,query,rows,data={}){
-  panel();
-  const note=reason==='no_price'?'لقينا عروض، بس ما قدرنا نتحقق من أسعارها.':
-    reason==='clarify'?'حدّد الموديل من الخيارات عشان نقارن نفس المنتج.':'ما لقينا عرض مطابق لهالمواصفات.';
-  guide.append(element('p',note));
-  for(const link of data.links||[]){
-    if(!httpURL(link.url))continue;
-    const a=element('a','شوف السعر في '+link.store,'link');
-    a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';guide.append(a);
-  }
-  const broader=query.replace(/\s+EU\s*\d{2}(?:\.5)?$/i,'');
-  if(broader!==query)action(guide,'بحث بكل المقاسات',()=>runSearch(broader,{targeted:true}),'cta');
-  const plan=listingPlan(rows,query);
-  if(plan.models.length)action(guide,'اختيار من نتائج المتاجر',()=>prepare(query,rows),'cta');
-  if(lastPlan){
-    const prev=lastPlan;
-    action(guide,'تغيير المواصفات',()=>beginGuide(prev.original,prev.plan,prev.rows),'example jump');
-  }
-  if(photo)action(guide,'تصوير ملصق الموديل',pickNewPhoto,'example jump');
-  if(query)action(guide,'إعادة البحث بالاسم',()=>runSearch(query,{targeted:true}),'example jump');
-  action(guide,'فحص جديد',reset,'example jump');
-}
-async function prepare(query,rows){
-  panel();
-  const local=!rows&&!photo&&iphoneGuide(query);
-  if(local)return beginGuide(query,local);
-  const ctl=new AbortController();guideRequest=ctl;
-  const timeout=setTimeout(()=>ctl.abort(),24000);
-  guide.append(element('p',rows?'نرتّب الموديلات من المتاجر…':photo?'نحدّد مواصفات المنتج من الصورة…':'نجهّز خيارات الموديل…','pending'));
-  action(guide,'إلغاء',clearChoices,'example jump');
-  let plan;
-  try{plan=await requestPlan(query,rows,ctl.signal)}catch{}finally{clearTimeout(timeout)}
-  if(ctl!==guideRequest)return;
-  guideRequest=null;
-  if(rows&&!plan?.models?.length)plan=listingPlan(rows,query);
-  if(rows&&!plan.models.length)return recovery('empty',query,rows);
-  if(!rows&&!plan?.models?.length&&!plan?.base)return runSearch(query,{discover:true});
-  if(rows)plan.exact=false;
-  if(plan.category==='phone'&&!plan.exact&&/^iPhone$/i.test(plan.base)){
-    const local=iphoneGuide('iPhone');
-    if(local&&!rows)return beginGuide(query,local);
-  }
-  beginGuide(query,plan,rows,true);
-}
-
 function clearChoices(){
-  closeGuide();
   $('choices').hidden=true;
   $('models').replaceChildren();
-  $('sizes').replaceChildren();
+  $('changeModel').hidden=true;
+  $('changeModel').onclick=null;
   $('submit').hidden=false;
   $('example').hidden=false;
   $('results').hidden=true;
   feedback('');
 }
+$('choiceReset').onclick=reset;
 
-function choiceButton(label,select){
-  const button=document.createElement('button');
-  button.type='button';
-  button.dir='auto';
-  button.className='secondary';
-  button.textContent=label;
-  button.setAttribute('aria-pressed','false');
-  button.onclick=()=>{
-    for(const other of button.parentElement.children){
-      other.setAttribute('aria-pressed',String(other===button));
-    }
-    select();
-  };
-  return button;
+function priced(group){
+  const offers=(group.offers||[]).filter(o=>httpURL(o.url)&&Number.isFinite(o.comparison_kwd)&&o.comparison_kwd>0);
+  return {...group,offers};
 }
-
-function startChoices(){
-  $('models').replaceChildren();
-  $('sizes').replaceChildren();
-
-  $('results').hidden=true;
-  $('choices').hidden=false;
-  $('example').hidden=true;
-  $('submit').hidden=true;
-  closeGuide();
-  $('choiceReset').onclick=reset;
-  $('modelStep').hidden=true;
-  $('sizeStep').hidden=true;
-
+function optionLabel(option){
+  const name=option.model||option.offers[0].title||option.offers[0].store;
+  const storage=option.storage||'';
+  return storage&&!name.replace(/\s/g,'').toLowerCase().includes(storage.replace(/\s/g,'').toLowerCase())
+    ?name+' · '+storage:name;
 }
-
-function showOptions(options,rows,query){
-  startChoices();
-  const byModel=new Map();
-  for(const option of options){
-    if(!byModel.has(option.model))byModel.set(option.model,[]);
-    byModel.get(option.model).push(option);
-  }
-  function selectModel(model){
-    const variants=byModel.get(model);
-    const base=query.toLowerCase().includes(model.toLowerCase())?query:model;
-    $('query').value=base;
-    $('results').hidden=true;
-    $('sizes').replaceChildren();
-    $('sizeStep').hidden=!variants.some(option=>option.storage);
-    function selectStorage(option){
-      const specified=/[0-9٠-٩]\s*(?:[gt]b|جيجا|قيقا|غيغا|تيرا)/i.test(base);
-      $('query').value=specified?base:[base,option.storage].filter(Boolean).join(' ');
-      display(option,rows);
-    }
-    if($('sizeStep').hidden){
-      selectStorage(variants[0]);
-      return;
-    }
-    for(const option of variants){
-      if(!option.storage)continue;
-      $('sizes').append(choiceButton(option.storage,()=>selectStorage(option)));
-    }
-    if($('sizes').childElementCount===1){
-      $('sizeStep').hidden=true;
-      $('sizes').firstElementChild.click();
-    }
-  }
+function showOptions(data,rows){
+  const options=data.options.map(priced).filter(o=>o.status==='ready'&&o.offers.length);
+  if(!options.length)throw Error('no_price');
+  clearChoices();
   if(options.length===1){
-    clearChoices();
-    selectModel(options[0].model);
-  }else if(byModel.size===1){
-    selectModel(options[0].model);
-  }else{
-    $('modelStep').hidden=false;
-    for(const model of byModel.keys()){
-      $('models').append(choiceButton(model,()=>selectModel(model)));
-    }
+    display({...options[0],visual:data.visual},rows);
+    return;
   }
+  // All comparisons are already priced. Selection only changes the visible result.
+  const list=$('models');
+  $('question').textContent=data.visual?'أي موديل أقرب للصورة؟':'أي موديل تقصد؟';
+  $('submit').hidden=$('example').hidden=true;
+  function reveal(){
+    $('results').hidden=true;
+    $('choices').hidden=false;
+    $('choices').focus({preventScroll:true});
+    $('choices').scrollIntoView({block:'nearest'});
+  }
+  $('changeModel').hidden=false;
+  $('changeModel').onclick=reveal;
+  for(const option of options){
+    const first=option.offers[0];
+    const button=document.createElement('button');
+    button.type='button';button.className='model';
+    button.setAttribute('aria-pressed','false');
+    const srcs=[...new Set(option.offers.flatMap(o=>images(rows.get(o.url))))];
+    if(srcs.length){
+      const img=document.createElement('img');
+      img.alt='';img.referrerPolicy='no-referrer';
+      img.onerror=()=>{if(srcs.length)img.src=srcs.shift();else img.remove()};
+      img.src=srcs.shift();button.append(img);
+    }
+    const label=document.createElement('span'),model=document.createElement('bdi'),price=document.createElement('small');
+    model.textContent=optionLabel(option);
+    price.textContent=(first.currency==='KWD'?'':'≈ ')+kwd(first.comparison_kwd);
+    label.append(model,price);button.append(label);
+    button.onclick=()=>{
+      for(const other of list.children)other.setAttribute('aria-pressed',String(button===other));
+      $('choices').hidden=true;
+      display({...option,visual:data.visual},rows);
+      $('results').scrollIntoView({block:'start'});
+    };
+    list.append(button);
+  }
+  reveal();
 }
 
 async function compareOffers(rows,query,image,job){
-  const ranked=signedRows(rows);
-  if(!ranked.length){finishMeter(job);recovery('empty',query,rows);return}
+  const ranked=[...rows.values()].filter(r=>r.evaluation_token&&!r.hidden&&r.in_stock!==false)
+    .sort((a,b)=>Number(!!b.price)-Number(!!a.price));
+  if(!ranked.length)throw Error('empty');
   const body={mode:'price_lab',preview_key:previewKey,query,image_base64:image,
     offer_tokens:ranked.slice(0,64).map(r=>r.evaluation_token)};
   const controller=job?.ctl||new AbortController();
@@ -717,65 +437,43 @@ async function compareOffers(rows,query,image,job){
     if(controller.signal.aborted)throw Error('interrupted');
   }finally{clearTimeout(timeout)}
   if(job)finishMeter(job);
-  if(data.status==='options'&&data.options?.length){
-    showOptions(data.options,rows,query);
+  if(data.status==='options'&&Array.isArray(data.options)){
+    showOptions(data,rows);
     return;
   }
-  if(['clarify','empty','no_price'].includes(data.status)){
-    recovery(data.status,query,rows,data);return;
-  }
-  if(data.status!=='ready')throw Error(data.status||'comparison_unavailable');
+  if(data.status!=='ready')throw Error(data.status==='clarify'?'empty':data.status||'comparison_unavailable');
   clearChoices();
-  display(data,rows);
+  display(priced(data),rows);
 }
 
-$('query').addEventListener('input',()=>{generated='';lastPlan=null;clearChoices()});
-$('form').onsubmit=event=>{
+$('query').addEventListener('input',clearChoices);
+$('form').onsubmit=async event=>{
   event.preventDefault();
-  if(busy||!$('choices').hidden||!guide.hidden)return;
+  if(busy||$('submit').hidden)return;
   const query=canonicalQuery($('query').value);
   if(!query&&!photo){feedback(messages.no_input);$('query').focus();return}
   $('query').value=query;
   document.activeElement?.blur();
-  prepare(query);
-};
-async function runSearch(query,{targeted=false,discover=false}={}){
-  if(busy)return;
-  const prior=lastPlan;
-  clearChoices();
-  setPhrase(query);
-  document.activeElement?.blur();
-  toggle(true);feedback('');$('results').hidden=true;
+  clearChoices();toggle(true);
   const job=startMeter(query),ctl=job.ctl;
   const timer=setTimeout(()=>ctl.abort(),175000);
   try{
     const image=photo.split(',')[1],rows=new Map();
-    const visual=image&&!targeted;
-    if(!visual)$('status').textContent='نبحث في المتاجر';
-    const body=visual?{country:'kw',lang:'ar',image_base64:image,mime_type:'image/jpeg',caption:query}:{country:'kw',lang:'ar',query,force_specific:true};
-    const response=await post(visual?'/api/search/image/stream':'/api/search/stream',body,ctl.signal,previewToken,crypto.randomUUID());
+    const body=image?{country:'kw',lang:'ar',image_base64:image,mime_type:'image/jpeg',caption:query}:{country:'kw',lang:'ar',query,force_specific:true};
+    const response=await post(image?'/api/search/image/stream':'/api/search/stream',body,ctl.signal,previewToken,crypto.randomUUID());
     await readStream(response,rows,query,job);
     clearTimeout(timer);
     if(ctl.signal.aborted)throw Error('interrupted');
     $('status').textContent='نطابق الموديل ونقارن الأسعار';
     $('feed').hidden=true;
-    if(discover){
-      finishMeter(job);
-      if(!signedRows(rows).length)return recovery('empty',query,rows);
-      toggle(false);prepare(query,rows);return;
-    }
     await compareOffers(rows,query,image,job);
   }catch(error){
-    if(!job.stopped){
-      if(['empty','no_price','clarify','no_results'].includes(error.message))recovery(error.message,query,new Map());
-      else feedback(messages[error.message]||'تعذّر إكمال الفحص. جرّب مرة ثانية.');
-    }
+    if(!job.stopped)feedback(messages[error.message]||'تعذّر إكمال الفحص. جرّب مرة ثانية.');
   }finally{
     clearTimeout(timer);
     finishMeter(job);
     toggle(false);
-    if(job.stopped&&prior)beginGuide(prior.original,prior.plan,prior.rows);
-    else if(job.stopped)$('submit').focus({preventScroll:true});
+    if(job.stopped)$('submit').focus({preventScroll:true});
   }
-}
+};
 </script></main></body></html>
