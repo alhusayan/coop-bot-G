@@ -99,8 +99,49 @@ def model_words(value):
 IPHONE = re.compile(r'\biphone (\d{1,2})(?: (pro max|pro|max|plus|mini|air|e))?\b')
 PHONE_EXCLUSIONS = re.compile(
     r'\b(?:case|cover|protector|tempered glass|replacement|dummy|replica|empty box|'
+    r'for iphone|repair|parts|housing|adapter|accessory|cable|logic board|glass|lcd|screen replacement|'
     r'charger|screen guard|at t|t mobile|verizon|straight talk|monthly|installment|'
     r'كفر|حافظة|غطاء|واقي|جراب|شاحن|تقسيط)\b')
+
+
+NON_NEW = re.compile(
+    r'\b(?:restored|refurbished|refurb|renewed|pre owned|preowned|used|open box|second hand|'
+    r'grade [abc]|[abc]{1,2} grade|condition (?:good|excellent|fair|great)|very good|'
+    r'مستعمل|مجدد|مستعملة|مجددة)\b')
+
+
+def catalog_quote(row):
+    """An exact signed variant quote, distinct from a checkout-page verification."""
+    amount = row.get('price_amount')
+    currency = row.get('currency')
+    if (row.get('source') == row.get('price_source') == 'shopify_catalog'
+            and row.get('cacheable') is False and row.get('price_verified') is None
+            and row.get('price_source_url') == row['url'] and row.get('price_kind') == 'exact'
+            and type(amount) in (float, int) and math.isfinite(amount) and amount > 0
+            and re.fullmatch('[A-Z]{3}', str(currency or ''))
+            and not any(row.get(k) for k in ('price_estimated','price_unit','price_unavailable'))
+            and row.get('price_integrity_status') not in ('suspect','pending')
+            and row.get('price_status') not in ('pending','suspect','unavailable')):
+        return dict(amount=amount, currency=currency, shipping=None, shipping_known=False, catalog=True)
+
+
+def resale_label(text):
+    if re.search(r'\b(?:refurbished|renewed|restored|مجدد)\b', text):
+        return 'مجدّد'
+    if re.search(r'\b(?:used|pre owned|preowned|second hand|مستعمل)\b', text):
+        return 'مستعمل'
+    if re.search(r'\bcondition (?:good|excellent|great|fair)\b', text):
+        return 'مستعمل'
+    return ''
+
+
+def recovery_order(groups, *, missing_first=True):
+    # The shared retriever limits requests per region. Give each missing
+    # edition/capacity a turn before trying another colour of the same phone.
+    batches = sorted((items for _, _, items in groups),
+                     key=lambda items: any(c['money'] for c in items) == missing_first)
+    return [batch[n] for n in range(max(map(len,batches), default=0))
+            for batch in batches if n < len(batch)]
 
 
 def iphone_label(value):
@@ -180,10 +221,11 @@ def reference_images(engine, image):
     return [('USER_REFERENCE', inline)]
 
 
-def compare_groups(engine, groups):
+def compare_groups(engine, groups, resale=()):
     # Recover each missing price at most once, with the usual shared time budget.
-    items = [item for _, _, matches in groups for item in matches]
+    items = recovery_order(groups)
     engine.recover_prices({'country':'kw','language':'en'}, items)
+    items.extend(item for _, _, _, group in resale for item in group)
     currencies = {item['money']['currency'] for item in items if item['money']}
     rates = engine.s['get_fx_rates']('KWD') if currencies - {'KWD'} else {}
     options = []
@@ -192,9 +234,18 @@ def compare_groups(engine, groups):
         if result['status'] == 'ready':
             result['storage'] = storage_label(size) if size else ''
             options.append((size or 0, result))
+    # Alternatives can fill missing variants, never compete against a new phone.
+    covered = {(r['model'], size) for size, r in options}
+    for label, size, condition, listings in resale:
+        if (label, size) in covered:
+            continue
+        result = price_group(listings, label, rates)
+        if result['status'] == 'ready':
+            result.update(storage=storage_label(size), condition=condition)
+            options.append((size, result))
     if not options:
         return {'status':'no_price','offers':[]}
-    options.sort(key=lambda pair:pair[0])
+    options.sort(key=lambda pair:(bool(pair[1].get('condition')),pair[1]['model'],pair[0]))
     return {'status':'options', 'options':[result for _, result in options]}
 
 
@@ -202,7 +253,7 @@ def ranked(engine, payload):
     query = str(payload.get('query') or '')[:220].strip()
     image = payload.get('image_base64')
     tokens = payload.get('offer_tokens')
-    if not isinstance(tokens, list) or len(tokens) > 64 or (not query and not image):
+    if not isinstance(tokens, list) or len(tokens) > 256 or (not query and not image):
         raise ValueError('bad_request')
     images = reference_images(engine, image)
 
@@ -215,6 +266,8 @@ def ranked(engine, payload):
     sku_text = re.sub(r'(?i)\bEU\s*\d{2}(?:\.5)?\b', '', query)
     requested = requirements(sku_text) + re.findall(r'(?<!\w)\d{8,14}(?!\w)',normalized(query))
     capacity = storage_sizes(query)
+    resale = {}
+    family_only = not images and bool(re.fullmatch(r'(?:apple )?iphone(?: [0-9]{1,2})?', model_words(query)))
     direct_page = engine.s.get('_web_is_direct_product_page_url')
     for token in tokens:
         try:
@@ -223,7 +276,7 @@ def ranked(engine, payload):
             continue
         url = row['url']
         host = (urlsplit(url).hostname or '').lower()
-        directory = re.search(r'(^|\.)(pricena|kanbkam|pricerunner|pricespy|idealo|geizhals|shopmania|kelkoo)\.',host)
+        directory = re.search(r'(^|\.)(labeb|phones7|pricena|kanbkam|pricerunner|pricespy|idealo|geizhals|shopmania|kelkoo)\.',host)
         if (directory or url in seen or not url.startswith('https://') or row.get('hidden') or
                 row.get('in_stock') is False or row.get('stock_status') == 'out_of_stock' or
                 row.get('photo_match_status') == 'rejected' or row.get('alternative_visual_status') == 'rejected' or
@@ -243,14 +296,56 @@ def ranked(engine, payload):
             continue
         seen.add(url)
         money = engine.money(row, 'kw')
+        if phone or broad_phone:
+            text = model_words(evidence)
+            if re.search(r'(^|\.)(?:ebay|mercari|poshmark)\.', host) and not re.search(
+                    r'\b(?:new|newcondition|nib|جديد)\b', text):
+                continue
+            if NON_NEW.search(text) and not NON_NEW.search(model_words(query)):
+                # Only unconstrained family searches can show secondary inventory.
+                # Require a named direct catalog variant, not a resale snippet.
+                title = row.get('raw_title') or row.get('title') or ''
+                label = iphone_label(title)
+                sizes = {n for n in storage_sizes(evidence) if n >= 64}
+                condition = resale_label(text)
+                if (family_only and condition and label and label == iphone_label(evidence)
+                        and len(set(IPHONE.findall(text))) == 1 and len(sizes) == 1
+                        and sizes.issubset(storage_sizes(title))
+                        and row.get('source') == 'shopify_catalog'
+                        and re.match(r'^(?:apple )?iphone ', model_words(title))):
+                    quote = money or catalog_quote(row)
+                    if quote:
+                        key = (label, next(iter(sizes)), condition)
+                        resale.setdefault(key, []).append(dict(row=row, money=quote))
+                continue
+            if not money and family_only:
+                money = catalog_quote(row)
         # A lone number from an indexed snippet cannot establish the merchant price.
         if row.get('price_source') == 'indexed_offer' and not row.get('price_verified'):
             money = None
         pool.append(dict(id=len(pool), row=row, evidence=evidence, money=money, token=token))
+    alternatives = [(*key, group) for key, group in resale.items()]
+    if not pool and alternatives:
+        return compare_groups(engine, [], alternatives)
     if not pool:
         return {'status':'empty','offers':[]}
 
+    # Keep the model input bounded after scanning the signed stream. Round-robin
+    # by edition before using a second slot for a duplicate colour/storage.
+    if len(pool) > 64:
+        buckets = {}
+        for item in pool:
+            label = iphone_label(item['evidence'])
+            key = (label, tuple(sorted(storage_sizes(item['evidence'])))) if label else (
+                '', words(item['row'].get('raw_title') or item['row'].get('title'))[:90])
+            buckets.setdefault(key, []).append(item)
+        pool = recovery_order([('', None, group) for group in buckets.values()], missing_first=False)[:64]
+        for i, item in enumerate(pool):
+            item['id'] = i
     prompt = PROMPT
+    if family_only:
+        prompt += ('\nA generation alone includes its base, Plus, Pro, Pro Max and other '
+                   'editions when present. Retain each in its own group, even without a price.')
     if sku_text != query:
         prompt += ('\nThe requested EU shoe size must be explicitly available in the listing. '
                    'Do not treat US or UK sizes as equivalent. Never infer availability.')
@@ -305,10 +400,10 @@ def ranked(engine, payload):
                 related.append(c['id'])
                 if len(related)>=8:
                     break
-    if phone and answer.get('status') == 'ready' and answer.get('ids'):
+    if (phone or broad_phone) and answer.get('status') == 'ready' and answer.get('ids'):
         # Even a single selection must pass the same listing-level storage checks.
-        answer = {'status':'options', 'variants':[{'model':phone, 'ids':answer['ids']}]}
-    if answer.get('status') in ('options', 'clarify') or related:
+        answer = {'status':'options', 'variants':[{'model':phone or 'iPhone', 'ids':answer['ids']}]}
+    if answer.get('status') in ('options', 'clarify') or related or alternatives:
         groups = variant_options(answer, pool, query)
         if not groups and answer.get('status')=='ready' and answer.get('model'):
             groups = variant_options({'variants':[answer]},pool,query)
@@ -322,8 +417,8 @@ def ranked(engine, payload):
             if label and model_words(label) not in labels:
                 groups.append((label,None,[pool[i]]))
                 labels.add(model_words(label))
-        if groups:
-            result = compare_groups(engine, groups)
+        if groups or alternatives:
+            result = compare_groups(engine, groups, alternatives)
             if images:
                 result['visual'] = True
             return result
@@ -383,11 +478,15 @@ def price_group(matches, model, rates):
         if merchant.casefold() in {'kw','us','uk','en','ar','gcc','store','shop','electronics','kuwait','a'}:
             merchant = host
         offers.append(dict(title=row.get('raw_title') or row.get('title'), url=row['url'],
-                           store=merchant, currency=m['currency'],
+                           store=merchant, currency=m['currency'], catalog=bool(m.get('catalog')),
                            amount=m['amount'], item_kwd=m['amount']/rate, shipping=m['shipping'],
                            shipping_kwd=m['shipping']/rate if m['shipping_known'] else None))
     if not offers:
         return {'status':'fx_unavailable','offers':[], 'model':model}
+    unconverted = len(priced)-len(offers)
+    # A catalog-only quote never displaces a verified price.
+    if any(not o['catalog'] for o in offers):
+        offers = [o for o in offers if not o['catalog']]
     landed = all(o['shipping_kwd'] is not None for o in offers)
     for offer in offers:
         offer['comparison_kwd'] = round(offer['item_kwd'] + (offer['shipping_kwd'] if landed else 0), 3)
@@ -400,7 +499,7 @@ def price_group(matches, model, rates):
             stores.add(key)
             distinct.append(o)
     return dict(status='ready', offers=distinct, model=model, shipping_included=landed,
-                unconverted=len(priced)-len(offers))
+                unconverted=unconverted)
 
 # Only the unlisted lab's two search endpoints accept unmetered requests.
 LAB_STREAMS = frozenset({'/api/search/stream', '/api/search/image/stream'})
