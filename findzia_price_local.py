@@ -253,7 +253,7 @@ def page_offer(services, url):
 
 def discover(services, term, lang, channel='search'):
     data = services['_serper_json'](channel,dict(q=term if channel=='shopping' else term+(' الكويت' if lang=='ar' else ' Kuwait'),
-                                   gl='kw',hl=lang,num=15),3.5,purpose='listing_price') or {}
+                                   gl='kw',hl=lang,num=15),5.0 if channel=='shopping' else 3.5,purpose='listing_price') or {}
     urls = []
     # The search provider supplies discovery URLs, never comparison prices.
     for source in ('shopping','organic'):
@@ -261,6 +261,9 @@ def discover(services, term, lang, channel='search'):
             if not isinstance(item,dict):
                 continue
             url = merchant_url(services,item.get('link') or item.get('url'))
+            if url and urlsplit(url).hostname in ('mfono.com','best.com.kw','andalus.com.kw'):
+                print('LAB RETAIL fields',urlsplit(url).hostname,list(item)[:16],str(item.get('price',''))[:24],
+                      PRICE.findall(str(item.get('snippet','')))[:2],flush=True)
             if url and url not in urls:
                 urls.append(url)
     print('LAB RETAIL discovery',channel,len(data.get('shopping') or []),len(urls),
@@ -281,7 +284,7 @@ def terms_for(query, rows, visual):
         terms.append((text,'ar' if re.search(r'[\u0600-\u06ff]',text) else 'en'))
     if text and not visual:
         # A broad search may be dominated by a single variant. Use an
-        # underpriced variant from multiple merchants for the second lookup.
+        # variant with few verified quotes from multiple merchants for the second lookup.
         from findzia_price_lab import specs,words
         counts,priced = {},{}
         for row in rows:
@@ -360,6 +363,23 @@ def supplement(engine, rows, query, visual):
         if terms:
             term,lang = terms[0]
             lookups.append(schedule(('shopping',term,lang),discover,services,term,lang,'shopping'))
+        # For a known catalogue without an accessible price, try the exact
+        # merchant name and product title against the search provider.
+        targeted = set()
+        for row in sorted(rows,key=priority,reverse=True):
+            url = clean_url(row.get('url'))
+            if url not in jobs or url in targeted:
+                continue
+            host = urlsplit(url).hostname
+            title = row.get('raw_title') or row.get('title') or ''
+            if not title or host not in RETAILERS or DIRECT.fullmatch(url):
+                continue
+            name = ' '.join(re.findall(r'[\w-]+',title)[:10])
+            term = host+' '+name
+            lookups.append(schedule((term,'en'),discover,services,term,'en'))
+            targeted.add(url)
+            if len(targeted)>=2:
+                break
         for term,lang in terms:
             lookups.append(schedule((term,lang),discover,services,term,lang))
 

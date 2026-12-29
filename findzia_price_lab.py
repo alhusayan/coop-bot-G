@@ -97,7 +97,7 @@ def measure_text(value):
     # NFKC expands the double prime to two prime marks. Only attach quotation
     # marks to isolated measurements, never to a model ending in digits.
     text = normalized(value)
-    return re.sub(r"""(?<![\w.])(\d{1,3}(?:[.,]\d+)?)\s*(?:"{1,2}|[“”]|′′|''|[- ]?in\b(?!\s+\w))""",
+    return re.sub(r"""(?<![\w.])(\d{1,3}(?:[.,]\d+)?)(?:\s*(?:"{1,2}|[“”]|′′|'')|-?in\b|\s+in\b(?!\s+\w))""",
                   r'\1 inch ',text)
 
 
