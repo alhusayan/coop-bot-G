@@ -192,7 +192,7 @@ h2{font-size:19px;line-height:1.4;margin:16px 0;overflow-wrap:anywhere}
   <h2 id="title" dir="auto"></h2>
   <div id="ribbon">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 7 7 4-4 7 8m0-7v7h-7"/></svg>
-    <span>أقل سعر لقيناه</span><span id="scope"></span>
+    <span id="priceLabel"></span><span id="scope"></span>
   </div>
   <div class="quote"><bdi id="amount" dir="ltr"></bdi><span class="unit" dir="rtl">د.ك</span></div>
   <div id="original" dir="ltr"></div>
@@ -376,7 +376,7 @@ function images(row){
 let imageJob=0;
 function showProductImage(offers,rows,visual){
   const previous=$('photoWinner'),wrap=$('portrait'),ticket=++imageJob;
-  const urls=[...new Set(offers.flatMap(o=>images(rows.get(o.url))))].slice(0,8);
+  const urls=[...new Set(offers.flatMap(o=>[httpURL(o.image),...images(rows.get(o.url))].filter(Boolean)))].slice(0,8);
   if(urls.length===1&&new URL(urls[0]).hostname==='cdn.shopify.com'){
     const thumb=new URL(urls[0]);thumb.searchParams.set('width','480');urls.push(thumb.href);
   }
@@ -418,16 +418,18 @@ function display(data,rows){
   const offers=data.offers;
   if(!offers.length)throw Error('empty');const win=offers[0],more=offers.slice(1);
   $('title').textContent=optionLabel(data);
-  $('scope').textContent=offers.length===1?'· عرض واحد':offers.length===2?'بين متجرين':'بين '+offers.length+(offers.length<11?' متاجر':' متجر');
+  $('priceLabel').textContent=more.length?'أقل سعر':'عرض واحد';
+  $('ribbon').querySelector('svg').style.display=more.length?'':'none';
+  $('scope').textContent=offers.length===1?'':offers.length===2?'بين متجرين':'بين '+offers.length+(offers.length<11?' متاجر':' متجر');
   $('amount').textContent=(win.currency==='KWD'?'':'≈ ')+fmt.format(win.comparison_kwd);
   $('original').textContent=win.currency!=='KWD'?new Intl.NumberFormat('en',{style:'currency',currency:win.currency}).format(win.amount):'';
-  $('merchant').textContent=win.store;$('buy').href=win.url;
+  $('merchant').textContent=[win.store,win.edition].filter(Boolean).join(' · ');$('buy').href=win.url;
   $('basis').textContent=(win.catalog?'سعر الكتالوج · ':'')+(data.shipping_included?'يشمل الشحن':'قبل الشحن');
   showProductImage(offers,rows,data.visual);
   $('others').replaceChildren();
   if(more.length){
     for(const o of more){const a=document.createElement('a');a.className='offer';a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';
-      const store=document.createElement('bdi'),price=document.createElement('bdi');store.textContent=o.store;price.textContent=(o.currency==='KWD'?'':'≈ ')+kwd(o.comparison_kwd);
+      const store=document.createElement('bdi'),price=document.createElement('bdi');store.textContent=[o.store,o.edition].filter(Boolean).join(' · ');price.textContent=(o.currency==='KWD'?'':'≈ ')+kwd(o.comparison_kwd);
       a.append(store,price);$('others').append(a)}}
   $('notes').textContent=data.unconverted?'بعض العملات غير متاحة':'';
   $('results').hidden=false;$('results').focus({preventScroll:true});
@@ -438,6 +440,7 @@ function canonicalQuery(value){
   if(!/(?:i[ -]?phone|[اأإآ]ي\s*فون)/i.test(digits))return value.trim();
   return digits.replace(/(?:i[ -]?phone|[اأإآ]ي\s*فون)\s*(?=\d)/i,'iPhone ')
     .replace(/\b(?:max[ -]*pro|pro[ -]*max)\b|ماكس\s*برو|برو\s*ماكس/gi,'Pro Max')
+    .replace(/\s+(64|128|256|512|1024|2048)$/,' $1 GB')
     .replace(/\s+/g,' ');
 }
 

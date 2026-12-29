@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
+import findzia_price_local as local_prices
 from findzia_choice_identity import contains, normalized, requirements
 
 LINK_DIGEST = 'b51539f4fecbc1da682d54a7a63232437afabc9711131ef4b2d33a4f653fb3d2'
@@ -221,10 +222,12 @@ def reference_images(engine, image):
     return [('USER_REFERENCE', inline)]
 
 
-def compare_groups(engine, groups, resale=()):
+def compare_groups(engine, groups, resale=(), supplement=False):
+    state = local_prices.begin(engine.s, groups) if supplement else None
     # Recover each missing price at most once, with the usual shared time budget.
     items = recovery_order(groups)
     engine.recover_prices({'country':'kw','language':'en'}, items)
+    local_prices.finish(state, engine.s, groups)
     items.extend(item for _, _, _, group in resale for item in group)
     currencies = {item['money']['currency'] for item in items if item['money']}
     rates = engine.s['get_fx_rates']('KWD') if currencies - {'KWD'} else {}
@@ -261,6 +264,7 @@ def ranked(engine, payload):
     phone = iphone_label(query)
     broad_phone = model_words(query) in ("iphone", "apple iphone")
     if phone:
+        query = re.sub(r'(?i)(?<=\s)(64|128|256|512|1024|2048)$', r'\1 GB', normalized(query))
         query = re.sub(r'(?i)\bmax[ -]*pro\b|ماكس\s*برو', 'Pro Max', query)
     # A shoe size is a variant constraint, not part of the manufacturer SKU.
     sku_text = re.sub(r'(?i)\bEU\s*\d{2}(?:\.5)?\b', '', query)
@@ -268,6 +272,9 @@ def ranked(engine, payload):
     capacity = storage_sizes(query)
     resale = {}
     family_only = not images and bool(re.fullmatch(r'(?:apple )?iphone(?: [0-9]{1,2})?', model_words(query)))
+    # Keep colour, region, condition, carrier and explicit SKU constraints intact.
+    supplement = not images and bool(re.fullmatch(
+        r'(?:apple )?iphone(?: [0-9]{1,2}(?: pro max| pro| plus| mini| air)?(?: \d+ ?[gt]b)?)?', model_words(query)))
     direct_page = engine.s.get('_web_is_direct_product_page_url')
     for token in tokens:
         try:
@@ -321,7 +328,7 @@ def ranked(engine, payload):
             if not money and family_only:
                 money = catalog_quote(row)
         # A lone number from an indexed snippet cannot establish the merchant price.
-        if row.get('price_source') == 'indexed_offer' and not row.get('price_verified'):
+        if not usable_quote(row):
             money = None
         pool.append(dict(id=len(pool), row=row, evidence=evidence, money=money, token=token))
     alternatives = [(*key, group) for key, group in resale.items()]
@@ -418,7 +425,7 @@ def ranked(engine, payload):
                 groups.append((label,None,[pool[i]]))
                 labels.add(model_words(label))
         if groups or alternatives:
-            result = compare_groups(engine, groups, alternatives)
+            result = compare_groups(engine, groups, alternatives, supplement=supplement)
             if images:
                 result['visual'] = True
             return result
@@ -456,9 +463,20 @@ def ranked(engine, payload):
     return result
 
 
+def usable_quote(row):
+    # Check again after recovery, which may replace the entire signed row.
+    stock = re.sub('[^a-z]', '', str(row.get('stock_status') or row.get('availability') or '').lower())
+    if row.get('in_stock') is False or any(s in stock for s in ('outofstock','soldout','discontinued','unavailable')):
+        return False
+    if row.get('price_source') == 'indexed_offer' and not row.get('price_verified'):
+        return False
+    if row.get('price_source') in ('page_dom','page_json') and not row.get('price_verified'):
+        return row.get('in_stock') is True or stock.endswith('instock')
+    return True
+
+
 def price_group(matches, model, rates):
-    priced = [c for c in matches if c['money'] and not (
-        c['row'].get('price_source') == 'indexed_offer' and not c['row'].get('price_verified'))]
+    priced = [c for c in matches if c['money'] and usable_quote(c['row'])]
     if not priced:
         return {'status':'no_price','offers':[], 'model':model}
 
@@ -479,6 +497,7 @@ def price_group(matches, model, rates):
             merchant = host
         offers.append(dict(title=row.get('raw_title') or row.get('title'), url=row['url'],
                            store=merchant, currency=m['currency'], catalog=bool(m.get('catalog')),
+                           image=row.get('product_image',''), edition=row.get('edition',''),
                            amount=m['amount'], item_kwd=m['amount']/rate, shipping=m['shipping'],
                            shipping_kwd=m['shipping']/rate if m['shipping_known'] else None))
     if not offers:
