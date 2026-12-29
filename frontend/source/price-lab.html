@@ -105,6 +105,7 @@ h2{font-size:19px;line-height:1.4;margin:16px 0;overflow-wrap:anywhere}
 #portrait{position:relative;display:grid;place-items:center;margin:12px auto 2px;width:clamp(138px,23svh,198px);max-width:85%;aspect-ratio:1}
 #portrait svg{position:absolute;width:100%;inset:0;filter:drop-shadow(0 0 11px #13bcff33)}
 #photoWinner{display:block;width:85%;height:85%;position:absolute;object-fit:contain;border-radius:50%;background:white;padding:9%}
+#imageInfo{font-size:13px;color:#abb6d1;margin-top:4px}#imageInfo:empty{display:none}
 #title{margin:10px auto 16px;font-weight:580;letter-spacing:-.3px;font-size:clamp(17px,4.5vw,21px)}
 #ribbon{display:flex;justify-content:center;align-items:center;gap:6px;font-weight:570;color:var(--mint);font-size:15px}
 #ribbon svg{width:18px}
@@ -187,6 +188,7 @@ h2{font-size:19px;line-height:1.4;margin:16px 0;overflow-wrap:anywhere}
     </svg>
     <img id="photoWinner" referrerpolicy="no-referrer" alt="">
   </div>
+  <div id="imageInfo"></div>
   <h2 id="title" dir="auto"></h2>
   <div id="ribbon">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 7 7 4-4 7 8m0-7v7h-7"/></svg>
@@ -372,34 +374,45 @@ function images(row){
   return values.map(v=>httpURL(typeof v==='string'?v:v?.url||v?.src)).filter(Boolean)
 }
 let imageJob=0;
-function showProductImage(offers,rows){
-  const photo=$('photoWinner'),wrap=$('portrait'),ticket=++imageJob;
-  const urls=[...new Set(offers.flatMap(o=>images(rows.get(o.url))))].slice(0,10);
+function showProductImage(offers,rows,visual){
+  const previous=$('photoWinner'),wrap=$('portrait'),ticket=++imageJob;
+  const urls=[...new Set(offers.flatMap(o=>images(rows.get(o.url))))].slice(0,8);
   if(urls.length===1&&new URL(urls[0]).hostname==='cdn.shopify.com'){
     const thumb=new URL(urls[0]);thumb.searchParams.set('width','480');urls.push(thumb.href);
   }
-  photo.hidden=true;
-  photo.removeAttribute('src');
-  wrap.hidden=!urls.length;
-  photo.alt=$('title').textContent;
-  if(!urls.length)return;
-  const next=()=>{
-    if(ticket!==imageJob)return;
-    if(!urls.length){wrap.hidden=true;return}
-    const src=urls.shift(),candidate=new Image();
+  previous.hidden=true;
+  previous.removeAttribute('src');
+  wrap.hidden=false;
+  $('imageInfo').textContent=visual?'مشابه للصورة':'';
+  let settled=false, pending=0;
+  const active=()=>!settled&&ticket===imageJob;
+  function fallback(){
+    if(!active())return;
+    settled=true;
+    if(!photo){wrap.hidden=true;return}
+    previous.src=photo;previous.alt='صورتك';previous.hidden=false;
+    $('imageInfo').textContent='صورتك · عرض مشابه';
+  }
+  // Stagger alternates so a single stalled thumbnail cannot block the panel.
+  function load(){
+    if(!active())return;
+    if(!urls.length){if(!pending)fallback();return}
+    const candidate=new Image();
     candidate.referrerPolicy='no-referrer';
-    const timer=setTimeout(()=>{candidate.onerror=candidate.onload=null;next()},urls.length?(urls.length===1?5000:1800):12000);
-    candidate.onerror=()=>{clearTimeout(timer);next()};
+    pending++;
+    candidate.onerror=()=>{pending--;load()};
     candidate.onload=()=>{
-      clearTimeout(timer);
-      if(ticket!==imageJob)return;
-      candidate.id=photo.id;
-      candidate.alt=photo.alt;
-      photo.replaceWith(candidate);
+      if(!active())return;
+      settled=true;
+      candidate.id=previous.id;
+      candidate.alt=$('title').textContent;
+      previous.replaceWith(candidate);
     };
-    candidate.src=src;
-  };
-  next();
+    candidate.src=urls.shift();
+  }
+  load();
+  for(let i=1;i<=urls.length;i++)setTimeout(load,i*600);
+  setTimeout(fallback,7500);
 }
 function display(data,rows){
   const offers=data.offers;
@@ -410,13 +423,13 @@ function display(data,rows){
   $('original').textContent=win.currency!=='KWD'?new Intl.NumberFormat('en',{style:'currency',currency:win.currency}).format(win.amount):'';
   $('merchant').textContent=win.store;$('buy').href=win.url;
   $('basis').textContent=(win.catalog?'سعر الكتالوج · ':'')+(data.shipping_included?'يشمل الشحن':'قبل الشحن');
-  showProductImage(offers,rows);
+  showProductImage(offers,rows,data.visual);
   $('others').replaceChildren();
   if(more.length){
     for(const o of more){const a=document.createElement('a');a.className='offer';a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';
       const store=document.createElement('bdi'),price=document.createElement('bdi');store.textContent=o.store;price.textContent=(o.currency==='KWD'?'':'≈ ')+kwd(o.comparison_kwd);
       a.append(store,price);$('others').append(a)}}
-  $('notes').textContent=[data.visual?'مشابه للصورة':'',data.unconverted?'بعض العملات غير متاحة':''].filter(Boolean).join(' · ');
+  $('notes').textContent=data.unconverted?'بعض العملات غير متاحة':'';
   $('results').hidden=false;$('results').focus({preventScroll:true});
   $('app').scrollIntoView({block:'nearest'})
 }
@@ -446,7 +459,11 @@ function priced(group){
 }
 function optionLabel(option){
   const raw=option.model||option.offers[0].title||option.offers[0].store;
-  const name=raw.split(/\s+[|—]\s+/)[0].replace(/(?:[$€£]|\b(?:KWD|KD|USD|AED|SAR)\b|د\.ك)\s*[\d,.]+|[\d,.]+\s*(?:[$€£]|\b(?:KWD|KD|USD|AED|SAR)\b|د\.ك)/gi,'').trim()||'الموديل';
+  const clean=raw.replace(/^(?:(?:تسوق|تسوّق|اشتري|اشترِ|shop|buy)\s+)/i,'')
+    .replace(/\s+(?:أونلاين|اونلاين|عبر الإنترنت|online at|at best price|best price in)(?:\s.*)?$/i,'')
+    .replace(/\s+(?:حذاء (?:التمرين|الجري|الرياضي)|حذاء رياضي)\s+/g,' ')
+    .replace(/\s*(?:\.{3}|…)$/,'').trim();
+  const name=clean.split(/\s+[|—]\s+/)[0].replace(/(?:[$€£]|\b(?:KWD|KD|USD|AED|SAR)\b|د\.ك)\s*[\d,.]+|[\d,.]+\s*(?:[$€£]|\b(?:KWD|KD|USD|AED|SAR)\b|د\.ك)/gi,'').trim()||'الموديل';
   const storage=option.storage||'';
   const label=storage&&!name.replace(/\s/g,'').toLowerCase().includes(storage.replace(/\s/g,'').toLowerCase())
     ?name+' · '+storage:name;
