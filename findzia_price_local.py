@@ -228,6 +228,10 @@ def page_offer(services, url):
     market = dict(country='kw',currency='KWD',currencies=['KWD'])
     services['MARKET_CTX'].value = market
     snap = services['_web_verified_page_snapshot'](url, 'kw') or {}
+    return snapshot_offer(services,url,snap,market)
+
+
+def snapshot_offer(services,url,snap,market):
     if (not snap.get('ok') or not snap.get('is_product') or not snap.get('title')
             or snap.get('price_unit') or snap.get('price_kind') not in (None,'','exact')
             or snap.get('currency')!='KWD' or snap.get('price_confidence')!='high'
@@ -366,6 +370,39 @@ def sibling_pages(services, rows, query):
     return out
 
 
+def recently_verified(services,query):
+    """Consider fresh public page snapshots from other variant searches, without more requests."""
+    cache = services.get('WEB_PRODUCT_VERIFY_CACHE')
+    lock = services.get('WEB_PRODUCT_VERIFY_LOCK')
+    if not lock or not cache or not query:
+        return []
+    from findzia_price_lab import specs, matches_specs, has_model, requirements, measure_text, MEASURE
+    codes = [c for c in requirements(MEASURE.sub(' ',measure_text(query)))
+             if re.search('[a-z]',c) and re.search('[0-9]',c)]
+    if not codes:
+        return []
+    now = time.monotonic()
+    with lock:
+        pages = [v['data'] for v in list(cache.values())[-600:]
+                 if 0 <= now-v['ts'] < 90 and v['data'].get('currency')=='KWD']
+    required = specs(query)
+    offers = []
+    market = dict(country='kw',currency='KWD',currencies=['KWD'])
+    for snap in reversed(pages):
+        title = str(snap.get('title') or '')
+        if not all(has_model(code,title) for code in codes) or not matches_specs(required,title):
+            continue
+        url = merchant_url(services,snap.get('url'))
+        if not url or '?' in url or not urlsplit(url).hostname.endswith('.com.kw'):
+            continue
+        offer = snapshot_offer(services,url,snap,market)
+        if offer:
+            offers.append(offer)
+        if len(offers)>=8:
+            break
+    return offers
+
+
 def supplement(engine, rows, query, visual):
     """Return new page-backed candidates for the same identity review as signed rows."""
     services = engine.s
@@ -452,6 +489,11 @@ def supplement(engine, rows, query, visual):
             if url not in jobs and url not in existing and len(jobs)<16:
                 jobs[url]=schedule(url,page_offer,services,url)
     pages = []
+    if not visual:
+        try:
+            pages = [r for r in recently_verified(services,query) if r['url'] not in existing]
+        except Exception:
+            pass
     for page in ready(jobs.values()):
         if page['url'] in siblings:
             from findzia_price_lab import specs

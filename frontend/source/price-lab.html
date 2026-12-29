@@ -197,7 +197,7 @@ h2{font-size:19px;line-height:1.4;margin:16px 0;overflow-wrap:anywhere}
   <div class="quote"><bdi id="amount" dir="ltr"></bdi><span class="unit" dir="rtl">د.ك</span></div>
   <div id="original" dir="ltr"></div>
   <div class="details"><bdi id="merchant"></bdi><span id="basis"></span></div>
-  <a class="cta" id="buy" target="_blank" rel="noopener noreferrer">زيارة المتجر
+  <a class="cta" id="buy" target="_blank" rel="noopener noreferrer"><span id="buyText">زيارة المتجر</span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>
   </a>
   <div id="others"></div><p id="notes" class="note"></p>
@@ -425,17 +425,19 @@ function display(data,rows){
   const offers=data.offers;
   if(!offers.length)throw Error('empty');const win=offers[0],more=offers.slice(1);
   $('title').textContent=optionLabel(data);
-  $('priceLabel').textContent=more.length?'أقل سعر':'عرض واحد';
-  $('ribbon').querySelector('svg').style.display=more.length?'':'none';
-  $('scope').textContent=offers.length===1?'':offers.length===2?'بين متجرين':'بين '+offers.length+(offers.length<11?' متاجر':' متجر');
+  $('buyText').textContent=win.listing?'شوف الإعلان':'زيارة المتجر';
+  $('priceLabel').textContent=win.listing?'سعر المعلن':more.length?'أقل سعر':'عرض واحد';
+  $('ribbon').querySelector('svg').style.display=more.length&&!win.listing?'':'none';
+  $('scope').textContent=win.listing||offers.length===1?'':offers.length===2?'بين متجرين':'بين '+offers.length+(offers.length<11?' متاجر':' متجر');
   $('amount').textContent=(win.currency==='KWD'?'':'≈ ')+fmt.format(win.comparison_kwd);
-  $('original').textContent=win.currency!=='KWD'?new Intl.NumberFormat('en',{style:'currency',currency:win.currency}).format(win.amount):'';
+  $('original').textContent=data.photo_amount?'في صورتك · '+kwd(data.photo_amount):win.currency!=='KWD'?new Intl.NumberFormat('en',{style:'currency',currency:win.currency}).format(win.amount):'';
   $('merchant').textContent=[win.store,win.edition].filter(Boolean).join(' · ');$('buy').href=win.url;
-  $('basis').textContent=(win.catalog?'سعر الكتالوج · ':'')+(data.shipping_included?'يشمل الشحن':'قبل الشحن');
+  $('basis').textContent=win.listing?'تأكّد من التوفر':(win.catalog?'سعر الكتالوج · ':'')+(data.shipping_included?'يشمل الشحن':'قبل الشحن');
   showProductImage(offers,rows,data.visual,data.leads);
   $('others').replaceChildren();
-  if(more.length){
-    for(const o of more){const a=document.createElement('a');a.className='offer';a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';
+  const alternatives=[...more,...(data.marketplace||[]),...(data.catalog_offers||[])].filter(o=>httpURL(o.url)&&Number.isFinite(o.comparison_kwd)&&o.comparison_kwd>0);
+  if(alternatives.length){
+    for(const o of alternatives){const a=document.createElement('a');a.className='offer';a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';
       const store=document.createElement('bdi'),price=document.createElement('bdi');store.textContent=[o.store,o.edition].filter(Boolean).join(' · ');price.textContent=(o.currency==='KWD'?'':'≈ ')+kwd(o.comparison_kwd);
       a.append(store,price);$('others').append(a)}}
   for(const lead of data.leads||[]){
@@ -540,7 +542,7 @@ function showOptions(data,rows){
 async function compareOffers(rows,query,image,job){
   const ranked=[...rows.values()].filter(r=>r.evaluation_token&&!r.hidden&&r.in_stock!==false)
     .sort((a,b)=>Number(!!b.price)-Number(!!a.price));
-  if(!ranked.length)throw Error('empty');
+  // The server can also match approved marketplace listings on their own.
   const body={mode:'price_lab',preview_key:previewKey,query,image_base64:image,
     offer_tokens:ranked.slice(0,256).map(r=>r.evaluation_token)};
   const controller=job?.ctl||new AbortController();
