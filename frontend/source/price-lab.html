@@ -194,7 +194,7 @@ async function post(path,body,signal,token='',rid=''){
 }
 function updateRow(map,row){if(row?.url){const previous=map.get(row.url);map.set(row.url,{...previous,...row})}}
 // The dial measures offers received, never elapsed time or a fabricated percentage.
-const stops=[0,1,2,5,10,15,20,30,50,75,100];
+const stops=[0,1,5,10,20,30,50,75,100,150,200];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const startAngle=142, sweep=256, length=200*sweep*Math.PI/180;
 const point=(radius,angle)=>{
@@ -217,7 +217,7 @@ for(let i=0;i<=50;i++){
   mark('line',{x1,y1,x2,y2,stroke:major?'#dce4ff':'#737c9a','stroke-width':major?2.5:1.4,'stroke-linecap':'round'});
   if(major){
     const [x,y]=point(137,angle);
-    mark('text',{x,y:y+6}).textContent=i===50?'100+':stops[i/5];
+    mark('text',{x,y:y+6}).textContent=stops[i/5]+(i===50?'+':'');
   }
 }
 function drawGauge(value){
