@@ -23,7 +23,7 @@ DIRECT = re.compile(r'https://(?:www\.jarir\.com/kw-en/[a-z0-9-]+-\d+\.html|chip
 CART = re.compile(r'\badd to (?:cart|basket)\b|أضف للسلة|أضف إلى السلة', re.I)
 UNAVAILABLE = re.compile(r'out of stock|sold out|notify me|غير متوفر|نفدت الكمية|أبلغني', re.I)
 PRICE = re.compile(r'(?:\bK(?:W)?D\s*([0-9]{1,4}\.\d{1,3})\b|\b([0-9]{1,4}\.\d{1,3})\s*(?:KWD|KD|د\s*\.\s*ك))', re.I)
-_POOL = ThreadPoolExecutor(max_workers=6, thread_name_prefix='lab-kw')
+_POOL = ThreadPoolExecutor(max_workers=9, thread_name_prefix='lab-kw')
 _LOCK = threading.Lock()
 _JOBS = {}
 
@@ -145,7 +145,6 @@ def store_api(services,url):
     api = u._replace(path='/wp-json/wc/store/v1/products',query='slug='+slug).geturl()
     doc = services['_web_merchant_document'](api,headers={'Accept':'application/json'},
         timeout=(2,4),max_bytes=500000,max_redirects=0)
-    print('LAB RETAIL store api',doc.get('status'),doc.get('reason'),flush=True)
     if doc.get('reason') or doc.get('status')!=200:
         return None
     products = json.loads(doc['text'])
@@ -229,9 +228,6 @@ def page_offer(services, url):
     market = dict(country='kw',currency='KWD',currencies=['KWD'])
     services['MARKET_CTX'].value = market
     snap = services['_web_verified_page_snapshot'](url, 'kw') or {}
-    if urlsplit(url).hostname in RETAILERS or '/product/' in url:
-        print('LAB RETAIL snapshot',urlsplit(url).hostname,snap.get('page_fetch_reason'),
-              snap.get('price_source'),snap.get('price_confidence'),snap.get('availability'),flush=True)
     if (not snap.get('ok') or not snap.get('is_product') or not snap.get('title')
             or snap.get('price_unit') or snap.get('price_kind') not in (None,'','exact')
             or snap.get('currency')!='KWD' or snap.get('price_confidence')!='high'
@@ -254,21 +250,25 @@ def page_offer(services, url):
 def discover(services, term, lang, channel='search'):
     data = services['_serper_json'](channel,dict(q=term if channel=='shopping' else term+(' الكويت' if lang=='ar' else ' Kuwait'),
                                    gl='kw',hl=lang,num=15),5.0 if channel=='shopping' else 3.5,purpose='listing_price') or {}
-    urls = []
+    urls = {}
     # The search provider supplies discovery URLs, never comparison prices.
     for source in ('shopping','organic'):
         for item in data.get(source) or []:
             if not isinstance(item,dict):
                 continue
             url = merchant_url(services,item.get('link') or item.get('url'))
-            if url and urlsplit(url).hostname in ('mfono.com','best.com.kw','andalus.com.kw'):
-                print('LAB RETAIL fields',urlsplit(url).hostname,list(item)[:16],str(item.get('price',''))[:24],
-                      PRICE.findall(str(item.get('snippet','')))[:2],flush=True)
-            if url and url not in urls:
-                urls.append(url)
-    print('LAB RETAIL discovery',channel,len(data.get('shopping') or []),len(urls),
-          [(urlsplit(str(it.get('link') or '')).hostname,str(it.get('price',''))[:15]) for it in
-           (data.get('shopping') or [])[:10] if isinstance(it,dict)],flush=True)
+            if not url:
+                continue
+            # Indexed amounts are leads only, isolated from the price comparison.
+            text = re.sub(r'[\u200f\u200e\u061c]','',str(item.get('price') or item.get('snippet') or ''))
+            hits = re.findall(r'(?i)(?:\bKWD|\bKD|د\s*\.\s*ك)\s*(\d{1,5}\.\d{3})(?!\d)',text)
+            hint = None
+            if len(hits)==1 and float(hits[0])>0 and not (UNAVAILABLE.search(text) or re.search(
+                    r'(?i)\b(?:from|monthly|credit|installment|off|save|per|discount|shipping|was)\b|تقسيط|شهر|سابق|خصم|%|\d\s*[-–]\s*\d',text)):
+                hint = float(hits[0])
+            if urlsplit(url).hostname=='mfono.com':
+                print('LAB RETAIL indexed',bool(hint),re.findall(r'\d+\.\d{3}',text)[:3],flush=True)
+            urls.setdefault(url,hint)
     return urls
 
 
@@ -357,12 +357,12 @@ def supplement(engine, rows, query, visual):
         hosts.add(urlsplit(url).hostname)
         seeds.append(url)
     jobs = {url:schedule(url,page_offer,services,url) for url in seeds}
-    lookups = []
+    lookups, shopping = [], []
     if services.get('_serper_json') and services.get('SERPER_API_KEY'):
         terms = terms_for(query,rows,visual)
         if terms:
             term,lang = terms[0]
-            lookups.append(schedule(('shopping',term,lang),discover,services,term,lang,'shopping'))
+            shopping.append(schedule(('shopping',term,lang),discover,services,term,lang,'shopping'))
         # For a known catalogue without an accessible price, try the exact
         # merchant name and product title against the search provider.
         targeted = set()
@@ -375,12 +375,12 @@ def supplement(engine, rows, query, visual):
             if not title or host not in RETAILERS or DIRECT.fullmatch(url):
                 continue
             name = ' '.join(re.findall(r'[\w-]+',title)[:10])
-            term = host+' '+name
+            term = host+' '+name+' د.ك'
             lookups.append(schedule((term,'en'),discover,services,term,'en'))
             targeted.add(url)
             if len(targeted)>=2:
                 break
-        for term,lang in terms:
+        for term,lang in reversed(terms):
             lookups.append(schedule((term,lang),discover,services,term,lang))
 
     def ready(tasks):
@@ -390,17 +390,31 @@ def supplement(engine, rows, query, visual):
                 yield f.result()
 
     # Give each store one slot before checking additional colours at that store.
-    by_host = {}
+    by_host, hints = {}, {}
     for urls in ready(lookups):
+        for url,hint in urls.items():
+            if hint:
+                hints.setdefault(url,set()).add(hint)
         for url in urls:
             if url not in jobs and url not in existing:
                 by_host.setdefault(urlsplit(url).hostname,{}).setdefault(url,None)
     for batch in zip_longest(*[list(values) for values in by_host.values()]):
         for url in batch:
-            if url and len(jobs)<10:
+            if url and len(jobs)<14:
                 jobs[url]=schedule(url,page_offer,services,url)
-        if len(jobs)>=10:
+        if len(jobs)>=14:
             break
+    for urls in ready(shopping):
+        for url,hint in urls.items():
+            if hint:
+                hints.setdefault(url,set()).add(hint)
+            if url not in jobs and url not in existing and len(jobs)<16:
+                jobs[url]=schedule(url,page_offer,services,url)
     pages = list(ready(jobs.values()))
+    # Only associate an index lead with its exact signed product URL.
+    for row in rows:
+        key = clean_url(row['url'])
+        if not row.get('price') and len(hints.get(key,()))==1:
+            row['lab_index_lead'] = next(iter(hints[key]))
     print('LAB RETAIL lookups',len(lookups),'checked',len(jobs),'priced',len(pages),flush=True)
     return pages

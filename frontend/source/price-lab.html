@@ -374,9 +374,16 @@ function images(row){
   return values.map(v=>httpURL(typeof v==='string'?v:v?.url||v?.src)).filter(Boolean)
 }
 let imageJob=0;
-function showProductImage(offers,rows,visual){
+function showProductImage(offers,rows,visual,leads=[]){
   const previous=$('photoWinner'),wrap=$('portrait'),ticket=++imageJob;
-  const urls=[...new Set(offers.flatMap(o=>[httpURL(o.image),...images(rows.get(o.url))].filter(Boolean)))].slice(0,8);
+  const links=new Map();
+  function key(url){
+    const u=new URL(url);
+    for(const k of [...u.searchParams.keys()])if(/^(utm_|srsltid$|gclid$|fbclid$)/i.test(k))u.searchParams.delete(k);
+    return u.href;
+  }
+  for(const [url,row] of rows)if(httpURL(url))links.set(key(url),row);
+  const urls=[...new Set([...offers,...leads].filter(o=>httpURL(o.url)).flatMap(o=>[httpURL(o.image),...images(rows.get(o.url)||links.get(key(o.url)))].filter(Boolean)))].slice(0,12);
   if(urls.length===1&&new URL(urls[0]).hostname==='cdn.shopify.com'){
     const thumb=new URL(urls[0]);thumb.searchParams.set('width','480');urls.push(thumb.href);
   }
@@ -411,7 +418,7 @@ function showProductImage(offers,rows,visual){
     candidate.src=urls.shift();
   }
   load();
-  for(let i=1;i<=urls.length;i++)setTimeout(load,i*600);
+  for(let i=1;i<=urls.length;i++)setTimeout(load,i*260);
   setTimeout(fallback,7500);
 }
 function display(data,rows){
@@ -425,12 +432,21 @@ function display(data,rows){
   $('original').textContent=win.currency!=='KWD'?new Intl.NumberFormat('en',{style:'currency',currency:win.currency}).format(win.amount):'';
   $('merchant').textContent=[win.store,win.edition].filter(Boolean).join(' · ');$('buy').href=win.url;
   $('basis').textContent=(win.catalog?'سعر الكتالوج · ':'')+(data.shipping_included?'يشمل الشحن':'قبل الشحن');
-  showProductImage(offers,rows,data.visual);
+  showProductImage(offers,rows,data.visual,data.leads);
   $('others').replaceChildren();
   if(more.length){
     for(const o of more){const a=document.createElement('a');a.className='offer';a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';
       const store=document.createElement('bdi'),price=document.createElement('bdi');store.textContent=[o.store,o.edition].filter(Boolean).join(' · ');price.textContent=(o.currency==='KWD'?'':'≈ ')+kwd(o.comparison_kwd);
       a.append(store,price);$('others').append(a)}}
+  for(const lead of data.leads||[]){
+    if(!httpURL(lead.url))continue;
+    const a=document.createElement('a');a.className='offer';a.href=lead.url;a.target='_blank';a.rel='noopener noreferrer';
+    const store=document.createElement('bdi'),info=document.createElement('span');
+    store.textContent=lead.store;
+    info.textContent=lead.advertised?'معلن · '+kwd(lead.advertised)+' ↗':'تحقّق من السعر ↗';
+    info.style.cssText='font-size:13px;color:var(--muted)';
+    a.append(store,info);$('others').append(a);
+  }
   $('notes').textContent=data.unconverted?'بعض العملات غير متاحة':'';
   $('results').hidden=false;$('results').focus({preventScroll:true});
   $('app').scrollIntoView({block:'nearest'})

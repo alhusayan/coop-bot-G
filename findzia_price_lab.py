@@ -606,6 +606,8 @@ def price_group(matches, model, rates):
             continue
         host = (urlsplit(row['url']).hostname or '').removeprefix('www.')
         merchant = row.get('store') or host
+        if merchant==host and host.endswith('.com.kw'):
+            merchant = host[:-7].replace('-',' ').title()
         if host == 'luluhypermarket.com' or host.endswith('.luluhypermarket.com'):
             merchant = 'Lulu Hypermarket'
         if merchant.casefold() in {'kw','us','uk','en','ar','gcc','store','shop','electronics','kuwait','a'}:
@@ -636,7 +638,26 @@ def price_group(matches, model, rates):
         stores.add(key)
         names.add(name)
         distinct.append(o)
-    return dict(status='ready', offers=distinct, model=model, shipping_included=landed,
+    # Keep unavailable local checkouts reachable, without ever ranking
+    # an unconfirmed amount against a merchant quote or counting it as an offer.
+    leads = []
+    for c in matches:
+        row = c['row']
+        if c['money'] or row.get('country')!='kw' or row.get('in_stock') is False:
+            continue
+        url = local_prices.clean_url(row['url'])
+        if not url:
+            continue
+        host = urlsplit(url).hostname.removeprefix('www.')
+        if host in stores or row.get('market_scope')!='local' or row.get('stock_status')=='out_of_stock':
+            continue
+        store = local_prices.RETAILERS.get(host) or row.get('store') or host
+        if words(store).replace(' ','') in names:
+            continue
+        stores.add(host)
+        leads.append(dict(url=url,store=store,advertised=row.get('lab_index_lead')))
+    leads.sort(key=lambda item:item['advertised'] or float('inf'))
+    return dict(status='ready', offers=distinct, model=model, shipping_included=landed, leads=leads[:3],
                 unconverted=unconverted)
 
 # Only the unlisted lab's two search endpoints accept unmetered requests.
