@@ -20,16 +20,68 @@ button:disabled,input:disabled{opacity:.6;cursor:wait}.example{background:none;b
 .cta,.secondary{display:inline-flex;justify-content:center;align-items:center;min-height:46px;padding:9px 16px;border-radius:12px;text-decoration:none;border:0}
 .cta{background:var(--mint);color:#062418}.cta:hover{background:#75edbf}.secondary{background:var(--soft);color:var(--ink);border:1px solid var(--line)}#submit{width:100%;margin-top:7px}
 [hidden]{display:none!important}.thumb{min-height:55px;margin:8px 0;color:var(--muted);font-size:14px}.thumb img{width:48px;height:48px;object-fit:cover;border-radius:8px}.thumb .remove{margin-inline-start:auto}
-#gauge{position:relative;width:min(226px,90%);aspect-ratio:240/177;margin:20px auto 4px}.dial{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round}.track{stroke:#314239;stroke-width:9}.arc{stroke:var(--mint);stroke-width:9;stroke-dasharray:16 100}
-#app[data-state=busy] .arc{animation:sweep 1.65s ease-in-out infinite alternate}
-@keyframes sweep{from{stroke-dasharray:15 100;stroke-dashoffset:0}to{stroke-dasharray:35 100;stroke-dashoffset:-65}}
-.center{position:absolute;inset:29% 5% 0;display:flex;flex-direction:column;align-items:center;justify-content:center}.center small{color:var(--muted);font-size:14px}.center strong{font-size:32px;font-variant-numeric:tabular-nums}
-.status{justify-content:center;text-align:center;color:var(--muted);font-size:14px;min-height:24px}.status b{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint)}
-#feed{padding:8px 13px;background:var(--soft);border-radius:10px;margin:10px 0 0;font-size:14px;overflow-wrap:anywhere}#message{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px;color:var(--ink)}
+html:has(#scan[open]){overflow:hidden}
+#scan{color:#f4f6ff;background:#111424;border:0;border-radius:clamp(22px,6vw,32px) clamp(22px,6vw,32px) 0 0;
+  margin:auto auto 0;padding:0 0 max(24px,env(safe-area-inset-bottom));position:fixed;inset:auto 0 0;
+  width:min(100%,512px);max-width:none;max-height:97dvh;overscroll-behavior:contain;text-align:center;
+  box-shadow:0 -24px 100px #03071d44;overflow-x:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,sans-serif}
+#scan[open]{animation:slideIn .36s cubic-bezier(.18,.84,.32,1)}
+#scan::backdrop{background:#090e2090;-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px)}
+@keyframes slideIn{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.scanHead{display:flex;justify-content:space-between;align-items:center;padding:clamp(14px,4vw,20px) 5% 0}
+.scanHead h2{font-size:clamp(17px,4.4vw,22px);margin:0}
+#dismiss{border:1.5px solid #5cedef;display:grid;place-items:center;border-radius:50%;width:clamp(44px,11.9vw,60px);aspect-ratio:1;
+  color:#cbd3e6;box-shadow:inset 0 0 0 4px #111424;background:#20253c;padding:0}
+#dismiss svg{width:44%;stroke:currentColor;stroke-width:1.8}
+#scanName{margin:clamp(12px,4vw,20px) auto 2px;max-width:88%;font-weight:600;font-size:clamp(15px,3.8vw,19px);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e4e8f3}
+#gauge{width:min(100%,max(305px,calc(117dvh - 319px)));margin:0 auto}
+.dial{width:100%;height:auto;display:block;direction:ltr;font-family:system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#scale{fill:#cdd5ea;font-size:18px;font-weight:550;letter-spacing:.6px;text-anchor:middle}
+#count{fill:white;font-size:66px;font-weight:650;letter-spacing:1px;text-anchor:middle}
+#count.wide{font-size:54px;letter-spacing:2px}
+#rim{animation:orbit 2.4s linear infinite}
+@keyframes orbit{to{stroke-dashoffset:-1080}}
+.status{justify-content:center;gap:10px;color:#88f0ff;font-size:clamp(14px,3.8vw,19px);font-weight:500;margin:0 auto;min-height:30px}
+#elapsed{border-inline-end:1px solid #333950;padding-inline-end:13px;font:500 .88em/1.35 system-ui,sans-serif;
+  letter-spacing:.6px;color:#c6cde2;font-variant-numeric:tabular-nums}
+.wave{display:flex;align-items:center;gap:3px;height:22px}
+.wave i{width:2px;border-radius:4px;background:#31f2d9;height:8px;animation:wave .84s ease-in-out infinite alternate}
+.wave i:nth-child(2){height:14px;animation-delay:-.52s}.wave i:nth-child(3){height:20px;animation-delay:-.31s}
+.wave i:nth-child(4){height:14px;animation-delay:-.69s}.wave i:last-child{animation-delay:-.22s}
+@keyframes wave{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+#liveDetails{min-height:27px;display:flex;align-items:center;justify-content:center;gap:10px;color:#abb6d1;font-size:13px;padding:0 5%}
+#feed{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#initialPrice{flex:none;color:#b2e7ec;white-space:nowrap;font-variant-numeric:tabular-nums}
+#stop{display:block;background:none;border:1px solid #49516b;color:#eef1fc;min-height:46px;padding:8px;
+  margin:6px auto 0;width:70%;font-weight:500;font-size:clamp(15px,3.8vw,19px);border-radius:50px}
+#stop:hover,#dismiss:hover{background:#242c48}
+#stop:active,#dismiss:active{transform:scale(.97)}
+@media(min-width:650px){#scan{margin:auto;inset:0;border-radius:30px}}
+@media(max-width:649px) and (min-height:730px){
+  #scan{padding-bottom:max(5dvh,env(safe-area-inset-bottom))}
+  #scanName{margin-top:3dvh;margin-bottom:1dvh}
+  .status{margin-top:1.35dvh}
+  #stop{margin-top:1dvh;min-height:clamp(46px,11.4vw,58px)}
+}
+@media(max-height:555px){#scan{padding-bottom:12px}.scanHead{padding-top:8px}#scanName{margin-top:0}#gauge{width:min(100%,max(180px,calc(115dvh - 242px)))}}
+@media(max-height:475px) and (min-width:610px){
+  #scan[open]{width:min(95%,760px);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto auto 1fr;
+    align-items:center;direction:ltr;padding:8px 16px;inset:0;margin:auto;height:fit-content;border-radius:26px}
+  .scanHead,#scanName,.status,#liveDetails,#stop{grid-column:2;min-width:0}
+  .scanHead,.status,#liveDetails{direction:rtl}
+  .scanHead{padding:4px 2%}
+  #dismiss{width:44px}
+  #scanName{font-size:16px}
+  #gauge{grid-row:1 / 6;grid-column:1;width:min(100%,104dvh)}
+  .status{font-size:15px}
+  #stop{font-size:16px;margin-top:4px}
+}
+@media(prefers-reduced-motion:reduce){#scan[open],#rim,.wave i{animation:none}}
+#message{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px;color:var(--ink)}
 #results{margin-top:20px}.hero{text-align:center;border:1px solid #376a50;background:linear-gradient(155deg,#1c3025,#111915);border-radius:20px;padding:20px 16px}.ribbon{color:var(--mint);font-size:14px;font-weight:700}
 #photoWinner{max-width:min(168px,85%);height:136px;object-fit:contain;display:block;margin:16px auto;border-radius:10px;background:#fff}
 h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{display:block;color:var(--mint);font:750 clamp(28px,7vw,39px)/1.35 system-ui;font-variant-numeric:tabular-nums}.rest,.note,#original{font-size:14px;color:var(--muted)}#saving{margin-top:8px;color:#b3efcc;font-size:14px}.actions{justify-content:center;flex-wrap:wrap;margin-top:16px}.actions>*{flex:1;white-space:nowrap}.offer{color:var(--ink);text-decoration:none;border-top:1px solid var(--line);padding:11px 0;font-size:15px}.offer bdi:first-child{overflow-wrap:anywhere}.offer bdi:last-child{flex-shrink:0;color:#cce6d8}.offer:hover{text-decoration:underline}h3{font-size:16px;margin:16px 0 5px}.note{margin-top:10px}.note:empty{display:none}
-@media(prefers-reduced-motion:reduce){#app[data-state=busy] .arc{animation:none;stroke-dasharray:55 100}}
 #choices{margin-top:16px;border-top:1px solid var(--line)}
 #choices h2{font-size:17px;margin:14px 0 8px}
 .options{display:flex;gap:8px;flex-wrap:wrap}
@@ -60,7 +112,43 @@ h2{font-size:19px;line-height:1.5;margin:10px 0;overflow-wrap:anywhere}#amount{d
   </form>
   <button class="example" type="button" id="choiceReset">فحص جديد</button>
 </section>
-<section id="scan"><div id="gauge" aria-hidden="true"><svg class="dial" viewBox="0 0 240 177"><path id="track" class="track" d="M37 158 A96 96 0 1 1 203 158" pathLength="100"/><path class="arc" d="M37 158 A96 96 0 1 1 203 158" pathLength="100"/></svg><div class="center"><small id="gLabel">حالة الفحص</small><strong id="count">جاهز</strong><small id="gUnit"></small></div></div><div class="status" role="status"><b></b><span id="status">بانتظار المنتج</span></div><div id="feed" hidden></div></section>
+<dialog id="scan" aria-labelledby="scanTitle" aria-describedby="scanName">
+  <div class="scanHead">
+    <h2 id="scanTitle">فحص الأسعار</h2>
+    <button id="dismiss" type="button" aria-label="إغلاق وإيقاف الفحص"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+  </div>
+  <div id="scanName" dir="auto"></div>
+  <div id="gauge" role="img">
+    <svg class="dial" dir="ltr" viewBox="0 0 512 410" aria-hidden="true">
+      <defs>
+        <radialGradient id="face"><stop stop-color="#1b2e4c"/><stop offset="1" stop-color="#111424" stop-opacity="0"/></radialGradient>
+        <linearGradient id="spectrum" gradientUnits="userSpaceOnUse" x1="54" y1="190" x2="445" y2="127">
+          <stop stop-color="#11e9cb"/><stop offset=".48" stop-color="#13bcff"/><stop offset="1" stop-color="#8260ff"/>
+        </linearGradient>
+        <linearGradient id="steel"><stop stop-color="#87c1e9"/><stop offset="1" stop-color="#fcfcff"/></linearGradient>
+      </defs>
+      <circle cx="256" cy="226" r="208" fill="url(#face)"/>
+      <g fill="none" stroke-linecap="round">
+        <path id="track" stroke="#242b46" stroke-width="22"/>
+        <path id="arc" stroke="url(#spectrum)" stroke-width="22"/>
+        <path id="rim" stroke="url(#spectrum)" stroke-width="2.5" stroke-dasharray="96 984"/>
+      </g>
+      <g id="scale"></g>
+      <circle id="tip" r="7" fill="#fff"/>
+      <g transform="translate(256 226)">
+        <path id="needle" d="M-4 -10L118 -1Q121 0 118 1L-4 10Z" fill="url(#steel)"/>
+        <circle r="15" fill="#a0dbff"/><circle r="10" fill="#131b33"/><circle r="5" fill="#fff"/>
+      </g>
+      <text id="count" x="256" y="332">0</text>
+      <text x="256" y="374" text-anchor="middle" fill="#b7c1d8" font-size="20" font-weight="500" dir="rtl">عدد العروض</text>
+    </svg>
+  </div>
+  <div class="status"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    <span id="status" role="status"></span><time id="elapsed" dir="ltr">00:00</time>
+  </div>
+  <div id="liveDetails"><bdi id="feed" hidden></bdi><span id="initialPrice" hidden></span></div>
+  <button id="stop" type="button">إيقاف الفحص</button>
+</dialog>
 <p id="message" role="status" hidden></p>
 <section id="results" hidden aria-label="نتيجة المقارنة" tabindex="-1"><div class="hero">
 <div class="ribbon" id="ribbon"></div><img id="photoWinner" hidden alt="صورة الموديل المطابق"><h2 id="title" dir="auto"></h2><bdi id="amount"></bdi><div id="original"></div><div id="merchant"></div><p id="basis" class="rest"></p><p id="saving"></p>
@@ -92,8 +180,7 @@ function imageFile(file){
 }
 function toggle(value){busy=value;for(const id of ['submit','query','pick','example','remove','choiceReset','detail'])$(id).disabled=value;
   $('app').dataset.state=value?'busy':'idle';$('submit').textContent=value?'جاري الفحص…':'افحص السعر'}
-function reset(){clearChoices();clearPhoto();feedback('');$('query').value='';$('results').hidden=true;$('scan').hidden=false;$('feed').hidden=true;
-  $('gLabel').textContent='حالة الفحص';$('count').textContent='جاهز';$('gUnit').textContent='';$('status').textContent='بانتظار المنتج';$('query').focus()}
+function reset(){clearChoices();clearPhoto();$('query').value='';$('query').focus()}
 $('pick').onclick=()=>$('file').click();$('remove').onclick=()=>{clearChoices();clearPhoto()};$('again').onclick=reset;
 $('example').onclick=()=>{clearPhoto();$('query').value=exampleQuery;$('query').focus()};
 $('file').onchange=async()=>{const file=$('file').files[0];if(!file)return;toggle(true);
@@ -106,6 +193,97 @@ async function post(path,body,signal,token='',rid=''){
   if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.error||e.detail||(r.status===429?'busy':'interrupted'))}return r
 }
 function updateRow(map,row){if(row?.url){const previous=map.get(row.url);map.set(row.url,{...previous,...row})}}
+// The dial measures offers received, never elapsed time or a fabricated percentage.
+const stops=[0,1,2,5,10,15,20,30,50,75,100];
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const startAngle=142, sweep=256, length=200*sweep*Math.PI/180;
+const point=(radius,angle)=>{
+  const radians=angle*Math.PI/180;
+  return [256+radius*Math.cos(radians),226+radius*Math.sin(radians)];
+};
+for(const id of ['track','arc','rim']){
+  const radius=id==='rim'?219:200;
+  $(id).setAttribute('d','M'+point(radius,startAngle)+' A'+radius+' '+radius+' 0 1 1 '+point(radius,startAngle+sweep));
+}
+function mark(tag,attrs){
+  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [name,value] of Object.entries(attrs))node.setAttribute(name,value);
+  $('scale').append(node);
+  return node;
+}
+for(let i=0;i<=50;i++){
+  const angle=startAngle+sweep*i/50,major=i%5===0;
+  const [x1,y1]=point(major?160:169,angle),[x2,y2]=point(176,angle);
+  mark('line',{x1,y1,x2,y2,stroke:major?'#dce4ff':'#737c9a','stroke-width':major?2.5:1.4,'stroke-linecap':'round'});
+  if(major){
+    const [x,y]=point(137,angle);
+    mark('text',{x,y:y+6}).textContent=i===50?'100+':stops[i/5];
+  }
+}
+function drawGauge(value){
+  const n=Math.round(value);
+  if($('count').textContent!==String(n)){
+    $('count').textContent=n;
+    $('count').classList.toggle('wide',n>=100);
+    $('gauge').setAttribute('aria-label','عدد العروض '+n);
+  }
+  const i=stops.findIndex(v=>v>value);
+  const fraction=i<0?1:(i-1+(value-stops[i-1])/(stops[i]-stops[i-1]))/(stops.length-1);
+  const angle=startAngle+fraction*sweep;
+  const [x,y]=point(200,angle);
+  $('arc').setAttribute('stroke-dasharray',(fraction*length)+' 1000');
+  $('arc').style.opacity=value>0?1:0;
+  $('tip').setAttribute('cx',x);$('tip').setAttribute('cy',y);
+  $('needle').setAttribute('transform','rotate('+angle+')');
+}
+let scanJob=null;
+function startMeter(query){
+  const job={ctl:new AbortController(),started:performance.now(),target:0,shown:0,stopped:false};
+  scanJob=job;
+  $('scanName').textContent=query||'البحث بالصورة';
+  $('feed').hidden=$('initialPrice').hidden=true;
+  $('status').textContent=photo?'نحلّل الصورة':'نبحث في المتاجر';
+  $('elapsed').textContent='00:00';
+  $('gauge').setAttribute('aria-label','عدد العروض 0');
+  drawGauge(0);
+  $('scan').showModal();
+  $('stop').focus({preventScroll:true});
+  $('scan').scrollTop=0;
+  let last=job.started,seconds=0;
+  function tick(now){
+    if(scanJob!==job)return;
+    const next=Math.floor((now-job.started)/1000);
+    if(next>seconds){
+      seconds=next;
+      $('elapsed').textContent=[Math.floor(seconds/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':');
+    }
+    if(job.shown!==job.target){
+      const delta=job.target-job.shown;
+      job.shown=reduced.matches||Math.abs(delta)<.025?job.target:
+        job.shown+delta*(1-Math.exp(-Math.min(80,Math.max(0,now-last))/255));
+      drawGauge(job.shown);
+    }
+    last=now;
+    job.frame=requestAnimationFrame(tick);
+  }
+  job.frame=requestAnimationFrame(tick);
+  return job;
+}
+function stopMeter(){
+  if(!scanJob)return;
+  scanJob.stopped=true;
+  scanJob.ctl.abort();
+  $('scan').close();
+}
+$('stop').onclick=$('dismiss').onclick=stopMeter;
+$('scan').oncancel=event=>{event.preventDefault();stopMeter()};
+function finishMeter(job){
+  cancelAnimationFrame(job.frame);
+  if(scanJob!==job)return;
+  scanJob=null;
+  if($('scan').open)$('scan').close();
+}
+
 // Only quote provisional prices with a named model, a matching title and a known KWD value.
 function provisionalGauge(rows,query){
   const normalize=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
@@ -118,14 +296,10 @@ function provisionalGauge(rows,query){
     const value=row.price_compare_currency==='KWD'?row.price_compare_value:row.currency==='KWD'?row.price_amount:null;
     if(Number.isFinite(value)&&value>0)lowest=Math.min(lowest,value);
   }
-  if(Number.isFinite(lowest)){
-    $('gLabel').textContent='أقل سعر أولي قبل المطابقة';$('count').textContent=kwd(lowest);
-    $('gUnit').textContent='عروض وصلت · '+rows.size;
-  }else{
-    $('gLabel').textContent='وصل من المتاجر';$('count').textContent=String(rows.size);$('gUnit').textContent='عرض';
-  }
+  $('initialPrice').hidden=!Number.isFinite(lowest);
+  if(Number.isFinite(lowest))$('initialPrice').textContent='سعر أولي · '+kwd(lowest);
 }
-async function readStream(response,rows,query){
+async function readStream(response,rows,query,job){
   const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='',done=false;
   function accept(line){if(!line.trim())return;const e=JSON.parse(line);
     if(e.event==='error'&&!e.recoverable)throw Error(e.error||'interrupted');
@@ -135,12 +309,16 @@ async function readStream(response,rows,query){
       const snapshot=[e.all_results,e.results,e.items].find(a=>Array.isArray(a)&&a.length);
       if(snapshot){if(e.authoritative)rows.clear();snapshot.forEach(r=>updateRow(rows,r))}
     }
-    if(e.item?.store){$('feed').hidden=false;$('feed').textContent='وصل عرض من '+e.item.store}
-    provisionalGauge(rows,query);if(e.event==='done')done=true;
+    if(e.item?.store){$('feed').hidden=false;$('feed').textContent=e.item.store}
+    if(e.event==='done')done=true;
   }
   try{while(!done){const part=await reader.read();buffer+=decoder.decode(part.value,{stream:!part.done});
     const lines=buffer.split('\n');buffer=lines.pop();lines.forEach(accept);
-    if(part.done){accept(buffer);break}}
+    if(part.done)accept(buffer);
+    job.target=rows.size;
+    if(rows.size)$('status').textContent='عروض قيد الفحص';
+    provisionalGauge(rows,query);
+    if(part.done)break}
   }finally{await reader.cancel().catch(()=>{})}
   if(!done)throw Error('interrupted')
 }
@@ -166,7 +344,7 @@ function display(data,rows){
       const store=document.createElement('bdi'),price=document.createElement('bdi');store.textContent=o.store;price.textContent=(o.currency==='KWD'?'':'≈ ')+kwd(o.comparison_kwd);
       a.append(store,price);$('others').append(a)}}
   $('notes').textContent=data.unconverted?'اقتصر الترتيب على العروض اللي توفر لها سعر صرف.':'';
-  $('scan').hidden=true;$('results').hidden=false;$('results').focus({preventScroll:true})
+  $('results').hidden=false;$('results').focus({preventScroll:true})
 }
 function canonicalQuery(value){
   const digits=value.trim().replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632));
@@ -206,7 +384,7 @@ function choiceButton(label,select){
 function startChoices(){
   $('models').replaceChildren();
   $('sizes').replaceChildren();
-  $('scan').hidden=true;
+
   $('results').hidden=true;
   $('choices').hidden=false;
   $('example').hidden=true;
@@ -263,13 +441,20 @@ function showOptions(options,rows,query){
   }
 }
 
-async function compareOffers(rows,query,image){
+async function compareOffers(rows,query,image,job){
   const ranked=[...rows.values()].filter(r=>r.evaluation_token&&!r.hidden&&r.in_stock!==false)
     .sort((a,b)=>Number(!!b.price)-Number(!!a.price));
   if(!ranked.length)throw Error('empty');
   const body={mode:'price_lab',preview_key:previewKey,query,image_base64:image,
     offer_tokens:ranked.slice(0,64).map(r=>r.evaluation_token)};
-  const data=await (await post('/api/choice',body,AbortSignal.timeout(65000))).json();
+  const controller=job?.ctl||new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),65000);
+  let data;
+  try{
+    data=await (await post('/api/choice',body,controller.signal)).json();
+    if(controller.signal.aborted)throw Error('interrupted');
+  }finally{clearTimeout(timeout)}
+  if(job)finishMeter(job);
   if(data.status==='options'&&data.options?.length){
     showOptions(data.options,rows,query);
     return;
@@ -312,22 +497,27 @@ $('form').onsubmit=async event=>{
   const query=canonicalQuery($('query').value);
   if(!query&&!photo){feedback(messages.no_input);$('query').focus();return}
   $('query').value=query;
-  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),175000);
-  toggle(true);feedback('');$('results').hidden=true;$('scan').hidden=false;$('feed').hidden=true;
-  $('count').textContent='0';$('gLabel').textContent='وصل من المتاجر';$('gUnit').textContent='عرض';$('status').textContent=photo?'جاري البحث بالصورة':'جاري البحث عن الموديل';
+  document.activeElement?.blur();
+  toggle(true);feedback('');$('results').hidden=true;
+  const job=startMeter(query),ctl=job.ctl;
+  const timer=setTimeout(()=>ctl.abort(),175000);
   try{
     const image=photo.split(',')[1],rows=new Map();
     const body=image?{country:'kw',lang:'ar',image_base64:image,mime_type:'image/jpeg',caption:query}:{country:'kw',lang:'ar',query,force_specific:true};
     const response=await post(image?'/api/search/image/stream':'/api/search/stream',body,ctl.signal,previewToken,crypto.randomUUID());
-    await readStream(response,rows,query);
-    $('status').textContent='نطابق الموديل ونقارن الأسعار';$('feed').hidden=true;
-    await compareOffers(rows,query,image);
+    await readStream(response,rows,query,job);
+    clearTimeout(timer);
+    if(ctl.signal.aborted)throw Error('interrupted');
+    $('status').textContent='نطابق الموديل ونقارن الأسعار';
+    $('feed').hidden=true;
+    await compareOffers(rows,query,image,job);
   }catch(error){
-    $('scan').hidden=true;
-    feedback(messages[error.message]||'تعذّر إكمال الفحص. جرّب مرة ثانية.');
+    if(!job.stopped)feedback(messages[error.message]||'تعذّر إكمال الفحص. جرّب مرة ثانية.');
   }finally{
     clearTimeout(timer);
+    finishMeter(job);
     toggle(false);
+    if(job.stopped)$('submit').focus({preventScroll:true});
   }
 };
 </script></main></body></html>
