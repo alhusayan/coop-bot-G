@@ -440,6 +440,11 @@ function beginGuide(original,plan,rows,auto=false){
       guide.append(element('h2',label),wrap);return wrap;
     };
     const skip=(name,fn)=>action(guide,name,fn,'example jump');
+    if(fromPhoto&&!hasListings&&!model&&step!=='model'&&!phone&&!plan.exact){
+      guide.append(element('p','الصورة توضّح النوع، لكن الموديل يحتاج تأكيد.','hint'));
+      action(guide,'اختيار الموديل من صور المتاجر',()=>runSearch(original||plan.base,{discover:true}),'cta');
+      skip('تصوير ملصق الموديل',pickNewPhoto);
+    }
     if(step==='generation'){
       const grid=group('أي آيفون تبي؟');
       for(const gen of [18,17,16,15,14,13,12,11]){
@@ -505,7 +510,7 @@ function beginGuide(original,plan,rows,auto=false){
       skip('كل الألوان',()=>go('ready'));return;
     }
     action(guide,'افحص السعر',()=>runSearch(phrase,{targeted:!!model}),'cta');
-    if(fromPhoto&&!hasListings&&!plan.exact)skip('عرض صور الموديلات من المتاجر',()=>runSearch(original||plan.base,{discover:true}));
+    if(fromPhoto&&model&&!hasListings&&!plan.exact)skip('عرض صور الموديلات من المتاجر',()=>runSearch(original||plan.base,{discover:true}));
   }
   function afterSize(item){
     const phrase=(item?.name||plan.base||'').toLowerCase();
