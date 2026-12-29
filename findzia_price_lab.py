@@ -455,6 +455,8 @@ def ranked(engine, payload):
     prompt += ('\nFor products with screen sizes, group all merchants by series and screen size in inches. '
                'Use the same label for equivalent sizes in all languages. Display size as a number '
                'followed by Inch. Never mix sizes or include an unknown size in a sized group.')
+    prompt += ('\nRetain every direct listing for the same variant in ids even if price_available is false. '
+               'Never skip a matching listing merely because its price has not been recovered.')
     if extra:
         prompt += ('\nInclude all equivalent in-stock retailers for the same variant, including '
                    'fresh product pages. Do not treat retailer names as variants. Keep different '
@@ -655,8 +657,7 @@ def price_group(matches, model, rates):
         if words(store).replace(' ','') in names:
             continue
         stores.add(host)
-        leads.append(dict(url=url,store=store,advertised=row.get('lab_index_lead')))
-    leads.sort(key=lambda item:item['advertised'] or float('inf'))
+        leads.append(dict(url=url,store=store))
     return dict(status='ready', offers=distinct, model=model, shipping_included=landed, leads=leads[:3],
                 unconverted=unconverted)
 

@@ -443,7 +443,7 @@ function display(data,rows){
     const a=document.createElement('a');a.className='offer';a.href=lead.url;a.target='_blank';a.rel='noopener noreferrer';
     const store=document.createElement('bdi'),info=document.createElement('span');
     store.textContent=lead.store;
-    info.textContent=lead.advertised?'معلن · '+kwd(lead.advertised)+' ↗':'تحقّق من السعر ↗';
+    info.textContent='تحقّق من السعر ↗';
     info.style.cssText='font-size:13px;color:var(--muted)';
     a.append(store,info);$('others').append(a);
   }

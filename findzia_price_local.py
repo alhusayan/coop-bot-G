@@ -250,25 +250,15 @@ def page_offer(services, url):
 def discover(services, term, lang, channel='search'):
     data = services['_serper_json'](channel,dict(q=term if channel=='shopping' else term+(' الكويت' if lang=='ar' else ' Kuwait'),
                                    gl='kw',hl=lang,num=15),5.0 if channel=='shopping' else 3.5,purpose='listing_price') or {}
-    urls = {}
+    urls = []
     # The search provider supplies discovery URLs, never comparison prices.
     for source in ('shopping','organic'):
         for item in data.get(source) or []:
             if not isinstance(item,dict):
                 continue
             url = merchant_url(services,item.get('link') or item.get('url'))
-            if not url:
-                continue
-            # Indexed amounts are leads only, isolated from the price comparison.
-            text = re.sub(r'[\u200f\u200e\u061c]','',str(item.get('price') or item.get('snippet') or ''))
-            hits = re.findall(r'(?i)(?:\bKWD|\bKD|د\s*\.\s*ك)\s*(\d{1,5}\.\d{3})(?!\d)',text)
-            hint = None
-            if len(hits)==1 and float(hits[0])>0 and not (UNAVAILABLE.search(text) or re.search(
-                    r'(?i)\b(?:from|monthly|credit|installment|off|save|per|discount|shipping|was)\b|تقسيط|شهر|سابق|خصم|%|\d\s*[-–]\s*\d',text)):
-                hint = float(hits[0])
-            if urlsplit(url).hostname=='mfono.com':
-                print('LAB RETAIL indexed',bool(hint),re.findall(r'\d+\.\d{3}',text)[:3],flush=True)
-            urls.setdefault(url,hint)
+            if url and url not in urls:
+                urls.append(url)
     return urls
 
 
@@ -321,6 +311,61 @@ def terms_for(query, rows, visual):
     return terms
 
 
+def sibling_pages(services, rows, query):
+    """Try a bounded set of sibling slugs for missing sizes in verified retail catalogs.
+    Slugs are only hints. The product page must independently establish the
+    requested model, new measurement, stock, currency and exact price.
+    """
+    from findzia_price_lab import specs, has_model, requirements, measure_text, MEASURE
+    codes = [c for c in requirements(MEASURE.sub(' ',measure_text(query)))
+             if re.search('[a-z]',c) and re.search('[0-9]',c)]
+    if not codes:
+        return {}
+    known, sources, counts = {}, [], {}
+    for row in rows:
+        if row.get('country')!='kw':
+            continue
+        title = row.get('raw_title') or row.get('title') or ''
+        if not all(has_model(c,title) for c in codes):
+            continue
+        url = clean_url(row.get('url'))
+        if not url:
+            continue
+        u = urlsplit(url)
+        for kind,values in specs(title).items():
+            if kind not in ('inch','ml','g','pcs','mm') or len(values)!=1:
+                continue
+            size = next(iter(values))
+            if not size.is_integer() or not 1<size<10000:
+                continue
+            key = (kind,int(size))
+            known.setdefault(key,set()).add(u.hostname)
+            if row.get('price_verified') and row.get('in_stock') is True:
+                counts.setdefault(key,set()).add(u.hostname)
+                if not u.query and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+){4,}(?:\.html)?',u.path.split('/')[-1]):
+                    sources.append((key,u))
+    targets = sorted((k for k in known if len(known[k])>=2),
+                     key=lambda k:(len(counts.get(k,())), -len(known[k]), k))
+    out = {}
+    for kind,size in targets:
+        if specs(query).get(kind,{size})!={size}:
+            continue
+        for (unit,old),u in sources:
+            if unit!=kind or u.hostname in known[(kind,size)]:
+                continue
+            base,slug = u.path.rsplit('/',1)
+            token = '-'+str(old)+'-'
+            if slug.count(token)!=1:
+                continue
+            path = base+'/'+slug.replace(token,'-'+str(size)+'-')
+            url = merchant_url(services,u._replace(path=path).geturl())
+            if url and url not in out:
+                out[url] = (codes,kind,size)
+                if len(out)>=3:
+                    return out
+    return out
+
+
 def supplement(engine, rows, query, visual):
     """Return new page-backed candidates for the same identity review as signed rows."""
     services = engine.s
@@ -332,7 +377,8 @@ def supplement(engine, rows, query, visual):
     anchors = set(words(query).split())
     # Historical product links are optional leads, checked against this search
     # and freshly priced. No product needs to be in this directory to qualify.
-    seeds = []
+    siblings = sibling_pages(services,rows,query) if query and not visual else {}
+    seeds = list(siblings)
     for (model,size),urls in KNOWN_PAGES.items():
         if any(has_model(model,title) and size in storage_sizes(title) for title in
                [query]+[str(r.get('raw_title') or r.get('title') or '') for r in rows]):
@@ -345,7 +391,7 @@ def supplement(engine, rows, query, visual):
         return (row.get('match_type')=='exact' if visual else False, common)
     hosts = {urlsplit(url).hostname for url in seeds}
     for row in sorted(rows,key=priority,reverse=True):
-        if len(seeds)>=5:
+        if len(seeds)>=7:
             break
         if row.get('market_scope')!='local' and row.get('country')!='kw':
             continue
@@ -375,7 +421,7 @@ def supplement(engine, rows, query, visual):
             if not title or host not in RETAILERS or DIRECT.fullmatch(url):
                 continue
             name = ' '.join(re.findall(r'[\w-]+',title)[:10])
-            term = host+' '+name+' د.ك'
+            term = host+' '+name
             lookups.append(schedule((term,'en'),discover,services,term,'en'))
             targeted.add(url)
             if len(targeted)>=2:
@@ -390,11 +436,8 @@ def supplement(engine, rows, query, visual):
                 yield f.result()
 
     # Give each store one slot before checking additional colours at that store.
-    by_host, hints = {}, {}
+    by_host = {}
     for urls in ready(lookups):
-        for url,hint in urls.items():
-            if hint:
-                hints.setdefault(url,set()).add(hint)
         for url in urls:
             if url not in jobs and url not in existing:
                 by_host.setdefault(urlsplit(url).hostname,{}).setdefault(url,None)
@@ -405,16 +448,17 @@ def supplement(engine, rows, query, visual):
         if len(jobs)>=14:
             break
     for urls in ready(shopping):
-        for url,hint in urls.items():
-            if hint:
-                hints.setdefault(url,set()).add(hint)
+        for url in urls:
             if url not in jobs and url not in existing and len(jobs)<16:
                 jobs[url]=schedule(url,page_offer,services,url)
-    pages = list(ready(jobs.values()))
-    # Only associate an index lead with its exact signed product URL.
-    for row in rows:
-        key = clean_url(row['url'])
-        if not row.get('price') and len(hints.get(key,()))==1:
-            row['lab_index_lead'] = next(iter(hints[key]))
+    pages = []
+    for page in ready(jobs.values()):
+        if page['url'] in siblings:
+            from findzia_price_lab import specs
+            codes,kind,size = siblings[page['url']]
+            title = page.get('raw_title') or ''
+            if specs(title).get(kind)!={size} or not all(has_model(code,title) for code in codes):
+                continue
+        pages.append(page)
     print('LAB RETAIL lookups',len(lookups),'checked',len(jobs),'priced',len(pages),flush=True)
     return pages
