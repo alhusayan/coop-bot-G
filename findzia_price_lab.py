@@ -87,13 +87,22 @@ MEASURES = {
     'kg':('g',1000), 'كجم':('g',1000), 'كيلو':('g',1000),
     'mm':('mm',1), 'cm':('mm',10), 'سم':('mm',10), 'مم':('mm',1),
     'pcs':('pcs',1), 'pieces':('pcs',1), 'قطعة':('pcs',1),
-    'inch':('inch',1), 'inches':('inch',1), 'بوصة':('inch',1),
+    'inch':('inch',1), 'inches':('inch',1), 'بوصة':('inch',1), 'بوصه':('inch',1),
+    'انش':('inch',1), 'إنش':('inch',1), 'بوصات':('inch',1),
 }
 MEASURE = re.compile(r'(?<![\w.])(\d+(?:[.,]\d+)?)\s*[-_]?\s*('+'|'.join(MEASURES)+r')(?![^\W_])')
 
 
-def specs(value):
+def measure_text(value):
+    # NFKC expands the double prime to two prime marks. Only attach quotation
+    # marks to isolated measurements, never to a model ending in digits.
     text = normalized(value)
+    return re.sub(r"""(?<![\w.])(\d{1,3}(?:[.,]\d+)?)\s*(?:"{1,2}|[“”]|′′|''|[- ]?in\b(?!\s+\w))""",
+                  r'\1 inch ',text)
+
+
+def specs(value):
+    text = measure_text(value)
     out = {}
     for amount, unit in MEASURE.findall(text):
         kind, ratio = MEASURES[unit]
@@ -127,7 +136,7 @@ def matches_specs(required, evidence):
 
 
 def label_tokens(value):
-    text = normalized(value)
+    text = measure_text(value)
     text = re.sub(r'\beau de parfum\b','edp',text)
     text = re.sub(r'\beau de toilette\b','edt',text)
     text = re.sub(r'\beau de cologne\b','edc',text)
@@ -142,6 +151,9 @@ def corroborated(label, evidence):
     # Only after the model has approved the exact listing, allow reordered
     # brand and product words when every label token and quantity is present.
     tokens = label_tokens(label)
+    if len(tokens)==1 and specs(label):
+        code = next(iter(tokens))
+        return bool(re.search('[a-z]',code) and re.search(r'\d',code) and has_model(code,evidence))
     return len(tokens)>=2 and tokens.issubset(label_tokens(evidence))
 
 
@@ -333,7 +345,7 @@ def ranked(engine, payload):
         query = re.sub(r'(?i)\bmax[ -]*pro\b|ماكس\s*برو', 'Pro Max', query)
     # A shoe size is a variant constraint, not part of the manufacturer SKU.
     sku_text = re.sub(r'(?i)\bEU\s*\d{2}(?:\.5)?\b', '', query)
-    requested = requirements(MEASURE.sub(' ',normalized(sku_text))) + re.findall(r'(?<!\w)\d{8,14}(?!\w)',normalized(query))
+    requested = requirements(MEASURE.sub(' ',measure_text(sku_text))) + re.findall(r'(?<!\w)\d{8,14}(?!\w)',normalized(query))
     capacity = storage_sizes(query)
     explicit = specs(query)
     resale = {}
@@ -440,6 +452,9 @@ def ranked(engine, payload):
                        'eau de toilette (EDT), and parfum are different. Product names with words '
                        'in a different order can match, provided the product line is identical. '
                        'Give one model name per option, including the size or pack if it distinguishes variants.')
+    prompt += ('\nFor products with screen sizes, group all merchants by series and screen size in inches. '
+               'Use the same label for equivalent sizes in all languages. Display size as a number '
+               'followed by Inch. Never mix sizes or include an unknown size in a sized group.')
     if extra:
         prompt += ('\nInclude all equivalent in-stock retailers for the same variant, including '
                    'fresh product pages. Do not treat retailer names as variants. Keep different '
@@ -537,13 +552,13 @@ def ranked(engine, payload):
     # The model sometimes returns a display name with brand or colour around the SKU.
     # Listings can put another word between them or translate the colour.
     # The AI has already checked the variant; independently prove the actual SKU.
-    identifiers = [code for code in requirements(model)
+    identifiers = [code for code in requirements(MEASURE.sub(' ',measure_text(model)))
                    if re.search(r'[a-z]',code) and re.search(r'\d',code)]
     def proven(evidence):
-        return (all(has_model(code,evidence) for code in identifiers)
+        return (matches_specs(specs(model),evidence) and all(has_model(code,evidence) for code in identifiers)
                 if identifiers else corroborated(model,evidence))
     if not images and not proven(query):
-        if requested:
+        if requested and not (specs(model) and not explicit and all(has_model(code,model) for code in requested)):
             return {'status':'empty','offers':[]}
         groups = variant_options({'variants':[answer]}, pool, query)
         return compare_groups(engine, groups) if groups else {'status':'empty','offers':[]}

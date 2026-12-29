@@ -16,7 +16,7 @@ KNOWN_PAGES = {
         'https://chipsorders.com/kw-ar/product/apple-iphone-18-pro-mobile-512gb-glacier-esim-japan-version',
     ),
 }
-RETAILERS = {'www.jarir.com':'جرير', 'chipsorders.com':'CHIPS'}
+RETAILERS = {'mfono.com':'Mufaddal Fono', 'www.jarir.com':'جرير', 'chipsorders.com':'CHIPS'}
 DIRECT = re.compile(r'https://(?:www\.jarir\.com/kw-en/[a-z0-9-]+-\d+\.html|chipsorders\.com/kw-(?:ar|en)/product/[a-z0-9-]+)')
 CART = re.compile(r'\badd to (?:cart|basket)\b|أضف للسلة|أضف إلى السلة', re.I)
 UNAVAILABLE = re.compile(r'out of stock|sold out|notify me|غير متوفر|نفدت الكمية|أبلغني', re.I)
@@ -134,8 +134,53 @@ def merchant_url(services, raw):
     return url if direct and direct(url,'') else ''
 
 
+def woo_product(services, url):
+    """Read the primary WooCommerce buy box. Ignore carousels, old and instalment prices."""
+    doc = services['_web_merchant_document'](url, headers=dict(services.get('HEADERS',{})),
+                timeout=(2,4), max_bytes=4000000)
+    if (doc.get('reason') or doc.get('status')!=200 or
+            clean_url(doc.get('url')).rstrip('/')!=url.rstrip('/')):
+        print('LAB RETAIL document', doc.get('status'),doc.get('reason'),flush=True)
+        return None
+    soup = services['BeautifulSoup'](doc['text'], 'html.parser')
+    h1 = soup.select_one('h1.product_title')
+    box = h1.find_parent(class_='summary') if h1 else None
+    if not box and h1:
+        box = h1.find_parent(class_='product')
+    if not box or box.select_one('form.variations_form, .out-of-stock, .available-on-backorder'):
+        return None
+    buy = box.select_one('form.cart button.single_add_to_cart_button:not([disabled]):not(.disabled)')
+    price = box.select_one('p.price, div.price')
+    if not buy or not price:
+        return None
+    sale = price.find('ins') or price
+    figures = sale.select('.woocommerce-Price-amount')
+    if len(figures)!=1:
+        return None
+    raw = re.sub(r'[\s\u200e\u200f\u061c]','',figures[0].get_text())
+    parts = re.fullmatch(r'(?:(KWD|KD|د\.?ك\.?)?([0-9]+(?:\.\d{1,3})?)(KWD|KD|د\.?ك\.?)?)',raw,re.I)
+    if not parts or not (parts[1] or parts[3]) or float(parts[2])<=0:
+        return None
+    meta = soup.find('meta',property='og:image')
+    image = str(meta.get('content','')) if meta else ''
+    title = h1.get_text(' ',strip=True)
+    if not title:
+        return None
+    host = urlsplit(url).hostname
+    sku = box.select_one('.sku')
+    return dict(url=url,raw_title=title[:300],card_model=sku.get_text(strip=True)[:90] if sku else '',
+                store=RETAILERS.get(host,host),price_verified=True,market_scope='local',
+                price_source='page_dom',price_source_url=url,price_kind='exact',
+                price=parts[2]+' KWD',currency='KWD',country='kw',in_stock=True,
+                product_image=image if image.startswith('https://') else '')
+
+
 def page_offer(services, url):
     """Use the main engine's safe merchant fetcher, product metadata and price policy."""
+    if re.fullmatch(r'/product/[^/]+/?',urlsplit(url).path):
+        offer = woo_product(services,url)
+        if offer:
+            return offer
     if DIRECT.fullmatch(url):
         offer = read_product(services,url)
         if offer:
@@ -145,6 +190,9 @@ def page_offer(services, url):
     market = dict(country='kw',currency='KWD',currencies=['KWD'])
     services['MARKET_CTX'].value = market
     snap = services['_web_verified_page_snapshot'](url, 'kw') or {}
+    if urlsplit(url).hostname in RETAILERS or '/product/' in url:
+        print('LAB RETAIL snapshot',urlsplit(url).hostname,snap.get('page_fetch_reason'),
+              snap.get('price_source'),snap.get('price_confidence'),snap.get('availability'),flush=True)
     if (not snap.get('ok') or not snap.get('is_product') or not snap.get('title')
             or snap.get('price_unit') or snap.get('price_kind') not in (None,'','exact')
             or snap.get('currency')!='KWD' or snap.get('price_confidence')!='high'
