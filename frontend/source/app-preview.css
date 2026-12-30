@@ -50,11 +50,19 @@ html:not([data-active-project=services]) .app-trades{display:none}
 #app-landing .room-actions span{min-width:0;overflow-wrap:anywhere;text-wrap:balance}
 #app-landing #room-camera{color:var(--fz-ui-on-action);background:var(--active);border-color:transparent}
 #app-landing .room-actions button:focus-visible{outline:2px solid var(--active);outline-offset:4px}
+#app-landing #room-plan{grid-column:1/-1;gap:10px;padding-inline:16px;color:var(--active);border-color:color-mix(in srgb,var(--active) 30%,transparent);background:var(--fz-ui-soft)}
+#room-plan small{font:500 12px/1.3 'DM Sans',sans-serif;color:var(--quiet);padding-inline-start:10px;border-inline-start:1px solid var(--edge);white-space:nowrap}
+:dir(rtl) #room-plan small{border-inline:0;border-inline-end:1px solid var(--edge);padding-inline:0 10px}
+#room-plan-file[hidden]{display:none!important}
+@media(max-width:365px){
+ #app-landing #room-plan{gap:6px;padding-inline:6px}
+ #room-plan small{font-size:10px}
+}
 #app-landing #room-example{margin-top:10px;gap:7px;font-weight:500;font-size:15px;color:var(--active);padding-inline:14px}
 #app-landing #room-example .icon{height:16px;width:16px}
 @media(hover:hover){
  #app-landing #room-camera:hover{filter:brightness(1.09)}
- #app-landing #room-photo:hover{border-color:var(--active)}
+ #app-landing :is(#room-photo,#room-plan):hover{border-color:var(--active)}
 }
 @media(max-width:400px){
  #app-landing .room-actions button{font-size:15px;gap:7px;padding-inline:8px}

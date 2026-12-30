@@ -216,6 +216,42 @@
  }
  $('#room-photo').onclick=$('#app-album').onclick=()=>photo(false);
  $('#room-camera').onclick=$('#app-camera').onclick=()=>photo(true);
+ // Keep the native file chooser on the visible page so Safari can open it
+ // on the first tap, even while the same-origin Space frame is starting up.
+ const picker=$('#room-plan-file'),planButton=$('#room-plan');
+ let pendingPlan=0;
+ function cancelPlan(){
+  clearTimeout(pendingPlan);pendingPlan=0;picker.value='';
+  planButton.disabled=false;planButton.removeAttribute('aria-busy');
+ }
+ planButton.onclick=()=>{
+  if(project!=='space'||pendingPlan)return;
+  message();picker.value='';picker.click();
+ };
+ picker.onchange=()=>{
+  if(!picker.files?.length)return;
+  const started=Date.now();
+  planButton.disabled=true;planButton.setAttribute('aria-busy','true');
+  function handOff(){
+   pendingPlan=0;
+   if(project!=='space'||!previousHome||!picker.files?.length){cancelPlan();return}
+   try{
+    const view=frame(),doc=view?.contentDocument;
+    const target=doc?.getElementById('plan-input');
+    if(view?.name==='findzia-project-space'&&target&&typeof target.onchange==='function'){
+     // Reuse the same file, preview, crop and design workflow without a second upload.
+     target.files=picker.files;
+     target.dispatchEvent(new view.contentWindow.Event('change',{bubbles:true}));
+     cancelPlan();message();return;
+    }
+   }catch{cancelPlan();message(copy('error'),true);return}
+   if(Date.now()-started>=45000){cancelPlan();message(copy('error'),true);return}
+   if(!alert.textContent)message(copy('wait'));
+   pendingPlan=setTimeout(handOff,180);
+  }
+  handOff();
+ };
+ window.addEventListener('pagehide',cancelPlan);
  $('#room-example').onclick=()=>{
   const demo=frame()?.contentDocument?.querySelector('[data-action="demo"]');
   if(!demo||demo.disabled){message(copy('wait'));return}

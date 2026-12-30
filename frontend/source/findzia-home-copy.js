@@ -39,8 +39,8 @@ const appLabels={
 };
 // Room actions stay visible without relying on a hover label or an icon alone.
 const roomCopy={
- en:['Take photo','Choose photo','A corner view shows more of your room.','Try an example'],
- ar:['التقاط صورة','اختيار صورة','صوّر من الزاوية لتظهر مساحة أكبر من الغرفة.','جرّب مثال'],
+ en:['Take photo','Choose photo','Start with a room photo or a floor plan.','Try an example'],
+ ar:['التقاط صورة','اختيار صورة','ابدأ بصورة الغرفة أو بمخطط المكان.','جرّب مثال'],
  fr:['Prendre une photo','Choisir une photo','Depuis un coin, vous voyez plus de la pièce.','Essayer un exemple'],
  de:['Foto aufnehmen','Foto auswählen','Aus einer Ecke sieht man mehr vom Raum.','Beispiel ansehen'],
  es:['Hacer foto','Elegir foto','Desde una esquina se ve más de la habitación.','Probar un ejemplo'],
@@ -59,6 +59,13 @@ const roomCopy={
 };
 keys.push('takeRoom','chooseRoom','roomTip','roomDemo');
 for(const [language,row] of Object.entries(rows))row.push(...(roomCopy[language]||roomCopy.en));
+const roomPlan={
+ ar:'ارفع مخطط',en:'Upload floor plan',fr:'Importer un plan',de:'Grundriss hochladen',es:'Subir plano',
+ it:'Carica planimetria',pt:'Enviar planta',tr:'Plan yükle',ru:'Загрузить план',zh:'上传平面图',
+ ja:'間取り図をアップロード',ko:'평면도 업로드',hi:'नक्शा अपलोड करें',ur:'نقشہ اپ لوڈ کریں',id:'Unggah denah',ms:'Muat naik pelan',nl:'Plattegrond uploaden'
+};
+keys.push('roomPlan');
+for(const [language,row] of Object.entries(rows))row.push(roomPlan[language]||roomPlan.en);
 const storeSearch={
  "ar": "ابحث في المتاجر المحلية والعالمية وقارن الأسعار",
  "en": "Search local and international stores and compare prices",
