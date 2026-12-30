@@ -65,6 +65,10 @@ test('Marketplace resumes only products opened in a preview, with no search or o
   await open(0);await open(1);await open(0);
   await page.locator('.discover-reset').click();
   assert.deepEqual(await recent.locator('.recent-name').allTextContents(),[items[0].title,items[1].title]);
+  const picks=page.locator('.pick-product');
+  assert.equal(await picks.count(),6);
+  const picked=await picks.evaluateAll(nodes=>nodes.map(n=>n.productURL));
+  assert.ok(picked.every(url=>url!==items[0].url&&url!==items[1].url));
   assert.equal(await recent.first().locator('img').getAttribute('src'),items[0].image);
   assert.ok(await recent.first().locator('.recent-price').innerText());
   const previous=queries;
@@ -105,6 +109,23 @@ test('Marketplace resumes only products opened in a preview, with no search or o
    assert.equal(batches.length,1);
    assert.equal(previous,queries);
   }
+  const expectFit=async count=>{
+   const sizes=await page.locator('.market-recent .recent-strip').evaluate(strip=>[
+    strip.clientWidth,strip.scrollWidth,...Array.from(strip.children,el=>el.getBoundingClientRect().width)
+   ]);
+   assert.equal(sizes[0],sizes[1]);
+   assert.equal(sizes.length,count+2);
+   for(const width of sizes.slice(2))assert.ok(Math.abs(width*count+10*(count-1)-sizes[0])<2);
+  };
+  await expectFit(2);
+  const firstPick=await picks.first().evaluate(n=>n.productURL);
+  await picks.first().tap();
+  assert.equal(await dialog.locator('.op-go').getAttribute('href'),firstPick);
+  await close();
+  await expectFit(3);
+  assert.equal(await recent.first().evaluate(n=>n.productURL),firstPick);
+  assert.equal(await picks.count(),5);
+  assert.equal(previous,queries);
   await page.fill('#market-query','coffee');
   await page.press('#market-query','Enter');
   for(let i=2;i<8;i++)await open(i);
@@ -146,6 +167,7 @@ test('Marketplace resumes only products opened in a preview, with no search or o
    await close();
   };
   await tile('first');await tile('again');
+  await expectFit(1);
   assert.equal(await recent.count(),1);
   await recent.first().click();
   assert.equal(await dialog.locator('.op-go').getAttribute('href'),'https://smart.example/item?utm_source=again');

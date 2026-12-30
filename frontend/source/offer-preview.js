@@ -669,10 +669,36 @@
     const others=rows.filter(row=>row!==prior);
     writeRecent(country,[product,...others].slice(0,6));
   }
+  // Only a short-lived selection of public product fields, never the shopper's query.
+  const picksKey='findzia-market-picks-v1:';
+  function setPicks(country,lang,items){
+    const key=picksKey+country;
+    const rows=historyEnabled()?items.map(recentProduct).filter(p=>p?.image&&p.price).slice(0,32):[];
+    const data={lang,until:Date.now()+3600000,rows};
+    try{
+      if(rows.length)sessionStorage.setItem(key,JSON.stringify(data));
+      else sessionStorage.removeItem(key);
+      fallback.delete(key);
+    }catch{fallback.set(key,data)}
+  }
+  function suggestions(country,lang,viewed){
+    if(!historyEnabled())return [];
+    const key=picksKey+country;
+    let data=fallback.get(key);
+    if(!data)try{data=JSON.parse(sessionStorage.getItem(key))}catch{}
+    if(data?.lang!==lang||!(data.until>Date.now())||!Array.isArray(data.rows))return [];
+    const keys=new Set(viewed.map(p=>savedIdentity(p.url)));
+    return data.rows.slice(0,32).map(recentProduct).filter(p=>{
+      if(!p?.image||!p.price||p.expires*1000<=Date.now())return false;
+      const id=savedIdentity(p.url);
+      if(!id||keys.has(id))return false;
+      keys.add(id);return true;
+    });
+  }
   function clearPreviewHistory(){
     fallback.clear();
     try{
-      for(const key of Object.keys(sessionStorage))if(key.startsWith(previewKey))sessionStorage.removeItem(key);
+      for(const key of Object.keys(sessionStorage))if(key.startsWith(previewKey)||key.startsWith(picksKey))sessionStorage.removeItem(key);
     }catch{}
     window.dispatchEvent(new Event('findzia:recent-products'));
   }
@@ -762,7 +788,7 @@
     }
     if(changed)writeRecent(country,rows,false);
   }
-  window.FindziaBookmarks={recent,cacheNames,clearRecent:country=>writeRecent(country,[]),open(item,currency,onExit){
+  window.FindziaBookmarks={recent,cacheNames,setPicks,suggestions,clearRecent:country=>writeRecent(country,[]),open(item,currency,onExit){
     const href=safeLink(item.url);
     if(!href||document.getElementById('fz-offer-preview'))return false;
     const u=new URL(href),id=listingId(u);

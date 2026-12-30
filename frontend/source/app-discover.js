@@ -693,7 +693,7 @@ function show(lang,country,currency,prefill){
  }
  const shelf=node('section','','market-fresh');
  shelf.hidden=true;
- const recent=node('section','','market-recent');
+ const recent=node('section','','market-recent'),suggested=node('section','','market-picks');
  const bar=node('div','','market-row-title');
  const shuffle=button(ar?'فاجئني':'Surprise me','market-shuffle',surprise);
  shuffle.dataset.marketAction='shuffle';
@@ -701,7 +701,7 @@ function show(lang,country,currency,prefill){
  const again=shuffle.cloneNode(true);
  again.onclick=surprise;again.hidden=true;head.append(again);
  bar.append(node('h2',ar?'تسوّق حسب القسم':'Shop by category'),shuffle);
- welcome.append(banner,recent,bar);
+ welcome.append(banner,recent,suggested,bar);
  connectListingCamera(banner,sell,cta,country,ar);
  area.insertBefore(welcome,rail);
  let deck=[];
@@ -753,20 +753,43 @@ function show(lang,country,currency,prefill){
  function drawRecent(){
   if(welcome.hidden)return;
   const products=window.FindziaBookmarks?.recent?.(country)||[];
-  recent.replaceChildren();recent.hidden=!products.length;
-  if(recent.hidden)return;
+  const photos=new Set(products.map(p=>photoId(p.image)));
+  const picks=(window.FindziaBookmarks?.suggestions?.(country,lang,products)||[]).filter(p=>{
+   const id=photoId(p.image);
+   if(photos.has(id))return false;
+   photos.add(id);return true;
+  }).slice(0,8);
+  drawShelf(recent,products,false);
+  drawShelf(suggested,picks,true);
+ }
+ function drawShelf(section,products,isPick){
+  section.replaceChildren();section.hidden=!products.length;
+  if(section.hidden)return;
   const row=node('div','','market-row-title');
-  const clear=button(ar?'مسح':'Clear','recent-clear',event=>{
-   window.FindziaBookmarks.clearRecent(country);
+  const clear=button(ar?'مسح':'Clear',isPick?'picks-clear':'recent-clear',event=>{
+   if(isPick){window.FindziaBookmarks.setPicks(country,lang,[]);drawRecent()}
+   else {
+    const photos=new Set(products.map(p=>photoId(p.image)));
+    const keep=window.FindziaBookmarks.suggestions?.(country,lang,products)?.filter(p=>!photos.has(photoId(p.image)));
+    if(keep)window.FindziaBookmarks.setPicks(country,lang,keep);
+    window.FindziaBookmarks.clearRecent(country);
+   }
    if(needsFocusReturn(event))shuffle.focus({preventScroll:true});
   });
-  clear.setAttribute('aria-label',ar?'مسح المنتجات التي شاهدتها':'Clear recently viewed products');
-  row.append(node('h2',ar?'كمّل تصفّحك':'Pick up where you left off'),clear);
+  const heading=isPick?(ar?'قد يعجبك':'You may also like'):(ar?'كمّل تصفّحك':'Pick up where you left off');
+  clear.setAttribute('aria-label',isPick?(ar?'مسح المقترحات':'Clear suggestions'):(ar?'مسح المنتجات التي شاهدتها':'Clear recently viewed products'));
+  const title=node('h2',heading);
+  if(isPick){
+   const star=node('span','✦','pick-star');star.setAttribute('aria-hidden','true');title.prepend(star);
+  }
+  row.append(title,clear);
   const strip=node('div','','recent-strip'),cards=[];
+  strip.dataset.count=String(products.length);
+  if(products.length>3){strip.tabIndex=0;strip.setAttribute('role','group');strip.setAttribute('aria-label',heading)}
   for(const product of products){
    let preview;
    const name=node('span',product.names?.[lang]||product.title,'recent-name');name.dir='auto';
-   const chip=button('','recent-product',event=>{
+   const chip=button('',isPick?'pick-product':'recent-product',event=>{
     const restoreFocus=needsFocusReturn(event);
     window.FindziaBookmarks.open({...product,title:name.textContent},currency,()=>{
      if(!restoreFocus)return;
@@ -783,7 +806,7 @@ function show(lang,country,currency,prefill){
     }
    }});
    chip.productURL=product.url;
-   chip.dataset.marketAction='resume';
+   chip.dataset.marketAction=isPick?'suggestion':'resume';
    chip.setAttribute('aria-haspopup','dialog');
    const photo=node('span','','recent-photo');
    const fallback=()=>{photo.textContent=product.store.slice(0,1).toUpperCase()};
@@ -796,8 +819,12 @@ function show(lang,country,currency,prefill){
    chip.append(photo,name,node('bdi',price||product.store,'recent-price'));
    strip.append(chip);
   }
-  recent.append(row,strip);
-  translateRecent(cards);
+  section.append(row);
+  if(isPick&&products.some(p=>p.sponsored)){
+   section.append(node('small',ar?'قد نحصل على عمولة عند الشراء عبر بعض الروابط.':'We may earn a commission on purchases through some links.','picks-notice'));
+  }
+  section.append(strip);
+  if(!isPick)translateRecent(cards);
  }
  function drawRoots(){
   const tiles=roots.map(root=>{
@@ -991,6 +1018,28 @@ function show(lang,country,currency,prefill){
    .filter(Boolean).join(' ').slice(0,100);
   const listingText=listingQuery(typed);
   let alternate='',firstGlobal=null,firstOther=null;
+  const leaf=currentPath.at(-1);
+  let recommendedAds=[],recommendedStores=[];
+  function collectPicks(rows,listings){
+   if(!typed&&(!leaf||leaf.children))return;
+   const phrases=(typed?[typed,alternate]:[leaf.query,leaf.ar]).map(t=>[...new Set(words(t))]).filter(p=>p.length);
+   const matches=[];
+   for(const {item,link} of rows){
+    if(item.price_time||item.price_check||/amazon\.|amzn\./i.test(link.hostname))continue;
+    const display=link.querySelector('strong').textContent;
+    const tokens=new Set(words(item.title+' '+display));
+    if(!phrases.some(p=>{
+     const hits=p.filter(word=>tokens.has(word)).length;
+     return hits>=Math.min(p.length,2)&&hits*2>=p.length;
+    }))continue;
+    matches.push({title:item.title,names:{[lang]:display},url:link.href,image:link.querySelector('img').src,
+     store:item.merchant||item.area||'Findzia',price:item.price,currency:item.currency,images:item.images,
+     album_key:item.album_key,sponsored:!!item.partner_id,expires:item.expires_at});
+    if(matches.length>=(listings?12:20))break;
+   }
+   if(listings)recommendedAds=matches;else recommendedStores=matches;
+   window.FindziaBookmarks?.setPicks?.(country,lang,[...recommendedAds,...recommendedStores]);
+  }
   const status=node('div','','discover-state');
   status.setAttribute('role','status');
   const notice=node('div','','discover-state');
@@ -1076,7 +1125,9 @@ function show(lang,country,currency,prefill){
       image:api+'/'+id+'/photo?small=true'},lang,seen,currency,true);
      if(a)rows.push({item:ad,link:a,key:ad.id});
     }
-    for(const row of ordered(rows,'ads',cursor))ads.grid.append(row.link);
+    const ranked=ordered(rows,'ads',cursor);
+    for(const row of ranked)ads.grid.append(row.link);
+    if(!cursor)collectPicks(ranked,true);
     adsMore.hidden=!data.next||cursor===data.next;
     adsMore.textContent=ar?'المزيد من الإعلانات':'More listings';
     adsMore.onclick=()=>listings(data.next);
@@ -1118,12 +1169,15 @@ function show(lang,country,currency,prefill){
       group.push({item,link:a,key:offerKeys.get(a)});
      }
     }
-    for(const row of ordered(domestic,'domestic',cursor))shops.insertBefore(storeCard(row.link,lang),firstOther||firstGlobal);
-    for(const row of ordered(local,'local',cursor)){
+    const near=ordered(domestic,'domestic',cursor),regional=ordered(local,'local',cursor),world=ordered(global,'global',cursor);
+    const candidates=cursor?[]:[...near,...regional,...world];
+    if(!cursor)collectPicks(candidates,false);
+    for(const row of near)shops.insertBefore(storeCard(row.link,lang),firstOther||firstGlobal);
+    for(const row of regional){
      const card=storeCard(row.link,lang);
      shops.insertBefore(card,firstGlobal);firstOther??=card;
     }
-    for(const row of ordered(global,'global',cursor)){
+    for(const row of world){
      const card=storeCard(row.link,lang);
      shops.append(card);firstGlobal??=card;
     }
@@ -1146,6 +1200,7 @@ function show(lang,country,currency,prefill){
       label.title=data.items[index].title;
       label.textContent=text;
      }
+     if(!cursor)collectPicks(candidates,false);
     };
    }
    try{
