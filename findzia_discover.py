@@ -467,8 +467,15 @@ def install(app, store, currencies, reply, catalog):
             async def ebay_page():
                 return await ebay.search(query, market, ebay_offset) if use_ebay else EbayPage([])
 
+            # Smart Shopping compares normalized English terms before translating titles.
+            # Request matching AliExpress titles, preserving native marketplace browsing.
+            def partner_language(i):
+                if smart and PARTNERS[i] == 'aliexpress' and query.isascii():
+                    return 'en'
+                return language
+
             page, ebay_result, *extra = await asyncio.gather(shopify_page(), ebay_page(),
-                *(partners[i].page(query, market, language, positions[i]) for i in active),
+                *(partners[i].page(query, market, partner_language(i), positions[i]) for i in active),
                 return_exceptions=True)
             for result in (page, ebay_result, *extra):
                 if isinstance(result, asyncio.CancelledError):

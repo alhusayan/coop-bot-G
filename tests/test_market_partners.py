@@ -164,6 +164,27 @@ class PartnerTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(await p.page('shoes','KW','ar',2))
             self.assertEqual(len(requests),2)
 
+    async def test_ali_smart_matches_before_arabic_display_translation(self):
+        env = config('ALIEXPRESS',APP_KEY='test',APP_SECRET='test',TRACKING_ID='sample')
+        async def fake(client, url, **kwargs):
+            data = kwargs['data']
+            self.assertEqual(data['keywords'], 'beach chair')
+            self.assertEqual(data['ship_to_country'], 'KW')
+            title = 'Folding beach chair' if data['target_language'] == 'EN' else 'كرسي شاطئ قابل للطي'
+            item = dict(product_id=123, product_title=title,
+                        product_main_image_url='https://ae01.alicdn.com/test.jpg',
+                        promotion_link='https://s.click.aliexpress.com/e/sample',
+                        target_sale_price='14', target_sale_price_currency='USD')
+            result = dict(products=dict(product=[item]))
+            return dict(aliexpress_affiliate_product_query_response=dict(resp_result=dict(resp_code=200,result=result)))
+        store = SimpleNamespace(path=self.db)
+        with patch.dict(os.environ,env,clear=True), patch('findzia_market_partners.post',fake):
+            translator = discover.install(FastAPI(),store,{'kw':'KWD'},lambda x:x,None)
+            with patch.object(translator, 'titles') as titles:
+                rows = await store.smart_offers('كرسي بحر', 'KW', 'ar-KW')
+                self.assertEqual([row['source'] for row in rows], ['aliexpress'])
+                titles.assert_awaited_once_with(rows, 'ar')
+
     async def test_feeds_by_market_isolation_and_expiry(self):
         for source in ('temu','shein'):
             filename=self.root/(source+'.csv')
