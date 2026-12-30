@@ -5,7 +5,7 @@ const assets=new Set(['space-scene.css','space-scene-copy.js','space-cover.webp'
 // Continue iPhone sign-in on the canonical origin when the unified home is active.
 for(const path of ['/ios/auth/callback','/ios/auth/callback.js'])assets.add(path);
 for(const name of ['original.css','fonts.css','motion.css','boot.js','i18n.js','motion.js','support.js','account.js','billing.js','fonts/OFL-Cairo.txt'])assets.add('/findzia/'+name);
-export function isSpacePath(path){return path==='/space'||path==='/space/'||path==='/account'||assets.has(path)||/^\/api\/(?:config|findzia-results|jobs(?:\/[a-f0-9]{24}(?:\/(?:measure|product-details(?:\/[a-f0-9]{64})?|catalog\/[0-2]\/\d{1,2}|(?:select|retry|search|focus|replace|results|picks)(?:\/\d+)?))?)?)$/.test(path)||/^\/(?:media|lens-media)\/[a-f0-9]{24}\/[a-zA-Z0-9_.-]+$/.test(path)}
+export function isSpacePath(path){return path==='/api/plan-preview'||path==='/floor-plan.js'||path==='/floor-plan.css'||path==='/space'||path==='/space/'||path==='/account'||assets.has(path)||/^\/api\/(?:config|findzia-results|jobs(?:\/[a-f0-9]{24}(?:\/(?:measure|product-details(?:\/[a-f0-9]{64})?|catalog\/[0-2]\/\d{1,2}|(?:select|retry|search|focus|replace|results|picks)(?:\/\d+)?))?)?)$/.test(path)||/^\/(?:media|lens-media)\/[a-f0-9]{24}\/[a-zA-Z0-9_.-]+$/.test(path)}
 // Both the storefront and the separate Space application keep their own
 // payment and recovery code. Only the selection UI is shared.
 // Both versions of billing are deployed independently. Apply the SDK and
