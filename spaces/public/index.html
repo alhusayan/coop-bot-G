@@ -23,7 +23,8 @@
   <p id="plan-intro" data-no-i18n>Plan, furnish and shop.</p>
   <button class="scene-primary" data-action="add-photo" disabled><span class="icon" data-icon="plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span data-scene="add" data-no-i18n>Add a photo</span></button>
   <button class="scene-primary" type="button" id="plan-open" disabled data-no-i18n><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H3V3h18v18h-6M3 13h6m4 0h8M13 3v5m0 5v4M9 21v-4"/></svg><span>Upload a floor plan</span></button>
-  <input type="file" id="plan-input" accept=".dwg,.dxf,.pdf,.jpg,.jpeg,.png,.webp,.heic,application/pdf,image/jpeg,image/png,image/webp,image/heic" hidden>
+  <!-- iOS Files can disable CAD drawings when accept is present. Validate the selected file in the plan reader. -->
+  <input type="file" id="plan-input" hidden>
   <button class="scene-link" data-action="demo" disabled><span data-scene="example" data-no-i18n>Try an example</span></button>
   <p id="auth-notice" class="notice hidden" role="status"></p><button id="retry-access" class="scene-link hidden">Try again</button>
  </div>

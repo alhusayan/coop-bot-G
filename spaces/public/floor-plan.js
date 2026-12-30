@@ -2,6 +2,7 @@
 const copy={
  open:['Upload a floor plan','ارفع مخطط'], title:['Your floor plan','مخططك'], close:['Close','إغلاق'],
  replace:['Change file','تغيير الملف'], busy:['Opening the plan…','نجهّز المخطط…'],
+ format:['Choose a DWG, DXF, PDF or a plan image.','اختر ملف DWG أو DXF أو PDF أو صورة للمخطط.'],
  failed:['Couldn’t read the plan. Try a PDF or a clear image.','ما قدرنا نقرأ المخطط. جرّب PDF أو صورة واضحة.'],
  size:['Choose a file under 20 MB.','اختر ملف حجمه أقل من ٢٠ ميغا.'],
  limit:['Too many previews. Try again later.','محاولات كثيرة. جرّب بعدين.'],
@@ -16,6 +17,22 @@ const copy={
  missing:['Select a larger area or choose the whole plan.','حدّد مساحة أكبر أو اختر المخطط كامل.'],
  choose:['Choose a plan','اختر مخطط'], formats:['DWG · DXF · PDF · JPG · PNG','DWG · DXF · PDF · JPG · PNG']
 };
+// iOS Files can supply a DWG as an unknown type. Match the same drawing
+// signatures as the server before sending any data. Images stay local here.
+export async function planKind(file){
+ const bytes=new Uint8Array(await file.slice(0,120).arrayBuffer());
+ const head=String.fromCharCode(...bytes);
+ if(/^(?:%PDF-|AC10\d\d|\s*(?:999[\s\S]*?)?0\s+SECTION)/i.test(head))return 'drawing';
+ if(/^\xff\xd8\xff/.test(head))return 'image/jpeg';
+ if(/^\x89PNG\r\n\x1a\n/.test(head))return 'image/png';
+ if(/^RIFF[\s\S]{4}WEBP/.test(head))return 'image/webp';
+ if(/^GIF8[79]a/.test(head))return 'image/gif';
+ if(head.slice(4,8)==='ftyp'&&/^(?:heic|heix|hevc|hevx|mif1|msf1|avif|avis)/.test(head.slice(8))){
+  return head.slice(8,11)==='avi'?'image/avif':'image/heic';
+ }
+ return '';
+}
+
 export function mountFloorPlan({normalizeImage,submit}){
  const button=document.querySelector('#plan-open'),input=document.querySelector('#plan-input');
  const dialog=document.createElement('dialog');
@@ -107,11 +124,14 @@ export function mountFloorPlan({normalizeImage,submit}){
   review.hidden=true;status.textContent=t('busy');
   if(source.size>20*1024*1024){status.textContent=t('size');return;}
   try{
-   if(!source.type&&/\.(png|jpe?g|webp|heic)$/i.test(source.name))source=new File([source],source.name,{type:'image/'+source.name.split('.').pop().toLowerCase()});
-   if(source.type.startsWith('image/')&&!/\.(dwg|pdf|dxf)$/i.test(source.name)){
-    return await show(await normalizeImage(source),1,1,id);
+   const file=source,kind=await planKind(file);
+   if(id!==ticket)return;
+   if(!kind){status.textContent=t('format');return;}
+   if(kind!=='drawing'){
+    const photo=file.type===kind?file:new File([file],file.name,{type:kind});
+    return await show(await normalizeImage(photo),1,1,id);
    }
-   const response=await fetch('/api/plan-preview?page='+n,{method:'POST',body:source,headers:{'Content-Type':'application/octet-stream'},signal:controller.signal});
+   const response=await fetch('/api/plan-preview?page='+n,{method:'POST',body:file,headers:{'Content-Type':'application/octet-stream'},signal:controller.signal});
    if(!response.ok)throw Error(response.status===429?'limit':'failed');
    const data=await response.json();
    await show(data.image,data.pages,n,id,data.kind);
@@ -135,6 +155,11 @@ export function mountFloorPlan({normalizeImage,submit}){
   $('#fp-name').textContent='';brief.value='';review.hidden=true;crop(false);
  }
  button.onclick=$('#fp-replace').onclick=()=>input.click();
+ // Accept the selected File directly from the same-origin home page.
+ // This also works when the browser does not allow assigning input.files.
+ input.addEventListener('findzia:floor-plan',event=>{
+  if(event.detail&&typeof event.detail.slice==='function'){event.preventDefault();load(event.detail);}
+ });
  input.onchange=()=>{const file=input.files[0];input.value='';load(file);};
  $('#fp-close').onclick=()=>dialog.close();
  dialog.onclose=clear;

@@ -1,4 +1,4 @@
-import {mountFloorPlan} from './floor-plan.js?v=plan1';
+import {mountFloorPlan} from './floor-plan.js?v=plan2';
 import {MARKETS,orderedMarkets,browserMarket,detectMarket,savedMarket} from './markets.js';
 import {productKey,updateDesignPicks,hasSavedResults,savedPickImage} from './design-picks.js';
 import {createOriginalLayer} from './original-results.js?v=20261019-studio1';
