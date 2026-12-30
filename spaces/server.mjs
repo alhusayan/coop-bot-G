@@ -1,4 +1,4 @@
-import {planPreview,analyzePlan,designPlanPrompt,verifyPlan} from './floor-plan.mjs';
+import {planPreview,discussPlan,analyzePlan,designPlanPrompt,verifyPlan} from './floor-plan.mjs';
 import {designBilling} from './design-billing.mjs';
 import {searchLocalCatalog} from './shopify.mjs';
 import {searchOriginalPiece,prioritizeOriginalPiece,SEARCH_ENGINE,SEARCH_REVISION} from './findzia-engine.mjs';
@@ -84,7 +84,7 @@ accountErasure.recover();
 const headers={'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow, noarchive','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(self), microphone=(), geolocation=(), payment=*', 'Content-Security-Policy':"default-src 'self'; script-src 'self' https://cdn.paddle.com https://*.myfatoorah.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.findzia.com https://*.paddle.com https://*.myfatoorah.com; frame-src 'self' https://*.paddle.com https://*.myfatoorah.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self' https://*.paddle.com https://*.myfatoorah.com"};
 function send(res,status,value,extra={}){res.writeHead(status,{...headers,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...extra});res.end(typeof value==='string'?value:JSON.stringify(value));}
 function error(code,status=400){return Object.assign(Error(code),{status});}
-async function body(req){let size=0,chunks=[];for await(const b of req){size+=b.length;if(size>19*1024*1024)throw error('IMAGE_TOO_LARGE',413);chunks.push(b);}try{return JSON.parse(Buffer.concat(chunks));}catch{throw error('INVALID_INPUT');}}
+async function body(req,cap=19*1024*1024){let size=0,chunks=[];for await(const b of req){size+=b.length;if(size>cap)throw error('IMAGE_TOO_LARGE',413);chunks.push(b);}try{return JSON.parse(Buffer.concat(chunks));}catch{throw error('INVALID_INPUT');}}
 async function erasureBody(req){let size=0,chunks=[];for await(const b of req){size+=b.length;if(size>MAX_ERASURE_BYTES)throw error('ERASURE_REQUEST_TOO_LARGE',413);chunks.push(b);}return Buffer.concat(chunks);}
 function ownerJob(id,owner){const j=state.jobs[id];if(!j||j.owner!==owner&&j.owner!=='demo')throw error('NOT_FOUND',404);return j;}
 function mutateJob(id,owner){const j=ownerJob(id,owner);if(j.owner==='demo')throw error('DEMO_READ_ONLY',403);return j;}
@@ -106,7 +106,7 @@ function reserveRoom(owner){
 function fileImage(j,file){const bytes=readFileSync(resolve(DATA,j.id,file));return {inlineData:{mimeType:bytes[0]===137?'image/png':bytes[0]===255?'image/jpeg':'image/webp',data:bytes.toString('base64')}};}
 function launch(key,fn){if(tasks.has(key))return false;const p=Promise.resolve().then(fn).catch(e=>console.error('SPACES_TASK_FAILED',key,String(e.message).slice(0,80))).finally(()=>tasks.delete(key));tasks.set(key,p);return true;}
 function searchLanguage(value){return ['en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms'].includes(value)?value:'en';}
-function options(raw){return {...(raw.floorPlan===true?{floorPlan:true,layout:raw.layout==='replan'?'replan':'preserve'}:{}),market:MARKETS[raw.market]?raw.market:'SA',language:searchLanguage(raw.language),room:String(raw.room||'auto').slice(0,60),scope:['full','decor','scratch'].includes(raw.scope)?raw.scope:'full',request:String(raw.request||'').slice(0,600),keep:String(raw.keep||'').slice(0,400),notes:String(raw.notes||'').slice(0,400),budget:Math.min(1e7,Math.max(0,Number(raw.budget)||0)),width:Math.min(1000,Math.max(0,Number(raw.width)||0)),length:Math.min(1000,Math.max(0,Number(raw.length)||0))};}
+function options(raw){return {...(raw.floorPlan===true?{floorPlan:true,layout:['auto','replan'].includes(raw.layout)?raw.layout:'preserve'}:{}),market:MARKETS[raw.market]?raw.market:'SA',language:searchLanguage(raw.language),room:String(raw.room||'auto').slice(0,60),scope:['full','decor','scratch'].includes(raw.scope)?raw.scope:'full',request:String(raw.request||'').slice(0,raw.floorPlan===true?8000:600),keep:String(raw.keep||'').slice(0,400),notes:String(raw.notes||'').slice(0,400),budget:Math.min(1e7,Math.max(0,Number(raw.budget)||0)),width:Math.min(1000,Math.max(0,Number(raw.width)||0)),length:Math.min(1000,Math.max(0,Number(raw.length)||0))};}
 async function generateDesign(j,index){
  const d=j.designs[index],started=Date.now();d.status='generating';d.generation_phase=j.room_context?'creating':'understanding';d.error=null;persist();
  try{
@@ -267,8 +267,14 @@ export function createServer(){return http.createServer({requestTimeout:30000,he
  if(!['GET','HEAD'].includes(req.method)&&(path==='/api/jobs'||path.startsWith('/api/jobs/'))){activeRequest.room=path.match(/^\/api\/jobs\/([a-f0-9]{24})(?:\/|$)/)?.[1]||null;roomRequests.add(activeRequest);}
  if(path==='/api/plan-preview'&&req.method==='POST'){
    if(!allowedOrigin(req))throw error('origin_not_allowed',403);
+   if(u.searchParams.get('brief')==='1'){
+    if(tasks.size>8)throw error('PROVIDER_BUSY',429);
+    consume(owner,'plan-consult',24);
+    consume('all','plan-consult',500);
+    return send(res,200,await discussPlan(await body(req,2000000)));
+   }
    consume(owner,'plan-preview',80);
-   return send(res,200,await planPreview(req,Number(u.searchParams.get('page')||1)));
+   return send(res,200,await planPreview(req,Number(u.searchParams.get('page')||1),u.searchParams.get('area')||''));
  }
  if(path==='/api/config'&&req.method==='GET')return send(res,200,{markets:MARKETS,styles:STYLES.map(({prompt,...s})=>s),configured:!!process.env.GEMINI_API_KEY&&!!process.env.SERPER_API_KEY,demo:Object.values(state.jobs).find(j=>j.owner==='demo'&&j.designs.some(d=>d.image))?.id||null});
  const measurePath=path.match(/^\/api\/jobs\/([a-f0-9]{24})\/measure$/);

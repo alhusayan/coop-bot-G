@@ -3,6 +3,9 @@
 import {createCanvas} from '@napi-rs/canvas';
 import {fileURLToPath} from 'node:url';
 
+// Normalized window in the exact preview the customer tapped. Paint from
+// source objects so a small drawing on a wide sheet retains its detail.
+const area=process.argv[3]?process.argv[3].split(',').map(Number):null;
 const TAU=2*Math.PI;
 function renderCAD(db,page){
  const blocks=new Map((db.tables.BLOCK_RECORD?.entries||[]).map(b=>[b.name,b]));
@@ -93,11 +96,23 @@ function renderCAD(db,page){
    }
   }
  }
- const w=right-left,h=top-bottom;
+ let w=right-left,h=top-bottom;
  if(!(w>0&&h>0&&Number.isFinite(w+h)&&paths.length))throw Error('empty');
- const scale=2480/Math.max(w,h),width=Math.max(340,Math.ceil(w*scale)+64),height=Math.max(340,Math.ceil(h*scale)+64);
+ const size=()=>{
+  const scale=2480/Math.max(w,h);
+  return [scale,Math.max(340,Math.ceil(w*scale)+64),Math.max(340,Math.ceil(h*scale)+64)];
+ };
+ let [scale,width,height]=size();
+ if(area){
+  const [x,y,fw,fh]=area;
+  left+=(x*width-(width-w*scale)/2)/scale;
+  top-=(y*height-(height-h*scale)/2)/scale;
+  w=fw*width/scale;h=fh*height/scale;right=left+w;bottom=top-h;
+  [scale,width,height]=size();
+ }
  const canvas=createCanvas(width,height),ctx=canvas.getContext('2d');
  ctx.fillStyle='white';ctx.fillRect(0,0,width,height);
+ if(area){ctx.beginPath();ctx.rect((width-w*scale)/2,(height-h*scale)/2,w*scale,h*scale);ctx.clip();}
  const X=x=>(x-left)*scale+(width-w*scale)/2,Y=y=>(top-y)*scale+(height-h*scale)/2;
  ctx.strokeStyle='#182125';ctx.lineWidth=1.65;ctx.lineJoin='round';
  for(const {list,close,x1,x2,y1,y2} of paths){
@@ -120,9 +135,11 @@ async function read(bytes,page){
   const root=fileURLToPath(new URL('./node_modules/pdfjs-dist/',import.meta.url));
   const task=pdf.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,disableAutoFetch:true,disableStream:true,maxImageSize:28000000,verbosity:0,standardFontDataUrl:root+'standard_fonts/',cMapUrl:root+'cmaps/',cMapPacked:true,wasmUrl:root+'wasm/'});
   const doc=await task.promise,pg=await doc.getPage(page),base=pg.getViewport({scale:1});
-  const viewport=pg.getViewport({scale:2500/Math.max(base.width,base.height)});
-  const canvas=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));
-  await pg.render({canvasContext:canvas.getContext('2d'),viewport,background:'white'}).promise;
+  const [x,y,fw,fh]=area||[0,0,1,1];
+  const viewport=pg.getViewport({scale:2500/Math.max(base.width*fw,base.height*fh)});
+  const canvas=createCanvas(Math.ceil(viewport.width*fw),Math.ceil(viewport.height*fh));
+  const transform=[1,0,0,1,-x*viewport.width,-y*viewport.height];
+  await pg.render({canvasContext:canvas.getContext('2d'),viewport,transform,background:'white'}).promise;
   return {canvas,pages:doc.numPages};
  }
  const binary=/^AC10\d\d/.test(sig);

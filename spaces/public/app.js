@@ -1,4 +1,4 @@
-import {mountFloorPlan} from './floor-plan.js?v=plan2';
+import {mountFloorPlan} from './floor-plan.js?v=plan3';
 import {MARKETS,orderedMarkets,browserMarket,detectMarket,savedMarket} from './markets.js';
 import {productKey,updateDesignPicks,hasSavedResults,savedPickImage} from './design-picks.js';
 import {createOriginalLayer} from './original-results.js?v=20261019-studio1';
@@ -108,11 +108,26 @@ const plans=mountFloorPlan({normalizeImage,submit(image,request,layout){
 async function loadFile(file){if(!file)return;if(/\.(dwg|dxf|pdf)$/i.test(file.name))return plans.load(file);resetRoom();$('#design-form').reset();const token=roomContext.capture();try{const image=await normalizeImage(file);if(!roomContext.current(token))return;state.image=image;$('#upload-preview').src=state.image;view('setup');}catch(e){toast(e.message);}finally{$('#file-input').value='';$('#camera-input').value='';}}
 $('#file-input').addEventListener('change',e=>loadFile(e.target.files[0]));$('#camera-input').addEventListener('change',e=>loadFile(e.target.files[0]));
 for(const e of ['dragenter','dragover'])$('#drop-zone').addEventListener(e,x=>{x.preventDefault();$('#drop-zone').classList.add('dragging');});for(const e of ['drop','dragleave'])$('#drop-zone').addEventListener(e,x=>{x.preventDefault();$('#drop-zone').classList.remove('dragging');if(e==='drop')loadFile(x.dataTransfer.files[0]);});
-$('#design-form').addEventListener('submit',async e=>{e.preventDefault();if(submitting)return;if(!state.image)return toast('Add a photo of your space first.');submitting=true;const token=roomContext.begin();clearTimeout(pollTimer);$('#generate-button').disabled=true;try{if(state.auth!==true&&!await init())return;await shellReady;if(!roomContext.current(token))return;if(!document.querySelector('.fz-home')?.fzBilling?.authorizeDesign)throw Error('Please try again when your account has loaded.');const authorization=await document.querySelector('.fz-home')?.fzBilling?.authorizeDesign(3);if(!authorization)return;const job=await api('/api/jobs',{method:'POST',headers:{...authorization,'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({...Object.fromEntries(new FormData(e.target)),...(state.floorPlan?{floorPlan:true,layout:state.planLayout}:{}),market:state.market,language:shell?.getLanguage()||'en',image:state.image})});if(!applyJob(job,token))return;renderKey='';view('designs');poll();}catch(e){toast(e.message);}finally{submitting=false;$('#generate-button').disabled=false;}});
+$('#design-form').addEventListener('submit',async e=>{e.preventDefault();if(submitting)return;if(!state.image)return toast('Add a photo of your space first.');submitting=true;const token=roomContext.begin();clearTimeout(pollTimer);$('#generate-button').disabled=true;try{if(state.auth!==true&&!await init())return;await shellReady;if(!roomContext.current(token))return;if(!document.querySelector('.fz-home')?.fzBilling?.authorizeDesign)throw Error('Please try again when your account has loaded.');const authorization=await document.querySelector('.fz-home')?.fzBilling?.authorizeDesign(3);if(!authorization)return;const job=await api('/api/jobs',{method:'POST',headers:{...authorization,'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({...Object.fromEntries(new FormData(e.target)),...(state.floorPlan?{floorPlan:true,layout:state.planLayout,request:$('#design-request').value}:{}),market:state.market,language:shell?.getLanguage()||'en',image:state.image})});if(!applyJob(job,token))return;renderKey='';view('designs');poll();}catch(e){toast(e.message);}finally{submitting=false;$('#generate-button').disabled=false;}});
 function active(){return state.job?.designs.some(d=>['generating','analyzing','searching','adapting'].includes(d.status)||d.items?.some(x=>x.status==='searching'));}
 function poll(){clearTimeout(pollTimer);const token=roomContext.capture(),id=state.job?.id;if(!id)return;pollTimer=setTimeout(async()=>{if(!roomContext.current(token)||state.job?.id!==id)return;try{const job=await api('/api/jobs/'+id);if(!applyJob(job,token)){if(roomContext.current(token)&&state.job?.id===id&&active())poll();return;}pollErrors=0;if(state.view==='designs')renderDesigns();if(state.view==='shopping')renderShop();if(active())poll();else document.querySelector('.fz-home')?.fzBilling?.refresh(true);}catch(e){if(!roomContext.current(token))return;pollErrors++;if(pollErrors===2)toast(translate('Reconnecting to your search…','جارٍ الاتصال…'));if(state.view==='shopping')renderShop();if(state.view==='designs')renderDesigns();if(active())poll();else toast(e.message);}},Math.min(10000,1500*(pollErrors+1)));}
 function renderDesigns(){
  const j=state.job;if(!j)return;
+ const recover=$('#fp-recover');
+ recover.hidden=true;
+ if(j.options?.floorPlan&&j.designs.length&&j.designs.every(d=>!d.image&&d.status==='error')){
+  styleTour.stop();renderKey='';updateImage($('#original-thumb'),j.original);
+  $('#designs').classList.remove('is-creating');
+  for(const id of ['#design-grid','#design-studio','#design-gallery-nav'])$(id).hidden=true;
+  $('#generation-status').textContent='';
+  const unclear=j.designs.some(d=>d.error==='PLAN_UNCLEAR');
+  recover.querySelector('span').textContent=unclear?
+   translate('Choose the floor drawing. Your brief is saved.','اختَر لوحة الدور. طلبك محفوظ.'):
+   translate('The designs couldn’t be completed. Your brief is saved.','ما اكتملت التصاميم. طلبك محفوظ.');
+  const button=recover.querySelector('button');button.disabled=false;
+  button.textContent=translate('Review plan','راجع المخطط');
+  recover.hidden=false;return;
+ }
  // The first actual render opens immediately; later arrivals never change the selection.
  const ready=j.designs.findIndex(d=>d.image);
  if(ready!==-1){void choose(j.designs[state.design]?.image?state.design:ready);return;}

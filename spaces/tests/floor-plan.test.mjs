@@ -37,3 +37,39 @@ test('honor the brief, keep geometry by default, and check candidate floor plans
  }
  await assert.rejects(analyzePlan(photo,{judge:async()=>({is_floor_plan:false})}),/PLAN_UNCLEAR/);
 });
+
+import {discussPlan} from '../floor-plan.mjs';
+import {sheetAreas} from '../public/floor-plan.js';
+import {loadImage,createCanvas} from '@napi-rs/canvas';
+test('detect a strip of framed CAD layouts and repaint one from original vectors',async()=>{
+ let raw='0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n',n=0;
+ for(let i=0;i<6;i++){
+  const x=i*22;
+  for(const [a,b,c,d] of [[0,0,22,0],[22,0,22,10],[22,10,0,10],[0,10,0,0],[20,0,20,10],[3,2,16,2],[3,2,3,8],[3,8,16,8],[16,8,16,2],[10,8,10,4]]){
+   raw+=['0','LINE',5,100+n++,100,'AcDbEntity',8,0,100,'AcDbLine',10,x+a,20,b,30,0,11,x+c,21,d,31,0,''].join('\n');
+  }
+ }
+ raw+='0\nENDSEC\n0\nEOF\n';
+ const decode=async area=>loadImage(Buffer.from((await planPreview(file(raw),1,area)).image.split(',')[1],'base64'));
+ const image=await decode(),{width,height}=image,c=createCanvas(width,height).getContext('2d');
+ c.drawImage(image,0,0);
+ const parts=sheetAreas(c.getImageData(0,0,width,height).data,width,height);
+ assert.equal(parts.length,6);
+ const {left,top,w,h}=parts[3],selected=await decode([left,top,w,h].map(x=>x.toFixed(8)).join(','));
+ assert.ok(selected.height>1000&&selected.width>2100);
+ for(const invalid of ['-1,0,1,1','0,0,0,0','nope','1,0,1,1'])await assert.rejects(planPreview(file(raw),1,invalid),{status:422});
+});
+test('preserve long conversations and let clients change layout naturally',async()=>{
+ const request='أبي مكتبين للمديرين. '.repeat(35)+'\nOffice: قريبين؟\nClient: إي، قسمهم بفاصل زجاج.';
+ const {reply}=await discussPlan({request},async ([part])=>{
+  assert.match(part.text,/بفاصل زجاج/);return {reply:'نحط فاصل زجاج بينهم.'};
+ });
+ assert.match(reply,/فاصل/);
+ let calls=0;
+ const ctx=await analyzePlan({}, {request,layout:'auto',judge:async ([p])=>{
+  assert.match(p.text,/بفاصل زجاج/);
+  return ++calls===1?{is_floor_plan:false}:{is_floor_plan:true,layout:'replan',fixed:['core'],zones:['offices']};
+ }});
+ assert.equal(calls,2);assert.equal(ctx.layout,'replan');assert.match(ctx.request,/بفاصل زجاج/);
+ await assert.rejects(discussPlan({request:'x'.repeat(8001)}),{status:400});
+});

@@ -41,8 +41,6 @@
  #floor-plan #fp-image{display:block!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:min(30dvh,294px)!important;object-fit:contain!important;pointer-events:none}
  #fp-crop-box{position:absolute;pointer-events:none;border:2px solid #227a58;background:#268a5210;box-shadow:0 0 0 1000px #132f2677}
  #floor-plan .fp-toolbar{min-height:46px!important}
- #floor-plan #fp-mode{display:grid!important;grid-template-columns:1fr 1fr;padding:4px;border-radius:13px;background:var(--scene-wash);margin:2px 0 16px}
- #floor-plan #fp-mode button[aria-pressed=true]{background:var(--scene-sage)!important;color:#fff!important;box-shadow:0 1px 5px #12241d20!important}
  #floor-plan label{display:block!important;font-size:16px!important;font-weight:600!important;color:inherit!important;margin:0 0 6px!important}
  #floor-plan textarea{display:block!important;border:1px solid var(--scene-line)!important;border-radius:13px!important;resize:vertical;
   background:var(--scene-surface)!important;color:inherit!important;width:100%!important;margin:0!important;padding:11px 14px!important;
@@ -55,4 +53,29 @@
   #floor-plan[open]{margin:auto auto 0!important;border-radius:24px 24px 0 0!important;width:100vw!important;max-height:calc(100dvh - env(safe-area-inset-top) - 10px)!important}
   #floor-plan .fp-inner{padding:18px 20px max(16px,env(safe-area-inset-bottom))!important}
  }
+}
+@layer findzia-space-scene {
+ #floor-plan [hidden][hidden][hidden]{display:none!important}
+ #floor-plan #fp-create[hidden],#floor-plan #fp-other[hidden],#floor-plan #fp-crop[hidden],#floor-plan #fp-edit[hidden]{display:none!important}
+ #floor-plan #fp-pick h3{font-size:17px;margin:6px 0 10px}
+ #floor-plan #fp-sheets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-height:39dvh;overflow:auto}
+ #floor-plan #fp-sheets button{display:flex!important;flex-direction:column!important;gap:3px!important;padding:6px!important;border:1px solid var(--scene-line)!important;background:white!important;color:#264839!important;font-size:12px!important}
+ #floor-plan #fp-sheets canvas{display:block;width:100%;height:clamp(57px,8dvh,92px);object-fit:contain}
+ #floor-plan #fp-sheets button:is(:hover,:focus-visible){border-color:var(--scene-sage)!important}
+ #floor-plan #fp-whole,#floor-plan #fp-edit{color:var(--scene-muted)!important;font-size:13px!important}
+ #floor-plan .fp-toolbar:not(:has(button:not([hidden]):not(.fp-pages *))):has(.fp-pages[hidden]){display:none!important}
+ #floor-plan .fp-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 8px}
+ #floor-plan .fp-heading label{margin:0!important}
+ #floor-plan #fp-chat:not(:empty){display:flex;flex-direction:column;gap:8px;max-height:26dvh;overflow:auto;overscroll-behavior:contain;margin-bottom:12px}
+ #floor-plan #fp-chat p{font-size:15px!important;line-height:1.6!important;border-radius:16px;margin:0!important;padding:10px 13px!important;white-space:pre-wrap;overflow-wrap:anywhere;max-width:93%;text-align:start}
+ #floor-plan .fp-client{align-self:flex-end;color:white!important;background:var(--scene-sage)}
+ #floor-plan .fp-office{align-self:flex-start;color:var(--scene-text)!important;background:var(--scene-wash)}
+ #floor-plan #fp-compose{display:flex;align-items:flex-end;background:var(--scene-surface);border:1px solid var(--scene-line);border-radius:18px;padding:8px;gap:6px}
+ #floor-plan #fp-compose:focus-within{border-color:var(--scene-sage)}
+ #floor-plan #fp-brief{height:66px;min-height:54px!important;max-height:30dvh;outline:none!important;padding:6px!important;background:none!important;border:0!important;resize:vertical;flex:1;min-width:0}
+ #floor-plan #fp-send{border-radius:50%!important;background:var(--scene-sage)!important;color:white!important;width:40px!important;flex:none}
+ #floor-plan #fp-feedback:not(:empty){padding:6px;font-size:14px}
+ #designs #fp-recover{width:min(90%,420px)!important;margin:12vh auto!important;display:grid!important;text-align:center;justify-items:center;gap:16px;line-height:1.6}
+ #designs #fp-recover[hidden]{display:none!important}
+ #designs:has(#fp-recover:not([hidden])) .scene-tools button[data-action=redesign]{display:none!important}
 }
