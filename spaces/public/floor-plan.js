@@ -1,7 +1,7 @@
 // File chooser and review are separate from the paid design request.
 const copy={
  open:['Upload a floor plan','ارفع مخطط'], title:['Your floor plan','مخططك'], close:['Close','إغلاق'],
- replace:['Change file','تغيير الملف'], busy:['Opening the plan…','نجهّز المخطط…'],
+ replace:['Change file','تغيير الملف'], busy:['Loading your plan…','نحمّل المخطط…'],zoom:['Opening the drawing…','نفتح اللوحة…'],read:['Preparing the preview…','نجهّز المعاينة…'],
  format:['Choose a DWG, DXF, PDF or a plan image.','اختر ملف DWG أو DXF أو PDF أو صورة للمخطط.'],
  failed:['Couldn’t read the plan. Try a PDF or a clear image.','ما قدرنا نقرأ المخطط. جرّب PDF أو صورة واضحة.'],
  size:['Choose a file under 20 MB.','اختر ملف حجمه أقل من ٢٠ ميغا.'],
@@ -177,6 +177,9 @@ export function mountFloorPlan({normalizeImage,submit}){
   if(ticket!==id)return;
   picture.src=image;await picture.decode();
   if(ticket!==id)return;
+  // A secondary CAD viewport includes distant construction marks. At phone
+  // scale this can look completely white. Navigate the focused sheets instead.
+  if(kind==='cad')total=1;
   page=n;pages=total;$('.fp-pages').hidden=total<=1;
   $('#fp-number').textContent=kind==='cad'?t(n===1?'focus':'full'):n+' / '+total;
   $('#fp-previous').disabled=n<=1;$('#fp-next').disabled=n>=total;
@@ -210,7 +213,8 @@ export function mountFloorPlan({normalizeImage,submit}){
   cancelChat();
   controller?.abort();controller=new AbortController();
   const id=++ticket;
-  review.hidden=true;status.textContent=t('busy');
+  review.hidden=true;dialog.scrollTop=0;status.classList.add('fp-loading');status.textContent=t(r?'zoom':'busy');
+  try{
   if(source.size>20*1024*1024){status.textContent=t('size');return;}
   try{
    const file=source,kind=await planKind(file);
@@ -223,6 +227,7 @@ export function mountFloorPlan({normalizeImage,submit}){
    const area=r?'&area='+[r.left,r.top,r.w,r.h].map(x=>x.toFixed(8)).join(','):'';
    const response=await fetch('/api/plan-preview?page='+n+area,{method:'POST',body:file,headers:{'Content-Type':'application/octet-stream'},signal:controller.signal});
    if(!response.ok)throw Error(response.status===429?'limit':'failed');
+   if(id===ticket)status.textContent=t('read');
    const data=await response.json();
    if(id!==ticket)return;fileKind=data.kind;await show(data.image,data.pages,n,id,data.kind,!!r);
   }catch(e){
@@ -230,6 +235,7 @@ export function mountFloorPlan({normalizeImage,submit}){
    if(r&&overview)await show(overview,pages,page,id,fileKind);
    status.textContent=t(e.message==='limit'?'limit':'failed');
   }
+  }finally{if(id===ticket)status.classList.remove('fp-loading');}
  }
  function open(){
   if(!dialog.open)dialog.showModal();
@@ -242,10 +248,11 @@ export function mountFloorPlan({normalizeImage,submit}){
  }
  function edit(image,request,layout){
   open();source=null;drawing=false;fileKind=null;$('#fp-name').textContent=t('preview');resetChat();brief.value=request;sync();
-  show(image,1,1,++ticket).catch(()=>status.textContent=t('failed'));
+  const id=++ticket;status.classList.add('fp-loading');status.textContent=t('read');
+  show(image,1,1,id).catch(()=>{if(id===ticket)status.textContent=t('failed')}).finally(()=>{if(id===ticket)status.classList.remove('fp-loading')});
  }
  function clear(){
-  ticket++;controller?.abort();controller=null;source=null;picture.removeAttribute('src');
+  status.classList.remove('fp-loading');ticket++;controller?.abort();controller=null;source=null;picture.removeAttribute('src');
   $('#fp-name').textContent='';overview='';panels=[];picking=false;$('#fp-sheets').replaceChildren();resetChat();review.hidden=true;crop(false);
  }
  button.onclick=$('#fp-replace').onclick=()=>input.click();

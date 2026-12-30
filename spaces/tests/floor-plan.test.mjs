@@ -73,3 +73,19 @@ test('preserve long conversations and let clients change layout naturally',async
  assert.equal(calls,2);assert.equal(ctx.layout,'replan');assert.match(ctx.request,/بفاصل زجاج/);
  await assert.rejects(discussPlan({request:'x'.repeat(8001)}),{status:400});
 });
+
+import {mapPlanRooms,interiorImage} from '../floor-plan.mjs';
+test('map each furnished variant and ground the eye-level view in its crop and full plan',async()=>{
+ const room={en:'Office',ar:'مكتب',box:[60,100,450,500],detail:'two chairs facing desk'};
+ const plan={inlineData:{data:'plan'}},crop={inlineData:{data:'zoom'}};
+ const rooms=await mapPlanRooms(plan,async ([,p])=>{
+  assert.equal(p,plan);
+  return {rooms:[room,{...room,box:[60,102,450,500]},{...room,box:[100,400,10,10]},{...room,box:[60,520,450,920]}]};
+ });
+ assert.equal(rooms.length,2);
+ await assert.rejects(mapPlanRooms(plan,async()=>({rooms:[]})),/NO_ROOMS/);
+ await interiorImage(crop,plan,rooms[0],async ([prompt,a,b],opts)=>{
+  assert.equal(a,crop);assert.equal(b,plan);assert.ok(opts.image);
+  assert.match(prompt.text,/eye-level/);assert.match(prompt.text,/two chairs/);
+ });
+});

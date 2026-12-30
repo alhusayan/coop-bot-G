@@ -79,3 +79,36 @@
  #designs #fp-recover[hidden]{display:none!important}
  #designs:has(#fp-recover:not([hidden])) .scene-tools button[data-action=redesign]{display:none!important}
 }
+@layer findzia-space-scene {
+ @keyframes fp-progress{to{transform:rotate(360deg)}}
+ #floor-plan .fp-status.fp-loading{display:grid!important;place-content:center!important;min-height:210px;gap:16px;color:var(--scene-text)!important;font-size:16px!important}
+ #floor-plan .fp-loading:before,#plan-rooms i{content:"";display:block;width:21px;height:21px;margin:auto;border-radius:50%;border:2px solid #899c9250;border-top-color:var(--scene-sage);animation:fp-progress .8s linear infinite}
+ #floor-plan .fp-loading:before{width:34px;height:34px;border-width:3px}
+ #floor-plan .fp-toolbar{flex-wrap:wrap!important}
+ #floor-plan #fp-sheets{max-height:44dvh}
+ html[data-space-scene] #shopping.in-interior #design-variants,html[data-space-scene] #shopping.in-interior [data-action=redesign],
+ html[data-space-scene] #shopping #plan-rooms[hidden],html[data-space-scene] #shopping #inside-back[hidden]{display:none!important}
+ #shopping #inside-back,#shopping #plan-rooms{align-self:center;max-width:620px;width:100%;color:var(--scene-text);text-align:start}
+ #shopping #inside-back{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 12px;line-height:1.4}
+ #inside-back strong{font-size:16px}
+ #shopping #inside-back button,#shopping #plan-rooms button{color:inherit!important;border:none!important;font:inherit!important;font-size:14px!important;font-weight:600!important;display:flex!important;align-items:center;gap:6px;background:none!important;cursor:pointer!important;padding:0!important;min-height:40px;box-shadow:none!important}
+ #shopping #inside-back button{background:var(--scene-wash)!important;border-radius:30px!important;padding:6px 12px!important;white-space:nowrap}
+ [dir=rtl] #inside-back svg{transform:scaleX(-1)}
+ #shopping #plan-rooms{min-width:0;overflow:hidden;padding-top:15px}
+ #shopping #plan-rooms h2{font:inherit;font-size:16px!important;line-height:1.5!important;text-align:start!important;font-weight:650!important;margin:0 0 9px!important;letter-spacing:0}
+ #plan-rooms .inside-list{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;overscroll-behavior-inline:contain;padding-bottom:5px}
+ #shopping #plan-rooms .inside-list button{flex:0 0 clamp(105px,31%,154px);min-width:0;flex-direction:column;scroll-snap-align:start;line-height:1.45!important;text-align:center!important;white-space:normal!important}
+ #plan-rooms .inside-thumb{width:100%;aspect-ratio:1.46;position:relative;border-radius:14px;overflow:hidden;background:var(--scene-wash);display:grid}
+ #plan-rooms .inside-thumb img{position:absolute;width:100%;height:100%;max-width:none!important;max-height:none!important;object-fit:fill}
+ #plan-rooms .inside-thumb img:not([style*="left"]){object-fit:cover}
+ #plan-rooms .inside-thumb i{position:absolute;inset:0;border-color:#ffffff70;border-top-color:white;z-index:2}
+ #plan-rooms [aria-busy=true] .inside-thumb:after{content:"";position:absolute;inset:0;background:#001e18a1}
+ #plan-rooms .room-wait,#plan-rooms .room-caption{display:flex;align-items:center;gap:10px;color:var(--scene-muted);font-size:14px;line-height:1.6}
+ #plan-rooms .room-wait i{margin:0}
+ #plan-rooms .room-caption:empty{display:none}
+ @media(min-width:900px){
+  html[data-space-scene] #shopping #plan-rooms{grid-column:2}
+  html[data-space-scene] #shopping.in-interior .room-stage #inside-back{grid-column:1/-1;grid-row:1;max-width:none}
+  html[data-space-scene] #shopping.in-interior .room-stage .scene-pick-media{grid-row:2 / span 4!important}
+ }
+}

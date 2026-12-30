@@ -1,4 +1,4 @@
-import {planPreview,discussPlan,analyzePlan,designPlanPrompt,verifyPlan} from './floor-plan.mjs';
+import {mapPlanRooms,interiorImage,planPreview,discussPlan,analyzePlan,designPlanPrompt,verifyPlan} from './floor-plan.mjs';
 import {designBilling} from './design-billing.mjs';
 import {searchLocalCatalog} from './shopify.mjs';
 import {searchOriginalPiece,prioritizeOriginalPiece,SEARCH_ENGINE,SEARCH_REVISION} from './findzia-engine.mjs';
@@ -88,7 +88,71 @@ async function body(req,cap=19*1024*1024){let size=0,chunks=[];for await(const b
 async function erasureBody(req){let size=0,chunks=[];for await(const b of req){size+=b.length;if(size>MAX_ERASURE_BYTES)throw error('ERASURE_REQUEST_TOO_LARGE',413);chunks.push(b);}return Buffer.concat(chunks);}
 function ownerJob(id,owner){const j=state.jobs[id];if(!j||j.owner!==owner&&j.owner!=='demo')throw error('NOT_FOUND',404);return j;}
 function mutateJob(id,owner){const j=ownerJob(id,owner);if(j.owner==='demo')throw error('DEMO_READ_ONLY',403);return j;}
-function publicJob(j){return {id:j.id,revision:state.revision||0,created:j.created,room:/[\u0600-\u06ff]/.test(j.room)?'Your room':j.room,options:j.options,original:'/media/'+j.id+'/original.jpg',demo:j.owner==='demo',designs:j.designs.map(({furnishing,inventory_backup,opened_image,billing,...d},i)=>({...d,title:STYLES[i].en,description:'',needs_rescan:d.matching_version!==3||d.inventory_version!==INVENTORY_VERSION,items:d.matching_version===3?(d.items||[]).map(x=>preferLocalResults(filterApprovedItem(x,j.options.market))).map(({furnishing_offers,...x})=>({...x,offers:(x.offers||[]).map(o=>({...o,purchase_unit:o.purchase_unit||(/pillow|cushion/i.test(x.name_en)&&/\b(?:cover|case)\b/i.test(o.title)?'Cover only · insert not included':null)})),occurrences:occurrences(x).map(v=>({...v,crop:v.crop?'/media/'+j.id+'/'+v.crop:null})),crop:x.crop?'/media/'+j.id+'/'+x.crop:null})):[],image:d.image?'/media/'+j.id+'/'+d.image:null}))};}
+// Each room gets a private, single-image shopping job. This keeps item IDs,
+// crops, saved offers and searches isolated from its siblings and the plan.
+function roomSnapshot(parent,d){
+ const atlas=d.atlas;
+ if(!atlas||atlas.source!==d.image)return {status:'idle'};
+ return {status:atlas.status,rooms:atlas.rooms.map(({ar,en,box,child},index)=>{
+  const job=state.jobs[child],view=job?.designs[0];
+  const linked=job&&job.parent===parent.id&&job.owner===parent.owner;
+  return {ar,en,box,index,...(linked&&view.image?{job:child,image:'/media/'+child+'/'+view.image}:{}),
+   status:!linked?'idle':view.image?'ready':view.status==='generating'?'pending':'error'};
+ })};
+}
+function planRooms(j,i,mode,index){
+ const d=j.designs[i],owner=j.owner,source=d.image;
+ if(!j.options.floorPlan||!source||j.owner==='demo')throw error('INVALID_INPUT');
+ const key='rooms:'+j.id+':'+i;
+ const status=roomSnapshot(j,d);
+ if(mode==='status')return status;
+ if(mode==='list'){
+  if(status.status==='ready'||tasks.has(key))return status;
+  if(tasks.size>=10)throw error('PROVIDER_BUSY',429);
+  consume(owner,'room-map',90);
+  const atlas=d.atlas={source,status:'pending',rooms:[]};persist();
+  launch(key,async()=>{
+   try{
+    atlas.rooms=await mapPlanRooms(await analysisImage(fileImage(j,source)));
+    atlas.status='ready';
+   }catch{atlas.status='error';}
+   persist();
+  });
+  return roomSnapshot(j,d);
+ }
+ if(mode!=='open'||!Number.isSafeInteger(index)||status.status!=='ready'||!status.rooms[index])throw error('INVALID_INPUT');
+ const room=d.atlas.rooms[index],prior=status.rooms[index];
+ if(prior.status==='pending'||prior.status==='ready')return status;
+ if(tasks.has(key+':'+index))return status;
+ if(tasks.size>=10)throw error('PROVIDER_BUSY',429);
+ consume(owner,'room-view',60);
+ consume('all','room-view',600);
+ const id=room.child||randomBytes(12).toString('hex');
+ const child={id,owner,parent:j.id,created:j.created,billing_owner:j.billing_owner,room:room.en,
+  options:{...j.options,floorPlan:false,room:room.en,request:'',keep:'',interior:{parent:j.id,design:i,index,en:room.en,ar:room.ar}},
+  designs:[{id:'room',status:'generating',image:null,items:[],retries:0}]};
+ mkdirSync(resolve(DATA,id),{recursive:true,mode:0o700});
+ room.child=id;state.jobs[id]=child;persist();
+ launch(key+':'+index,async()=>{
+  const view=child.designs[0];
+  try{
+   const bytes=await cropPiece(readFileSync(resolve(DATA,j.id,source)),room.box);
+   writeFileSync(resolve(DATA,id,'original.jpg'),bytes,{mode:0o600});
+   const result=await interiorImage(fileImage(child,'original.jpg'),await analysisImage(fileImage(j,source)),room);
+   if(state.jobs[id]!==child||d.image!==source)throw Error('STALE');
+   const name=result.mimeType==='image/jpeg'?'design-0.jpg':'design-0.png';
+   const {default:sharp}=await import('sharp');
+   const data=Buffer.from(result.data,'base64'),meta=await sharp(data,{limitInputPixels:40000000}).metadata();
+   if(!['jpeg','png'].includes(meta.format)||Math.min(meta.width,meta.height)<160)throw Error('INVALID_IMAGE');
+   writeFileSync(resolve(DATA,id,name),data,{mode:0o600});
+   view.image=name;view.status='ready';persist();
+   launch('shop:'+id+':0',()=>identifyAndShop(child,0));
+  }catch{view.status='error';persist();}
+ });
+ return roomSnapshot(j,d);
+}
+
+function publicJob(j){return {id:j.id,revision:state.revision||0,created:j.created,room:/[\u0600-\u06ff]/.test(j.room)?'Your room':j.room,options:j.options,original:'/media/'+j.id+'/original.jpg',demo:j.owner==='demo',designs:j.designs.map(({atlas,furnishing,inventory_backup,opened_image,billing,...d},i)=>({...d,title:STYLES[i].en,description:'',needs_rescan:d.matching_version!==3||d.inventory_version!==INVENTORY_VERSION,items:d.matching_version===3?(d.items||[]).map(x=>preferLocalResults(filterApprovedItem(x,j.options.market))).map(({furnishing_offers,...x})=>({...x,offers:(x.offers||[]).map(o=>({...o,purchase_unit:o.purchase_unit||(/pillow|cushion/i.test(x.name_en)&&/\b(?:cover|case)\b/i.test(o.title)?'Cover only · insert not included':null)})),occurrences:occurrences(x).map(v=>({...v,crop:v.crop?'/media/'+j.id+'/'+v.crop:null})),crop:x.crop?'/media/'+j.id+'/'+x.crop:null})):[],image:d.image?'/media/'+j.id+'/'+d.image:null}))};}
 function consume(owner,key,max){const q=new Date().toISOString().slice(0,10)+':'+owner+':'+key;if((state.quota[q]||0)>=max)throw error('TRIAL_LIMIT',429);state.quota[q]=(state.quota[q]||0)+1;persist();}
 const productDetails=createDetailsService({directory:resolve(DATA,'product-details'),onStart:owner=>{
  // Separate bounded enrichment allowance. Does not touch the Findzia wallet,
@@ -303,7 +367,7 @@ export function createServer(){return http.createServer({requestTimeout:30000,he
    res.writeHead(200,{...headers,'X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':policy,'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
    return res.end(req.method==='HEAD'?undefined:page);
  }
- if(path==='/api/jobs'&&req.method==='GET')return send(res,200,{jobs:Object.values(state.jobs).filter(j=>j.owner===owner).sort((a,b)=>b.created-a.created).map(publicJob)});
+ if(path==='/api/jobs'&&req.method==='GET')return send(res,200,{jobs:Object.values(state.jobs).filter(j=>j.owner===owner&&!j.parent).sort((a,b)=>b.created-a.created).map(publicJob)});
  if(path==='/api/jobs'&&req.method==='POST'){
    const b=await body(req);const idem=String(req.headers['idempotency-key']||'').slice(0,100);
    const prior=idem&&Object.values(state.jobs).find(j=>j.owner===owner&&j.idempotency===idem);if(prior)return send(res,200,publicJob(prior));
@@ -331,9 +395,22 @@ export function createServer(){return http.createServer({requestTimeout:30000,he
  const match=path.match(/^\/api\/jobs\/([a-f0-9]{24})(?:\/(select|retry|search|focus|replace|results|picks)(?:\/(\d+))?)?$/);
  if(match){const [,id,action,itemIndex]=match;
    if(req.method==='GET'&&!action)return send(res,200,publicJob(ownerJob(id,owner)));
-   if(req.method==='DELETE'&&!action){const j=mutateJob(id,owner);if(j.designs.some(d=>d.billing)||[...tasks.keys()].some(k=>k.includes(j.id)))throw error('JOB_BUSY',409);delete state.jobs[id];rmSync(resolve(DATA,id),{recursive:true,force:true});persist();return send(res,200,{ok:true});}
+   if(req.method==='DELETE'&&!action){
+    const j=mutateJob(id,owner);
+    if(j.parent)throw error('INVALID_INPUT');
+    const family=[j,...Object.values(state.jobs).filter(x=>x.parent===id&&x.owner===owner)];
+    const busy=[...tasks.keys(),...itemTasks.keys()];
+    if(family.some(x=>x.designs.some(d=>d.billing)||busy.some(k=>k.includes(x.id))))throw error('JOB_BUSY',409);
+    for(const x of family){delete state.jobs[x.id];rmSync(resolve(DATA,x.id),{recursive:true,force:true});}
+    persist();return send(res,200,{ok:true});
+   }
    if(req.method==='POST'){
      const j=action==='select'?ownerJob(id,owner):mutateJob(id,owner),b=await body(req),i=Number(b.design),d=j.designs[i];if(!d)throw error('INVALID_INPUT');if(d.status==='adapting')throw error('JOB_BUSY',409);
+     if(action==='select'&&b.interiors){
+       if(!allowedOrigin(req))throw error('origin_not_allowed',403);
+       return send(res,200,planRooms(j,i,b.interiors,b.room));
+     }
+     if(j.parent&&action==='retry')throw error('INVALID_INPUT');
      if(action==='results'){
        const item=d.items.find(x=>x.id===String(itemIndex));if(!item)throw error('INVALID_INPUT');
        const market=String(b.view?.lastSearch?.country||'');if(!MARKETS[market])throw error('INVALID_INPUT');
