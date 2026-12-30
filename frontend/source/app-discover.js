@@ -820,9 +820,6 @@ function show(lang,country,currency,prefill){
    strip.append(chip);
   }
   section.append(row);
-  if(isPick&&products.some(p=>p.sponsored)){
-   section.append(node('small',ar?'قد نحصل على عمولة عند الشراء عبر بعض الروابط.':'We may earn a commission on purchases through some links.','picks-notice'));
-  }
   section.append(strip);
   if(!isPick)translateRecent(cards);
  }
@@ -1046,8 +1043,7 @@ function show(lang,country,currency,prefill){
   const ads={wrap:node('section','','discover-section'),grid:node('div','','discover-cards')};
   ads.wrap.append(node('h3',ar?'إعلانات فايندزيا':'Findzia listings'),ads.grid);
   const shops=node('div','','discover-cards');
-  const partnerNotice=node('small');partnerNotice.hidden=true;
-  let amazonNotice=false;
+  const amazonNotice=node('small');amazonNotice.hidden=true;
   shops.setAttribute('role','group');
   shops.setAttribute('aria-label',ar?'عروض المتاجر':'Store offers');
   const pager=()=>button(ar?'عرض المزيد':'Show more','discover-more');
@@ -1075,7 +1071,7 @@ function show(lang,country,currency,prefill){
    }
   }
   // Keep the original animation running across the debounce and network phases.
-  waiting.before(status,notice,adError,ads.wrap,partnerNotice,shops);
+  waiting.before(status,notice,adError,ads.wrap,amazonNotice,shops);
   waiting.after(shopError,more);
   adsMore.hidden=true;
   update();
@@ -1156,14 +1152,10 @@ function show(lang,country,currency,prefill){
      const a=offerCard(item,lang,seen,currency);
      if(a){
       labels.set(index,a.querySelector('strong'));
-      if(item.partner_id&&partnerNotice.hidden){
-       partnerNotice.textContent=ar?'قد نحصل على عمولة عند الشراء عبر بعض الروابط.':'We may earn a commission on purchases through some links.';
-       partnerNotice.hidden=false;
-      }
-      if(item.price_time&&!amazonNotice){
-       amazonNotice=true;
-       partnerNotice.append(node('br'),ar?'بصفتنا شريكًا لأمازون، نكسب من عمليات الشراء المؤهلة. أسعار أمازون وتوفر المنتجات وقت العرض قد تتغير. يُعتمد السعر والتوفر في أمازون عند الشراء.':'As an Amazon Associate we earn from qualifying purchases. Amazon prices and availability can change after the time shown. The price and availability at checkout on Amazon apply.');
-       partnerNotice.append(node('br'),ar?'بعض محتويات هذا الموقع من أمازون وتُعرض كما هي وقد تتغير أو تُحذف في أي وقت.':'Some content on this site comes from Amazon and is provided as is. Amazon may change or remove it at any time.');
+      if(item.price_time&&amazonNotice.hidden){
+       amazonNotice.hidden=false;
+       amazonNotice.append(ar?'بصفتنا شريكًا لأمازون، نكسب من عمليات الشراء المؤهلة. أسعار أمازون وتوفر المنتجات وقت العرض قد تتغير. يُعتمد السعر والتوفر في أمازون عند الشراء.':'As an Amazon Associate we earn from qualifying purchases. Amazon prices and availability can change after the time shown. The price and availability at checkout on Amazon apply.');
+       amazonNotice.append(node('br'),ar?'بعض محتويات هذا الموقع من أمازون وتُعرض كما هي وقد تتغير أو تُحذف في أي وقت.':'Some content on this site comes from Amazon and is provided as is. Amazon may change or remove it at any time.');
       }
       const group=item.scope==='local'?(item.local_basis?domestic:local):global;
       group.push({item,link:a,key:offerKeys.get(a)});

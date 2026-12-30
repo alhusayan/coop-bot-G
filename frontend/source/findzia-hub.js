@@ -482,9 +482,10 @@ if(appStrip){
    market.addEventListener('scroll',trackStrip,{passive:true});
    window.addEventListener('pageshow',restore);
    window.addEventListener('storage',syncSuppression);
-   $('#iphone-strip-close').addEventListener('click',()=>{
+   $('#iphone-strip-close').addEventListener('click',event=>{
     remember();
-    $('#home-link').focus({preventScroll:true});
+    // Retain a keyboard target without focusing the wordmark after taps.
+    if(event.detail===0&&!event.pointerType)$('#home-link').focus({preventScroll:true});
    });
   }
  }

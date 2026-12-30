@@ -122,7 +122,6 @@ html[dir=rtl] .spot-pin{transform:translate(50%,-50%)}
 .market-recent .market-row-title,.market-picks .market-row-title{margin-top:12px}
 .market-picks[hidden],.market-recent[hidden]{display:none}
 .pick-star{color:#bf7846;font-size:.88em;margin-inline-end:7px}
-.picks-notice{display:block;margin:0 0 7px;color:var(--muted);font-size:12px;line-height:1.5}
 #discover .recent-strip :is(.recent-product,.pick-product){box-sizing:border-box;align-items:stretch}
 #discover .recent-strip .pick-product{width:clamp(108px,40%,182px)}
 #discover .recent-strip:is([data-count="1"],[data-count="2"],[data-count="3"])>button{

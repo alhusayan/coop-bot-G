@@ -23,6 +23,25 @@
     id:['Tutup','Kunjungi toko','Buka di tab baru'],
     ms:['Tutup','Lawati kedai','Dibuka dalam tab baharu']
   };
+  const commissionCopy = {
+    ar:'قد تحصل فايندزيا على عمولة إذا اشتريت عبر هذا الرابط.',
+    en:'Findzia may earn a commission if you buy through this link.',
+    nl:'Findzia kan een commissie ontvangen als je via deze link koopt.',
+    fr:'Findzia peut toucher une commission si vous achetez via ce lien.',
+    de:'Findzia erhält möglicherweise eine Provision, wenn du über diesen Link kaufst.',
+    es:'Findzia puede recibir una comisión si compras a través de este enlace.',
+    it:'Findzia potrebbe ricevere una commissione se acquisti tramite questo link.',
+    pt:'A Findzia pode receber uma comissão se comprar através deste link.',
+    tr:'Bu bağlantıdan alışveriş yaparsanız Findzia komisyon kazanabilir.',
+    ru:'Findzia может получить комиссию за покупку по этой ссылке.',
+    zh:'通过此链接购买，Findzia 可能会获得佣金。',
+    ja:'このリンクから購入すると、Findzia が手数料を受け取る場合があります。',
+    ko:'이 링크로 구매하면 Findzia가 수수료를 받을 수 있습니다.',
+    hi:'इस लिंक से खरीदने पर Findzia को कमीशन मिल सकता है।',
+    ur:'اس لنک سے خریداری پر Findzia کو کمیشن مل سکتا ہے۔',
+    id:'Findzia dapat menerima komisi jika Anda membeli melalui tautan ini.',
+    ms:'Findzia mungkin menerima komisen jika anda membeli melalui pautan ini.'
+  };
   const priceCopy = {
     en:['approx.','Store price'],ar:['تقريبًا','سعر المتجر'],nl:['ca.','Winkelprijs'],
     fr:['env.','Prix boutique'],de:['ca.','Shoppreis'],es:['aprox.','Precio en tienda'],
@@ -894,7 +913,8 @@
       if(a.referrerPolicy)go.referrerPolicy=a.referrerPolicy;
       if(!market)go.dataset.offerOutbound=a.matches('.fz-saved-link')?'saved':a.matches('.fz-quick-card')?'recommendation':'results';
       const arrow=node('span','arrow','↗');arrow.setAttribute('aria-hidden','true');go.append(arrow);
-      const hint=node('div','note',note);hint.id='fz-offer-note';go.setAttribute('aria-describedby',hint.id);
+      const message=go.relList.contains('sponsored')?(commissionCopy[lang]||commissionCopy.en):note;
+      const hint=node('div','note',message);hint.id='fz-offer-note';go.setAttribute('aria-describedby',hint.id);
       footer.append(go,hint);
     }
     dialog.append(bar,content,footer);

@@ -23,7 +23,7 @@ test('Marketplace resumes only products opened in a preview, with no search or o
   },lang);
   const title=lang==='ar'?'سماعات لاسلكية':'Wireless headphones';
   const items=Array.from({length:8},(_,i)=>({
-   title:title+' '+i,merchant:'Studio',url:'https://shop.example/p/'+i,
+   partner_id:i===0?'sponsored-item':undefined,title:title+' '+i,merchant:'Studio',url:'https://shop.example/p/'+i,
    image:'https://images.example/'+i+'.webp',currency:'KWD',price:12+i,scope:'global'
   }));
   const ad={id:'c'.repeat(32),kind:'product',title:lang==='ar'?'فنجان قهوة':'Coffee cup',has_photo:true,
@@ -60,6 +60,9 @@ test('Marketplace resumes only products opened in a preview, with no search or o
   const open=async i=>{
    await page.locator('.market-offer a[href="'+items[i].url+'"]').click();
    assert.equal(await dialog.locator('.op-title').innerText(),items[i].title);
+   assert.equal(await dialog.locator('.op-go[rel~=sponsored]').count(),i===0?1:0);
+   assert.equal(/commission|عمولة/.test(await dialog.locator('.op-note').innerText()),i===0);
+   assert.doesNotMatch(await page.locator('.discover-results').textContent(),/commission|عمولة/);
    await close();
   };
   await open(0);await open(1);await open(0);
@@ -67,6 +70,7 @@ test('Marketplace resumes only products opened in a preview, with no search or o
   assert.deepEqual(await recent.locator('.recent-name').allTextContents(),[items[0].title,items[1].title]);
   const picks=page.locator('.pick-product');
   assert.equal(await picks.count(),6);
+  assert.doesNotMatch(await page.locator('.market-welcome').textContent(),/commission|عمولة/);
   const picked=await picks.evaluateAll(nodes=>nodes.map(n=>n.productURL));
   assert.ok(picked.every(url=>url!==items[0].url&&url!==items[1].url));
   assert.equal(await recent.first().locator('img').getAttribute('src'),items[0].image);
