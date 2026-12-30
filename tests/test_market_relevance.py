@@ -28,7 +28,12 @@ class AliRelevance(unittest.TestCase):
                'Pool filter pump lid cover', 'Pool cover repair patch kit',
                '24PCS Pool Cover Clips', 'Solar blanket reel kit for swimming pool covers',
                'Baby pool diaper cover', 'Pool cover up dress', 'Swimming pool float bean bag cover',
-               'Swimming Pool Cover Straps', 'Pool table waterproof dust cover', 'Pool towels']
+               'Swimming Pool Cover Straps', 'Pool table waterproof dust cover', 'Pool towels',
+               '12 Pack Pool Cover Weights with Hooks, Tarp Weights for Swimming Pool',
+               'Patio Chaise Lounge Chair Cover Pool Furniture Bed Protection',
+               'Ground Cloth Cover Tarp for Above Ground Pools',
+               'Pool Tarp Waterproof Floor Liner for Outdoor Swimming Pools',
+               'Foldable Shade Cover Mesh Tarp For Greenhouse Yard Balcony Barn Swimming Pool']
         for q in ('pool covers','swimming pool cover','غطاء مسبح','أغطية مسابح'):
             self.assertCountEqual(matches(q, *bad, *good), good)
             self.assertEqual(ali_keywords(q),'swimming pool cover tarp')
@@ -45,6 +50,9 @@ class AliRelevance(unittest.TestCase):
                         ('tent poles','Aluminum tent pole')]:
             self.assertEqual(ali_keywords(q),q)
             self.assertEqual(matches(q,title),[title])
+        self.assertEqual(matches('iPhone 16 case', 'Cover for iPhone 15 17 Pro',
+                                 'Case for iPhone16Pro', 'Cover for iPhone 15 16 17'),
+                         ['Case for iPhone16Pro','Cover for iPhone 15 16 17'])
         self.assertEqual(matches('iphone case','Samsung Galaxy Case','Clear iPhone case'), ['Clear iPhone case'])
 
     def test_other_categories_and_attributes(self):

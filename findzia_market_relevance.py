@@ -9,7 +9,7 @@ _ALIASES = {
     'pool': 'pools مسبح مسابح للمسبح للمسابح',
     'accessory': 'accessories اكسسوارات ملحقات',
     'supply': 'supplies',
-    'clip': 'clips clamps مشبك مشابك',
+    'clip': 'clips clamp clamps مشبك مشابك',
     'strap': 'straps اشرطه',
     'filter': 'filters فلتر',
     'drain': 'drains تصريف',
@@ -47,6 +47,8 @@ _POOL_PARTS = re.compile(
     r'outlets?|inlets?|strainers?|baskets?|pipe|gaskets?|fittings?|o rings?|seals?|repair|patch(?:es)?|'
     r'clips?|clamps?|fasteners?|buckles?|rollers?|reels?|winches?|anchors?|springs?|'
     r'cover up|poncho|swimwear|swimsuit|towels?|diaper|nappy|bean bag|lounger|float|'
+    r'(?:cover|tarp) weights?|water bags?|chair covers?|furniture|chaise lounge|daybed|'
+    r'floor liners?|ground (?:cloth|sheet|mat|cover)|underlay|groundsheet|greenhouse|'
     r'plant cover|shade sail|sunshade net|مضخه|مضخات|فلتر|تصريف|صمام|مشابك|اصلاح|بلياردو)\b')
 _POOL_AUX = set('strap cable rope bag holder hook tensioner'.split())
 _TENT_PARTS = re.compile(
@@ -57,7 +59,7 @@ _TENT_PARTS = re.compile(
 
 def _terms(text):
     names = set()
-    for word in tokens(text):
+    for word in tokens(re.sub(r'\biphone(?=\d)', 'iphone ', text, flags=re.I)):
         if word in _ALIAS:
             word = _ALIAS[word]
         elif word.isascii() and word.endswith(('sses', 'ches', 'shes', 'xes')):
@@ -100,13 +102,15 @@ def ali_matches(rows, query, category='', language='en'):
     core = _terms(category) if category else wanted
     anchors = {w for w in core - _GENERIC if len(w) > 1 and not w.isdigit()}
     pool = _pool_cover(core, _plain(category or query))
-    pool_part = wanted & {'clip','strap','filter','drain','pump','patch','repair','reel','roller'}
+    pool_part = wanted & {'clip','strap','filter','drain','pump','patch','repair','reel','roller','weight'}
     if not category and pool_part:
         pool = False
     tent = 'tent' in core and core <= {'tent','camping'} | _GENERIC
     phone = bool(core & _DEVICE)
     want_case = bool(wanted & _CASE)
     device_models = wanted & (_DEVICE - {'phone'})
+    # A multi-model case is fine when the requested generation is listed.
+    generation = re.search(r'\biphone\s*(\d{1,2})(?!\d)', query, re.I)
     allow_device = phone and (want_case or 'accessory' in wanted)
     compare_english = language == 'en' and bool(anchors) and all(t.isascii() for t in anchors)
     ranked = []
@@ -135,6 +139,8 @@ def ali_matches(rows, query, category='', language='en'):
             if 'tent' not in have or _TENT_PARTS.search(text):
                 continue
         elif phone and want_case:
+            if generation and not re.search(r'(?<!\d)' + generation[1] + r'(?!\d)', text):
+                continue
             if device_models and not device_models & have:
                 continue
             if not (have & _DEVICE and have & _CASE):
