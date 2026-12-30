@@ -240,8 +240,12 @@
     const target=doc?.getElementById('plan-input');
     if(view?.name==='findzia-project-space'&&target&&typeof target.onchange==='function'){
      // Reuse the same file, preview, crop and design workflow without a second upload.
-     target.files=picker.files;
-     target.dispatchEvent(new view.contentWindow.Event('change',{bubbles:true}));
+     const selected=new view.contentWindow.CustomEvent('findzia:floor-plan',{detail:picker.files[0],cancelable:true});
+     if(target.dispatchEvent(selected)){
+      // The previous Space bundle handles only the native change event.
+      target.files=picker.files;
+      target.dispatchEvent(new view.contentWindow.Event('change',{bubbles:true}));
+     }
      cancelPlan();message();return;
     }
    }catch{cancelPlan();message(copy('error'),true);return}
