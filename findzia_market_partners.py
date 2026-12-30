@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import httpx
 
 from findzia_merchant_catalog import MARKETS, https_url, search
+from findzia_market_relevance import ali_keywords
 from experiment.findzia_shopify_catalog import retry_seconds
 
 # Stable positions in the combined cursor. Never use a cursor as a URL.
@@ -217,7 +218,7 @@ class AliExpress:
         currency = MARKETS[market] if MARKETS[market] in ALI_CURRENCIES else 'USD'
         params = dict(method='aliexpress.affiliate.product.query', app_key=self.key,
                       sign_method='sha256', timestamp=str(int(time.time()*1000)), format='json',
-                      v='2.0', keywords=query, tracking_id=self.tracking, ship_to_country=market,
+                      v='2.0', keywords=ali_keywords(query), tracking_id=self.tracking, ship_to_country=market,
                       target_currency=currency, page_no=str(page), page_size='20',
                       target_language=lang.upper() if lang.upper() in ALI_LANGS else 'EN')
         message = ''.join(k+params[k] for k in sorted(params))

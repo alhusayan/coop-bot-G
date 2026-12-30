@@ -20,6 +20,7 @@ from experiment.findzia_market_evidence import MerchantMarkets
 from findzia_merchant_catalog import MARKETS, PARTNER_FEEDS, PARTNER_PARAMS, https_url, search, tokens
 from findzia_market_partners import AffiliateChannel, PARTNERS, MAX_PAGE, amazon_search, etsy_search, providers
 from findzia_discover_rank import Demand
+from findzia_market_relevance import ali_matches
 from findzia_one_catalog import OneCatalog
 from findzia_market_providers import (EBAY_PAGE_SIZE, EBAY_RESULT_LIMIT, EbayBrowse,
                                       EbayPage, marketplace_catalog)
@@ -509,14 +510,14 @@ def install(app, store, currencies, reply, catalog):
             admit(request)
         # Web opts in. Existing native and JSON clients keep the single-response contract.
         live = locale(target) if stream_titles and query else ''
-        payload = await collect(market, query, lang, topic, filters, cursor, q, '' if live else target,
-                                (shop_cursor, ebay_offset, positions))
+        payload = await collect(market, query, lang, topic, filters, cursor, q, target,
+                                (shop_cursor, ebay_offset, positions), defer_titles=bool(live))
         if live and payload['items']:
             return StreamingResponse(offer_titles.stream(payload, live), media_type='text/event-stream',
                                      headers={'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no'})
         return reply(payload)
 
-    async def collect(market, query, lang, topic, filters, cursor, q, target, position, *, smart=False):
+    async def collect(market, query, lang, topic, filters, cursor, q, target, position, *, smart=False, defer_titles=False):
         shop_cursor, ebay_offset, positions = position or market_positions('')
         if smart:
             rows, counts = [], {}
@@ -553,10 +554,10 @@ def install(app, store, currencies, reply, catalog):
                     return await ebay.search(query, market, ebay_offset, local_first=True)
                 return await ebay.search(query, market, ebay_offset)
 
-            # Smart Shopping compares normalized English terms before translating titles.
-            # Request matching AliExpress titles, preserving native marketplace browsing.
+            # Compare English catalog terms before localization. Native clients
+            # without a title translation target still need localized source titles.
             def partner_language(i):
-                if smart and PARTNERS[i] == 'aliexpress' and query.isascii():
+                if (smart or target) and PARTNERS[i] == 'aliexpress' and query.isascii():
                     return 'en'
                 return language
 
@@ -589,7 +590,11 @@ def install(app, store, currencies, reply, catalog):
                 if isinstance(result,Exception) or result is None:
                     failed.append(i)
                     continue
-                groups.append(result.items)
+                group = list(result.items)
+                demand.rank(group, counts)
+                if PARTNERS[i] == 'aliexpress':
+                    group = ali_matches(group, query, TOPICS.get(topic, ''), partner_language(i))
+                groups.append(group)
                 if result.more and positions[i] < MAX_PAGE[i]:
                     following[i] = positions[i]+1
             # Keep a missed page if any provider can still advance. No
@@ -606,7 +611,7 @@ def install(app, store, currencies, reply, catalog):
             ebay_rows = []
         # Rank within each source so a long first page cannot bury the other.
         groups = [rows, ebay_rows, *groups]
-        for group in groups:
+        for group in (rows, ebay_rows):
             demand.rank(group, counts)
         rows = [row for batch in zip_longest(*groups) for row in batch if row is not None]
         items,seen,partner_ids=[],set(),set()
@@ -647,7 +652,7 @@ def install(app, store, currencies, reply, catalog):
             # Keep all other offers, with the original order inside each group.
             items.sort(key=lambda r: (not r.get('local_basis'), r['scope'] != 'local'))
         # Only enrich the public response, never mutate cached provider rows.
-        if query and target:
+        if query and target and not defer_titles:
             # Amazon supplies localized titles directly. Keep its content out of external AI calls.
             await translator.titles([row for row in items if translatable(row)], target)
         payload = dict(items=items, browse=enabled or ebay.auth.enabled or bool(active) or bool(rows))
