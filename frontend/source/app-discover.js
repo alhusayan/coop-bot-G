@@ -354,7 +354,6 @@ function offerCard(item,lang,seen,currency,listing=false,previewOnly=false){
    if(!listing&&item.price_check)a.append(node('span',labels.low,'price-alert'));
    a.append(title);
    a.append(shop);
-   if(item.partner_id)a.append(node('small',labels.affiliate));
    if(listing&&(item.published||item.offer_until))a.append(node('small',listingDates(item,lang,true)));
    if(currency&&item.currency!==currency&&!item.price_time){
     // Keep the numeric amounts for the preview, independent of the card's locale.
