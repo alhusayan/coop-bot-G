@@ -256,6 +256,10 @@ class AliExpress:
             row = offer('AliExpress', key, item.get('product_title'), link,
                         item.get('product_main_image_url'), price, code)
             if row:
+                # The affiliate query usually supplies only a destination.
+                # Never infer domestic stock from delivery speed, title or currency.
+                if market in ('KW', 'SA') and item.get('ship_from_country') == market:
+                    row.update(scope='local', local_basis='aliexpress_ship_from')
                 extra = item.get('product_small_image_urls')
                 row['images'] = sequence(obj(extra).get('string') if isinstance(extra, dict) else extra)
                 rows.append(row)

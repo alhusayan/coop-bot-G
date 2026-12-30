@@ -172,6 +172,24 @@ class PartnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertCountEqual([c[0] for c in calls], ['native', 'web'])
         self.assertNotEqual(calls[0][1], calls[1][1])
 
+    async def test_ali_shipping_destination_is_not_origin(self):
+        env = config('ALIEXPRESS',APP_KEY='test',APP_SECRET='test',TRACKING_ID='test')
+        async def fake(client,url,**kwargs):
+            country = kwargs['data']['ship_to_country']
+            items = [dict(product_id=i, product_title='Fast local delivery', delivery_days=1,
+                          ship_to_country=country, ship_from_country=origin,
+                          product_main_image_url='https://ae01.alicdn.com/shoes.jpg',
+                          promotion_link='https://s.click.aliexpress.com/e/'+str(i),
+                          target_sale_price='12', target_sale_price_currency='USD')
+                     for i,origin in enumerate((None,'CN',country),1)]
+            return dict(aliexpress_affiliate_product_query_response=dict(
+                resp_result=dict(resp_code=200,result=dict(products=items))))
+        with patch.dict(os.environ,env,clear=True), patch('findzia_market_partners.post',fake):
+            for country in ('KW','SA'):
+                page = await AliExpress().fetch(None, 'shoes', country, 'en', 1)
+                self.assertEqual([r.get('local_basis') for r in page.items],
+                                 [None,None,'aliexpress_ship_from'])
+
     async def test_ali_destination_and_limits(self):
         requests=[]
         def handle(request):
@@ -355,7 +373,8 @@ class PartnerTests(unittest.IsolatedAsyncioTestCase):
         def row(name):
             return dict(title='Shoes',merchant=name,price='10',currency='USD',image=image,
                         url=f'https://{name}.example/shoe',scope='global')
-        async def ebay(q,market,offset):
+        async def ebay(q,market,offset,*,local_first=False):
+            self.assertTrue(local_first)
             return EbayPage([row('ebay')])
         async def shop(q,market,lang,cursor=''):
             return dict(status='ok',items=[dict(row('shop'),store='shop',in_stock=True,

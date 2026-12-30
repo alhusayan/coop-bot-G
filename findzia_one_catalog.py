@@ -74,18 +74,41 @@ class OneCatalog(ShopifyCatalog):
         super().__init__(countries, transport=transport, markets=OneMarkets(countries, stores))
         self.signer = signer
 
-    async def discover(self, query, country, lang, *, cursor=''):
-        # Discovery displays stores by name. Only mark origin when proven, but
-        # an unknown origin can still have a verified price and destination.
-        result = await self._search(query, country, lang, discovery=True, cursor=cursor)
+    async def discover(self, query, country, lang, *, cursor='', local_first=False):
+        # The destination-only page owns the cursor. An optional ships_from
+        # search can supplement it, never replace or advance it.
+        async def local_page():
+            try:
+                async with asyncio.timeout(4.5):
+                    page = await self._search(query, country, lang, discovery=True,
+                                              origin_country=country)
+                if page['status'] == 'ok':
+                    return [row for row in page['items']
+                            if row.get('merchant_country_evidence') == 'shopify_origin_filter'
+                            and row.get('merchant_country') == country
+                            and row.get('destination_country') == country]
+            except (TimeoutError, ValueError, KeyError, TypeError, AttributeError):
+                pass
+            return []
+
+        general = self._search(query, country, lang, discovery=True, cursor=cursor)
+        if local_first and country in ('KW','SA') and not cursor and self.inflight < 6:
+            result, domestic = await asyncio.gather(general, local_page())
+        else:
+            result, domestic = await general, []
         seen, items = set(), []
-        for row in result['items']:
+        for row in domestic + result['items']:
             key = row.get('product_id') or url_key(row['url'])
             if key not in seen and row.get('shipping_evidence') == 'catalog_filter':
-                items.append(self.markets.classify(row, country))
+                resolved = self.markets.classify(row, country)
+                if resolved['merchant_country_evidence'] == 'shopify_origin_filter':
+                    resolved['local_basis'] = 'shopify_ships_from'
+                items.append(resolved)
                 seen.add(key)
+        if local_first:
+            print('DISCOVER Shopify local', country, sum(bool(r.get('local_basis')) for r in items), flush=True)
         print('DISCOVER CATALOG', result['status'], len(items), flush=True)
-        return dict(items=items[:24], cursor=result.get('cursor', ''), status=result['status'])
+        return dict(items=items[:30] if domestic else items[:24], cursor=result.get('cursor', ''), status=result['status'])
 
     async def search(self, query, country, lang='en', *, image_b64='', mime='image/jpeg'):
         # Also obtain a positively identified overseas origin. General results

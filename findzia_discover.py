@@ -19,6 +19,7 @@ from experiment.findzia_market_evidence import MerchantMarkets
 from findzia_merchant_catalog import MARKETS, PARTNER_FEEDS, PARTNER_PARAMS, https_url, search, tokens
 from findzia_market_partners import AffiliateChannel, PARTNERS, MAX_PAGE, amazon_search, etsy_search, providers
 from findzia_discover_rank import Demand
+from findzia_one_catalog import OneCatalog
 from findzia_market_providers import (EBAY_PAGE_SIZE, EBAY_RESULT_LIMIT, EbayBrowse,
                                       EbayPage, marketplace_catalog)
 from findzia_market_language import MarketLanguage
@@ -198,18 +199,22 @@ class MarketPages:
         except TimeoutError:
             return {'status': 'busy', 'items': []}
         try:
-            page = await asyncio.wait_for(self.catalog.discover(query, market, language,
-                **({'cursor': cursor} if cursor else {})), 8)
+            options = {'cursor': cursor} if cursor else {}
+            if not cursor and market in ('KW', 'SA') and isinstance(self.catalog, OneCatalog):
+                options['local_first'] = True
+            page = await asyncio.wait_for(self.catalog.discover(query, market, language, **options), 8)
             # Keep only fields used by the marketplace. Recheck store warnings
             # and apply demand ordering to fresh copies for each viewer.
             rows = []
-            for item in page['items'][:24]:
+            for item in page['items'][:30]:
                 if not item.get('in_stock') or item.get('destination_country') != market:
                     continue
                 rows.append(dict(title=item['title'], merchant=item['store'], url=item['url'],
                     image=item['image'], price=item['price_amount'], currency=item['currency'],
                     scope=item.get('market_scope', 'unknown'), shopify=True,
                     images=item.get('images', [])))
+                if item.get('local_basis') == 'shopify_ships_from' and item.get('merchant_country') == market:
+                    rows[-1]['local_basis'] = 'shopify_ships_from'
             return dict(items=rows, status=page.get('status', 'ok'), cursor=page.get('cursor', ''))
         except (TimeoutError, KeyError, ValueError, TypeError, OSError, httpx.HTTPError, AttributeError):
             return {'status': 'unavailable', 'items': []}
@@ -466,7 +471,11 @@ def install(app, store, currencies, reply, catalog):
                 return await pages.get(query, market, language, topic, filters, q, shop_cursor)
 
             async def ebay_page():
-                return await ebay.search(query, market, ebay_offset) if use_ebay else EbayPage([])
+                if not use_ebay:
+                    return EbayPage([])
+                if not smart and not cursor and market in ('KW', 'SA'):
+                    return await ebay.search(query, market, ebay_offset, local_first=True)
+                return await ebay.search(query, market, ebay_offset)
 
             # Smart Shopping compares normalized English terms before translating titles.
             # Request matching AliExpress titles, preserving native marketplace browsing.
@@ -536,7 +545,7 @@ def install(app, store, currencies, reply, catalog):
                 partner_ids.add(partner_id)
             seen.add(row['url'])
             items.append({k:row[k] for k in ('title','price','currency','image','url','merchant','scope',
-                'partner_id','used_price','price_time','export_market') if k in row})
+                'partner_id','used_price','price_time','export_market','local_basis') if k in row})
             item = items[-1]
             if row.get('source') == 'etsy':
                 item['source'] = 'etsy'
@@ -553,9 +562,14 @@ def install(app, store, currencies, reply, catalog):
                     item['album_key'] = key
         for item in items:
             item['scope'] = display_scope(item, market)
+            if item.get('local_basis') and item['scope'] == 'local' and market in ('KW','SA'):
+                item['local_country'] = market
         items = screen(items)
         if smart:
             return {'items': items}
+        if market in ('KW', 'SA'):
+            # Keep all other offers, with the original order inside each group.
+            items.sort(key=lambda r: (not r.get('local_basis'), r['scope'] != 'local'))
         # Only enrich the public response, never mutate cached provider rows.
         if query and target:
             # Amazon supplies localized titles directly. Keep its content out of external AI calls.

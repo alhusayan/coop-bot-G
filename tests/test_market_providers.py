@@ -116,6 +116,74 @@ class Providers(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await client.search('grill','KW'))
         self.assertEqual(len(self.requests),2)
 
+    async def test_ebay_domestic_stock_and_destination_are_independent(self):
+        for country, abroad in [('KW','SA'),('SA','KW')]:
+            item = dict(product(), itemLocation={'country':country},
+                        shippingOptions=[{'shippingCostType':'FIXED'}])
+            for example in [dict(item,itemLocation={'country':abroad}),
+                            dict(item,itemLocation={}),dict(item,shippingOptions=[]),
+                            dict(item,shippingOptions=[{'type':'PICKUP'}])]:
+                row = ebay_items({'itemSummaries':[example]}, country)[0]
+                self.assertNotIn('local_basis', row)
+            row = ebay_items({'itemSummaries':[item]}, country)[0]
+            self.assertEqual((row['local_basis'],row['scope']),('ebay_item_location','local'))
+            self.assertFalse(ebay_items(dict(itemSummaries=[item],warnings=[{}]),country))
+            self.browse = httpx.Response(200,json=dict(itemSummaries=[item],next='more'))
+            self.requests.clear()
+            page = await self.ebay().search('grill',country,local_first=True)
+            self.assertEqual(len(page.items),1)
+            self.assertEqual(page.next_offset,24)
+            self.assertCountEqual([r.url.params['filter'] for r in self.requests if r.method=='GET'],
+                [f'buyingOptions:{{FIXED_PRICE}},deliveryCountry:{country}'+extra
+                 for extra in ('',',itemLocationCountry:'+country)])
+
+    async def test_bad_domestic_response_preserves_general_and_quota(self):
+        def handle(request):
+            if 'itemLocationCountry' in request.url.params.get('filter',''):
+                return httpx.Response(400,json={'errors':[{'errorId':12002}]})
+            return self.handle(request)
+        ebay = EbayBrowse(self.path,transport=httpx.MockTransport(handle))
+        page = await ebay.search('grill','KW',local_first=True)
+        self.assertEqual(len(page.items),1)
+        self.assertFalse(ebay.blocked)
+        ebay.daily_cap = 3
+        self.assertFalse(ebay.reserve(optional=True))
+        self.assertTrue(ebay.reserve())
+        self.assertFalse(ebay.reserve())
+
+    async def test_shopify_shipping_filters_and_physical_variants(self):
+        requests = []
+        def handle(request):
+            catalog = json.loads(request.content)['params']['arguments']['catalog']
+            requests.append(catalog)
+            local = 'ships_from' in catalog['filters']
+            def product(key, shipping):
+                return {'id':key,'title':'Grill','variants':[{
+                    'url':'https://store.example/products/'+key,'availability':{'available':True},
+                    'price':{'currency':'USD','amount':2300},'requires':{'shipping':shipping},
+                    'media':[{'type':'image','url':'https://store.example/g.jpg'}]}]}
+            products = [product('local',True),product('download',False),product('missing',None)] if local else [
+                        product('global',True), product('local',True)]
+            return httpx.Response(200,json={'result':{'structuredContent':{
+                'products':products,'pagination':{'has_next_page':True,'cursor':'local' if local else 'general'}}}})
+        shop = OneCatalog(['kw','sa','us'],lambda x:'',transport=httpx.MockTransport(handle))
+        pages = findzia_discover.MarketPages(shop)
+        for market in ('KW','SA'):
+            requests.clear()
+            first = await pages.fetch('grill',market,'en','')
+            self.assertEqual(first['cursor'],'general')
+            self.assertEqual([row.get('local_basis') for row in first['items']],['shopify_ships_from',None])
+            self.assertEqual([row['scope'] for row in first['items']],['local','unknown'])
+            self.assertEqual(len(requests),2)
+            self.assertTrue(all(r['filters']['ships_to']=={'country':market} for r in requests))
+            self.assertIn([{'country':market}],[r['filters'].get('ships_from') for r in requests])
+            await pages.fetch('grill',market,'en','general')
+            self.assertEqual(len(requests),3)
+            self.assertNotIn('ships_from',requests[-1]['filters'])
+        requests.clear()
+        await pages.fetch('grill','US','en','')
+        self.assertEqual(len(requests),1)
+
     def test_filter_and_link_validation(self):
         valid = product()
         bad = [dict(valid,**override) for override in [
@@ -146,17 +214,17 @@ class Providers(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result['items'], [])
             self.assertTrue(result['retry'])
             self.assertNotIn('cursor',result)
-            params = self.requests[-1].url.params
+            params = next(r.url.params for r in self.requests if r.method=='GET' and 'itemLocationCountry' not in r.url.params['filter'])
             self.assertEqual(params['q'],'barbecue grill Foldable')
             self.assertEqual(params['filter'],'buyingOptions:{FIXED_PRICE},deliveryCountry:KW')
             self.assertTrue(get(cursor='shopify-page')['retry'])
             status='ok'
             self.assertEqual(get()['items'][0]['merchant'],'eBay')
-            self.assertEqual(len(self.requests),3)
+            self.assertEqual(len(self.requests),5)
             status='busy'
             self.browse=httpx.Response(503)
             self.assertTrue(get()['retry'])
-            self.assertEqual(len(self.requests),4)
+            self.assertIn(len(self.requests),(6,7))  # an immediate 503 can cancel the extra local lookup
 
     def test_parallel_search_interleaves_both_sources_and_preserves_cursor(self):
         ebay = self.ebay()
@@ -227,6 +295,9 @@ class Providers(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len({r['url'] for p in (first,second,last) for r in p['items']}),5)
             self.assertNotIn('cursor',last)
             requests = [r.url.params for r in self.requests if r.method=='GET']
+            domestic=[p for p in requests if 'itemLocationCountry:KW' in p['filter']]
+            self.assertEqual([p['offset'] for p in domestic], ['0'])
+            requests=[p for p in requests if p not in domestic]
             self.assertEqual([p['offset'] for p in requests], ['0','24','48'])
             for p in requests:
                 self.assertEqual(p['limit'], '24')
@@ -290,7 +361,7 @@ class Providers(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual([r['merchant'] for r in result['items']],
                                      ['Shop','eBay'] if enabled_shop else [])
             self.assertEqual(len(calls), int(enabled_shop))
-            self.assertEqual(len([r for r in self.requests if r.method=='GET']), 2 if enabled_shop else 0)
+            self.assertEqual(len([r for r in self.requests if r.method=='GET']), 4 if enabled_shop else 0)
 
     async def test_token_scoped_to_market_only(self):
         def handle(request):

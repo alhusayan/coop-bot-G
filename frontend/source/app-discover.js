@@ -341,6 +341,17 @@ function offerCard(item,lang,seen,currency,listing=false,previewOnly=false){
    if(item.display_title)title.title=item.title;
    const shop=node('small',item.merchant+(listing?'':' ↗︎'));shop.dir='auto';
    shop.className='discover-merchant';
+   if(!listing&&item.scope==='local'&&item.local_basis&&['KW','SA'].includes(item.local_country)){
+    let region=item.local_country;
+    try{region=new Intl.DisplayNames([lang],{type:'region'}).of(region)||region}catch{}
+    const prefix=item.local_basis==='shopify_ships_from'?(lang==='ar'?'بلد المتجر':'Merchant origin'):
+     item.local_basis==='ebay_item_location'?(lang==='ar'?'موقع السلعة':'Item location'):(lang==='ar'?'يُشحن من':'Ships from');
+    const flag=node('span',item.local_country==='KW'?'🇰🇼':'🇸🇦');
+    flag.setAttribute('role','img');
+    flag.title=prefix+' · '+region;
+    flag.setAttribute('aria-label',flag.title);
+    shop.prepend(flag,' ');
+   }
    const money=(amount,code)=>new Intl.NumberFormat(lang,{style:'currency',currency:code,minimumFractionDigits:0}).format(amount);
    const original=node('bdi',money(price,item.currency));
    const prices=node('div','','discover-price');prices.append(original);
@@ -951,7 +962,7 @@ function show(lang,country,currency,prefill){
   const listingQuery=value=>[value,...Array.from(picks,([key,id])=>facets[key].values[id].en)]
    .filter(Boolean).join(' ').slice(0,100);
   const listingText=listingQuery(typed);
-  let alternate='',firstGlobal=null;
+  let alternate='',firstGlobal=null,firstOther=null;
   const status=node('div','','discover-state');
   status.setAttribute('role','status');
   const notice=node('div','','discover-state');
@@ -1056,7 +1067,7 @@ function show(lang,country,currency,prefill){
      const searches=storeSearchSection(data,lang,country);
      if(searches)cards.append(searches);
     }
-    const local=[],global=[];
+    const domestic=[],local=[],global=[];
     for(const item of data.items){
      const a=offerCard(item,lang,seen,currency);
      if(a){
@@ -1069,11 +1080,15 @@ function show(lang,country,currency,prefill){
        partnerNotice.append(node('br'),ar?'بصفتنا شريكًا لأمازون، نكسب من عمليات الشراء المؤهلة. أسعار أمازون وتوفر المنتجات وقت العرض قد تتغير. يُعتمد السعر والتوفر في أمازون عند الشراء.':'As an Amazon Associate we earn from qualifying purchases. Amazon prices and availability can change after the time shown. The price and availability at checkout on Amazon apply.');
        partnerNotice.append(node('br'),ar?'بعض محتويات هذا الموقع من أمازون وتُعرض كما هي وقد تتغير أو تُحذف في أي وقت.':'Some content on this site comes from Amazon and is provided as is. Amazon may change or remove it at any time.');
       }
-      const group=item.scope==='local'?local:global;
+      const group=item.scope==='local'?(item.local_basis?domestic:local):global;
       group.push({item,link:a,key:offerKeys.get(a)});
      }
     }
-    for(const row of ordered(local,'local',cursor))shops.insertBefore(storeCard(row.link,lang),firstGlobal);
+    for(const row of ordered(domestic,'domestic',cursor))shops.insertBefore(storeCard(row.link,lang),firstOther||firstGlobal);
+    for(const row of ordered(local,'local',cursor)){
+     const card=storeCard(row.link,lang);
+     shops.insertBefore(card,firstGlobal);firstOther??=card;
+    }
     for(const row of ordered(global,'global',cursor)){
      const card=storeCard(row.link,lang);
      shops.append(card);firstGlobal??=card;
@@ -1082,7 +1097,7 @@ function show(lang,country,currency,prefill){
     more.textContent=ar?'عرض المزيد':'Show more';
     more.onclick=()=>stores(data.cursor);
     loadingShops=false;update();
-    if(cursor)reveal((local[0]||global[0])?.link);
+    if(cursor)reveal((domestic[0]||local[0]||global[0])?.link);
    }catch(error){
     if(seq!==version||signal.aborted)return;
     hasMore=false;loadingShops=false;
