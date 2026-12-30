@@ -64,7 +64,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const messages={get PLAN_UNCLEAR(){return translate('Use a clear overhead plan of one floor.','اختر مخطط واضح لدور واحد من فوق.');},credits_exhausted:'You’ve used your credits. Add credits to search another piece.',credits_unavailable:'Could not check your credits. Please try again.',sign_in_required:'Please open your account and try again.',session_expired:'Please sign in again.',guest_session_expired:'Please reopen your account and try again.',search_in_progress:'Another search is still running. Please wait.',search_already_processed:'This search was already processed. Reopen the piece.',REQUEST_ID_REQUIRED:'Please refresh this page and try again.',OUT_OF_STOCK:'This piece sold out. We’re finding another option.',STOCK_UNCONFIRMED:'Check availability at the store before choosing this piece.',TRIAL_LINK_REQUIRED:'Open your private preview link to start.',NOT_CONFIGURED:'Designs are temporarily unavailable. Please try again later.',MODEL_UNAVAILABLE:'The design service is temporarily unavailable.',GENERATION_FAILED:'We couldn’t create this design. Please try again.',NO_IMAGE:'The design didn’t arrive. Please try again.',PROVIDER_BUSY:'We’re busy right now. Please try again shortly.',TRIAL_LIMIT:'You’ve reached today’s preview limit. Come back tomorrow.',IMAGE_TOO_LARGE:'Choose a photo under 20 MB.',INVALID_IMAGE:'Please try a JPG, PNG or WebP photo.',NOT_A_ROOM:'Use a clear photo of an interior, outdoor space, building or empty plot.',INTERRUPTED:'This design was interrupted. Try it again.',NO_ITEMS:'We couldn’t identify the pieces. Please try this design again.',ENGINE_UNAVAILABLE:'Search is temporarily unavailable. Please try again shortly.',SEARCH_FAILED:'The stores aren’t responding. Please try again.',DEMO_READ_ONLY:'Upload your own photo to customise a room.',NOT_FOUND:'This room has expired or belongs to another browser.',JOB_BUSY:'This room is still being prepared.',INVALID_CROP:'This piece is not clear enough to search.',ROOM_FUNCTION_MISMATCH:'This design did not match your request. Please try again.'};
 function toast(text){$('#toast').textContent=translate(text);$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),5500);}
 async function api(path,opt={}){const r=await request(path,{...opt,headers:{'Content-Type':'application/json',...opt.headers}});let data;try{data=await r.json();}catch{throw Error('Connection interrupted. Please try again.');}if(!r.ok)throw Object.assign(Error(messages[data.error]||'Something went wrong. Please try again.'),{code:data.error});return data;}
-function resetRoom(){stopGallery();state.floorPlan=false;state.planLayout=null;styleTour.stop();originalLayer.close();clearTimeout(pointTimer);pointStarted.clear();pointFocus=null;pointLaunches.clear();roomContext.begin();optionOrder.clear();clearTimeout(pollTimer);closeSheet();state.job=null;state.image=null;designArrival=[];designJob='';generationStarted=0;state.design=0;state.compare=false;state.itemId=null;updateImage($('#selected-image'),'');renderKey='';shopKey='';pollErrors=0;$('#items-list').innerHTML='';$('#hotspots').innerHTML='';}
+function resetRoom(){stopGallery();clearImageStatus();state.floorPlan=false;state.planLayout=null;styleTour.stop();originalLayer.close();clearTimeout(pointTimer);pointStarted.clear();pointFocus=null;pointLaunches.clear();roomContext.begin();optionOrder.clear();clearTimeout(pollTimer);closeSheet();state.job=null;state.image=null;designArrival=[];designJob='';generationStarted=0;state.design=0;state.compare=false;state.itemId=null;updateImage($('#selected-image'),'');renderKey='';shopKey='';pollErrors=0;$('#items-list').innerHTML='';$('#hotspots').innerHTML='';}
 function applyJob(job,token){if(!roomContext.current(token)||!acceptsJob(state.job,job))return false;state.job=job;return true;}
 async function changeJob(path,body){const token=roomContext.capture(),id=state.job?.id;const authorization=['/retry','/replace'].includes(path)?await document.querySelector('.fz-home')?.fzBilling?.authorizeDesign(1):{};if(!authorization)return false;const job=await api('/api/jobs/'+id+path,{method:'POST',headers:authorization,body:JSON.stringify({...body,language:shell?.getLanguage()||'en'})});return state.job?.id===id&&applyJob(job,token);}
 function view(name){$('#return-designs').hidden=!state.job;if(name!=='designs')styleTour.stop();state.view=name;$$('.view').forEach(x=>x.classList.toggle('hidden',x.id!==name));window.scrollTo({top:0,behavior:'instant'});if(name==='designs')renderDesigns();if(name==='shopping')renderShop();}
@@ -239,7 +239,29 @@ function fitRoomPhoto(){
 $('#selected-image').addEventListener('load',()=>{fitRoomPhoto();if(state.view==='shopping')renderShop();});
 // A plan has three independent room galleries. The active room uses the
 // existing photo picker and store search, with its own inventory and crops.
-let gallery=null;
+let gallery=null,loadingPhoto=null;
+function clearImageStatus(){
+ loadingPhoto=null;$('#fp-photo-status')?.remove();
+}
+function watchImage(src){
+ const img=$('#selected-image');
+ if(img.getAttribute('src')===src&&img.complete&&img.naturalWidth){clearImageStatus();return;}
+ if(loadingPhoto===src)return;
+ clearImageStatus();loadingPhoto=src;
+ const panel=document.createElement('div');panel.id='fp-photo-status';panel.setAttribute('role','status');
+ const caption=document.createElement('span');caption.textContent=translate('Loading image…','نحمّل الصورة…');
+ panel.append(caption);$('#design-canvas').append(panel);
+ // Keep the last image covered until the new one decodes, including on a slow phone.
+ const check=new Image();
+ check.onerror=()=>{
+  if(loadingPhoto!==src||!panel.isConnected)return;
+  const retry=document.createElement('button');
+  retry.textContent=translate('Reload image','إعادة تحميل الصورة');
+  retry.onclick=()=>{clearImageStatus();renderShop();};
+  panel.replaceChildren(retry);
+ };
+ check.src=src;
+}
 function stopGallery(){
  if(gallery){clearTimeout(gallery.timer);gallery=null;}
 }
@@ -274,11 +296,15 @@ function drawRooms(){
   '<h2>'+esc(heading)+'</h2><div class="inside-list">'+g.rooms.map(r=>{
    const [y,x,b,right]=r.box;
    const label=roomLabel(r),pending=r.status==='pending'||r.index===g.target;
-   const style='width:'+100000/(right-x)+'%;height:'+100000/(b-y)+'%;left:'+(-100*x/(right-x))+'%;top:'+(-100*y/(b-y))+'%;';
+   const source=$('#selected-image');
+   const ratio=source.getAttribute('src')===g.image&&source.naturalWidth?source.naturalWidth/source.naturalHeight:1.46;
+   const scale=Math.max(1000/(b-y),1460/(ratio*(right-x)));
+   const w=100*scale,h=w*ratio/1.46;
+   const style='width:'+h+'%;height:'+w+'%;left:'+Math.min(0,Math.max(100-h,50-(x+right)*h/2000))+'%;top:'+Math.min(0,Math.max(100-w,50-(y+b)*w/2000))+'%;';
    return '<button data-action="inside" data-index="'+r.index+'" data-ui-key="inside-'+r.index+'" aria-label="'+esc(label)+'" aria-busy="'+pending+'"><span class="inside-thumb"><img alt="" src="'+esc(r.image||g.image)+'" style="'+(r.image?'':style)+'">'+(pending?'<i></i>':'')+'</span><span>'+esc(label)+'</span></button>';
   }).join('')+'</div>';
  const markup=html+'<div class="room-caption" role="status">'+esc(g.note||(g.target!=null?busy:''))+'</div>';
- if(g.markup!==markup){el.innerHTML=markup;g.markup=markup;}
+ if(g.markup!==markup){const list=el.querySelector('.inside-list'),x=list?.scrollLeft||0;el.innerHTML=markup;g.markup=markup;const next=el.querySelector('.inside-list');if(next)next.scrollLeft=x;}
 }
 async function getRooms(g,mode,index){
  if(!galleryCurrent(g))return;
@@ -319,7 +345,14 @@ async function backToPlan(){
 }
 
 function renderVariants(){
- if(state.job.options?.interior)return;
+ const variants=$('#design-variants');
+ variants.hidden=!!state.job.options?.interior;
+ if(variants.hidden){
+  variants.style.setProperty('display','none','important');
+  if(variants.childElementCount)variants.replaceChildren();
+  return;
+ }
+ variants.style.removeProperty('display');
  patchHTML($('#design-variants'),state.job.designs.map((d,i)=>{
   const title=translate(d.title),ready=!!d.image;
   return `<button class="design-variant${ready?'':' is-pending'}" data-ui-key="variant:${state.job.id}:${i}" data-action="${ready?'choose':d.status==='error'?'retry':'pending'}" data-index="${i}" aria-current="${i===state.design}" ${!ready&&d.status!=='error'?'disabled':''} aria-label="${esc(title+(d.status==='error'?' — '+translate('Try again · 1 credit'):''))}">${ready?`<img src="${esc(d.image)}" alt="" decoding="async">`:`<span class="variant-placeholder">${d.status==='error'?icon('refresh',true):'<span class="studio-spinner" aria-hidden="true"></span>'}</span>`}${!ready&&d.status==='error'?`<span class="variant-title">${esc(translate('Try again · 1 credit'))}</span>`:''}${i===state.design?`<span class="variant-check" aria-hidden="true">${icon('check',true)}</span>`:''}</button>`;
@@ -329,7 +362,10 @@ function renderShop(){
  $$('[data-action=redesign]').forEach(button=>button.disabled=submitting||active());
  const d=selected();if(!d)return;
  $('#selected-title').textContent=translate(d.title);renderVariants();
- updateImage($('#selected-image'),state.compare?state.job.original:d.image);fitRoomPhoto();
+ const target=state.compare?state.job.original:d.image;
+ updateImage($('#selected-image'),target);fitRoomPhoto();
+ if(state.job.options?.floorPlan||state.job.options?.interior)watchImage(target);
+ else clearImageStatus();
  $('#compare-label').textContent=sceneText(document.documentElement.lang,state.compare?'after':'before');$('[data-action="compare"]').setAttribute('aria-pressed',String(state.compare));$('#hotspots').classList.toggle('hidden',state.compare);
  const items=d.items||[],preparing=d.status==='analyzing'&&!items.length,adapting=d.status==='adapting',conceptOnly=d.inventory_complete&&!items.length&&!preparing&&!adapting&&!d.error;
  const pending=items.find(pieceBusy);if(pending&&!items.some(x=>pointFocus?.key===keyFor(x)))pointFocus={key:keyFor(pending),id:pending.id,waiting:true};

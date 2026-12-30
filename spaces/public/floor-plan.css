@@ -112,3 +112,10 @@
   html[data-space-scene] #shopping.in-interior .room-stage .scene-pick-media{grid-row:2 / span 4!important}
  }
 }
+@layer findzia-space-scene {
+ #shopping[data-app-room] .room-stage>:is(.scene-pick-media,#inside-back,#design-variants,#plan-rooms){order:-1!important}
+ #shopping[data-app-room] #plan-rooms{padding-top:0}
+ #shopping #fp-photo-status{position:absolute;inset:0;display:grid;place-content:center;gap:12px;z-index:15;background:var(--scene-paper);color:var(--scene-text);font-size:15px}
+ #fp-photo-status:has(span):before{content:"";display:block;margin:auto;width:26px;height:26px;border:2px solid #899c9250;border-top-color:var(--scene-sage);border-radius:50%;animation:fp-progress .8s linear infinite}
+ #fp-photo-status button{border:none;background:var(--scene-wash);color:inherit;padding:12px;border-radius:20px}
+}
