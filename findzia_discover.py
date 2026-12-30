@@ -17,7 +17,7 @@ import httpx
 from fastapi import HTTPException, Request
 from experiment.findzia_market_evidence import MerchantMarkets
 from findzia_merchant_catalog import MARKETS, PARTNER_FEEDS, PARTNER_PARAMS, https_url, search, tokens
-from findzia_market_partners import PARTNERS, MAX_PAGE, amazon_search, etsy_search, providers
+from findzia_market_partners import AffiliateChannel, PARTNERS, MAX_PAGE, amazon_search, etsy_search, providers
 from findzia_discover_rank import Demand
 from findzia_market_providers import (EBAY_PAGE_SIZE, EBAY_RESULT_LIMIT, EbayBrowse,
                                       EbayPage, marketplace_catalog)
@@ -300,6 +300,7 @@ def install(app, store, currencies, reply, catalog):
     catalog = marketplace_catalog(catalog)
     pages = MarketPages(catalog)
     ebay = EbayBrowse(store.path)
+    app.add_middleware(AffiliateChannel)
     partners = providers(path)
     recent = OrderedDict()
 

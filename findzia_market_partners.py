@@ -1,5 +1,6 @@
 """Opt-in Marketplace search. No calls without partner access for the buyer market."""
 import asyncio
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hmac
@@ -181,12 +182,34 @@ class Amazon:
         return Page(rows, bool(result.get('items')) and page*10 < int(result.get('totalResultCount',0)))
 
 
+# Attribution only. Never use the user agent for authorization or billing.
+_native_ios = ContextVar('findzia_native_ios', default=False)
+_NATIVE_AGENT = re.compile(rb'Findzia/[^ ]+ CFNetwork/[^ ]+ Darwin/', re.I)
+
+
+class AffiliateChannel:
+    """Keep attribution local through child tasks and streamed responses."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope['type'] != 'http':
+            return await self.app(scope, receive, send)
+        ua = next((v for k, v in scope.get('headers', ()) if k == b'user-agent'), b'')
+        token = _native_ios.set(bool(_NATIVE_AGENT.match(ua)))
+        try:
+            return await self.app(scope, receive, send)
+        finally:
+            _native_ios.reset(token)
+
+
 class AliExpress:
     name = 'aliexpress'
 
-    def __init__(self):
+    def __init__(self, *, ios=False):
         get = lambda key: settings(self.name, key)
-        self.key, self.secret, self.tracking = get('APP_KEY'), get('APP_SECRET'), get('TRACKING_ID')
+        self.key, self.secret = get('APP_KEY'), get('APP_SECRET')
+        self.tracking = get('TRACKING_ID_IOS' if ios else 'TRACKING_ID')
         self.sites = markets(self.name) if (self.key and self.secret and self.tracking
                                            and get('ENABLED') == '1') else set()
 
@@ -200,8 +223,16 @@ class AliExpress:
         message = ''.join(k+params[k] for k in sorted(params))
         params['sign'] = hmac.digest(self.secret.encode(), message.encode(), 'sha256').hex().upper()
         data = await post(client, 'https://api-sg.aliexpress.com/sync', data=params)
-        response = data['aliexpress_affiliate_product_query_response']['resp_result']
-        if str(response['resp_code']) != '200':
+        response = obj(obj(obj(data).get('aliexpress_affiliate_product_query_response')).get('resp_result'))
+        if str(response.get('resp_code')) != '200':
+            # Report only a short provider status, never a search, link or credential.
+            error = obj(obj(data).get('error_response'))
+            code = str(response.get('resp_code') or error.get('code') or '-')
+            safe = code if re.fullmatch(r'[0-9]{1,8}', code) or code in {
+                'IncompleteSignature', 'InvalidAppKey', 'IllegalAccessToken', 'MissingParameter',
+                'InsufficientPermission', 'InvalidSignature', 'InvalidTimestamp', 'InvalidParameter',
+                'ApiCallLimit', 'InvalidAppKeyOrSecret', 'InvalidApiPath'} else 'unknown'
+            print('MARKET AliExpress status', safe, flush=True)
             raise ValueError('provider')
         result = response['result']
         if int(result.get('current_page_no',page)) != page:
@@ -277,6 +308,18 @@ class Live:
         return await asyncio.shield(self.pending[key])
 
 
+class AliExpressChannels:
+    """Isolate in-flight requests and signed promotion links across channels."""
+    def __init__(self):
+        self.web = Live(AliExpress())
+        self.ios = Live(AliExpress(ios=True))
+        self.sites = self.web.sites | self.ios.sites
+
+    async def page(self, query, market, lang, number):
+        client = self.ios if _native_ios.get() else self.web
+        return await client.page(query, market, lang, number)
+
+
 class Feed:
     """Destination-specific, licensed product exports. Search never fetches a URL."""
     def __init__(self, path, name):
@@ -308,5 +351,10 @@ class Feed:
 def providers(path):
     # Pick a single source for the entire pagination session. Do not splice
     # feed offsets into live API pages on a timeout, or make paid requests.
-    ali = Feed(path,'aliexpress') if settings('aliexpress','MODE') == 'feed' else Live(AliExpress())
+    if settings('aliexpress', 'MODE') == 'feed':
+        ali = Feed(path, 'aliexpress')
+    elif settings('aliexpress', 'TRACKING_ID_IOS'):
+        ali = AliExpressChannels()
+    else:
+        ali = Live(AliExpress())
     return (Live(Amazon()), ali, Feed(path,'temu'), Feed(path,'shein'), Feed(path,'etsy'))

@@ -129,6 +129,49 @@ class PartnerTests(unittest.IsolatedAsyncioTestCase):
             for market, lang, expected in cases:
                 await api.fetch(None, 'chair', market, lang, 1)
 
+    async def test_ali_stream_and_browser_do_not_share_promotion_links(self):
+        from fastapi.responses import StreamingResponse
+        store = SimpleNamespace(path=self.db)
+        app = FastAPI()
+        env = config('ALIEXPRESS', APP_KEY='test', APP_SECRET='test',
+                     TRACKING_ID='web', TRACKING_ID_IOS='native')
+        calls = []
+        gate = asyncio.Event()
+
+        async def fake(client, url, **kwargs):
+            params = kwargs['data']
+            calls.append((params['tracking_id'], params['sign']))
+            if len(calls) == 2:
+                gate.set()
+            await asyncio.wait_for(gate.wait(), 1)
+            product = dict(product_id='123', product_title='Running shoes',
+                           promotion_link='https://s.click.aliexpress.com/e/' + params['tracking_id'],
+                           product_main_image_url='https://ae01.alicdn.com/shoes.jpg',
+                           target_sale_price='12.34', target_sale_price_currency='USD')
+            result = dict(products=dict(product=[product]))
+            return dict(aliexpress_affiliate_product_query_response=dict(
+                resp_result=dict(resp_code=200, result=result)))
+
+        @app.get('/stream')
+        async def stream():
+            async def lines():
+                rows = await asyncio.create_task(store.smart_offers('shoes', 'KW', 'en'))
+                yield json.dumps(rows)
+            return StreamingResponse(lines())
+
+        with patch.dict(os.environ, env, clear=True), patch('findzia_market_partners.post', fake):
+            discover.install(app, store, {'kw':'KWD'}, lambda x:x, None)
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                         base_url='https://api.example') as client:
+                browser, native = await asyncio.gather(
+                    client.get('/api/listings/discover?country=KW&q=shoes&tracking_id=ignored',
+                               headers={'User-Agent':'Mozilla/5.0 (iPhone) Mobile Safari/604.1'}),
+                    client.get('/stream', headers={'User-Agent':'Findzia/47 CFNetwork/3860.700.1 Darwin/25.6.0'}))
+        self.assertEqual(browser.json()['items'][0]['url'], 'https://s.click.aliexpress.com/e/web')
+        self.assertEqual(native.json()[0]['url'], 'https://s.click.aliexpress.com/e/native')
+        self.assertCountEqual([c[0] for c in calls], ['native', 'web'])
+        self.assertNotEqual(calls[0][1], calls[1][1])
+
     async def test_ali_destination_and_limits(self):
         requests=[]
         def handle(request):
