@@ -1,3 +1,4 @@
+import {planPreview,analyzePlan,designPlanPrompt,verifyPlan} from './floor-plan.mjs';
 import {designBilling} from './design-billing.mjs';
 import {searchLocalCatalog} from './shopify.mjs';
 import {searchOriginalPiece,prioritizeOriginalPiece,SEARCH_ENGINE,SEARCH_REVISION} from './findzia-engine.mjs';
@@ -36,7 +37,7 @@ const secret=trial||'development-only';
 const publicMode=process.env.SPACES_PUBLIC_LAUNCH==='true';
 const chargeDesigns=process.env.FINDZIA_SPACES_PRICING_ENABLED==='true';
 const admissions=new Set();
-function allowedOrigin(req){return ['https://findzia.com','https://www.findzia.com','https://findzia-spaces-production.up.railway.app',...(!secure?['http://'+req.headers.host]:[])].includes(String(req.headers.origin||''));}
+function allowedOrigin(req){return ['https://findzia.com','https://www.findzia.com','https://www.findzai.com','https://findzia-spaces-production.up.railway.app',...(!secure?['http://'+req.headers.host]:[])].includes(String(req.headers.origin||''));}
 async function reserveDesignMutation(req,owner,id,d,key){
  const lock='design:'+id;if(admissions.has(lock))throw error('JOB_BUSY',409);admissions.add(lock);
  try{const [charge]=await reserveDesigns(req,owner,key,1);d.billing=charge;return charge;}finally{admissions.delete(lock);}
@@ -105,13 +106,13 @@ function reserveRoom(owner){
 function fileImage(j,file){const bytes=readFileSync(resolve(DATA,j.id,file));return {inlineData:{mimeType:bytes[0]===137?'image/png':bytes[0]===255?'image/jpeg':'image/webp',data:bytes.toString('base64')}};}
 function launch(key,fn){if(tasks.has(key))return false;const p=Promise.resolve().then(fn).catch(e=>console.error('SPACES_TASK_FAILED',key,String(e.message).slice(0,80))).finally(()=>tasks.delete(key));tasks.set(key,p);return true;}
 function searchLanguage(value){return ['en','ar','fr','de','es','it','pt','tr','ru','zh','ja','ko','hi','ur','id','ms'].includes(value)?value:'en';}
-function options(raw){return {market:MARKETS[raw.market]?raw.market:'SA',language:searchLanguage(raw.language),room:String(raw.room||'auto').slice(0,60),scope:['full','decor','scratch'].includes(raw.scope)?raw.scope:'full',request:String(raw.request||'').slice(0,600),keep:String(raw.keep||'').slice(0,400),notes:String(raw.notes||'').slice(0,400),budget:Math.min(1e7,Math.max(0,Number(raw.budget)||0)),width:Math.min(1000,Math.max(0,Number(raw.width)||0)),length:Math.min(1000,Math.max(0,Number(raw.length)||0))};}
+function options(raw){return {...(raw.floorPlan===true?{floorPlan:true,layout:raw.layout==='replan'?'replan':'preserve'}:{}),market:MARKETS[raw.market]?raw.market:'SA',language:searchLanguage(raw.language),room:String(raw.room||'auto').slice(0,60),scope:['full','decor','scratch'].includes(raw.scope)?raw.scope:'full',request:String(raw.request||'').slice(0,600),keep:String(raw.keep||'').slice(0,400),notes:String(raw.notes||'').slice(0,400),budget:Math.min(1e7,Math.max(0,Number(raw.budget)||0)),width:Math.min(1000,Math.max(0,Number(raw.width)||0)),length:Math.min(1000,Math.max(0,Number(raw.length)||0))};}
 async function generateDesign(j,index){
  const d=j.designs[index],started=Date.now();d.status='generating';d.generation_phase=j.room_context?'creating':'understanding';d.error=null;persist();
  try{
  const o=j.options,m=MARKETS[o.market]||MARKETS.SA;
- if(!j.room_context){j.room_context=await detectRoom(await analysisImage(fileImage(j,'original.jpg')),j.options);j.room=j.room_context.room_en;persist();}
- const prompt=designPrompt(j.room_context,o,STYLES[index].prompt,m.currency);
+ if(!j.room_context){j.room_context=await (j.options.floorPlan?analyzePlan:detectRoom)(await analysisImage(fileImage(j,'original.jpg')),j.options);j.room=j.room_context.room_en;persist();}
+ const prompt=(o.floorPlan?designPlanPrompt:designPrompt)(j.room_context,o,STYLES[index].prompt,m.currency,index);
  let img,inventory,checked=false,correction='';
  const before=await analysisImage(fileImage(j,'original.jpg'));
  for(let attempt=0;attempt<2;attempt++){
@@ -120,12 +121,12 @@ async function generateDesign(j,index){
    img=await gemini([{text:prompt+correction},fileImage(j,'original.jpg')],{image:true});
    d.generation_phase='checking';persist();
    const generated=Date.now(),photo=await analysisImage({inlineData:img});
-   const inspection=await inspectCandidate({verify:()=>verifyRoomFunction(before,photo,j.room_context),identify:onProgress=>identifyPieces(photo,{keep:j.options.keep,onProgress})});
+   const inspection=await inspectCandidate({verify:()=>(o.floorPlan?verifyPlan:verifyRoomFunction)(before,photo,j.room_context),identify:onProgress=>identifyPieces(photo,{floorPlan:j.options.floorPlan,keep:j.options.keep,onProgress})});
    const check=inspection.check;inventory=inspection.inventory;
    console.log('SPACES_DESIGN_TIMING',j.id,index,JSON.stringify({generation_ms:generated-generationStarted,verification_ms:Date.now()-generated,total_ms:Date.now()-started,attempt:attempt+1}));
    console.log('SPACES_FUNCTION_CHECK',j.id,index,JSON.stringify({type:j.room_context?.type,ok:check.ok,attempt:attempt+1}));
    if(check.ok){checked=true;break;}
-   correction=' Previous attempt did not meet the design brief. Correct this issue while respecting the photographed site: '+check.reason;
+   correction=' Previous attempt did not meet the design brief. Correct this issue while respecting the source geometry: '+check.reason;
  }
  if(!checked)throw Error('ROOM_FUNCTION_MISMATCH');
  const buffer=Buffer.from(img.data,'base64');if(buffer.length<1000||buffer.length>15e6)throw Error('NO_IMAGE');
@@ -135,7 +136,7 @@ async function generateDesign(j,index){
 }
 async function generateJob(j){
  try{
- j.room_context=await detectRoom(await analysisImage(fileImage(j,'original.jpg')),j.options);j.room=j.room_context.room_en;
+ j.room_context=await (j.options.floorPlan?analyzePlan:detectRoom)(await analysisImage(fileImage(j,'original.jpg')),j.options);j.room=j.room_context.room_en;
  console.log('SPACES_ROOM_TYPE',j.id,JSON.stringify({type:j.room_context.type,label:j.room,confidence:j.room_context.confidence}));persist();
  await Promise.all(j.designs.map((_,i)=>generateDesign(j,i)));
  }catch(e){for(const d of j.designs){d.status='error';d.error=e.message;}persist();await Promise.all(j.designs.map(d=>settleDesign(d,false)));}
@@ -178,7 +179,7 @@ async function identifyAndShop(j,index,precomputed=null){
  precomputed?.subscribe?.(publishPartial);
  try{
  await prepareInventory({
-  identify:async()=>{if(precomputed){const result=await precomputed;if(result.error)throw result.error;return result.items;}return identifyPieces(await analysisImage(fileImage(j,image)),{keep:j.options.keep,onProgress:publishPartial,onAttempt:details=>console.log('SPACES_INVENTORY_PARSE',j.id,index,JSON.stringify(details))});},
+  identify:async()=>{if(precomputed){const result=await precomputed;if(result.error)throw result.error;return result.items;}return identifyPieces(await analysisImage(fileImage(j,image)),{floorPlan:j.options.floorPlan,keep:j.options.keep,onProgress:publishPartial,onAttempt:details=>console.log('SPACES_INVENTORY_PARSE',j.id,index,JSON.stringify(details))});},
   isCurrent:()=>d.image===image&&d.inventory_revision===revision,
   canRefine:()=>d.opened_image!==image,
   prepare:async(items,review)=>{
@@ -264,6 +265,11 @@ export function createServer(){return http.createServer({requestTimeout:30000,he
    if(!['GET','HEAD'].includes(req.method)&&req.headers['sec-fetch-site']==='cross-site')throw error('FORBIDDEN',403);
  }
  if(!['GET','HEAD'].includes(req.method)&&(path==='/api/jobs'||path.startsWith('/api/jobs/'))){activeRequest.room=path.match(/^\/api\/jobs\/([a-f0-9]{24})(?:\/|$)/)?.[1]||null;roomRequests.add(activeRequest);}
+ if(path==='/api/plan-preview'&&req.method==='POST'){
+   if(!allowedOrigin(req))throw error('origin_not_allowed',403);
+   consume(owner,'plan-preview',80);
+   return send(res,200,await planPreview(req,Number(u.searchParams.get('page')||1)));
+ }
  if(path==='/api/config'&&req.method==='GET')return send(res,200,{markets:MARKETS,styles:STYLES.map(({prompt,...s})=>s),configured:!!process.env.GEMINI_API_KEY&&!!process.env.SERPER_API_KEY,demo:Object.values(state.jobs).find(j=>j.owner==='demo'&&j.designs.some(d=>d.image))?.id||null});
  const measurePath=path.match(/^\/api\/jobs\/([a-f0-9]{24})\/measure$/);
  if(measurePath){ownerJob(measurePath[1],owner);throw error('ROOM_MEASUREMENTS_REQUIRED',410);}
@@ -382,7 +388,7 @@ export function createServer(){return http.createServer({requestTimeout:30000,he
  const assets={'/ios/auth/callback':'ios-auth.html','/ios/auth/callback.js':'ios-auth.js','/':'index.html','/app.js':'app.js','/request.js':'request.js','/room-state.js':'room-state.js','/live-view.js':'live-view.js','/style.css':'style.css','/hero.webp':'hero.webp','/icon.svg':'icon.svg','/robots.txt':'robots.txt'};
  assets['/findzia/fonts/OFL-Cairo.txt']='findzia/fonts/OFL-Cairo.txt';
  for(const name of ['original.css','fonts.css','motion.css','boot.js','i18n.js','motion.js','support.js','account.js','billing.js'])assets['/findzia/'+name]='findzia/'+name;
-  for(const name of ['space-cover.webp','space-scene.css','space-scene-copy.js','design-studio.js','design-studio-copy.js','design-studio.css','store-links.js','spaces-typography.css','markets.js','findzia-shell.js','findzia-shell.css','local-catalog.js','hotspots.js','piece-intent.js','original-results.js','original-results-frame.css','design-picks.js','product-facts.js','product-summary.js','similar-review.js','spaces-theme.js','mobile-viewport.js','account-navigation.js','account-page.js','account-page.css','search-budget.js'])assets['/'+name]=name;
+  for(const name of ['floor-plan.js','floor-plan.css','space-cover.webp','space-scene.css','space-scene-copy.js','design-studio.js','design-studio-copy.js','design-studio.css','store-links.js','spaces-typography.css','markets.js','findzia-shell.js','findzia-shell.css','local-catalog.js','hotspots.js','piece-intent.js','original-results.js','original-results-frame.css','design-picks.js','product-facts.js','product-summary.js','similar-review.js','spaces-theme.js','mobile-viewport.js','account-navigation.js','account-page.js','account-page.css','search-budget.js'])assets['/'+name]=name;
  if(assets[path]){const file=resolve(ROOT,'public',assets[path]),mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.txt':'text/plain'}[extname(file)];res.writeHead(200,{...headers,...(path==='/'&&publicMode?{'X-Robots-Tag':'index, follow'}:{}),'Content-Type':mime,'Cache-Control':(path==='/'||path.startsWith('/ios/auth/'))?'no-store':path==='/hero.webp'?'public, max-age=86400':'no-cache'});return res.end(req.method==='HEAD'?undefined:readFileSync(file));}
  throw error('NOT_FOUND',404);
  }catch(e){if(!res.headersSent)send(res,e.status||500,{error:e.status?e.message:'UNEXPECTED_ERROR'});else res.end();if(!e.status)console.error('SPACES_HTTP_ERROR',e.message);}finally{roomRequests.delete(activeRequest);}

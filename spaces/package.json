@@ -11,7 +11,10 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@mlightcad/libredwg-web": "0.10.4",
+    "@napi-rs/canvas": "0.1.88",
     "linkedom": "^0.18.13",
+    "pdfjs-dist": "5.4.624",
     "sharp": "0.35.5"
   }
 }

@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Readable} from 'node:stream';
+import {planPreview,analyzePlan,designPlanPrompt,verifyPlan} from '../floor-plan.mjs';
+const file=(raw,headers={})=>Object.assign(Readable.from([Buffer.from(raw)]),{headers});
+test('reject non-drawings, oversized uploads and invalid pages before parsing',async()=>{
+ await assert.rejects(planPreview(file('wrong format')), {status:422});
+ await assert.rejects(planPreview(file('x',{'content-length':22*1024*1024})),{status:413});
+ await assert.rejects(planPreview(file('x'),0),{status:422});
+});
+test('parse a DXF using the actual child process and return a JPEG only',async()=>{
+ let raw='0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n';
+ for(const [n,[x,y,u,v]] of [[0,0,8,0],[8,0,8,5],[8,5,0,5],[0,5,0,0],[4,0,4,3]].entries()){
+  raw+=['0','LINE',5,100+n,100,'AcDbEntity',8,0,100,'AcDbLine',10,x,20,y,30,0,11,u,21,v,31,0,''].join('\n');
+ }
+ const data=await planPreview(file(raw+'0\nENDSEC\n0\nEOF\n'));
+ assert.equal(data.pages,1);assert.match(data.image,/^data:image\/jpeg;base64,\/9j\//);
+ assert.deepEqual(Object.keys(data).sort(),['image','pages']);
+});
+test('honor the brief, keep geometry by default, and check candidate floor plans',async()=>{
+ const photo={inlineData:{data:'test'}},after={inlineData:{data:'test2'}},request='٦ مكاتب بفواصل واستقبال عند المدخل';
+ const judge=async ([prompt,img])=>{
+  assert.equal(img,photo);assert.ok(prompt.text.includes(request));
+  return {is_floor_plan:true,fixed:['stairwell'],zones:['6 desks','reception']};
+ };
+ const ctx=await analyzePlan(photo,{judge,request});
+ const prompt=designPlanPrompt(ctx,{market:'KW'},'oak','KWD');
+ for(const key of [request,'stairwell','6 desks','Keep all existing walls','orthographic'])assert.ok(prompt.includes(key));
+ const newCtx=await analyzePlan(photo,{judge,request,layout:'replan'});
+ assert.match(designPlanPrompt(newCtx,{market:'KW'},'oak','KWD'),/reversible non-structural partitions/);
+ for(const site_preserved of [false,true]){
+  const check=await verifyPlan(photo,after,ctx,{judge:async ([,a,b])=>{
+   assert.equal(a,photo);assert.equal(b,after);
+   return {meets_brief:true,furnished_plan:true,site_preserved};
+  }});
+  assert.equal(check.ok,site_preserved);
+ }
+ await assert.rejects(analyzePlan(photo,{judge:async()=>({is_floor_plan:false})}),/PLAN_UNCLEAR/);
+});
