@@ -307,6 +307,34 @@ function rankFirstPage(rows,scope,terms,restore){
  }
  return [...chosen,...pool].map(entry=>entry.row).concat(rows.slice(limit));
 }
+// Parse our single-line SSE messages across arbitrary network and UTF-8 boundaries.
+// The first event is the usual page. Later events only update its title nodes.
+async function readStoreEvents(response,draw){
+ const reader=response.body.getReader(),decoder=new TextDecoder();
+ let pending='',apply;
+ try{
+  for(;;){
+   const {value,done}=await reader.read();
+   pending+=decoder.decode(value,{stream:!done});
+   let end;
+   while((end=pending.indexOf('\n'))>=0){
+    const line=pending.slice(0,end);
+    pending=pending.slice(end+1);
+    if(!line.startsWith('data: '))continue;
+    const data=JSON.parse(line.slice(6));
+    if(!apply){
+     if(!Array.isArray(data.items))throw Error('market');
+     apply=draw(data);
+     if(!apply)return;
+    }else if(Array.isArray(data.titles))apply(data.titles);
+   }
+   if(done)break;
+  }
+  if(!apply)throw Error('market');
+ }finally{
+  reader.releaseLock();
+ }
+}
 const offerKeys=new WeakMap();
 function offerCard(item,lang,seen,currency,listing=false,previewOnly=false){
    const labels=cardLabels(lang),price=Number(item.price);
@@ -336,7 +364,7 @@ function offerCard(item,lang,seen,currency,listing=false,previewOnly=false){
     if(Array.isArray(item.images))a.dataset.offerImages=JSON.stringify(item.images);
     if(item.album_key)a.dataset.albumKey=item.album_key;
    }
-   const image=new Image();image.loading='lazy';image.alt='';image.referrerPolicy='no-referrer';image.src=item.image;
+   const image=new Image();image.loading='lazy';image.decoding='async';image.alt='';image.referrerPolicy='no-referrer';image.src=item.image;
    const title=node('strong',item.display_title||item.title);title.lang=lang;title.dir=['ar','ur'].includes(lang)?'rtl':'ltr';
    if(item.display_title)title.title=item.title;
    const shop=node('small',item.merchant+(listing?'':' ↗︎'));shop.dir='auto';
@@ -885,7 +913,7 @@ function show(lang,country,currency,prefill){
    const text=current&&!topic?query:term;
    const waiting=loadingGrid(ar);
    cards.append(waiting);
-   requestTimer=setTimeout(()=>results(seq,topic,label,filters,text,waiting),submitted?0:current?.children?650:360);
+   requestTimer=setTimeout(()=>results(seq,topic,label,filters,text,waiting),submitted?0:current?.children?650:120);
   }
  }
  let initial=true;
@@ -1005,7 +1033,7 @@ function show(lang,country,currency,prefill){
   function retry(box,fn,message){
    box.replaceChildren(node('span',message),button(ar?'حاول مرة ثانية':'Try again','',fn));
   }
-  async function request(path,params){
+  async function request(path,params,draw){
    const ctl=new AbortController(),cancel=()=>ctl.abort();
    signal.addEventListener('abort',cancel,{once:true});
    const timeout=setTimeout(cancel,19500);
@@ -1014,6 +1042,10 @@ function show(lang,country,currency,prefill){
      cache:'no-store',credentials:'omit',signal:ctl.signal
     });
     if(!response.ok)throw Error('market');
+    if(draw&&response.headers.get('content-type')?.startsWith('text/event-stream')){
+     await readStoreEvents(response,draw);
+     return;
+    }
     const data=await response.json();
     if(!Array.isArray(data.items))throw Error('market');
     if(data.retry){
@@ -1021,7 +1053,7 @@ function show(lang,country,currency,prefill){
      error.wait=Number(data.retry_after)||0;
      throw error;
     }
-    return data;
+    return draw?draw(data):data;
    }finally{
     signal.removeEventListener('abort',cancel);
     clearTimeout(timeout);
@@ -1060,17 +1092,19 @@ function show(lang,country,currency,prefill){
   async function stores(cursor='',retried=false){
    loadingShops=true;shopError.replaceChildren();more.disabled=true;
    more.textContent=ar?'جاري التحميل…':'Loading…';update();
-   try{
-    const data=await request('/discover',{country,lang,topic,filters,cursor,q:text,target});
-    if(seq!==version)return;
+   let rendered=false;
+   function draw(data){
+    if(seq!==version||signal.aborted)return;
+    const labels=new Map();
     if(!cursor){
      const searches=storeSearchSection(data,lang,country);
      if(searches)cards.append(searches);
     }
     const domestic=[],local=[],global=[];
-    for(const item of data.items){
+    for(const [index,item] of data.items.entries()){
      const a=offerCard(item,lang,seen,currency);
      if(a){
+      labels.set(index,a.querySelector('strong'));
       if(item.partner_id&&partnerNotice.hidden){
        partnerNotice.textContent=ar?'قد نحصل على عمولة عند الشراء عبر بعض الروابط.':'We may earn a commission on purchases through some links.';
        partnerNotice.hidden=false;
@@ -1093,13 +1127,34 @@ function show(lang,country,currency,prefill){
      const card=storeCard(row.link,lang);
      shops.append(card);firstGlobal??=card;
     }
+    if(!cursor&&!ads.grid.childElementCount){
+     for(const card of Array.from(shops.children).slice(0,2)){
+      const img=card.querySelector('img');
+      if(img){img.fetchPriority='high';img.loading='eager'}
+     }
+    }
     hasMore=!!data.cursor&&data.cursor!==cursor;
     more.textContent=ar?'عرض المزيد':'Show more';
     more.onclick=()=>stores(data.cursor);
-    loadingShops=false;update();
+    rendered=true;more.disabled=false;loadingShops=false;update();
     if(cursor)reveal((domestic[0]||local[0]||global[0])?.link);
+    return updates=>{
+     if(seq!==version||signal.aborted)return;
+     for(const [index,text] of updates){
+      const label=labels.get(index);
+      if(!label?.isConnected||typeof text!=='string'||!text.trim())continue;
+      label.title=data.items[index].title;
+      label.textContent=text;
+     }
+    };
+   }
+   try{
+    const params={country,lang,topic,filters,cursor,q:text,target};
+    if(window.ReadableStream&&window.TextDecoder&&'body' in Response.prototype)params.stream_titles=1;
+    await request('/discover',params,draw);
    }catch(error){
-    if(seq!==version||signal.aborted)return;
+    // A late translation failure leaves the usable page and its pager untouched.
+    if(rendered||seq!==version||signal.aborted)return;
     hasMore=false;loadingShops=false;
     const wait=error.wait;
     if(wait>0&&wait<=15&&!retried){
@@ -1117,7 +1172,7 @@ function show(lang,country,currency,prefill){
      picks.delete(Array.from(picks.keys()).pop());select(currentPath,true);
     }));
     update();
-   }finally{more.disabled=false}
+   }finally{if(!rendered)more.disabled=false}
   }
   async function start(){
    if(typed){

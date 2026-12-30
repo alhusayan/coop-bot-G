@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import HTTPException, Request
+from fastapi.responses import StreamingResponse
 from experiment.findzia_market_evidence import MerchantMarkets
 from findzia_merchant_catalog import MARKETS, PARTNER_FEEDS, PARTNER_PARAMS, https_url, search, tokens
 from findzia_market_partners import AffiliateChannel, PARTNERS, MAX_PAGE, amazon_search, etsy_search, providers
@@ -22,7 +23,7 @@ from findzia_discover_rank import Demand
 from findzia_one_catalog import OneCatalog
 from findzia_market_providers import (EBAY_PAGE_SIZE, EBAY_RESULT_LIMIT, EbayBrowse,
                                       EbayPage, marketplace_catalog)
-from findzia_market_language import MarketLanguage
+from findzia_market_language import MarketLanguage, locale
 import findzia_store_review
 from findzia_offer_album import Albums, photos
 
@@ -300,6 +301,74 @@ def market_cursor(shop, offset, positions):
     return '~fz2:' + ','.join(map(str,positions)) + ':' + base
 
 
+def translatable(row):
+    return row.get('source') != 'etsy' and not row.get('partner_id', '').startswith('Amazon:')
+
+
+class OfferTitles:
+    """Per-worker cache of public product names only. Never cache a page or a tracking URL."""
+    def __init__(self, translator):
+        self.translator = translator
+        self.cache = OrderedDict()
+
+    @staticmethod
+    def event(data):
+        return 'data: ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n\n'
+
+    async def batch(self, names, target, positions):
+        rows = [{'title': name} for name in names]
+        try:
+            await self.translator.titles(rows, target)
+        except Exception as exc:
+            # A failed translation must never invalidate a delivered store page.
+            print('DISCOVER titles', type(exc).__name__, flush=True)
+            return []
+        updates = []
+        for row in rows:
+            name, text = row['title'], row.get('display_title')
+            if not text or text == name:
+                continue
+            key = (target, name)
+            self.cache[key] = (time.monotonic() + 3600, text)
+            self.cache.move_to_end(key)
+            if len(self.cache) > 4096:
+                self.cache.popitem(last=False)
+            updates.extend((index, text) for index in positions[name])
+        return updates
+
+    async def stream(self, payload, target):
+        positions = {}
+        now = time.monotonic()
+        for index, row in enumerate(payload['items']):
+            name = row.get('title')
+            if not translatable(row) or not name or len(name) > 512:
+                continue
+            key = (target, name)
+            hit = self.cache.get(key)
+            if hit and hit[0] > now:
+                row['display_title'] = hit[1]
+                self.cache.move_to_end(key)
+            else:
+                self.cache.pop(key, None)
+                positions.setdefault(name, []).append(index)
+
+        # Send the final ranked page before starting any model work. Indexes
+        # refer to this page only, even after the browser reorders the cards.
+        yield self.event(payload)
+        names = list(positions)
+        tasks = [asyncio.create_task(self.batch(names[i:i+10], target, positions))
+                 for i in range(0, len(names), 10)]
+        try:
+            for task in asyncio.as_completed(tasks):
+                updates = await task
+                if updates:
+                    yield self.event({'titles': updates})
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+
 def install(app, store, currencies, reply, catalog):
     path=os.getenv('FINDZIA_MERCHANT_CATALOG_DB') or str(Path(store.path).parent/'findzia-merchant-catalog.sqlite3')
     catalog = marketplace_catalog(catalog)
@@ -310,6 +379,7 @@ def install(app, store, currencies, reply, catalog):
     recent = OrderedDict()
 
     translator = MarketLanguage()
+    offer_titles = OfferTitles(translator)
 
     def admit(request, bucket="discover"):
         # Keep only per-client request times, never shopper text or catalog data.
@@ -416,7 +486,8 @@ def install(app, store, currencies, reply, catalog):
         return reply({'query': await translator.interpret(text, country.upper(), TOPICS.get(topic, ''))})
 
     @app.get('/api/listings/discover')
-    async def discover(request:Request,country:str,topic:str='',lang:str='en',filters:str='',cursor:str='',q:str='',target:str=''):
+    async def discover(request:Request,country:str,topic:str='',lang:str='en',filters:str='',cursor:str='',q:str='',target:str='',
+                       stream_titles:bool=False):
         market=country.upper()
         if market.lower() not in currencies or (topic and topic not in TOPICS):
             raise HTTPException(422,'market')
@@ -436,8 +507,13 @@ def install(app, store, currencies, reply, catalog):
             query = ' '.join([query] + [w for w in q.split() if w.casefold() not in known]).strip()
         if query:
             admit(request)
-        payload = await collect(market, query, lang, topic, filters, cursor, q, target,
+        # Web opts in. Existing native and JSON clients keep the single-response contract.
+        live = locale(target) if stream_titles and query else ''
+        payload = await collect(market, query, lang, topic, filters, cursor, q, '' if live else target,
                                 (shop_cursor, ebay_offset, positions))
+        if live and payload['items']:
+            return StreamingResponse(offer_titles.stream(payload, live), media_type='text/event-stream',
+                                     headers={'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no'})
         return reply(payload)
 
     async def collect(market, query, lang, topic, filters, cursor, q, target, position, *, smart=False):
@@ -573,8 +649,7 @@ def install(app, store, currencies, reply, catalog):
         # Only enrich the public response, never mutate cached provider rows.
         if query and target:
             # Amazon supplies localized titles directly. Keep its content out of external AI calls.
-            await translator.titles([row for row in items if row.get('source') != 'etsy'
-                                     and not row.get('partner_id', '').startswith('Amazon:')], target)
+            await translator.titles([row for row in items if translatable(row)], target)
         payload = dict(items=items, browse=enabled or ebay.auth.enabled or bool(active) or bool(rows))
         # Keep navigation separate from actual offers, counts and cursors.
         if query and not cursor and PARTNERS.index('amazon') not in active:
