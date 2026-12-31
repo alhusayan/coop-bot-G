@@ -1,5 +1,6 @@
 """Supplement any signed product search with current Kuwait retail pages in the private lab."""
 import re
+import findzia_price_stores as stores
 import json
 from html import unescape
 import threading
@@ -227,6 +228,13 @@ def woo_product(services, url):
 
 def page_offer(services, url):
     """Use the main engine's safe merchant fetcher, product metadata and price policy."""
+    if stores.product_url(url):
+        try:
+            offer = stores.buy_box(services,url)
+            if offer:
+                return offer
+        except (ValueError, TypeError, KeyError, AttributeError, OSError):
+            pass
     if urlsplit(url).hostname=='mfono.com' and urlsplit(url).path.startswith('/product/'):
         try:
             offer = store_api(services,url)
@@ -558,7 +566,7 @@ def merchant_codes(query,rows):
 def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalog=None):
     """Return new page-backed candidates for the same identity review as signed rows."""
     services = engine.s
-    if not rows or not services.get('_web_merchant_document') or not services.get('BeautifulSoup'):
+    if (not rows and (visual or not query)) or not services.get('_web_merchant_document') or not services.get('BeautifulSoup'):
         return []
     from findzia_price_lab import has_model, storage_sizes, usable_quote, words
     deadline = time.monotonic()+9
@@ -567,7 +575,9 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalo
     # Historical product links are optional leads, checked against this search
     # and freshly priced. No product needs to be in this directory to qualify.
     siblings = sibling_pages(services,rows,query) if query and not visual else {}
-    seeds = list(siblings)
+    refresh, more_terms = stores.targeted_terms(query,rows,visual)
+    seeds = [u for u in refresh if stores.product_url(u)]
+    seeds.extend(siblings)
     for (model,size),urls in KNOWN_PAGES.items():
         if any(has_model(model,title) and size in storage_sizes(title) for title in
                [query]+[str(r.get('raw_title') or r.get('title') or '') for r in rows]):
@@ -596,8 +606,12 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalo
     if unavailable is None:
         unavailable = set()
     jobs = {url:schedule(url,page_offer,services,url) for url in seeds}
+    # A targeted search and the first page checks share the same nine-second budget.
     lookups, shopping, codes = [], [], []
     if services.get('_serper_json') and services.get('SERPER_API_KEY'):
+        for term in more_terms:
+            lang = 'ar' if re.search('[ء-ي]',term) else 'en'
+            lookups.append(schedule((term,lang),discover,services,term,lang))
         terms = terms_for(query,rows,visual)
         if terms:
             term,lang = terms[0]
@@ -607,7 +621,7 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalo
         target_hosts = []
         for url in seeds:
             host = urlsplit(url).hostname
-            if host not in target_hosts and not DIRECT.fullmatch(url):
+            if host not in target_hosts and not DIRECT.fullmatch(url) and url not in refresh:
                 target_hosts.append(host)
         if terms:
             base = terms[0][0]
@@ -677,17 +691,19 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalo
             pages = [r for r in recently_verified(services,query) if r['url'] not in existing]
         except Exception:
             pass
+    fresh = []
     for page in ready(jobs.values()):
         if page.get('unavailable'):
             unavailable.add(page['url'])
             continue
         if page['url'] in siblings:
             from findzia_price_lab import specs
-            codes,kind,size = siblings[page['url']]
+            sibling_codes,kind,size = siblings[page['url']]
             title = page.get('raw_title') or ''
-            if specs(title).get(kind)!={size} or not all(has_model(code,title) for code in codes):
+            if specs(title).get(kind)!={size} or not all(has_model(code,title) for code in sibling_codes):
                 continue
-        pages.append(page)
+        fresh.append(page)
+    pages = fresh + pages
     if catalog is not None and codes:
         catalog[:] = recent_cards(codes,catalog,unavailable)
     known = {clean_url(r.get('url')) for r in rows if r.get('country')=='kw'}

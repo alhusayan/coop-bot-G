@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 import findzia_price_local as local_prices
+import findzia_price_stores as stores
 import findzia_price_market as marketplace
 from findzia_choice_identity import contains, normalized, requirements
 
@@ -433,7 +434,7 @@ def ranked(engine, payload):
                     or (len(phone.split()) > 2 and candidate != phone)
                     or PHONE_EXCLUSIONS.search(model_words(evidence))):
                 continue
-        if not matches_specs(explicit,evidence):
+        if not matches_specs(explicit,evidence) or not stores.tablet_match(query,evidence):
             continue
         if not capacity.issubset(storage_sizes(evidence)) or any(not has_model(code, evidence) for code in requested):
             continue
@@ -874,6 +875,11 @@ def price_group(matches, model, rates):
                            amount=m['amount'], item_kwd=m['amount']/rate, shipping=m['shipping'],
                            shipping_kwd=m['shipping']/rate if m['shipping_known'] else None))
         offers[-1]['delivery'] = _delivery(row,offers[-1],parcel,rates)
+        if (host=='wibi.com.kw' and row.get('price_source')=='page_dom'
+                and row.get('price_verified') and row.get('in_stock') is True
+                and m['currency']=='KWD' and row.get('price_amount')==m['amount']
+                and 0 < (row.get('qurain_kwd') or 0) < m['amount']):
+            offers[-1]['qurain_kwd'] = row['qurain_kwd']
     if not offers:
         return {'status':'fx_unavailable','offers':[], 'model':model}
     unconverted = len(priced)-len(offers)

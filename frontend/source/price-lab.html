@@ -220,6 +220,7 @@ h2{font-size:19px;line-height:1.4;margin:16px 0;overflow-wrap:anywhere}
   <div class="quote" aria-live="polite"><bdi id="amount" dir="ltr"></bdi><span class="unit" dir="rtl">د.ك</span></div>
   <div id="original" dir="ltr"></div>
   <div class="details"><bdi id="merchant"></bdi><span id="basis"></span></div>
+  <p id="showroom" class="note" hidden></p>
   <details id="deliveryInfo" hidden><summary id="feeSummary"></summary><p id="feeExplanation"></p></details>
   <a class="cta" id="buy" target="_blank" rel="noopener noreferrer"><span id="buyText">زيارة المتجر</span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>
@@ -500,6 +501,10 @@ function display(data,rows,wantTotal=data.shipping_included,switched=false){
   $('basis').textContent=win.listing?'تأكّد من التوفر':win.catalog?'تأكّد من الشحن والتوفر':(data.shipping_included?'يشمل الشحن':'قبل الشحن');
   if(win.delivery)$('basis').textContent=total?(win.delivery.kind==='confirmed'?'يشمل التوصيل':'توصيل تقديري'):feeLabel(win);
   explainFee(win,total);
+  const showroom=o=>!total&&Number.isFinite(o.qurain_kwd)&&o.qurain_kwd>0&&o.qurain_kwd<o.item_kwd
+    ?'معرض القرين فقط · '+kwd(o.qurain_kwd)+' · تأكّد من توفره بالفرع':'';
+  $('showroom').textContent=showroom(win);
+  $('showroom').hidden=!$('showroom').textContent;
   if(!switched||$('photoWinner').dataset.storeUrl!==win.url)showProductImage(offers,rows,data.visual,data.leads);
   $('photoWinner').dataset.storeUrl=win.url;
   $('others').replaceChildren();
@@ -513,6 +518,10 @@ function display(data,rows,wantTotal=data.shipping_included,switched=false){
     if(o.delivery){
       const small=document.createElement('small');
       small.textContent=feeLabel(o);store.append(small);
+    }
+    if(showroom(o)){
+      const note=document.createElement('small');
+      note.textContent=showroom(o);store.append(note);
     }
     price.textContent=(total&&hasDelivery(o)&&o.delivery.kind!=='confirmed'&&o.currency==='KWD'?'≈ ':'')+amount(o);
     a.append(store,price);parent.append(a);
