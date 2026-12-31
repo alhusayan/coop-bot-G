@@ -396,9 +396,9 @@ def ranked(engine, payload):
             signed[row['url']] = (row, token)
     # Price-check new merchant pages before the one shared model/variant pass.
     # Supplement failures must never suppress the original search.
-    hints, unavailable = {}, set()
+    hints, unavailable, cards = {}, set(), []
     try:
-        extra = local_prices.supplement(engine, [r for r,_ in signed.values()], query, bool(images), hints, unavailable)
+        extra = local_prices.supplement(engine, [r for r,_ in signed.values()], query, bool(images), hints, unavailable, cards)
     except Exception as exc:
         print('LAB RETAIL unavailable',type(exc).__name__,flush=True)
         extra = []
@@ -482,6 +482,11 @@ def ranked(engine, payload):
                 and matches_specs(explicit,read_evidence(hint)) and capacity.issubset(storage_sizes(read_evidence(hint)))
                 and all(has_model(code,read_evidence(hint)) for code in requested)):
             item['advertised'] = hint
+        if cards and row.get('country')=='kw':
+            # Bind a multi-item page to the SKU on an independently matched merchant listing.
+            tokens_here = set(re.findall(r'\b[A-Z0-9]{7,24}\b',evidence.upper()))
+            item['cards'] = [(code,link,cash) for code,link,cash in cards
+                             if code in tokens_here and link not in unavailable]
         pool.append(item)
     alternatives = [(*key, group) for key, group in resale.items()]
     if extra:
@@ -694,7 +699,7 @@ def price_group(matches, model, rates):
     if any(c['row'].get('country')=='kw' and c['money'].get('currency')=='KWD' and
            not c['money'].get('catalog') for c in priced):
         def tv_identifiers(c):
-            return set(re.findall(r'(?i)\b[a-z]{2}\d{2,3}[a-z]\d{2}[a-z]{5,10}\b',c['evidence'].lower()))
+            return set(re.findall(r'(?i)\b[a-z]{2}\d{2,3}[a-z]\d{2}[a-z]{5,10}\b',c.get('evidence','').lower()))
         domestic = set().union(*(tv_identifiers(c) for c in priced if c['row'].get('country')=='kw'))
         if len(domestic)==1:
             priced = [c for c in priced if c['row'].get('country')=='kw' or not tv_identifiers(c)
@@ -787,6 +792,18 @@ def price_group(matches, model, rates):
         names.add(name)
         stores.add(host)
         leads.append(dict(url=url,store=store,advertised_kwd=amount))
+    catalogs = {}
+    for c in priced:
+        for code,url,amount in c.get('cards',[]):
+            host = urlsplit(url).hostname.removeprefix('www.')
+            if host in stores or amount < min(o['item_kwd'] for o in distinct)*0.4:
+                continue
+            catalogs.setdefault(host,{})[(code,amount)] = url
+    for host,observed in catalogs.items():
+        if len(observed)!=1:
+            continue
+        (code,amount),url = next(iter(observed.items()))
+        leads.append(dict(url=url,store=local_prices.RETAILERS.get(host,host),advertised_kwd=amount))
     leads.sort(key=lambda lead:lead['advertised_kwd'])
     return dict(status='ready', offers=distinct, model=model, shipping_included=landed, leads=leads[:6],
                 marketplace=ads, catalog_offers=secondary, photo_amount=photo_amount,

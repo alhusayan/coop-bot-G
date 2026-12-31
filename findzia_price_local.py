@@ -318,21 +318,48 @@ def indexed_cash(item):
         return min(amounts)
 
 
+def catalog_cash(snippet,code):
+    """Require adjacent SKU and KWD fields, without ellipses, prose or other card data."""
+    text = unescape(str(snippet or ''))[:1000].translate(DIGITS)
+    text = re.sub(r'[\u200e\u200f\u061c]', '', text)
+    if UNAVAILABLE.search(text) or EXCLUDE.search(text):
+        return None
+    sku = r'(?:\bSKU|رمز المنتج|رقم المنتج)\s*[:#-]?\s*'+re.escape(code)+r'\b'
+    sep = r'\s*(?:[.·|,،]\s+|\s+)'
+    amounts = set()
+    for m in DISPLAY_PRICE.finditer(text):
+        if (re.search(sku+sep+'$',text[:m.start()],re.I) or
+                re.match(sep+sku,text[m.end():],re.I)):
+            amounts.add(float((m[1] or m[2]).replace(',','')))
+    if len(amounts)==1 and min(amounts)>0:
+        return min(amounts)
+
+
 def discover(services, term, lang, channel='search'):
     targeted = term.startswith('site:')
     q = term if channel=='shopping' or targeted else term+(' الكويت' if lang=='ar' else ' Kuwait')
     data = services['_serper_json'](channel,dict(q=q,gl='kw',hl=lang,num=15),
                                     5.0 if channel=='shopping' else 3.5,purpose='listing_price') or {}
-    results = {}
+    results, cards = {}, []
+    target = term.split()[0][5:].split('/')[0].removeprefix('www.') if targeted else ''
+    codes = re.findall(r'"([A-Z0-9]{7,24})"',term) if targeted else []
     for source in ('shopping','organic'):
         for item in (data.get(source) or [])[:20]:
             if not isinstance(item,dict):
                 continue
-            url = merchant_url(services,item.get('link') or item.get('url'))
-            if not url:
+            raw = clean_url(item.get('link') or item.get('url'))
+            if not raw:
                 continue
-            host = urlsplit(url).hostname.removeprefix('www.')
-            if targeted and host!=term.split()[0][5:].removeprefix('www.'):
+            host = urlsplit(raw).hostname.removeprefix('www.')
+            if targeted and host!=target:
+                continue
+            if codes and target in RETAILERS:
+                for code in codes:
+                    amount = catalog_cash(item.get('snippet'),code)
+                    if amount:
+                        cards.append((code,raw,amount))
+            url = merchant_url(services,raw)
+            if not url:
                 continue
             hints = results.setdefault(url,[])
             amount = indexed_cash(item)
@@ -343,9 +370,8 @@ def discover(services, term, lang, channel='search'):
         # Aggregate diagnostics only. No customer query, price or product URL.
         host = term.split()[0][5:]
         if host in RETAILERS:
-            print('LAB RETAIL merchant',host,'sku',int('(' in term),'hits',len(data.get('organic') or []),
-                  'direct',len(results),'amounts',sum(bool(v) for v in results.values()),flush=True)
-    return results
+            print(f'LAB RETAIL merchant {target} hits {len(results)} direct amounts {sum(bool(v) for v in results.values())} cards {len(cards)}',flush=True)
+    return results,cards
 
 
 def terms_for(query, rows, visual):
@@ -506,7 +532,7 @@ def merchant_codes(query,rows):
     return sorted([c for c in observed if len(observed[c])>=2],key=lambda c:-len(observed[c]))[:3]
 
 
-def supplement(engine, rows, query, visual, hints=None, unavailable=None):
+def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalog=None):
     """Return new page-backed candidates for the same identity review as signed rows."""
     services = engine.s
     if not rows or not services.get('_web_merchant_document') or not services.get('BeautifulSoup'):
@@ -570,12 +596,15 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None):
                     target_hosts.insert(0,host)
             codes = merchant_codes(terms[0][0],rows)
             for host in target_hosts[:4]:
-                term = 'site:'+host+' '+base+' KWD'
+                term = ('site:mfono.com/product/ '+base if host=='mfono.com'
+                        else 'site:'+host+' '+base+' KWD')
                 lookups.append(schedule((term,'en'),discover,services,term,'en'))
             if codes:
                 lookup = ' OR '.join('"'+code+'"' for code in codes)
+                if len(codes)>1:
+                    lookup = '('+lookup+')'
                 for host,currency in [('mfono.com','"د.ك"'),('www.alfuhod.com','KWD')]:
-                    term = 'site:'+host+' ('+lookup+') '+currency
+                    term = 'site:'+host+' '+lookup+' '+currency
                     lookups.append(schedule((term,'en'),discover,services,term,'en'))
         for term,lang in reversed(terms):
             lookups.append(schedule((term,lang),discover,services,term,lang))
@@ -589,7 +618,9 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None):
     # Give each store one slot before checking additional colours at that store.
     by_host, observations = {}, {}
     def collect(tasks):
-        for found in ready(tasks):
+        for found,cards in ready(tasks):
+            if catalog is not None:
+                catalog.extend(cards)
             for url,quotes in found.items():
                 if quotes:
                     observations.setdefault(url,[]).extend(quotes)
@@ -633,7 +664,8 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None):
     for url,quotes in observations.items():
         host = urlsplit(url).hostname
         if (url in unavailable or url in existing or len({q[0] for q in quotes})!=1
-                or url not in jobs and url not in known):
+                or (url not in jobs and url not in known and host not in RETAILERS)
+                or len(hints)>=20):
             continue
         if url not in known and not (host.endswith('.com.kw') or host in RETAILERS or host=='www.alfuhod.com'):
             continue
