@@ -237,6 +237,38 @@ def storage_label(size):
     return f'{size / 1024:g} TB' if size >= 1024 and size % 1024 == 0 else f'{size:g} GB'
 
 
+def screen_groups(query,pool):
+    """When the query names a TV series, retain direct exact-size offers across locales."""
+    codes = requirements(MEASURE.sub(' ',measure_text(query)))
+    if len(codes)!=1 or not re.fullmatch(r'(?i)(?=.*[a-z])(?=.*\d)[a-z0-9]{4,12}',codes[0]):
+        return []
+    code = codes[0]
+    by_size = {}
+    for c in pool:
+        row = c['row']
+        title = str(row.get('raw_title') or row.get('title') or '')
+        text = words(title)
+        if (not re.search(r'\b(tv|television|تلفزيون|تلفاز)\b',text)
+                or not re.search(r'\b'+re.escape(code)+r'\b',text)
+                or re.search(r'\b(?:remote|wall mount|stand for|replacement|protector|cover|for samsung|ريموت|حامل|بديل|واق[يى])\b',text)
+                or re.search(r'\b(?:bundle|protection plan|extended warranty|axiom care)\b',text)
+                or (c.get('money') or {}).get('listing')):
+            continue
+        sizes = specs(c['evidence']).get('inch',set())
+        if len(sizes)!=1 or sizes!=specs(title).get('inch'):
+            continue
+        size = next(iter(sizes))
+        if 15<=size<=150:
+            by_size.setdefault(size,[]).append(c)
+    result = []
+    for size,items in sorted(by_size.items()):
+        # A single page cannot establish a series. Require two merchant domains.
+        if len({urlsplit(c['row']['url']).hostname.removeprefix('www.') for c in items})<2:
+            continue
+        result.append((code.upper()+f' {size:g} Inch',None,items))
+    return result
+
+
 def variant_options(answer, pool, query):
     """Only retain choices backed by a signed listing, grouped by model and storage."""
     variants = answer.get('variants')
@@ -389,6 +421,9 @@ def ranked(engine, payload):
                 (not internal and direct_page and not local_prices.DIRECT.fullmatch(url) and not direct_page(url,row.get('store','')))):
             continue
         evidence = read_evidence(row)
+        if (not internal and re.search(r'(?i)\b(?:axiom care|protection plan|extended warranty bundle)\b',evidence)
+                and not re.search(r'(?i)\b(?:care|warranty|protection|ضمان)\b',query)):
+            continue
         if broad_phone and (not re.search(r'\biphone\b',model_words(evidence))
                             or PHONE_EXCLUSIONS.search(model_words(evidence))):
             continue
@@ -561,6 +596,15 @@ def ranked(engine, payload):
                 related.append(c['id'])
                 if len(related)>=8:
                     break
+    # Recover exact sizes lost to translated or overlong model labels.
+    # Restrict this to AI-approved ids and an unqualified series query.
+    if (not images and not explicit and not capacity and not market and answer.get('status')=='options'
+            and len(words(query).split())<=2):
+        ids_ok = {i for v in (answer.get('variants') or []) if isinstance(v,dict)
+                  for i in (v.get('ids') or []) if type(i) is int}
+        screens = screen_groups(query,[c for c in pool if c['id'] in ids_ok])
+        if screens and not any(c['money'] for _,_,group in variant_options(answer,pool,query) for c in group):
+            return compare_groups(engine,screens)
     if (phone or broad_phone) and answer.get('status') == 'ready' and answer.get('ids'):
         # Even a single selection must pass the same listing-level storage checks.
         answer = {'status':'options', 'variants':[{'model':phone or 'iPhone', 'ids':answer['ids']}]}
@@ -646,6 +690,15 @@ def price_group(matches, model, rates):
     ads.sort(key=lambda ad:ad['amount'])
     photo_amount = next((c['photo_amount'] for c in matches if c.get('photo_amount')),None)
     priced = [c for c in matches if c['money'] and not c['money'].get('listing') and usable_quote(c['row'])]
+    # A regional code can differ even when the retail series and screen size match.
+    if any(c['row'].get('country')=='kw' and c['money'].get('currency')=='KWD' and
+           not c['money'].get('catalog') for c in priced):
+        def tv_identifiers(c):
+            return set(re.findall(r'(?i)\b[a-z]{2}\d{2,3}[a-z]\d{2}[a-z]{5,10}\b',c['evidence'].lower()))
+        domestic = set().union(*(tv_identifiers(c) for c in priced if c['row'].get('country')=='kw'))
+        if len(domestic)==1:
+            priced = [c for c in priced if c['row'].get('country')=='kw' or not tv_identifiers(c)
+                      or tv_identifiers(c)==domestic]
     if not priced and ads:
         return dict(status='ready',offers=ads,model=model,market_only=True,photo_amount=photo_amount)
     if not priced:
@@ -709,7 +762,7 @@ def price_group(matches, model, rates):
     # observation as a verified store or attach it to a different variant URL.
     leads = []
     for c in matches:
-        row, money = c['row'], c.get('money') or {}
+        row = c['row']
         url = local_prices.clean_url(row['url'])
         if (not url or row.get('country')!='kw' or row.get('market_scope')!='local'
                 or row.get('in_stock') is False or row.get('stock_status')=='out_of_stock'
@@ -719,14 +772,12 @@ def price_group(matches, model, rates):
         values = set()
         if hint.get('url')==url:
             values.add(hint['advertised_kwd'])
-        if (row.get('price_source')=='indexed_offer' and not row.get('price_verified')
-                and local_prices.clean_url(row.get('price_source_url'))==url
-                and money.get('currency')=='KWD' and money.get('amount')):
-            values.add(money['amount'])
         if len(values)!=1:
             continue
         amount = values.pop()
-        if not math.isfinite(amount) or amount<=0:
+        # Drop likely deposits/instalments or unrelated snippet prices.
+        if (not math.isfinite(amount) or amount<=0 or
+                amount < min(o['item_kwd'] for o in distinct)*0.4):
             continue
         host = urlsplit(url).hostname.removeprefix('www.')
         store = local_prices.RETAILERS.get(host) or row.get('store') or host

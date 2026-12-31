@@ -339,6 +339,12 @@ def discover(services, term, lang, channel='search'):
             title = str(item.get('title') or '').strip()[:250]
             if amount and title:
                 hints.append((amount,title))
+    if targeted:
+        # Aggregate diagnostics only. No customer query, price or product URL.
+        host = term.split()[0][5:]
+        if host in RETAILERS:
+            print('LAB RETAIL merchant',host,'sku',int('(' in term),'hits',len(data.get('organic') or []),
+                  'direct',len(results),'amounts',sum(bool(v) for v in results.values()),flush=True)
     return results
 
 
@@ -479,6 +485,27 @@ def recently_verified(services,query):
     return offers
 
 
+def merchant_codes(query,rows):
+    """Consensus manufacturer codes in local titles or slugs, for product discovery only."""
+    from findzia_price_lab import requirements, MEASURE, measure_text, specs, matches_specs, read_evidence
+    anchors = [re.sub('[^a-z0-9]','',c) for c in requirements(MEASURE.sub(' ',measure_text(query)))
+               if re.search('[a-z]',c) and re.search('[0-9]',c)]
+    if not anchors:
+        return []
+    observed = {}
+    for row in rows:
+        if row.get('country')!='kw':
+            continue
+        evidence = read_evidence(row)
+        if not matches_specs(specs(query),evidence):
+            continue
+        for code in re.findall(r'(?i)\b[a-z0-9]{7,24}\b',evidence):
+            if not any(k in code.lower() and len(k)>=3 for k in anchors):
+                continue
+            observed.setdefault(code.upper(),set()).add(urlsplit(row['url']).hostname.removeprefix('www.'))
+    return sorted([c for c in observed if len(observed[c])>=2],key=lambda c:-len(observed[c]))[:3]
+
+
 def supplement(engine, rows, query, visual, hints=None, unavailable=None):
     """Return new page-backed candidates for the same identity review as signed rows."""
     services = engine.s
@@ -541,9 +568,15 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None):
             for host in ('mfono.com','www.alfuhod.com'):
                 if host not in target_hosts and not any(urlsplit(u).hostname==host for u in existing):
                     target_hosts.insert(0,host)
+            codes = merchant_codes(terms[0][0],rows)
             for host in target_hosts[:4]:
                 term = 'site:'+host+' '+base+' KWD'
                 lookups.append(schedule((term,'en'),discover,services,term,'en'))
+            if codes:
+                lookup = ' OR '.join('"'+code+'"' for code in codes)
+                for host,currency in [('mfono.com','"د.ك"'),('www.alfuhod.com','KWD')]:
+                    term = 'site:'+host+' ('+lookup+') '+currency
+                    lookups.append(schedule((term,'en'),discover,services,term,'en'))
         for term,lang in reversed(terms):
             lookups.append(schedule((term,lang),discover,services,term,lang))
 
@@ -565,6 +598,10 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None):
         for url in urls:
             if url not in jobs and url not in existing:
                 by_host.setdefault(urlsplit(url).hostname,{}).setdefault(url,None)
+    for links in by_host.values():
+        for link in list(links):
+            if link not in observations:
+                links[link] = links.pop(link)
     for batch in zip_longest(*[list(values) for values in by_host.values()]):
         for url in batch:
             if url and len(jobs)<14:
