@@ -800,10 +800,18 @@ def price_group(matches, model, rates):
                 continue
             catalogs.setdefault(host,{})[(code,amount)] = url
     for host,observed in catalogs.items():
-        if len(observed)!=1:
+        if len({code for code,_ in observed})!=1:
             continue
-        (code,amount),url = next(iter(observed.items()))
-        leads.append(dict(url=url,store=local_prices.RETAILERS.get(host,host),advertised_kwd=amount))
+        # Multiple public catalog pages may reflect different promotion dates.
+        # Preserve both ends with their sources. Neither can enter the ranking.
+        quotes = sorted((value,link) for (_,value),link in observed.items())
+        (low,url),(high,other_url) = quotes[0],quotes[-1]
+        if high>low*1.25 or high>max(o['item_kwd'] for o in distinct)*2:
+            continue
+        lead = dict(url=url,store=local_prices.RETAILERS.get(host,host),advertised_kwd=low)
+        if high>low:
+            lead.update(upper_kwd=high,upper_url=other_url)
+        leads.append(lead)
     leads.sort(key=lambda lead:lead['advertised_kwd'])
     return dict(status='ready', offers=distinct, model=model, shipping_included=landed, leads=leads[:6],
                 marketplace=ads, catalog_offers=secondary, photo_amount=photo_amount,

@@ -468,7 +468,16 @@ function display(data,rows){
     const note=document.createElement('p');note.className='check';
     note.textContent='أسعار معلنة · التوفّر غير مؤكّد';
     $('others').append(note);
-    for(const o of advertised)addOffer($('others'),{...o,currency:'KWD',comparison_kwd:o.advertised_kwd});
+    for(const o of advertised){
+      if(Number.isFinite(o.upper_kwd)&&o.upper_kwd>o.advertised_kwd&&httpURL(o.upper_url)){
+        const box=document.createElement('details'),head=document.createElement('summary'),span=document.createElement('bdi');
+        head.textContent=o.store;span.textContent=fmt.format(o.advertised_kwd)+' – '+kwd(o.upper_kwd);
+        head.append(span);box.append(head);
+        addOffer(box,{url:o.url,store:'المصدر الأول',currency:'KWD',comparison_kwd:o.advertised_kwd});
+        addOffer(box,{url:o.upper_url,store:'المصدر الثاني',currency:'KWD',comparison_kwd:o.upper_kwd});
+        $('others').append(box);
+      }else addOffer($('others'),{...o,currency:'KWD',comparison_kwd:o.advertised_kwd});
+    }
   }
   $('notes').textContent=data.unconverted?'بعض العملات غير متاحة':'';
   $('results').hidden=false;$('results').focus({preventScroll:true});
