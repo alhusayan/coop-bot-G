@@ -358,20 +358,23 @@ def ranked(engine, payload):
             row = engine.s['_fz_evaluation_row'](token)
         except (ValueError, TypeError):
             continue
-        if (row.get('url') and not row.get('hidden') and row.get('in_stock') is not False
+        if (row.get('url') and not local_prices.non_listing(row['url']) and not row.get('hidden') and row.get('in_stock') is not False
                 and row.get('stock_status')!='out_of_stock' and row.get('photo_match_status')!='rejected'
                 and row.get('alternative_visual_status')!='rejected'):
             signed[row['url']] = (row, token)
     # Price-check new merchant pages before the one shared model/variant pass.
     # Supplement failures must never suppress the original search.
+    hints, unavailable = {}, set()
     try:
-        extra = local_prices.supplement(engine, [r for r,_ in signed.values()], query, bool(images))
+        extra = local_prices.supplement(engine, [r for r,_ in signed.values()], query, bool(images), hints, unavailable)
     except Exception as exc:
         print('LAB RETAIL unavailable',type(exc).__name__,flush=True)
         extra = []
     scan = marketplace.flyer(engine.s,images) if images and engine.s.get('app') else {}
     market = marketplace.approved(engine.s,query,image,scan.get('title',''))
     candidates = [(row,None) for row in market+extra] + list(signed.values())
+    known = {local_prices.clean_url(url) for url in signed}
+    candidates.extend((r,None) for u,r in hints.items() if u not in known)
     for row, token in candidates:
         url = row['url']
         internal = token is None and row.get('source')=='findzia_listing' and row in market
@@ -379,7 +382,8 @@ def ranked(engine, payload):
             continue
         host = (urlsplit(url).hostname or '').lower()
         directory = re.search(r'(^|\.)(labeb|phones7|pricena|kanbkam|pricerunner|pricespy|idealo|geizhals|shopmania|kelkoo)\.',host)
-        if (directory or local_prices.clean_url(url) in seen or not url.startswith('https://') or row.get('hidden') or
+        key_url = local_prices.clean_url(url)
+        if (directory or key_url in unavailable or key_url in seen or not url.startswith('https://') or row.get('hidden') or
                 row.get('in_stock') is False or row.get('stock_status') == 'out_of_stock' or
                 row.get('photo_match_status') == 'rejected' or row.get('alternative_visual_status') == 'rejected' or
                 (not internal and direct_page and not local_prices.DIRECT.fullmatch(url) and not direct_page(url,row.get('store','')))):
@@ -404,8 +408,9 @@ def ranked(engine, payload):
             seen.add(url)
             pool.append(dict(id=len(pool),row=row,evidence=evidence,money=money,token=None))
             continue
-        money = engine.money(row, 'kw')
-        if token is None and not money:
+        hint = hints.get(key_url)
+        money = None if row is hint else engine.money(row, 'kw')
+        if token is None and not money and row is not hint:
             continue
         if phone or broad_phone:
             text = model_words(evidence)
@@ -437,7 +442,12 @@ def ranked(engine, payload):
         if not usable_quote(row):
             money = None
         seen.add(local_prices.clean_url(url))
-        pool.append(dict(id=len(pool), row=row, evidence=evidence, money=money, token=token))
+        item = dict(id=len(pool), row=row, evidence=evidence, money=money, token=token)
+        if (hint and row.get('country')=='kw' and row.get('market_scope')=='local'
+                and matches_specs(explicit,read_evidence(hint)) and capacity.issubset(storage_sizes(read_evidence(hint)))
+                and all(has_model(code,read_evidence(hint)) for code in requested)):
+            item['advertised'] = hint
+        pool.append(item)
     alternatives = [(*key, group) for key, group in resale.items()]
     if extra:
         print('LAB RETAIL pages',len(extra),'eligible',sum(c['token'] is None for c in pool),flush=True)
@@ -695,27 +705,39 @@ def price_group(matches, model, rates):
         stores.add(host)
         names.add(name)
         secondary.append(dict(item,edition='سعر الكتالوج',comparison_kwd=round(item['item_kwd'],3)))
-    # Keep unavailable local checkouts reachable, without ever ranking
-    # an unconfirmed amount against a merchant quote or counting it as an offer.
+    # The index and merchant storefront can disagree. Never count an indexed
+    # observation as a verified store or attach it to a different variant URL.
     leads = []
     for c in matches:
-        row = c['row']
-        if c['money'] or row.get('country')!='kw' or row.get('in_stock') is False:
-            continue
+        row, money = c['row'], c.get('money') or {}
         url = local_prices.clean_url(row['url'])
-        if not url:
+        if (not url or row.get('country')!='kw' or row.get('market_scope')!='local'
+                or row.get('in_stock') is False or row.get('stock_status')=='out_of_stock'
+                or local_prices.non_listing(url) or row.get('price_integrity_status')=='suspect'):
+            continue
+        hint = c.get('advertised') or {}
+        values = set()
+        if hint.get('url')==url:
+            values.add(hint['advertised_kwd'])
+        if (row.get('price_source')=='indexed_offer' and not row.get('price_verified')
+                and local_prices.clean_url(row.get('price_source_url'))==url
+                and money.get('currency')=='KWD' and money.get('amount')):
+            values.add(money['amount'])
+        if len(values)!=1:
+            continue
+        amount = values.pop()
+        if not math.isfinite(amount) or amount<=0:
             continue
         host = urlsplit(url).hostname.removeprefix('www.')
-        if host in stores or row.get('market_scope')!='local' or row.get('stock_status')=='out_of_stock':
-            continue
         store = local_prices.RETAILERS.get(host) or row.get('store') or host
-        if len(store.strip())<2 or store.lower() in ('us','en','ar','kw'):
-            store=host
-        if words(store).replace(' ','') in names:
+        name = words(store).replace(' ','')
+        if host in stores or name in names:
             continue
+        names.add(name)
         stores.add(host)
-        leads.append(dict(url=url,store=store))
-    return dict(status='ready', offers=distinct, model=model, shipping_included=landed, leads=leads[:3],
+        leads.append(dict(url=url,store=store,advertised_kwd=amount))
+    leads.sort(key=lambda lead:lead['advertised_kwd'])
+    return dict(status='ready', offers=distinct, model=model, shipping_included=landed, leads=leads[:6],
                 marketplace=ads, catalog_offers=secondary, photo_amount=photo_amount,
                 unconverted=unconverted)
 

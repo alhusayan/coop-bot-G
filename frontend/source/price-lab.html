@@ -463,14 +463,12 @@ function display(data,rows){
     for(const o of other)addOffer(box,o);
     $('others').append(box);
   }
-  for(const lead of data.leads||[]){
-    if(!httpURL(lead.url))continue;
-    const a=document.createElement('a');a.className='offer';a.href=lead.url;a.target='_blank';a.rel='noopener noreferrer';
-    const store=document.createElement('bdi'),info=document.createElement('span');
-    store.textContent=lead.store;
-    info.textContent='تحقّق من السعر ↗';
-    info.style.cssText='font-size:13px;color:var(--muted)';
-    a.append(store,info);$('others').append(a);
+  const advertised=(data.leads||[]).filter(o=>httpURL(o.url)&&Number.isFinite(o.advertised_kwd)&&o.advertised_kwd>0);
+  if(advertised.length){
+    const note=document.createElement('p');note.className='check';
+    note.textContent='أسعار معلنة · التوفّر غير مؤكّد';
+    $('others').append(note);
+    for(const o of advertised)addOffer($('others'),{...o,currency:'KWD',comparison_kwd:o.advertised_kwd});
   }
   $('notes').textContent=data.unconverted?'بعض العملات غير متاحة':'';
   $('results').hidden=false;$('results').focus({preventScroll:true});
