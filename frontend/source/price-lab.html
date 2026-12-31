@@ -132,6 +132,17 @@ h2{font-size:19px;line-height:1.4;margin:16px 0;overflow-wrap:anywhere}
 #others details[open] summary::after {transform:rotate(225deg);margin-top:4px}
 #others .check {margin:0 0 5px;font-size:12px;color:var(--muted)}
 #others .marketLink {color:var(--mint)}
+#costMode{margin:0 auto 15px;display:flex;background:#0a0e1b;padding:4px;border:1px solid var(--line);border-radius:22px;max-width:315px}
+#costMode button{flex:1;background:none;color:var(--muted);border:0;border-radius:19px;font-size:13px;min-height:37px}
+#costMode button[aria-pressed=true]{color:var(--mint);background:var(--soft)}
+#deliveryInfo{margin-top:9px;color:var(--muted);font-size:13px}
+#deliveryInfo summary{list-style:none;color:var(--mint);cursor:pointer;padding:4px 0}
+#deliveryInfo summary::-webkit-details-marker{display:none}
+#deliveryInfo summary:after{content:"";width:6px;height:6px;display:inline-block;margin-inline-start:9px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+#deliveryInfo[open] summary:after{transform:rotate(225deg)}
+#deliveryInfo p{white-space:pre-line;font-size:12px;line-height:1.85}
+.offer small{display:block;font-size:11px;color:var(--muted);font-weight:450;direction:rtl;text-align:start}
+#others .excluded{margin-top:10px;border-top:1px solid var(--line);padding-top:12px}
 </style></head>
 <body><main id="app" data-state="idle">
 <header><div class="brand" dir="ltr">Findz<i>ı</i>a</div></header>
@@ -198,13 +209,18 @@ h2{font-size:19px;line-height:1.4;margin:16px 0;overflow-wrap:anywhere}
   </div>
   <div id="imageInfo"></div>
   <h2 id="title" dir="auto"></h2>
+  <div id="costMode" role="group" aria-label="طريقة المقارنة" hidden>
+    <button type="button" id="itemMode">سعر المنتج</button>
+    <button type="button" id="totalMode">مع التوصيل</button>
+  </div>
   <div id="ribbon">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 7 7 4-4 7 8m0-7v7h-7"/></svg>
     <span id="priceLabel"></span><span id="scope"></span>
   </div>
-  <div class="quote"><bdi id="amount" dir="ltr"></bdi><span class="unit" dir="rtl">د.ك</span></div>
+  <div class="quote" aria-live="polite"><bdi id="amount" dir="ltr"></bdi><span class="unit" dir="rtl">د.ك</span></div>
   <div id="original" dir="ltr"></div>
   <div class="details"><bdi id="merchant"></bdi><span id="basis"></span></div>
+  <details id="deliveryInfo" hidden><summary id="feeSummary"></summary><p id="feeExplanation"></p></details>
   <a class="cta" id="buy" target="_blank" rel="noopener noreferrer"><span id="buyText">زيارة المتجر</span>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>
   </a>
@@ -429,19 +445,63 @@ function showProductImage(offers,rows,visual,leads=[]){
   for(let i=1;i<=urls.length;i++)setTimeout(load,i*260);
   setTimeout(fallback,7500);
 }
-function display(data,rows){
-  const offers=data.offers;
+const hasDelivery=o=>Number.isFinite(o.delivery?.total_kwd)&&Number.isFinite(o.delivery?.fee_kwd);
+function feeLabel(o){
+  const d=o.delivery;
+  if(!d)return '';
+  if(d.kind==='oversize')return 'يحتاج شحن خاص';
+  if(!hasDelivery(o))return 'التوصيل غير محدد';
+  if(d.kind==='confirmed'&&d.fee_kwd===0)return 'توصيل مجاني';
+  return (d.kind==='confirmed'?'التوصيل ':'توصيل تقديري ')+kwd(d.fee_kwd);
+}
+function explainFee(o,total){
+  const d=o.delivery;
+  $('deliveryInfo').open=false;
+  $('deliveryInfo').hidden=!hasDelivery(o);
+  if(!hasDelivery(o))return;
+  const est=d.kind!=='confirmed';
+  $('feeSummary').textContent=total?'المنتج '+kwd(o.item_kwd)+' · '+feeLabel(o):
+    (est?'الإجمالي التقديري ':'الإجمالي ')+kwd(d.total_kwd);
+  let lines=total?[]:[feeLabel(o)];
+  if(d.kind==='forward'){
+    lines.push((d.estimated_pack?'الطرد التقريبي':'بيانات الطرد')+' · '+d.kg+' كجم · ‎'+d.cm.join(' × ')+' سم');
+    lines.push('الوزن الحجمي '+d.volume_kg+' كجم · وزن الحساب '+d.bill_kg+' كجم');
+    lines.push(d.blended?'متوسط أرامكس وMyUS من أمريكا':d.assumed_route?'تعرفة أرامكس الدولية بافتراض المنطقة الأولى':'تعرفة أرامكس حسب سوق المتجر');
+    lines.push('تقدير لإعادة الشحن إلى الكويت، دون الجمارك والرسوم الإضافية.');
+  }else if(d.kind==='local_large')lines.push('متوسط توصيل محلي للشحنات الكبيرة، دون التركيب.');
+  else if(d.kind==='local')lines.push('متوسط عيّنة لتوصيل الطرود العادية داخل الكويت.');
+  else if(d.kind==='local_blink'||d.kind==='local_mfono')lines.push('حسب رسوم التوصيل العادي المعلنة للمتجر.');
+  else lines.push('حسب عرض المتجر للكويت.');
+  if(est)lines.push('يتحدد المبلغ الفعلي عند الدفع.');
+  $('feeExplanation').textContent=lines.join('\n');
+}
+function display(data,rows,wantTotal=data.shipping_included,switched=false){
+  const canSwitch=data.offers.some(hasDelivery)&&data.offers.every(o=>!o.listing&&Number.isFinite(o.item_kwd));
+  const total=Boolean(canSwitch&&wantTotal);
+  $('costMode').hidden=!canSwitch;
+  $('itemMode').setAttribute('aria-pressed',String(!total));
+  $('totalMode').setAttribute('aria-pressed',String(total));
+  $('itemMode').onclick=()=>{if(total)display(data,rows,false,true)};
+  $('totalMode').onclick=()=>{if(!total)display(data,rows,true,true)};
+  const excluded=total?data.offers.filter(o=>!hasDelivery(o)):[];
+  const offers=canSwitch?data.offers.filter(o=>!total||hasDelivery(o)).map(o=>({...o,
+    comparison_kwd:total?o.delivery.total_kwd:o.item_kwd})).sort((a,b)=>a.comparison_kwd-b.comparison_kwd):data.offers;
+  const approximate=total&&offers.some(o=>o.delivery.kind!=='confirmed');
   if(!offers.length)throw Error('empty');const win=offers[0],more=offers.slice(1);
   $('title').textContent=optionLabel(data);
   $('buyText').textContent=win.listing?'شوف الإعلان':'زيارة المتجر';
   $('priceLabel').textContent=win.listing?'سعر المعلن':win.catalog?'سعر الكتالوج':more.length?'أقل سعر تأكّدنا منه':'عرض واحد';
+  if(total)$('priceLabel').textContent=approximate?(more.length?'أقل إجمالي تقديري':'إجمالي تقديري'):(more.length?'أقل إجمالي':'الإجمالي');
   $('ribbon').querySelector('svg').style.display=more.length&&!win.listing&&!win.catalog?'':'none';
   $('scope').textContent=win.listing||offers.length===1||win.catalog?'':offers.length===2?'بين متجرين':'بين '+offers.length+(offers.length<11?' متاجر':' متجر');
-  $('amount').textContent=(win.currency==='KWD'?'':'≈ ')+fmt.format(win.comparison_kwd);
-  $('original').textContent=data.photo_amount?'في صورتك · '+kwd(data.photo_amount):win.currency!=='KWD'?new Intl.NumberFormat('en',{style:'currency',currency:win.currency}).format(win.amount):'';
+  $('amount').textContent=(win.currency!=='KWD'||(total&&win.delivery.kind!=='confirmed')?'≈ ':'')+fmt.format(win.comparison_kwd);
+  $('original').textContent=data.photo_amount?'في صورتك · '+kwd(data.photo_amount):!total&&win.currency!=='KWD'?new Intl.NumberFormat('en',{style:'currency',currency:win.currency}).format(win.amount):'';
   $('merchant').textContent=[win.store,win.edition].filter(Boolean).join(' · ');$('buy').href=win.url;
   $('basis').textContent=win.listing?'تأكّد من التوفر':win.catalog?'تأكّد من الشحن والتوفر':(data.shipping_included?'يشمل الشحن':'قبل الشحن');
-  showProductImage(offers,rows,data.visual,data.leads);
+  if(win.delivery)$('basis').textContent=total?(win.delivery.kind==='confirmed'?'يشمل التوصيل':'توصيل تقديري'):feeLabel(win);
+  explainFee(win,total);
+  if(!switched||$('photoWinner').dataset.storeUrl!==win.url)showProductImage(offers,rows,data.visual,data.leads);
+  $('photoWinner').dataset.storeUrl=win.url;
   $('others').replaceChildren();
   const valid=o=>httpURL(o.url)&&Number.isFinite(o.comparison_kwd)&&o.comparison_kwd>0;
   const amount=o=>(o.currency==='KWD'?'':'≈ ')+kwd(o.comparison_kwd);
@@ -450,10 +510,20 @@ function display(data,rows){
     const a=document.createElement('a');a.className=o.listing?'offer marketLink':'offer';a.href=o.url;a.target='_blank';a.rel='noopener noreferrer';
     const store=document.createElement('bdi'),price=document.createElement('bdi');
     store.textContent=[o.store,o.catalog?'':o.edition].filter(Boolean).join(' · ');
-    price.textContent=amount(o);a.append(store,price);parent.append(a);
+    if(o.delivery){
+      const small=document.createElement('small');
+      small.textContent=feeLabel(o);store.append(small);
+    }
+    price.textContent=(total&&hasDelivery(o)&&o.delivery.kind!=='confirmed'&&o.currency==='KWD'?'≈ ':'')+amount(o);
+    a.append(store,price);parent.append(a);
   }
-  for(const o of data.marketplace||[])addOffer($('others'),o);
   for(const o of more)addOffer($('others'),o);
+  if(total&&(excluded.length||data.marketplace?.length||data.catalog_offers?.length||data.leads?.length)){
+    const label=document.createElement('p');label.className='check excluded';
+    label.textContent='خارج المقارنة · سعر المنتج فقط';$('others').append(label);
+  }
+  for(const o of excluded)addOffer($('others'),{...o,comparison_kwd:o.item_kwd});
+  for(const o of data.marketplace||[])addOffer($('others'),o);
   const other=(data.catalog_offers||[]).filter(valid);
   if(other.length){
     const box=document.createElement('details'),head=document.createElement('summary'),low=document.createElement('bdi'),note=document.createElement('p');
@@ -480,7 +550,9 @@ function display(data,rows){
     }
   }
   $('notes').textContent=data.unconverted?'بعض العملات غير متاحة':'';
-  $('results').hidden=false;$('results').focus({preventScroll:true});
+  $('results').hidden=false;
+  if(switched)return;
+  $('results').focus({preventScroll:true});
   $('app').scrollIntoView({block:'nearest'})
 }
 function canonicalQuery(value){
