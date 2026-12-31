@@ -310,7 +310,10 @@ def indexed_cash(item):
     elif not raw:
         if re.search(r'shipping|delivery fee|توصيل|شحن|\b(?:related products|other sellers)\b',snippet,re.I):
             return None
-        matches = list(DISPLAY_PRICE.finditer(snippet))
+        # Overlapping amounts (e.g. a model year before an Arabic currency
+        # prefix) are ambiguous in running prose. Do not quote either one.
+        matches = [DISPLAY_PRICE.match(snippet,m.start()) for m in
+                   re.finditer('(?='+DISPLAY_PRICE.pattern+')',snippet,re.I)]
     else:
         return None
     amounts = {float((m[1] or m[2]).replace(',','')) for m in matches}
@@ -327,7 +330,8 @@ def catalog_cash(snippet,code):
     sku = r'(?:\bSKU|رمز المنتج|رقم المنتج)\s*[:#-]?\s*'+re.escape(code)+r'\b'
     sep = r'\s*(?:[.·|,،]\s+|\s+)'
     amounts = set()
-    for m in DISPLAY_PRICE.finditer(text):
+    for start in re.finditer('(?='+DISPLAY_PRICE.pattern+')',text,re.I):
+        m = DISPLAY_PRICE.match(text,start.start())
         if (re.search(sku+sep+'$',text[:m.start()],re.I) or
                 re.match(sep+sku,text[m.end():],re.I)):
             amounts.add(float((m[1] or m[2]).replace(',','')))
@@ -511,6 +515,25 @@ def recently_verified(services,query):
     return offers
 
 
+_CATALOG_CACHE = {}
+
+
+def recent_cards(codes,cards,unavailable):
+    """Share short-lived SKU observations between size-specific and family searches."""
+    now = time.monotonic()
+    with _LOCK:
+        for key,expiry in list(_CATALOG_CACHE.items()):
+            if expiry<=now:
+                del _CATALOG_CACHE[key]
+        for code,url,amount in cards:
+            if code in codes and url not in unavailable:
+                # Do not extend the lifetime on replay of a cached provider response.
+                _CATALOG_CACHE.setdefault((code,url,amount),now+180)
+        while len(_CATALOG_CACHE)>256:
+            del _CATALOG_CACHE[next(iter(_CATALOG_CACHE))]
+        return [entry for entry in _CATALOG_CACHE if entry[0] in codes and entry[1] not in unavailable]
+
+
 def merchant_codes(query,rows):
     """Consensus manufacturer codes in local titles or slugs, for product discovery only."""
     from findzia_price_lab import requirements, MEASURE, measure_text, specs, matches_specs, read_evidence
@@ -573,7 +596,7 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalo
     if unavailable is None:
         unavailable = set()
     jobs = {url:schedule(url,page_offer,services,url) for url in seeds}
-    lookups, shopping = [], []
+    lookups, shopping, codes = [], [], []
     if services.get('_serper_json') and services.get('SERPER_API_KEY'):
         terms = terms_for(query,rows,visual)
         if terms:
@@ -595,7 +618,7 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalo
                 if host not in target_hosts and not any(urlsplit(u).hostname==host for u in existing):
                     target_hosts.insert(0,host)
             codes = merchant_codes(terms[0][0],rows)
-            for host in target_hosts[:4]:
+            for host in target_hosts[:3 if len(codes)==1 else 4]:
                 term = ('site:mfono.com/product/ '+base if host=='mfono.com'
                         else 'site:'+host+' '+base+' KWD')
                 lookups.append(schedule((term,'en'),discover,services,term,'en'))
@@ -605,6 +628,11 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalo
                     lookup = '('+lookup+')'
                 for host,currency in [('mfono.com','"د.ك"'),('www.alfuhod.com','KWD')]:
                     term = 'site:'+host+' '+lookup+' '+currency
+                    lookups.append(schedule((term,'en'),discover,services,term,'en'))
+                # Ask the catalogue for a single, exact product code instead
+                # of relying on the first size shown on a family page.
+                if len(codes)==1:
+                    term = 'site:mfono.com '+lookup+' "SKU"'
                     lookups.append(schedule((term,'en'),discover,services,term,'en'))
         for term,lang in reversed(terms):
             lookups.append(schedule((term,lang),discover,services,term,lang))
@@ -660,6 +688,8 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalo
             if specs(title).get(kind)!={size} or not all(has_model(code,title) for code in codes):
                 continue
         pages.append(page)
+    if catalog is not None and codes:
+        catalog[:] = recent_cards(codes,catalog,unavailable)
     known = {clean_url(r.get('url')) for r in rows if r.get('country')=='kw'}
     for url,quotes in observations.items():
         host = urlsplit(url).hostname
