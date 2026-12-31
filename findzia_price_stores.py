@@ -113,10 +113,12 @@ def buy_box(services, url):
     doc = services['_web_merchant_document'](url,headers=dict(services.get('HEADERS',{})),
             timeout=(2,4),max_bytes=4500000,max_redirects=0)
     if doc.get('status') != 200 or doc.get('reason') or doc.get('url') != url:
+        print('LAB STORE',urlsplit(url).hostname,'page',doc.get('status'),doc.get('reason'),flush=True)
         return None
     soup = services['BeautifulSoup'](doc['text'],'html.parser')
     title = soup.find('h1')
     if not title or not title.get_text(strip=True):
+        print('LAB STORE',urlsplit(url).hostname,'no heading',flush=True)
         return None
     host = urlsplit(url).hostname
     chunks = []
@@ -131,6 +133,8 @@ def buy_box(services, url):
     box = re.split(r'\b(?:related products|you may also like|frequently bought together)\b',
                    ' '.join(' '.join(chunks).split())[:1200], flags=re.I)[0]
     sku = re.search(r'\bSKU\s*:\s*([A-Za-z0-9][A-Za-z0-9./_-]{2,39})\b',box,re.I)
+    print('LAB STORE',host,'box',bool(sku),'stock',bool(re.search(r'\bin stock\b',box,re.I)),
+          'cart',bool(re.search('add to cart',box,re.I)),'kwd',box.count('KWD'),flush=True)
     if not sku:
         return None
     if re.search(r'\b(?:sold out|out of stock|unavailable)\b',box,re.I):
@@ -165,3 +169,62 @@ def buy_box(services, url):
     if host=='wibi.com.kw' and promo and float(promo[2])==price and 0<float(promo[1])<price:
         row['qurain_kwd']=float(promo[1])
     return row
+
+def public_variant(services, url):
+    """Cross-check two public Shopify product representations for these KWD stores.
+    The decimal price comes from the product, availability from the same variant.
+    No assumption about tracked inventory, and no other currencies or markets.
+    """
+    import json
+    from decimal import Decimal
+    if not product_url(url):
+        return None
+    u=urlsplit(url)
+    handle=u.path.rstrip('/').split('/')[-1]
+    base='https://'+u.hostname+'/products/'+handle
+    def fetch(ext):
+        endpoint=base+ext
+        d=services['_web_merchant_document'](endpoint,purpose='api',headers={'Accept':'application/json'},
+            timeout=(1.5,2.5),max_bytes=600000,max_redirects=0)
+        if d.get('reason') or d.get('status')!=200 or d.get('url')!=endpoint:
+            print('LAB STORE',u.hostname,ext,d.get('status'),d.get('reason'),flush=True)
+            return {}
+        return json.loads(d['text'],parse_float=str)
+    ajax=fetch('.js')
+    if not ajax or ajax.get('handle')!=handle or len(ajax.get('variants') or [])!=1:
+        return None
+    variant=ajax['variants'][0]
+    if variant.get('available') is False:
+        return dict(url=url,unavailable=True)
+    if (variant.get('available') is not True or not variant.get('id') or not variant.get('sku')
+            or ajax.get('price_varies') or variant.get('requires_selling_plan')):
+        return None
+    item=fetch('.json').get('product') or {}
+    if (item.get('handle')!=handle or not item.get('title') or not item.get('id')
+            or item.get('id')!=ajax.get('id') or len(item.get('variants') or [])!=1):
+        return None
+    exact=item['variants'][0]
+    decimal=str(exact.get('price',''))
+    if (variant['id']!=exact.get('id') or variant['sku']!=exact.get('sku')
+            or not re.fullmatch(r'[0-9]{1,5}(?:\.[0-9]{1,3})?',decimal)
+            or not re.fullmatch(r'\d+',str(variant.get('price','')))
+            or exact.get('available') is False or not float(decimal)):
+        return None
+    # Require an explicit store currency. Do not infer it from the shopper.
+    currencies={str(x['currency']).upper() for x in [item,ajax,variant,exact] if x.get('currency')}
+    if not currencies:
+        # The store's own localized cart supplies presentment currency for Ajax.
+        cart_url='https://'+u.hostname+'/cart.js'
+        d=services['_web_merchant_document'](cart_url,purpose='api',headers={'Accept':'application/json'},
+            timeout=(1.5,2),max_bytes=90000,max_redirects=0)
+        if d.get('reason') or d.get('status')!=200 or d.get('url')!=cart_url:
+            return None
+        currencies.add(json.loads(d['text']).get('currency'))
+    if currencies!={'KWD'} or Decimal(str(variant['price'])) not in (Decimal(decimal)*100,Decimal(decimal)*1000):
+        return None
+    image=str((item.get('image') or {}).get('src') or '')
+    return dict(url=url,raw_title=item['title'][:300],card_model=str(variant['sku'])[:90],
+                country='kw',market_scope='local',store=STORES[u.hostname],in_stock=True,
+                price_verified=True,price_source='shopify_product_json',price_kind='exact',price_source_url=url,
+                price=decimal+' KWD',price_amount=float(decimal),currency='KWD',
+                product_image=image if image.startswith('https://') else '')

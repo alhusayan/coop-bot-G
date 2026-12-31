@@ -229,12 +229,14 @@ def woo_product(services, url):
 def page_offer(services, url):
     """Use the main engine's safe merchant fetcher, product metadata and price policy."""
     if stores.product_url(url):
-        try:
-            offer = stores.buy_box(services,url)
-            if offer:
-                return offer
-        except (ValueError, TypeError, KeyError, AttributeError, OSError):
-            pass
+        for reader in (stores.buy_box,stores.public_variant):
+            try:
+                offer = reader(services,url)
+                if offer:
+                    print('LAB STORE',urlsplit(url).hostname,reader.__name__,'unavailable' if offer.get('unavailable') else 'verified',flush=True)
+                    return offer
+            except (ValueError, TypeError, KeyError, AttributeError, OSError) as exc:
+                print('LAB STORE',urlsplit(url).hostname,reader.__name__,type(exc).__name__,flush=True)
     if urlsplit(url).hostname=='mfono.com' and urlsplit(url).path.startswith('/product/'):
         try:
             offer = store_api(services,url)

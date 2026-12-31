@@ -88,6 +88,27 @@ class StoreTest(unittest.TestCase):
         self.assertTrue(any('site:mobile2000.com/' in q for q in terms))
         self.assertFalse(stores.targeted_terms(other,[],True)[1])
 
+    def test_same_variant_stock_currency_and_price(self):
+        import json
+        handle=self.black.split('/')[-1]
+        variant=dict(id=321,sku='TEST123',price=12345,available=True)
+        item=dict(handle=handle,id=123,title=QUERY,variants=[dict(variant,price='123.450')])
+        docs={self.black+'.js':dict(item,variants=[variant]),self.black+'.json':dict(product=item),
+              'https://wibi.com.kw/cart.js':{'currency':'KWD'}}
+        def fetch(url,**kw):
+            return dict(status=200,url=url,text=json.dumps(docs[url]))
+        def read():
+            return stores.public_variant({'_web_merchant_document':fetch},self.black)
+        self.assertEqual(read()['price_amount'],123.45)
+        variant.update(price=11111)
+        self.assertIsNone(read())
+        variant.update(price=12345,id=1234)
+        self.assertIsNone(read())
+        variant.update(id=321,currency='USD')
+        self.assertIsNone(read())
+        variant.update(available=False)
+        self.assertTrue(read()['unavailable'])
+
     def test_when_store_is_unreachable(self):
         self.pages.clear()
         self.assertEqual([o['item_kwd'] for o in self.result()['offers']],[449.9])
