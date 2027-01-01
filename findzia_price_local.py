@@ -105,7 +105,7 @@ def read_product(services, url):
     image = str(meta.get('content','')) if meta else ''
     row = dict(url=url,raw_title=identity.strip(),store=RETAILERS[host],price_verified=True,
                price_source='page_dom',price_source_url=url,price_kind='exact',
-               price=str(amount)+' KWD',currency='KWD',country='kw',in_stock=True,product_image=image if image.startswith('https://') else '',
+               price=str(amount)+' KWD',price_amount=amount,currency='KWD',country='kw',in_stock=True,product_image=image if image.startswith('https://') else '',
                edition='نسخة اليابان' if 'japan' in url else '')
     return row
 
@@ -137,7 +137,8 @@ def merchant_url(services, raw):
     url = clean_url(raw)
     if not url or non_listing(url):
         return ''
-    if DIRECT.fullmatch(url) or re.fullmatch(r'https://(?:www\.)?shrwaa\.com/(?:en|ar)/[\w%-]+-[\w%-]+/?',url):
+    import findzia_price_electronics as shops
+    if shops.direct(url) or DIRECT.fullmatch(url) or re.fullmatch(r'https://(?:www\.)?shrwaa\.com/(?:en|ar)/[\w%-]+-[\w%-]+/?',url):
         return url
     host = urlsplit(url).hostname
     if re.search(r'(^|\.)(google|youtube|instagram|facebook|tiktok|pinterest|reddit|labeb|pricena|kanbkam|pricespy|pricerunner|idealo|phones7|geizhals|shopmania|kelkoo)\.',host):
@@ -179,7 +180,7 @@ def store_api(services,url):
     return dict(url=url,raw_title=unescape(item['name'])[:300],card_model=str(item.get('sku') or '')[:90],
                 store=RETAILERS.get(u.hostname,u.hostname),price_verified=True,market_scope='local',
                 price_source='page_json',price_source_url=url,price_kind='exact',
-                price=str(amount)+' KWD',currency='KWD',country='kw',in_stock=True,
+                price=str(amount)+' KWD',price_amount=amount,currency='KWD',country='kw',in_stock=True,
                 product_image=image if image.startswith('https://') else '')
 
 
@@ -239,6 +240,9 @@ def woo_product(services, url):
 
 def page_offer(services, url):
     """Use the main engine's safe merchant fetcher, product metadata and price policy."""
+    import findzia_price_electronics as shops
+    if shops.best.product(url):
+        return shops.best.read(services,url)
     if urlsplit(url).hostname in ('shrwaa.com','www.shrwaa.com'):
         from findzia_price_hybrid import shrwaa
         return shrwaa(services,url)
@@ -251,7 +255,7 @@ def page_offer(services, url):
                     return offer
             except (ValueError, TypeError, KeyError, AttributeError, OSError) as exc:
                 print('LAB STORE',urlsplit(url).hostname,reader.__name__,type(exc).__name__,flush=True)
-    if urlsplit(url).hostname=='mfono.com' and urlsplit(url).path.startswith('/product/'):
+    if urlsplit(url).hostname in shops.WOO and urlsplit(url).path.startswith('/product/'):
         try:
             offer = store_api(services,url)
             if offer:
@@ -269,6 +273,17 @@ def page_offer(services, url):
         offer = read_product(services,url)
         if offer:
             return offer
+    if shops.direct(url):
+        try:
+            parsed=shops.read(services,url)
+            if parsed:
+                return parsed
+            if urlsplit(url).hostname in shops.SHOPIFY:
+                parsed=stores.public_variant(services,url)
+                if parsed:
+                    return parsed
+        except (ValueError, TypeError, KeyError, AttributeError, OSError):
+            pass
     if not services.get('_web_verified_page_snapshot'):
         return None
     market = dict(country='kw',currency='KWD',currencies=['KWD'])

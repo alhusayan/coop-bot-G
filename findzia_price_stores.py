@@ -177,9 +177,11 @@ def public_variant(services, url):
     """
     import json
     from decimal import Decimal
-    if not product_url(url):
-        return None
+    from findzia_price_electronics import SHOPIFY, NAMES, domain, direct
     u=urlsplit(url)
+    if not product_url(url) and not (u.hostname in SHOPIFY and direct(url)
+            and re.fullmatch(r'/(?:ar/|en/)?(?:collections/[\w-]+/)?products/[\w-]+/?',u.path)):
+        return None
     handle=u.path.rstrip('/').split('/')[-1]
     base='https://'+u.hostname+'/products/'+handle
     def fetch(ext):
@@ -224,7 +226,7 @@ def public_variant(services, url):
         return None
     image=str((item.get('image') or {}).get('src') or '')
     return dict(url=url,raw_title=item['title'][:300],card_model=str(variant['sku'])[:90],
-                country='kw',market_scope='local',store=STORES[u.hostname],in_stock=True,
+                country='kw',market_scope='local',store=STORES.get(u.hostname) or NAMES[domain(url)],in_stock=True,
                 price_verified=True,price_source='shopify_product_json',price_kind='exact',price_source_url=url,
                 price=decimal+' KWD',price_amount=float(decimal),currency='KWD',
                 product_image=image if image.startswith('https://') else '')

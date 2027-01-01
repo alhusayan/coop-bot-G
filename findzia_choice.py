@@ -679,6 +679,13 @@ class ChoiceEngine:
 
 
 def install_choice(app, services):
+    # Keep the optional lab worker independent of the public search handler.
+    try:
+        from findzia_price_index import start_worker
+        start_worker(services)
+    except Exception as exc:
+        print('LAB INDEX startup',type(exc).__name__,flush=True)
+
     engine = ChoiceEngine(services, getattr(app.state, 'product_media_inspector', None))
 
     @app.post('/api/choice')

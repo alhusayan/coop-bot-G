@@ -106,11 +106,14 @@ class HybridTest(unittest.TestCase):
         self.assertEqual(self.search()['offers'],[])
         self.post.assert_not_called()
 
-    def test_weak_gate(self):
+    def test_specific_model_runs_even_with_two_stores(self):
         a=self.box(HTML)
         b=dict(a,url='https://wibi.com.kw/products/hood',price_source_url='https://wibi.com.kw/products/hood')
-        hybrid.supplement(self.engine,TERM,[a,b],False,set(),time.monotonic()+10)
+        hybrid.supplement(self.engine,'Startec Built-In Hood',[a,b],False,set(),time.monotonic()+10)
         self.post.assert_not_called()
+        hybrid.begin(self.engine,TERM,[a,b],False)
+        hybrid.supplement(self.engine,TERM,[a,b],False,set(),time.monotonic()+10)
+        self.post.assert_called_once()
         hybrid.supplement(self.engine,TERM,[a,a,dict(b,in_stock=False)],False,set(),time.monotonic()+10)
         self.post.assert_called_once()
 

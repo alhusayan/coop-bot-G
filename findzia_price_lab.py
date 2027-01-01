@@ -12,6 +12,8 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 import findzia_price_local as local_prices
 import findzia_price_hybrid as hybrid
+import findzia_price_index as index
+import findzia_price_electronics as shops
 import findzia_price_stores as stores
 import findzia_price_market as marketplace
 from findzia_choice_identity import contains, normalized, requirements
@@ -400,6 +402,13 @@ def ranked(engine, payload):
     # Price-check new merchant pages before the one shared model/variant pass.
     # Supplement failures must never suppress the original search.
     hints, unavailable, cards = {}, set(), []
+    originals = [row for row,_ in signed.values()]
+    checks = []
+    try:
+        hybrid.begin(engine,query,originals,bool(images))
+        checks = index.start_checks(engine.s,query,originals,bool(images))
+    except Exception as exc:
+        print('LAB ELECTRONICS setup',type(exc).__name__,flush=True)
     try:
         extra = local_prices.supplement(engine, [r for r,_ in signed.values()], query, bool(images), hints, unavailable, cards)
     except Exception as exc:
@@ -413,6 +422,10 @@ def ranked(engine, payload):
     except Exception as exc:
         # Keep the original ranking available even on quota and timeout errors.
         print('LAB DISCOVERY skipped',type(exc).__name__,flush=True)
+    try:
+        extra = index.finish(checks,extra,originals,unavailable,discovery_deadline) + extra
+    except Exception as exc:
+        print('LAB ELECTRONICS check',type(exc).__name__,flush=True)
     market = marketplace.approved(engine.s,query,image,scan.get('title',''))
     candidates = [(row,None) for row in market+extra] + list(signed.values())
     known = {local_prices.clean_url(url) for url in signed}
@@ -429,6 +442,7 @@ def ranked(engine, payload):
                 row.get('in_stock') is False or row.get('stock_status') == 'out_of_stock' or
                 row.get('photo_match_status') == 'rejected' or row.get('alternative_visual_status') == 'rejected' or
                 (not internal and direct_page and not local_prices.DIRECT.fullmatch(url)
+                 and not shops.direct(url)
                  and not (host in ('shrwaa.com','www.shrwaa.com') and hybrid.retailer(engine.s,url))
                  and not direct_page(url,row.get('store','')))):
             continue
