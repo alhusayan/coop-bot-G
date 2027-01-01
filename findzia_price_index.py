@@ -218,9 +218,9 @@ def cycle(services,pause=time.sleep,resume=False):
             db.execute('BEGIN IMMEDIATE')
             if not db.execute("SELECT 1 FROM item WHERE checked=0 LIMIT 1").fetchone():
                 return
-            db.execute("INSERT OR IGNORE INTO schedule VALUES('resume',0)")
-            if not db.execute("UPDATE schedule SET value=? WHERE name='resume' AND value<=?",
-                              (now+900,now)).rowcount:
+            release='resume:'+os.getenv('RAILWAY_DEPLOYMENT_ID','local')
+            db.execute("DELETE FROM schedule WHERE name LIKE 'resume:%' AND value<?",(now-INTERVAL,))
+            if not db.execute("INSERT OR IGNORE INTO schedule VALUES(?,?)",(release,now)).rowcount:
                 return
         print('LAB INDEX resuming',flush=True)
     sources=discovered=checked=verified=sold=0

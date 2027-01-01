@@ -1,5 +1,6 @@
 """Best Al-Yousifi Kuwait. Category pages supply links only, never prices."""
 import re
+import os
 import time
 import threading
 from concurrent.futures import Future
@@ -73,20 +74,27 @@ def parse(url, title, text):
 
 
 def _render(services,url):
-    # Only fixed merchant routes can go to the configured Serper renderer.
-    key = services.get('SERPER_API_KEY')
-    if not key or not (product(url) or _CATEGORY.fullmatch(url)):
+    # Isolated renderer. No public domain, arbitrary targets or API keys.
+    if not (product(url) or _CATEGORY.fullmatch(url)):
         return {}
-    response = requests.post('https://scrape.serper.dev',json=dict(url=url,includeMarkdown=True),
-                             headers={'X-API-KEY':key},timeout=(3,17),allow_redirects=False)
-    if response.status_code!=200 or len(response.content)>3000000:
+    host=os.getenv('FZ_BEST_HOST','')
+    if host!='findzai-best-reader.railway.internal':
+        return {}
+    with requests.Session() as client:
+        client.trust_env=False
+        response=client.get('http://'+host+':8080'+urlsplit(url).path,
+                            timeout=(2,24),allow_redirects=False)
+    if response.status_code!=200 or len(response.content)>100000:
         print('LAB BEST render',response.status_code,flush=True)
         return {}
-    data = response.json()
-    final = data.get('url') or (data.get('metadata') or {}).get('og:url')
-    if final and clean_url(final).rstrip('/')!=url.rstrip('/'):
+    data=response.json()
+    if _CATEGORY.fullmatch(url):
+        return {'links':data.get('links',[])}
+    if data.get('canBuy') is not True:
+        if UNAVAILABLE.search(data.get('text','')) or _SOLD.search(data.get('text','')):
+            return {'unavailable':True}
         return {}
-    return data
+    return {'metadata':{'title':data.get('title','')},'text':data.get('text','')}
 
 
 # Several search channels can supply the same product in the same request.
@@ -111,7 +119,7 @@ def read(services,url):
             future=Future()
             _pending[key]=(future,now+45)
     if pair:
-        return pair[0].result(timeout=25)
+        return pair[0].result(timeout=32)
     result=None
     try:
         result=_read_once(services,url)
@@ -148,10 +156,11 @@ def _read_once(services,url):
     except requests.Timeout:
         print('LAB BEST render timeout',flush=True)
         return
+    if data.get('unavailable'):
+        return dict(url=url,unavailable=True)
     text=data.get('text') or ''
     title=(data.get('metadata') or {}).get('title') or ''
-    h=re.search(r'(?m)^#\s+([^\n]+)',data.get('markdown') or '')
-    row=parse(url,h[1] if h else title,text)
+    row=parse(url,title,text)
     print('LAB BEST rendered','sku',bool(_SKU.search(text)),'cart',bool(CART.search(text)),
           'stock',bool(_STOCK.search(text)),'parsed',bool(row),flush=True)
     return row
@@ -173,8 +182,7 @@ def lookup(services,codes):
         if not category and _CATEGORY.fullmatch(url) and contains(normalized(hit.get('snippet')),code):
             category=url
     if category:
-        markdown=_render(services,category).get('markdown') or ''
-        for link in re.findall(r'\]\(([^\s)]+)',markdown[:750000]):
+        for link in _render(services,category).get('links',[])[:90]:
             url=clean_url(urljoin(category,unescape(link)))
             m=product(url)
             if m and m[1].lower()==code:

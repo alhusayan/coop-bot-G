@@ -66,7 +66,7 @@ class Electronics(unittest.TestCase):
         self.doc='<div id="app"></div>'
         self.s.update(SERPER_API_KEY='test',_serper_json=lambda *a,**k:dict(organic=[
             dict(link='https://best.com.kw/ar/c/televisions',snippet='TN-75W84CGU 2 KD')]))
-        with patch.object(best,'_render',side_effect=[{'markdown':'[TV]('+URL+')'},
+        with patch.object(best,'_render',side_effect=[{'links':[URL]},
                 {'metadata':{'title':TITLE},'text':BOX}]):
             u=best.lookup(self.s,['tn-75w84cgu'])
             self.assertEqual(u,URL)
@@ -88,6 +88,18 @@ class Electronics(unittest.TestCase):
         soup=BeautifulSoup('<h1>'+TERM+'</h1>329.900 KWD Brand: Panasonic Product Code: TN-75W84CGU '
                            'Availability: In Stock Split 10.000 KWD Add to Cart','html.parser')
         self.assertEqual(shops.parse(soup,'https://kokonano.com/panasonic-75')['price_amount'],329.9)
+    def test_internal_render_host_and_enabled_button(self):
+        with patch.dict(os.environ,FZ_BEST_HOST='findzai-best-reader.railway.internal'), patch.object(best.requests.Session,'get') as get:
+            get.return_value.status_code=200
+            get.return_value.content=b'{}'
+            get.return_value.json.return_value={'title':TITLE,'text':BOX,'canBuy':False}
+            self.assertEqual(best._render(self.s,URL),{})
+            get.return_value.json.return_value={'title':TITLE,'text':BOX,'canBuy':True}
+            self.assertEqual(best._render(self.s,URL)['text'],BOX)
+            self.assertEqual(get.call_args.args[0],URL.replace('https://best.com.kw','http://findzai-best-reader.railway.internal:8080'))
+            self.assertEqual(best._render(self.s,'https://example.org/'),{})
+            self.assertEqual(get.call_count,2)
+
     def test_lease(self):
         self.assertTrue(index.claim(123456))
         self.assertFalse(index.claim(123456+14399))
