@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 import findzia_price_local as local_prices
 import findzia_price_hybrid as hybrid
 import findzia_price_index as index
+import findzia_price_mfono as mfono
 import findzia_price_electronics as shops
 import findzia_price_stores as stores
 import findzia_price_market as marketplace
@@ -464,9 +465,14 @@ def ranked(engine, payload):
     hints, unavailable, cards = {}, set(), []
     originals = [row for row,_ in signed.values()]
     checks = []
+    mf_job = None
     try:
         hybrid.begin(engine,query,originals,bool(images))
         checks = index.start_checks(engine.s,query,originals,bool(images))
+        if not images and engine.s.get('app') and engine.s.get('SERPER_API_KEY'):
+            key=index.native.keyword(query)
+            if key:
+                mf_job=local_prices.schedule(('mf-search',query.casefold()),mfono.discover,engine.s,query,key)
     except Exception as exc:
         print('LAB ELECTRONICS setup',type(exc).__name__,flush=True)
     try:
@@ -486,6 +492,9 @@ def ranked(engine, payload):
         extra = index.finish(checks,extra,originals,unavailable,discovery_deadline) + extra
     except Exception as exc:
         print('LAB ELECTRONICS check',type(exc).__name__,flush=True)
+    mf_hints=[]
+    if mf_job and mf_job.done() and not mf_job.cancelled() and not mf_job.exception():
+        mf_hints=mf_job.result()
     market = marketplace.approved(engine.s,query,image,scan.get('title',''))
     candidates = [(row,None) for row in market+extra] + list(signed.values())
     known = {local_prices.clean_url(url) for url in signed}
@@ -727,6 +736,8 @@ def ranked(engine, payload):
                 labels.add(model_words(label))
         if groups or alternatives:
             result = compare_groups(engine, groups, alternatives)
+            if len(result.get('options',[]))==1 and not alternatives:
+                mfono.attach(result['options'][0],mf_hints,unavailable)
             if images:
                 result['visual'] = True
             return result
@@ -760,6 +771,7 @@ def ranked(engine, payload):
     rates = engine.s['get_fx_rates']('KWD') if any(
         c['money'] and c['money']['currency'] != 'KWD' for c in matches) else {}
     result = price_group(matches, model, rates)
+    mfono.attach(result,mf_hints,unavailable)
     if model.isdecimal() and query and not images and has_model(model,query):
         result['model'] = query
     if len(capacity)==1:

@@ -65,7 +65,9 @@ def render(path):
     if response.status_code!=200 or len(response.content)>50000:
         print('LAB JS status',response.status_code,flush=True)
         return []
-    return [row for item in response.json().get('results',[])[:3] if (row:=parse_eureka(item))]
+    from findzia_price_mfono import parse
+    parser=parse if path.startswith('/product/') else parse_eureka
+    return [row for item in response.json().get('results',[])[:3] if (row:=parser(item))]
 
 
 def detail(url):

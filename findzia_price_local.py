@@ -19,7 +19,7 @@ KNOWN_PAGES = {
         'https://chipsorders.com/kw-ar/product/apple-iphone-18-pro-mobile-512gb-glacier-esim-japan-version',
     ),
 }
-RETAILERS = {'www.alfuhod.com':'Alfuhod', 'alfuhod.com':'Alfuhod', 'mfono.com':'Mufaddal Fono', 'a1store-kw.com':'A1 Store', 'www.jarir.com':'جرير', 'chipsorders.com':'CHIPS'}
+RETAILERS = {'www.alfuhod.com':'Alfuhod', 'alfuhod.com':'Alfuhod', 'mfono.com':'Mufaddal Fono', 'ar.mfono.com':'Mufaddal Fono', 'a1store-kw.com':'A1 Store', 'www.jarir.com':'جرير', 'chipsorders.com':'CHIPS'}
 DIRECT = re.compile(r'https://(?:www\.jarir\.com/kw-en/[a-z0-9-]+-\d+\.html|chipsorders\.com/kw-(?:ar|en)/product/[a-z0-9-]+)')
 CART = re.compile(r'\badd to (?:cart|basket)\b|أضف للسلة|أضف إلى السلة', re.I)
 UNAVAILABLE = re.compile(r'out of stock|sold out|notify me|غير متوفر|نفدت الكمية|أبلغني', re.I)
@@ -273,6 +273,15 @@ def page_offer(services, url):
             except (ValueError, TypeError, KeyError, AttributeError, OSError) as exc:
                 print('LAB STORE',urlsplit(url).hostname,reader.__name__,type(exc).__name__,flush=True)
         return None
+    if shops.domain(url)=='mfono.com' and shops.direct(url):
+        from findzia_price_mfono import mobile
+        try:
+            offer=mobile(url)
+            if offer:
+                print('LAB MF mobile read',not offer.get('unavailable'),flush=True)
+                return offer
+        except Exception as exc:
+            print('LAB MF mobile',type(exc).__name__,flush=True)
     if urlsplit(url).hostname in shops.WOO and urlsplit(url).path.startswith('/product/'):
         try:
             offer = store_api(services,url)
@@ -412,7 +421,7 @@ def discover(services, term, lang, channel='search'):
             if not raw:
                 continue
             host = urlsplit(raw).hostname.removeprefix('www.')
-            if targeted and host!=target:
+            if targeted and host!=target and not (target=='mfono.com' and host=='ar.mfono.com'):
                 continue
             if codes and target in RETAILERS:
                 for code in codes:

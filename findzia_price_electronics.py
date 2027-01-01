@@ -10,13 +10,15 @@ import findzia_price_best as best
 SHOPIFY = ('wibi.com.kw','mobile2000.com','990store.com','www.tammstore.com',
            'zayoom.com','itcare.com','digits.com.kw')
 WOO = ('www.alphastore.com.kw','mfono.com','gamesq8.com','a1store-kw.com')
-NAMES = {'a1store-kw.com':'A1 Store','xcite.com':'Xcite','kokonano.com':'Kokonano','trikart.com':'Trikart',
+NAMES = {'mfono.com':'Mufaddal Fono','ar.mfono.com':'Mufaddal Fono','a1store-kw.com':'A1 Store','xcite.com':'Xcite','kokonano.com':'Kokonano','trikart.com':'Trikart',
          'tammstore.com':'Tamm Store','990store.com':'990 Store','alphastore.com.kw':'Alpha Store',
          'zayoom.com':'Zayoom','eureka.com.kw':'Eureka','itcare.com':'IT Care','digits.com.kw':'Digits',
          'alfuhod.com':'Alfuhod','gamestore.com.kw':'Game Store','gamesq8.com':'Games Q8',
          'blink.com.kw':'Blink','wifi-games-kw.com':'WiFi Games','future.com.kw':'Future',
          'unionelectronics.store':'Union Electronics','astorekw.com':'Astore','gait.com.kw':'Gait'}
 PATHS = {
+    'mfono.com':r'/product/[a-zA-Z0-9_-]{3,260}/?',
+    'ar.mfono.com':r'/product/[a-zA-Z0-9_-]{3,260}/?',
     'eureka.com.kw':r'/products/details/[0-9]{3,10}',
     'xcite.com':r'/(?:ar/)?[\w%-]+/p/?',
     'trikart.com':r'/kwt_(?:en|ar)/[\w%-]+\.html',
