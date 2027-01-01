@@ -123,7 +123,7 @@ def start_checks(services,query,rows,visual):
 
 
 def finish(jobs,extra,originals,unavailable,deadline):
-    done,_=wait(jobs,timeout=min(12,max(0,deadline-time.monotonic())))
+    done,_=wait(jobs,timeout=max(0,deadline-time.monotonic()))
     pages=[]
     for job in jobs:
         if job not in done or job.cancelled() or job.exception():
@@ -206,10 +206,23 @@ def claim(now):
                           (now+INTERVAL,now)).rowcount==1
 
 
-def cycle(services,pause=time.sleep):
+def cycle(services,pause=time.sleep,resume=False):
     now=int(time.time())
-    if not claim(now):
-        return
+    fresh=claim(now)
+    if not fresh:
+        if not resume:
+            return
+        # A deployment can interrupt the initial pass. Resume its unvisited
+        # pages from the shared volume, without relisting or resetting the cycle.
+        with closing(connection()) as db,db:
+            db.execute('BEGIN IMMEDIATE')
+            if not db.execute("SELECT 1 FROM item WHERE checked=0 LIMIT 1").fetchone():
+                return
+            db.execute("INSERT OR IGNORE INTO schedule VALUES('resume',0)")
+            if not db.execute("UPDATE schedule SET value=? WHERE name='resume' AND value<=?",
+                              (now+900,now)).rowcount:
+                return
+        print('LAB INDEX resuming',flush=True)
     sources=discovered=checked=verified=sold=0
     print('LAB INDEX cycle started',flush=True)
     # Store links only. No prices or inventory are assumed from the seed list.
@@ -222,7 +235,7 @@ def cycle(services,pause=time.sleep):
     with closing(connection()) as db,db:
         db.executemany("INSERT OR IGNORE INTO item VALUES(?,?,?,'',NULL,'new',0,1)",
                        [(url,shops.domain(url),'') for url in seeds if allowed(url)])
-    for host in shops.SHOPIFY+shops.WOO+MAP_HOSTS:
+    for host in (shops.SHOPIFY+shops.WOO+MAP_HOSTS if fresh else ()):
         try:
             with closing(connection()) as db:
                 page=(db.execute('SELECT value FROM schedule WHERE name=?',(host,)).fetchone() or (1,))[0]
@@ -280,10 +293,12 @@ def start_worker(services):
         return
     def run():
         time.sleep(15)
+        resume=True
         while True:
             try:
                 if services.get('_web_merchant_document') and services.get('BeautifulSoup'):
-                    cycle(services)
+                    cycle(services,resume=resume)
+                    resume=False
             except Exception as exc:
                 print('LAB INDEX paused',type(exc).__name__,flush=True)
             time.sleep(60)

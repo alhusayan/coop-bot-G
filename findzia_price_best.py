@@ -1,5 +1,8 @@
 """Best Al-Yousifi Kuwait. Category pages supply links only, never prices."""
 import re
+import time
+import threading
+from concurrent.futures import Future
 from decimal import Decimal
 from html import unescape
 from urllib.parse import urljoin, urlsplit
@@ -75,7 +78,7 @@ def _render(services,url):
     if not key or not (product(url) or _CATEGORY.fullmatch(url)):
         return {}
     response = requests.post('https://scrape.serper.dev',json=dict(url=url,includeMarkdown=True),
-                             headers={'X-API-KEY':key},timeout=(2,7),allow_redirects=False)
+                             headers={'X-API-KEY':key},timeout=(3,17),allow_redirects=False)
     if response.status_code!=200 or len(response.content)>3000000:
         print('LAB BEST render',response.status_code,flush=True)
         return {}
@@ -86,13 +89,50 @@ def _render(services,url):
     return data
 
 
+# Several search channels can supply the same product in the same request.
+# Only the leader loads the page. An empty result expires sooner than an offer.
+_lock=threading.Lock()
+_pending={}
+
+
 def read(services,url):
-    if not product(url):
+    m=product(url)
+    if not m or re.search(r'(?i)%(?:2e|2f|5c)',url):
         return
+    url=DIRECTORY.get(m[1].lower(),url)
+    key=(id(services),url)
+    with _lock:
+        now=time.monotonic()
+        for k,(future,expiry) in list(_pending.items()):
+            if expiry<=now and future.done():
+                del _pending[k]
+        pair=_pending.get(key)
+        if not pair:
+            future=Future()
+            _pending[key]=(future,now+45)
+    if pair:
+        return pair[0].result(timeout=25)
+    result=None
+    try:
+        result=_read_once(services,url)
+        return result
+    except Exception as exc:
+        print('LAB BEST reader',type(exc).__name__,flush=True)
+    finally:
+        with _lock:
+            _pending[key]=(future,time.monotonic()+(45 if result else 6))
+            future.set_result(result)
+
+
+def _read_once(services,url):
     try:
         doc=services['_web_merchant_document'](url,headers=dict(services.get('HEADERS',{})),
-                    timeout=(2,3),max_bytes=3500000,max_redirects=0)
+                    timeout=(2,5),max_bytes=3500000,max_redirects=0)
+    except (requests.Timeout,TimeoutError):
+        doc={}
+    if doc:
         if doc.get('reason') or doc.get('status')!=200 or doc.get('url')!=url:
+            print('LAB BEST response',doc.get('status'),flush=True)
             return
         soup=services['BeautifulSoup'](doc['text'],'html.parser')
         for tag in soup.select('aside,footer,script,style,noscript,template,[hidden],button[disabled],[aria-hidden=true]'):
@@ -100,14 +140,21 @@ def read(services,url):
         heading=soup.find('h1')
         if heading:
             body=' '.join(str(s) for s in heading.find_all_next(string=True,limit=220) if type(s).__name__!='Comment')
-            return parse(url,heading.get_text(' ',strip=True),body)
-        # Client-side shop sends an empty app shell in its first response.
+            if _SKU.search(body):
+                return parse(url,heading.get_text(' ',strip=True),body)
+    # Empty app shell. Fetch the rendered product page once, including its heading.
+    try:
         data=_render(services,url)
-        title=(data.get('metadata') or {}).get('title','')
-        h=re.search(r'(?m)^#\s+([^\n]+)',data.get('markdown') or '')
-        return parse(url,h[1] if h else title,data.get('text') or '')
-    except Exception as exc:
-        print('LAB BEST reader',type(exc).__name__,flush=True)
+    except requests.Timeout:
+        print('LAB BEST render timeout',flush=True)
+        return
+    text=data.get('text') or ''
+    title=(data.get('metadata') or {}).get('title') or ''
+    h=re.search(r'(?m)^#\s+([^\n]+)',data.get('markdown') or '')
+    row=parse(url,h[1] if h else title,text)
+    print('LAB BEST rendered','sku',bool(_SKU.search(text)),'cart',bool(CART.search(text)),
+          'stock',bool(_STOCK.search(text)),'parsed',bool(row),flush=True)
+    return row
 
 
 def lookup(services,codes):

@@ -33,6 +33,7 @@ class Electronics(unittest.TestCase):
         env=patch.dict(os.environ,RAILWAY_VOLUME_MOUNT_PATH=d.name,FZ_PRICE_OPENAI_KEY='',FZ_ELECTRONICS_INDEX='1')
         env.start()
         self.addCleanup(env.stop)
+        best._pending.clear()
         local._JOBS.clear()
         hybrid._FLIGHTS.clear()
         self.doc='<h1>'+TITLE+'</h1>'+BOX
@@ -52,6 +53,7 @@ class Electronics(unittest.TestCase):
             self.assertEqual([x['item_kwd'] for x in search()],[229.9,259.9])
             self.assertIn(URL,index.matching(TERM))
             self.doc=self.doc.replace('الكميه متوفره','الكميه غير متوفره')
+            best._pending.clear()
             local._JOBS.clear()
             self.assertEqual([x['item_kwd'] for x in search()],[259.9])
     def test_best_no_old_price_installments_wrong_sku_or_stock(self):
@@ -122,3 +124,25 @@ class Electronics(unittest.TestCase):
         self.assertEqual([u for u,_,_ in links],[XCITE])
         self.assertEqual(len(calls),2)
         self.assertEqual(page,2)
+
+    def test_timeout_then_single_render(self):
+        from concurrent.futures import ThreadPoolExecutor
+        with patch.dict(self.s,_web_merchant_document=unreachable), patch.object(best,'_render',return_value={
+                'metadata':{'title':TITLE},'text':BOX}) as render:
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                rows=list(pool.map(lambda _:best.read(self.s,URL),range(5)))
+            self.assertTrue(all(r['price_amount']==229.9 for r in rows))
+            render.assert_called_once()
+
+    def test_resume_unfinished_after_restart(self):
+        self.assertTrue(index.claim(int(time.time())))
+        with closing(index.connection()) as db,db:
+            db.execute("INSERT INTO item VALUES(?,?,?,'',NULL,'new',0,1)",(XCITE,'xcite.com',TERM))
+        with patch.object(index,'feed') as feed, patch.object(hybrid,'verify',return_value=None) as verify:
+            index.cycle(self.s,lambda _:None,resume=True)
+            feed.assert_not_called()
+            self.assertTrue(verify.called)
+
+
+def unreachable(*args,**kwargs):
+    raise TimeoutError()
