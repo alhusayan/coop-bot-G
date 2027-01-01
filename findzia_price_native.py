@@ -102,7 +102,9 @@ def links(services,host,key,term):
             continue
         if not hybrid.same_variant(term,dict(raw_title=title,card_model=entry.get('sku',''))):
             continue
-        options[url]=entry.get('is_in_stock' if woo else 'available') is False
+        hint=str((entry.get('prices') or {}).get('price') if woo else entry.get('price'))
+        order=Decimal(hint) if re.fullmatch(r'[0-9]{1,10}(?:\.[0-9]{1,3})?',hint) else Decimal('Infinity')
+        options[url]=(entry.get('is_in_stock' if woo else 'available') is False,order)
     return sorted(options,key=options.get)[:3]
 
 

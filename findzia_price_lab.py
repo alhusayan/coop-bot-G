@@ -366,6 +366,65 @@ def compare_groups(engine, groups, resale=()):
     return {'status':'options', 'options':[result for _, result in options]}
 
 
+def retail_identity(query, item):
+    """Independent positive proof for fully specified retail titles, never images or snippets."""
+    row=item['row']
+    if (item.get('token') is not None or not item.get('money') or not hybrid.confirmed(row)
+            or shops.domain(row['url']) not in hybrid.HOSTS or not hybrid.same_variant(query,row)):
+        return False
+    title=row.get('raw_title','')
+    # Keep every substantive word. A case, bundle, plan, different model or
+    # unrequested accessory introduces words outside the permitted metadata.
+    def tokens(text):
+        text=MEASURE.sub(' ',measure_text(text))
+        text=re.sub(r'\bwi[ -]?fi\b','wifi',text)
+        text=re.sub(r'\b(\d+)\s*(gb|tb)\b',r'\1\2',text)
+        text=re.sub(r'\b(\d{3,5})\s+(bt|anc)\b',r'\1\2',text)
+        return set(model_words(text).split())
+    want,have=tokens(query),tokens(title)
+    if not want or not have or not matches_specs(specs(query),title):
+        return False
+    sizes=storage_sizes(query)
+    if sizes!=storage_sizes(title):
+        return False
+    if sizes and len(sizes)==2 and min(sizes)<=32 and max(sizes)>=64:
+        want.discard('ram')
+        have.discard('ram')
+    if iphone_label(query):
+        if len(sizes)!=1 or iphone_label(title)!=iphone_label(query):
+            return False
+    elif {'ipad','matepad','tablet'} & want:
+        if not sizes or 'inch' not in specs(query) or not {'wifi','cellular','5g'} & want:
+            return False
+    else:
+        if len(want)<2 or not any(re.fullmatch(r'(?=.*[a-z])(?=.*\d)[a-z0-9]{5,}',w) for w in want):
+            return False
+    metadata=set('black silver white pink blue green red gray grey yellow orange purple gold graphite space'.split())
+    if iphone_label(query) or 'ipad' in want:
+        metadata.update('apple us usa version international middle east esim japan 5g'.split())
+    if 'ipad' in want and any(re.fullmatch('m[1-9]',w) for w in want):
+        metadata.update('chip standard glass'.split())
+        metadata.update(w for w in have if re.fullmatch('20[0-9]{2}',w))
+    return want<=have and not (have-want-metadata)
+
+
+def restore_retail_ids(answer,query,pool):
+    proven=[item['id'] for item in pool if retail_identity(query,item)]
+    if not proven:
+        return answer
+    # Keep ambiguous choices separate. Recover only when a single exact
+    # identity is established independently on the product page.
+    if answer.get('status')=='options' and len(answer.get('variants') or [])>1:
+        return answer
+    if answer.get('status')=='ready' and isinstance(answer.get('ids'),list):
+        ids=list(dict.fromkeys([i for i in answer['ids'] if type(i) is int]+proven))
+        return dict(answer,model=query,ids=ids)
+    if answer.get('status') in ('options','clarify'):
+        ids=[i for v in answer.get('variants',[]) if isinstance(v,dict) for i in v.get('ids',[]) if type(i) is int]
+        return dict(answer,status='ready',model=query,ids=list(dict.fromkeys(ids+proven)))
+    return answer
+
+
 def ranked(engine, payload):
     discovery_deadline = time.monotonic()+32
     query = str(payload.get('query') or '')[:220].strip()
@@ -443,7 +502,7 @@ def ranked(engine, payload):
                 row.get('in_stock') is False or row.get('stock_status') == 'out_of_stock' or
                 row.get('photo_match_status') == 'rejected' or row.get('alternative_visual_status') == 'rejected' or
                 (not internal and direct_page and not local_prices.DIRECT.fullmatch(url)
-                 and not shops.direct(url)
+                 and not shops.direct(url) and not stores.product_url(url)
                  and not (host in ('shrwaa.com','www.shrwaa.com') and hybrid.retailer(engine.s,url))
                  and not direct_page(url,row.get('store','')))):
             continue
@@ -517,6 +576,8 @@ def ranked(engine, payload):
         pool.append(item)
     alternatives = [(*key, group) for key, group in resale.items()]
     if extra:
+        print('LAB CHECKED shops', sorted({shops.domain(c['row']['url']) for c in pool
+            if c['token'] is None and shops.domain(c['row']['url']) in hybrid.HOSTS and c['money']}),flush=True)
         print('LAB RETAIL pages',len(extra),'eligible',sum(c['token'] is None for c in pool),flush=True)
     if not pool and alternatives:
         return compare_groups(engine, [], alternatives)
@@ -592,6 +653,8 @@ def ranked(engine, payload):
          'market_ad':bool((c['money'] or {}).get('listing')),
          'vision':c['row'].get('classification_reason') if images else None, 'merchant':urlsplit(c['row']['url']).hostname}
         for c in pool]}, images=images, tokens=2100, timeout=14)
+    if not images and not market and not family_only and query:
+        answer=restore_retail_ids(answer,query,pool)
     _attach_packs(answer,pool)
     if scan:
         # Show the photo amount only next to a corroborated, priced product.
@@ -689,7 +752,8 @@ def ranked(engine, payload):
             return {'status':'empty','offers':[]}
         groups = variant_options({'variants':[answer]}, pool, query)
         return compare_groups(engine, groups) if groups else {'status':'empty','offers':[]}
-    matches = [c for c in pool if c['id'] in ids and proven(c['evidence'])]
+    matches = [c for c in pool if c['id'] in ids and (proven(c['evidence']) or
+               (not images and model==query and retail_identity(query,c)))]
     if not matches:
         return {'status':'empty','offers':[], 'model':model}
     matches = engine.recover_prices({'country':'kw','language':'en'}, matches)
@@ -908,6 +972,17 @@ def price_group(matches, model, rates):
                            image=row.get('product_image',''), edition=row.get('edition',''),
                            amount=m['amount'], item_kwd=m['amount']/rate, shipping=m['shipping'],
                            shipping_kwd=m['shipping']/rate if m['shipping_known'] else None))
+        if not offers[-1]['edition'] and hybrid.confirmed(row):
+            title=offers[-1]['title'] or ''
+            colors={'black':'أسود','white':'أبيض','blue':'أزرق','silver':'فضي','pink':'وردي',
+                    'orange':'برتقالي','green':'أخضر','red':'أحمر','gold':'ذهبي','purple':'بنفسجي'}
+            tags=[v for k,v in colors.items() if k in words(title).split()]
+            tags=tags if len(tags)==1 else []
+            if re.search(r'(?i)\b(?:US|USA|American) (?:edition|version)\b',title):
+                tags.append('نسخة أمريكية')
+            if re.search(r'(?i)\besim\b',title):
+                tags.append('eSIM')
+            offers[-1]['edition']=' · '.join(tags)
         # Only the independent merchant reader can supply this condition.
         knet = row.get('knet_kwd')
         if (host in hybrid.HOSTS and c.get('token') is None and not m.get('catalog')

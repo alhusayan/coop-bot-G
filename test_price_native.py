@@ -69,3 +69,23 @@ class Native(unittest.TestCase):
             result=lab.ranked(ChoiceEngine(services),dict(query=TERM,offer_tokens=[]))
         self.assertEqual([o['item_kwd'] for o in result['offers']],[11.95,13])
         local._JOBS.clear()
+
+    def test_exact_title_can_recover_an_omitted_id(self):
+        q='Huawei MatePad Mini 8.8 inch 256GB 8GB RAM WiFi'
+        title='Huawei MatePad Mini, 8GB, 256GB, Wi-Fi, 8.8” – Black'
+        row=shops.quote('https://a1store-kw.com/product/test-tablet/',title,'',Decimal('99.900'))
+        candidate=dict(row=row,money={'amount':99.9},id=0,token=None)
+        self.assertEqual(lab.restore_retail_ids(dict(status='ready',model='MatePad Mini',ids=[]),q,[candidate])['ids'],[0])
+        for bad in [title+' + Bundle',title+' Open box',title+' Protector',title.replace('Wi-Fi','5G'),
+                    title.replace('256GB','128GB'),title.replace('8GB','6GB'),title.replace('8.8','11.5')]:
+            self.assertFalse(lab.retail_identity(q,dict(candidate,row=dict(row,raw_title=bad))))
+        self.assertFalse(lab.retail_identity(q,dict(candidate,row=dict(row,in_stock=False))))
+
+    def test_phone_region_and_capacity(self):
+        title='Apple iPhone 18 Pro Max - 256GB / Black / 5G / 6.9" / US Version'
+        row=shops.quote('https://wibi.com.kw/products/sample-phone',title,'',Decimal('414.900'))
+        item=dict(row=row,money={'amount':414.9},id=0,token=None)
+        self.assertTrue(lab.retail_identity('iPhone 18 Pro Max 256GB',item))
+        for q in ['iPhone 18 Pro Max 512GB','iPhone 18 Pro Max 256GB Silver',
+                  'iPhone 18 Pro Max 256GB Middle East Version','iPhone 18 Pro 256GB']:
+            self.assertFalse(lab.retail_identity(q,item))
