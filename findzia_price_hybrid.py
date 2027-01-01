@@ -55,7 +55,7 @@ def retailer(services, raw):
     return local.merchant_url(services,url)
 
 
-def response_links(data):
+def response_links(data,term=""):
     """Bind each URL to a real source, even when the returned JSON looks valid."""
     if data.get('status') != 'completed':
         return []
@@ -73,7 +73,16 @@ def response_links(data):
                     if ref.get('type')=='url_citation':
                         sources.add(local.clean_url(ref.get('url')))
                 picked.extend(json.loads(block['text'])['urls'])
-    return list(dict.fromkeys(u for u in map(local.clean_url,picked[:4]) if u and u in sources))
+    urls=list(dict.fromkeys(u for u in map(local.clean_url,picked[:4]) if u and u in sources))
+    if term:
+        from findzia_price_native import keyword
+        key=keyword(term)
+        compact=lambda s:re.sub('[^a-z0-9]','',s.lower())
+        if key:
+            for u in sorted(sources):
+                if u and u not in urls and host(u) in HOSTS and compact(key) in compact(urlsplit(u).path):
+                    urls.append(u)
+    return urls[:12]
 
 
 def reserve():
@@ -110,7 +119,7 @@ def discover(term, key):
         _PAUSE = time.monotonic()+(600 if r.status_code in (401,403,429) else 60)
         print('LAB DISCOVERY http',r.status_code,flush=True)
         return []
-    links = response_links(r.json())
+    links = response_links(r.json(),term)
     print('LAB DISCOVERY sourced',len(links),flush=True)
     return links
 
@@ -152,7 +161,8 @@ def query_for(query, rows, visual):
 def specific(term):
     from findzia_price_lab import MEASURE, measure_text, requirements, model_words
     codes = requirements(MEASURE.sub(' ',measure_text(term)))
-    return bool(codes and (any(not c.isdigit() for c in codes)
+    from findzia_price_native import keyword
+    return bool(keyword(term)) or bool(codes and (any(not c.isdigit() for c in codes)
                            or len(model_words(term).split())>=2))
 
 
@@ -180,12 +190,14 @@ def same_variant(term, row):
             or not all(has_model(c,evidence) for c in codes)):
         return False
     wanted, found = set(model_words(term).split()),set(model_words(evidence).split())
+    if re.search(r'\b(?:replacement|protector|case for|cover for|ear pads|earpads|screen guard|strap for|كفر|جراب|واقي)\b',model_words(title)) and not re.search(r'\b(?:replacement|protector|case|cover|pads|earpads|strap|كفر|جراب|واقي)\b',model_words(term)):
+        return False
     if not any(len(c)>=5 and not c.isdigit() for c in codes) and not (
             len({w for w in wanted & found if not w.isdecimal()})>=min(2,len(wanted))):
         return False
     qualifiers = {'pro','max','ultra','plus','lite','mini','black','silver','white','orange','graphite',
                   'gold','gray','grey','blue','green','pink','أسود','فضي','أبيض','أزرق'}
-    if 'galaxy' in wanted or 'ipad' in wanted:
+    if wanted & {'galaxy','ipad','matepad','redmi','macbook','pixel'}:
         editions = {'pro','max','ultra','plus','lite','mini','air','fe'}
         if wanted & editions != found & editions:
             return False
@@ -226,11 +238,11 @@ def supplement(engine, query, rows, visual, unavailable, deadline):
     tasks = {}
     for raw in urls:
         url = retailer(engine.s,raw)
-        if not url or url in unavailable or host(url) in tasks:
+        if not url or url in unavailable or url in tasks or sum(host(u)==host(url) for u in tasks)>=3:
             continue
         job = local.schedule(('verified',url),verify,engine.s,url)
         if job:
-            tasks[host(url)] = job
+            tasks[url] = job
     done,_ = wait(list(tasks.values()),timeout=max(0,deadline-time.monotonic()))
     pages = []
     for job in tasks.values():

@@ -369,6 +369,7 @@ def compare_groups(engine, groups, resale=()):
 def ranked(engine, payload):
     discovery_deadline = time.monotonic()+32
     query = str(payload.get('query') or '')[:220].strip()
+    query = re.sub(r'(?i)\b(\d{3,5})\s+(bt|anc)\b',r'\1\2',query)
     image = payload.get('image_base64')
     tokens = payload.get('offer_tokens')
     if not isinstance(tokens, list) or len(tokens) > 256 or (not query and not image):
@@ -583,6 +584,9 @@ def ranked(engine, payload):
                'Estimate a realistic single retail shipping carton with packaging for that product and quantity. '
                'Use numeric values only. Omit for unknown, nonphysical, multiple cartons or uncertain contents. '
                'Do not use the parcel estimate in selecting offers or supply prices.')
+    if not images:
+        prompt += ('\nWhen no colour is specified, include ALL matching colour variants together in one group. '
+                   'Do not infer a requested colour from the first result. Preserve explicit colours and capacities.')
     answer = engine.s['_refine_ai'](prompt, {'request':query, 'photo_label':scan.get('title',''), 'offers':[
         {'id':c['id'], 'listing':c['evidence'], 'price_available':bool(c['money']),
          'market_ad':bool((c['money'] or {}).get('listing')),

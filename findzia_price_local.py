@@ -29,7 +29,7 @@ _LOCK = threading.Lock()
 _JOBS = {}
 
 
-def schedule(key, fn, *args):
+def schedule(key, fn, *args, executor=_POOL):
     now = time.monotonic()
     with _LOCK:
         if key in _JOBS and _JOBS[key][0] > now:
@@ -39,7 +39,7 @@ def schedule(key, fn, *args):
                 del _JOBS[k]
         if len(_JOBS) >= 96:
             return None
-        f = _POOL.submit(fn, *args)
+        f = executor.submit(fn, *args)
         _JOBS[key] = (now + 90, f)
         return f
 
@@ -117,6 +117,8 @@ def clean_url(raw):
         if (u.scheme != 'https' or not u.hostname or u.username or u.password
                 or u.port not in (None,443) or not u.path.strip('/') or len(raw)>2048):
             return ''
+        if u.hostname=='www.eureka.com.kw' and re.fullmatch(r'/products/details/[0-9]{3,10}',u.path) and u.query.startswith('name=') and '&' not in u.query:
+            return u._replace(query='',fragment='').geturl()
         query = '&'.join(part for part in u.query.split('&') if not re.match(
             r'(?i)^(?:utm_\w+|gclid|srsltid|fbclid)=',part))
         return u._replace(query=query,fragment='').geturl()
@@ -241,6 +243,9 @@ def woo_product(services, url):
 def page_offer(services, url):
     """Use the main engine's safe merchant fetcher, product metadata and price policy."""
     import findzia_price_electronics as shops
+    if shops.domain(url)=='eureka.com.kw':
+        from findzia_price_native import detail
+        return detail(url)
     if shops.best.product(url):
         return shops.best.read(services,url)
     if urlsplit(url).hostname in ('shrwaa.com','www.shrwaa.com'):

@@ -13,6 +13,7 @@ import findzia_price_local as local
 import findzia_price_hybrid as hybrid
 import findzia_price_electronics as shops
 import findzia_price_best as best
+import findzia_price_native as native
 
 INTERVAL=4*3600
 _LOCK=threading.Lock()
@@ -89,8 +90,8 @@ def matching(term):
     urls={}
     for url,title,sku in candidates:
         if allowed(url) and hybrid.same_variant(term,dict(raw_title=title,card_model=sku)):
-            urls.setdefault(shops.domain(url),url)
-    return list(urls.values())[:8]
+            urls.setdefault(shops.domain(url),[]).append(url)
+    return [group[n] for n in range(3) for group in urls.values() if n<len(group)][:12]
 
 
 def start_checks(services,query,rows,visual):
@@ -100,7 +101,7 @@ def start_checks(services,query,rows,visual):
     if not term:
         return []
     urls=tuple(local.clean_url(r.get('url')) for r in rows if r.get('country')=='kw')
-    jobs=[]
+    jobs=native.start(services,term)
     try:
         known=matching(term)
     except sqlite3.Error:
@@ -110,14 +111,14 @@ def start_checks(services,query,rows,visual):
     for url in urls:
         if url and allowed(url) and url not in known:
             known.append(url)
-    hosts=set()
+    hosts={}
     for url in known:
         host=shops.domain(url)
-        if host in hosts or (best.product(url) and hybrid.specific(term)) or (host in ('wibi.com.kw','mobile2000.com') and url in urls):
+        if hosts.get(host,0)>=3 or (host=='eureka.com.kw' and native.keyword(term) and services.get('app')) or (best.product(url) and hybrid.specific(term)) or (host in ('wibi.com.kw','mobile2000.com') and url in urls):
             continue
         jobs.append(local.schedule(('verified',url),hybrid.verify,services,url))
-        hosts.add(host)
-        if len(hosts)>=8:
+        hosts[host]=hosts.get(host,0)+1
+        if sum(hosts.values())>=12:
             break
     return [j for j in jobs if j]
 
@@ -128,11 +129,12 @@ def finish(jobs,extra,originals,unavailable,deadline):
     for job in jobs:
         if job not in done or job.cancelled() or job.exception():
             continue
-        row=job.result()
-        if row and row.get('unavailable'):
-            unavailable.add(row['url'])
-        elif row and hybrid.confirmed(row):
-            pages.append(row)
+        result=job.result()
+        for row in (result if isinstance(result,list) else [result]):
+            if row and row.get('unavailable'):
+                unavailable.add(row['url'])
+            elif row and hybrid.confirmed(row):
+                pages.append(row)
     try:
         save(originals+extra+pages,unavailable)
     except Exception as exc:

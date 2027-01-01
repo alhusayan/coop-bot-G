@@ -9,12 +9,12 @@ IPAD = re.compile(r'\b(?:i[ -]?pad|[اأإآ]ي\s*باد)\b', re.I)
 
 def tablet_match(query, evidence):
     """Guard connectivity before the common model and capacity checks."""
-    if not IPAD.search(query):
+    if not IPAD.search(query) and not re.search(r'(?i)\b(?:matepad|tablet|galaxy[ -]tab)\b',query):
         return True
     if CELLULAR.search(query):
         return bool(CELLULAR.search(evidence)) and not re.search(r'\bwi[\s-]?fi[\s-]+only\b', evidence, re.I)
     if re.search(r'\bwi[\s-]?fi\b', query, re.I):
-        return not CELLULAR.search(evidence)
+        return not CELLULAR.search(evidence) and bool(re.search(r'(?i)\b(?:wi[ -]?fi|واي فاي)\b',evidence))
     return True
 
 
