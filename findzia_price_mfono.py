@@ -88,24 +88,40 @@ def observation(item,term):
             return (url,price)
 
 
+def _coverage(items,key):
+    """Count available fields only, without writing customer input or prices to logs."""
+    from findzia_choice_identity import contains
+    counts=[0]*6
+    for item in items:
+        snippet=clean(item.get('snippet')).lower()
+        for i,b in enumerate((contains(snippet,key),bool(_AMOUNT.search(snippet)),
+                'sku' in snippet, 'add to cart' in snippet, bool(PRODUCT.fullmatch(local.clean_url(item.get('link')))),
+                bool(re.search(r'(?i)(?:\.\.\.|…).{0,55}'+re.escape(key),snippet)))):
+            counts[i]+=int(b)
+    return counts
+
+
 def discover(services,term,key):
     from findzia_price_lab import storage_sizes
     if not key or not services.get('_serper_json') or not services.get('SERPER_API_KEY'):
         return []
     # Use existing search credentials only for a product code or family plus capacity.
-    q='site:mfono.com "'+key+'" "د.ك"'
-    if storage_sizes(term):
-        q+=' '+str(int(max(storage_sizes(term))))+'GB'
-    data=services['_serper_json']('search',dict(q=q,gl='kw',hl='en',num=15),4,purpose='listing_price') or {}
-    hits=data.get('organic') or []
+    sizes=storage_sizes(term)
+    suffix=' '+str(int(max(sizes)))+'GB' if sizes else ''
+    base='site:mfono.com "'+key+'"'+suffix
     found=[]
-    for item in hits[:15]:
-        if isinstance(item,dict):
+    for n,q in enumerate((base+' "د.ك"',base+' "SKU"')):
+        if n and (found or not re.fullmatch('[a-z0-9-]{5,37}',key)):
+            break
+        data=services['_serper_json']('search',dict(q=q,gl='kw',hl='en',num=15),3,purpose='listing_price') or {}
+        hits=[x for x in (data.get('organic') or [])[:15] if isinstance(x,dict)]
+        for item in hits:
             match=observation(item,term)
             if match:
                 found.append(match)
-    print('LAB MF indexed',len(hits),'bound',len(found),'cards',
-          sum(bool(CATEGORY.fullmatch(local.clean_url(x.get('link')))) for x in hits if isinstance(x,dict)),flush=True)
+        print('LAB MF indexed',n,len(hits),'bound',len(found),'fields',_coverage(hits,key),flush=True)
+        if not hits:
+            break
     return found
 
 

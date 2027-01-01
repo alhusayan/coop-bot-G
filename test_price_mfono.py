@@ -65,3 +65,13 @@ class MobileReader(unittest.TestCase):
         result['offers'].append(dict(url=URL,item_kwd=205))
         mf.attach(result,[(CAT,196.9)],set())
         self.assertFalse(result['leads'])
+
+    def test_sku_discovery_when_currency_query_is_clipped(self):
+        def search(method,params,timeout,purpose):
+            calls.append(params['q'])
+            snippet=COPY if '"SKU"' in params['q'] else TITLE+'...'
+            return {'organic':[dict(link=CAT,snippet=snippet)]}
+        calls=[]
+        services=dict(SERPER_API_KEY=True,_serper_json=search)
+        self.assertEqual(mf.discover(services,TERM,'55c6k'),[(CAT,196.9)])
+        self.assertEqual(len(calls),2)
