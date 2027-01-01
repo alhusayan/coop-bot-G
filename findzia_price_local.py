@@ -137,7 +137,7 @@ def merchant_url(services, raw):
     url = clean_url(raw)
     if not url or non_listing(url):
         return ''
-    if DIRECT.fullmatch(url):
+    if DIRECT.fullmatch(url) or re.fullmatch(r'https://(?:www\.)?shrwaa\.com/(?:en|ar)/[\w%-]+-[\w%-]+/?',url):
         return url
     host = urlsplit(url).hostname
     if re.search(r'(^|\.)(google|youtube|instagram|facebook|tiktok|pinterest|reddit|labeb|pricena|kanbkam|pricespy|pricerunner|idealo|phones7|geizhals|shopmania|kelkoo)\.',host):
@@ -219,15 +219,29 @@ def woo_product(services, url):
         return None
     host = urlsplit(url).hostname
     sku = box.select_one('.sku')
-    return dict(url=url,raw_title=title[:300],card_model=sku.get_text(strip=True)[:90] if sku else '',
+    row = dict(url=url,raw_title=title[:300],card_model=sku.get_text(strip=True)[:90] if sku else '',
                 store=RETAILERS.get(host,host),price_verified=True,market_scope='local',
                 price_source='page_dom',price_source_url=url,price_kind='exact',
-                price=parts[2]+' KWD',currency='KWD',country='kw',in_stock=True,
+                price=parts[2]+' KWD',price_amount=float(parts[2]),currency='KWD',country='kw',in_stock=True,
                 product_image=image if image.startswith('https://') else '')
+    # Only a single-product summary can bind the payment terms to its price.
+    if (box.select_one('.related, .upsells, [hidden], .products') is None
+            and len(box.select('form.cart'))==1 and len(box.select('h1.product_title'))==1):
+        from decimal import Decimal
+        from findzia_price_hybrid import knet_saving, host as domain, HOSTS
+        if domain(url) in HOSTS:
+            amount = Decimal(parts[2])
+            saving = knet_saving(box.get_text(' ',strip=True),amount)
+            if saving:
+                row['knet_kwd']=float(amount-saving)
+    return row
 
 
 def page_offer(services, url):
     """Use the main engine's safe merchant fetcher, product metadata and price policy."""
+    if urlsplit(url).hostname in ('shrwaa.com','www.shrwaa.com'):
+        from findzia_price_hybrid import shrwaa
+        return shrwaa(services,url)
     if stores.product_url(url):
         for reader in (stores.buy_box,stores.public_variant):
             try:
@@ -579,6 +593,12 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalo
     siblings = sibling_pages(services,rows,query) if query and not visual else {}
     refresh, more_terms = stores.targeted_terms(query,rows,visual)
     seeds = [u for u in refresh if stores.product_url(u)]
+    # A previously signed regular price may omit the payment option.
+    for url in dict.fromkeys(clean_url(r.get('url')) for r in rows):
+        if url and urlsplit(url).hostname in ('shrwaa.com','www.shrwaa.com') and merchant_url(services,url):
+            seeds.append(url)
+            if len(seeds)>=6:
+                break
     seeds.extend(siblings)
     for (model,size),urls in KNOWN_PAGES.items():
         if any(has_model(model,title) and size in storage_sizes(title) for title in

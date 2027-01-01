@@ -501,7 +501,9 @@ function display(data,rows,wantTotal=data.shipping_included,switched=false){
   $('basis').textContent=win.listing?'تأكّد من التوفر':win.catalog?'تأكّد من الشحن والتوفر':(data.shipping_included?'يشمل الشحن':'قبل الشحن');
   if(win.delivery)$('basis').textContent=total?(win.delivery.kind==='confirmed'?'يشمل التوصيل':'توصيل تقديري'):feeLabel(win);
   explainFee(win,total);
-  const showroom=o=>!total&&Number.isFinite(o.qurain_kwd)&&o.qurain_kwd>0&&o.qurain_kwd<o.item_kwd
+  const showroom=o=>o.payment_method==='KNET'&&Number.isFinite(o.regular_kwd)&&o.regular_kwd>o.item_kwd
+    ?'السعر قبل خصم كي نت · '+kwd(o.regular_kwd)
+    :!total&&Number.isFinite(o.qurain_kwd)&&o.qurain_kwd>0&&o.qurain_kwd<o.item_kwd
     ?'معرض القرين فقط · '+kwd(o.qurain_kwd)+' · تأكّد من توفره بالفرع':'';
   $('showroom').textContent=showroom(win);
   $('showroom').hidden=!$('showroom').textContent;

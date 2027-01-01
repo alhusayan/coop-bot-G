@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 import findzia_price_local as local_prices
+import findzia_price_hybrid as hybrid
 import findzia_price_stores as stores
 import findzia_price_market as marketplace
 from findzia_choice_identity import contains, normalized, requirements
@@ -364,6 +365,7 @@ def compare_groups(engine, groups, resale=()):
 
 
 def ranked(engine, payload):
+    discovery_deadline = time.monotonic()+32
     query = str(payload.get('query') or '')[:220].strip()
     image = payload.get('image_base64')
     tokens = payload.get('offer_tokens')
@@ -404,6 +406,13 @@ def ranked(engine, payload):
         print('LAB RETAIL unavailable',type(exc).__name__,flush=True)
         extra = []
     scan = marketplace.flyer(engine.s,images) if images and engine.s.get('app') else {}
+    try:
+        additional = hybrid.supplement(engine, query or scan.get('title',''),
+                extra + [row for row,_ in signed.values()], bool(images), unavailable, discovery_deadline)
+        extra = additional + extra
+    except Exception as exc:
+        # Keep the original ranking available even on quota and timeout errors.
+        print('LAB DISCOVERY skipped',type(exc).__name__,flush=True)
     market = marketplace.approved(engine.s,query,image,scan.get('title',''))
     candidates = [(row,None) for row in market+extra] + list(signed.values())
     known = {local_prices.clean_url(url) for url in signed}
@@ -419,7 +428,9 @@ def ranked(engine, payload):
         if (directory or key_url in unavailable or key_url in seen or not url.startswith('https://') or row.get('hidden') or
                 row.get('in_stock') is False or row.get('stock_status') == 'out_of_stock' or
                 row.get('photo_match_status') == 'rejected' or row.get('alternative_visual_status') == 'rejected' or
-                (not internal and direct_page and not local_prices.DIRECT.fullmatch(url) and not direct_page(url,row.get('store','')))):
+                (not internal and direct_page and not local_prices.DIRECT.fullmatch(url)
+                 and not (host in ('shrwaa.com','www.shrwaa.com') and hybrid.retailer(engine.s,url))
+                 and not direct_page(url,row.get('store','')))):
             continue
         evidence = read_evidence(row)
         if (not internal and re.search(r'(?i)\b(?:axiom care|protection plan|extended warranty bundle)\b',evidence)
@@ -837,6 +848,11 @@ def price_group(matches, model, rates):
     ads.sort(key=lambda ad:ad['amount'])
     photo_amount = next((c['photo_amount'] for c in matches if c.get('photo_amount')),None)
     priced = [c for c in matches if c['money'] and not c['money'].get('listing') and usable_quote(c['row'])]
+    # Signed catalog prices stay explicitly separate. Only confirmed store
+    # quotes belong in the local checkout price ranking.
+    priced = [c for c in priced if c['money'].get('catalog')
+              or c['row'].get('country')!='kw' or c['row'].get('market_scope')=='global'
+              or hybrid.confirmed(c['row'])]
     # A regional code can differ even when the retail series and screen size match.
     if any(c['row'].get('country')=='kw' and c['money'].get('currency')=='KWD' and
            not c['money'].get('catalog') for c in priced):
@@ -874,6 +890,14 @@ def price_group(matches, model, rates):
                            image=row.get('product_image',''), edition=row.get('edition',''),
                            amount=m['amount'], item_kwd=m['amount']/rate, shipping=m['shipping'],
                            shipping_kwd=m['shipping']/rate if m['shipping_known'] else None))
+        # Only the independent merchant reader can supply this condition.
+        knet = row.get('knet_kwd')
+        if (host in hybrid.HOSTS and c.get('token') is None and not m.get('catalog')
+                and row.get('price_source')=='page_dom' and hybrid.confirmed(row)
+                and m['currency']=='KWD' and m['amount']==row.get('price_amount')
+                and type(knet) in (int,float) and 0<knet<m['amount']):
+            offers[-1].update(amount=knet,item_kwd=knet,regular_kwd=m['amount'],
+                              payment_method='KNET',edition='عند الدفع بكي نت')
         offers[-1]['delivery'] = _delivery(row,offers[-1],parcel,rates)
         if (host=='wibi.com.kw' and row.get('price_source')=='page_dom'
                 and row.get('price_verified') and row.get('in_stock') is True
@@ -1080,7 +1104,7 @@ async def compare(engine, payload):
         finally:
             SLOTS.release()
     try:
-        return reply(await asyncio.wait_for(asyncio.shield(asyncio.to_thread(work)), 55))
+        return reply(await asyncio.wait_for(asyncio.shield(asyncio.to_thread(work)), 60))
     except ValueError:
         return reply({'error':'comparison_unavailable'},422)
     except Exception:
