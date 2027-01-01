@@ -19,7 +19,7 @@ KNOWN_PAGES = {
         'https://chipsorders.com/kw-ar/product/apple-iphone-18-pro-mobile-512gb-glacier-esim-japan-version',
     ),
 }
-RETAILERS = {'www.alfuhod.com':'Alfuhod', 'alfuhod.com':'Alfuhod', 'mfono.com':'Mufaddal Fono', 'www.jarir.com':'جرير', 'chipsorders.com':'CHIPS'}
+RETAILERS = {'www.alfuhod.com':'Alfuhod', 'alfuhod.com':'Alfuhod', 'mfono.com':'Mufaddal Fono', 'a1store-kw.com':'A1 Store', 'www.jarir.com':'جرير', 'chipsorders.com':'CHIPS'}
 DIRECT = re.compile(r'https://(?:www\.jarir\.com/kw-en/[a-z0-9-]+-\d+\.html|chipsorders\.com/kw-(?:ar|en)/product/[a-z0-9-]+)')
 CART = re.compile(r'\badd to (?:cart|basket)\b|أضف للسلة|أضف إلى السلة', re.I)
 UNAVAILABLE = re.compile(r'out of stock|sold out|notify me|غير متوفر|نفدت الكمية|أبلغني', re.I)
@@ -32,13 +32,25 @@ _JOBS = {}
 def schedule(key, fn, *args, executor=_POOL):
     now = time.monotonic()
     with _LOCK:
-        if key in _JOBS and _JOBS[key][0] > now:
-            return _JOBS[key][1]
+        previous = _JOBS.get(key)
+        if previous:
+            expires, job = previous
+            if not job.done():
+                return job
+            if expires > now and not job.cancelled() and not job.exception() and job.result():
+                return job
+            del _JOBS[key]
         for k in list(_JOBS):
             if _JOBS[k][0] <= now and _JOBS[k][1].done():
                 del _JOBS[k]
+        # Completed pages cannot consume the active request budget. Evict
+        # the oldest completed entry first, even inside its reuse window.
         if len(_JOBS) >= 96:
-            return None
+            victim=next((k for k,(_,job) in _JOBS.items() if job.done()),None)
+            if victim is None:
+                print('LAB RETAIL queue full',flush=True)
+                return None
+            del _JOBS[victim]
         f = executor.submit(fn, *args)
         _JOBS[key] = (now + 90, f)
         return f
@@ -260,6 +272,7 @@ def page_offer(services, url):
                     return offer
             except (ValueError, TypeError, KeyError, AttributeError, OSError) as exc:
                 print('LAB STORE',urlsplit(url).hostname,reader.__name__,type(exc).__name__,flush=True)
+        return None
     if urlsplit(url).hostname in shops.WOO and urlsplit(url).path.startswith('/product/'):
         try:
             offer = store_api(services,url)
@@ -647,7 +660,7 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalo
         hints = {}
     if unavailable is None:
         unavailable = set()
-    jobs = {url:schedule(url,page_offer,services,url) for url in seeds}
+    jobs = {url:schedule(('verified',url),page_offer,services,url) for url in seeds}
     # A targeted search and the first page checks share the same nine-second budget.
     lookups, shopping, codes = [], [], []
     if services.get('_serper_json') and services.get('SERPER_API_KEY'):
@@ -720,13 +733,13 @@ def supplement(engine, rows, query, visual, hints=None, unavailable=None, catalo
     for batch in zip_longest(*[list(values) for values in by_host.values()]):
         for url in batch:
             if url and len(jobs)<14:
-                jobs[url]=schedule(url,page_offer,services,url)
+                jobs[url]=schedule(('verified',url),page_offer,services,url)
         if len(jobs)>=14:
             break
     for urls in collect(shopping):
         for url in urls:
             if url not in jobs and url not in existing and len(jobs)<16:
-                jobs[url]=schedule(url,page_offer,services,url)
+                jobs[url]=schedule(('verified',url),page_offer,services,url)
     pages = []
     if not visual:
         try:

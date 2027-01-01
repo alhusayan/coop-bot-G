@@ -89,3 +89,18 @@ class Native(unittest.TestCase):
         for q in ['iPhone 18 Pro Max 512GB','iPhone 18 Pro Max 256GB Silver',
                   'iPhone 18 Pro Max 256GB Middle East Version','iPhone 18 Pro 256GB']:
             self.assertFalse(lab.retail_identity(q,item))
+
+    def test_completed_searches_cannot_starve_a_new_batch(self):
+        from concurrent.futures import Future
+        local._JOBS.clear()
+        try:
+            for i in range(96):
+                f=Future()
+                f.set_result([i])
+                local._JOBS[i]=(float('inf'),f)
+            self.assertEqual(local.schedule('new',lambda:42).result(),42)
+            self.assertLessEqual(len(local._JOBS),96)
+            self.assertEqual(local.schedule('empty',lambda:[]).result(),[])
+            self.assertEqual(local.schedule('empty',lambda:[1]).result(),[1])
+        finally:
+            local._JOBS.clear()
