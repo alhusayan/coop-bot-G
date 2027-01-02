@@ -687,6 +687,7 @@ def install_choice(app, services):
         print('LAB INDEX startup',type(exc).__name__,flush=True)
 
     engine = ChoiceEngine(services, getattr(app.state, 'product_media_inspector', None))
+    app.state.business_engine = engine
 
     @app.post('/api/choice')
     async def select_one(request: Request):

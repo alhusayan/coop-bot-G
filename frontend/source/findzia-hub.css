@@ -337,3 +337,9 @@ html[data-theme=dark] #fz-insights{background:#111d18;--fi-ink:#f2f5ec;--fi-sub:
 #fz-insights .fb-result{background:color-mix(in srgb,var(--fi-accent) 9%,var(--fi-panel));border-radius:13px;padding:14px;margin:14px 0}
 #fz-insights .fb-result strong{display:block;padding-bottom:10px}
 #fz-insights .fb-board button[type=submit]{background:var(--fi-accent);color:white}
+#fz-insights .fb-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+#fz-insights .fb-notice{font-size:14px;font-weight:650}
+#fz-insights .fb-choices{display:grid;gap:8px;overflow-wrap:anywhere}
+#fz-insights .fb-notice:empty,#fz-insights .fb-choices:empty,#fz-insights .fb-board [hidden]{display:none}
+#fz-insights .fb-board summary small:last-child{grid-column:1/-1;color:var(--fi-ink)}
+#fz-insights .fb-search button:disabled{opacity:.75;cursor:progress}

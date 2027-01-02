@@ -646,7 +646,7 @@ const insights=(()=>{
  try{pending=pending||Number(sessionStorage.getItem('fz-report-after-login'))>Date.now()}catch{}
  const api=async(path,token,body)=>{
   const r=await fetch(billingOrigin+'/api/insights/'+path,{method:'POST',credentials:'omit',cache:'no-store',
-   headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(16000)});
+   headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(path==='business'&&body?.action?265000:16000)});
   if(!r.ok)throw Error(String(r.status));return r.json();
  };
  function removeMenu(){menuButtons.splice(0).forEach(n=>n.remove())}
@@ -769,35 +769,85 @@ const insights=(()=>{
    if(/^https:\/\//.test(url))a.href=url;
    return a;
   };
-  let items=[],sort='best',limit=18;
+  let items=[],sort='recent',limit=18,focusId='',busy=false;
   const search=el('input'),filters=el('div',null,'fi-controls'),list=el('section'),stats=el('div',null,'fb-stats');
-  search.type='search';search.placeholder='ابحث باسم المنتج أو الموديل';search.setAttribute('aria-label',search.placeholder);
-  search.oninput=()=>{limit=18;paint()};
+  const form=el('form',null,'fb-search'),scan=btn('فحص جديد',null),notice=el('div',null,'fb-notice'),choices=el('section',null,'fb-choices');
+  search.type='search';search.dir='auto';search.maxLength=220;search.enterKeyHint='search';search.required=true;
+  search.placeholder='اسم المنتج أو الموديل';search.setAttribute('aria-label',search.placeholder);
+  scan.type='submit';form.append(search,scan);notice.setAttribute('role','status');
+  const hint='اكتب لتصفية السجل، أو اضغط «فحص جديد» للبحث في المتاجر وعن مورّدين.';
+  const normalize=value=>value.toLowerCase().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632))
+    .replace(/(?:i[ -]?phone|[اأإآ]ي\s*فون)/gi,'iphone ').replace(/برو/g,'pro').replace(/ماكس/g,'max')
+    .replace(/(?:max[ -]*pro|pro[ -]*max)/gi,'pro max').replace(/جيجا(?:بايت)?/g,'gb').replace(/\s+/g,' ').trim();
+  const key=value=>normalize(value).replace(/[^\p{L}\p{N}]/gu,'');
+  function reset(){
+   focusId='';limit=18;choices.replaceChildren();notice.textContent='';status.textContent=hint;paint();
+  }
+  search.oninput=reset;
+  form.onsubmit=e=>{
+   e.preventDefault();
+   let query=search.value.trim();
+   if(query.length<2){notice.textContent='اكتب اسم المنتج ورقم الموديل.';return}
+   if(normalize(query).includes('iphone'))query=normalize(query).replace(/\s+(64|128|256|512|1024|2048)$/,' $1 GB');
+   run({action:'search',query});
+  };
+  async function run(body){
+   if(busy||!live())return;
+   busy=true;focusId='';search.blur();search.disabled=scan.disabled=true;scan.textContent='جارٍ الفحص…';
+   choices.replaceChildren();list.replaceChildren();stats.hidden=filters.hidden=true;
+   notice.textContent='نقارن أسعار المتاجر ونبحث عن مورّدين محتملين…';
+   try{
+    const data=await api('business',token,body);
+    if(!live())return;
+    if(!data.focus){
+     const options=data.choices||[];
+     notice.textContent=options.length?'اختر الموديل والسعة لعرض النتيجة':'ما لقينا سعر مطابق قابل للحفظ. جرّب رقم الموديل والسعة.';
+     for(const o of options)choices.append(btn([o.label,o.storage].filter(Boolean).join(' · '),()=>run({action:'choose',ticket:o.ticket})));
+     choices.append(btn('عرض السجل',()=>{search.value='';reset()}));return;
+    }
+    items=data.items;focusId=data.focus;sort='recent';limit=18;
+    notice.textContent=data.pending?'تم الفحص. البحث عن مورّدين مستمر، حدّث اللوحة بعد قليل.':'نتيجة الفحص';
+    choices.append(btn('عرض السجل',()=>{search.value='';reset()}));
+    paint();dialog.scrollTop=0;
+   }catch(e){
+    if(!live())return;
+    if(['401','403'].includes(e.message)){sync(true);return}
+    notice.textContent=e.message==='429'?'في فحوص قيد التنفيذ. جرّب بعد قليل.':e.message==='409'?'انتهى الاختيار، أعد الفحص.':'تعذّر إكمال الفحص. حاول مرة ثانية.';
+    choices.append(btn('عرض السجل',()=>{search.value='';reset()}));
+   }finally{
+    busy=false;search.disabled=scan.disabled=false;scan.textContent='فحص جديد';
+   }
+  }
   const gap=r=>{
    const gcc=Object.entries(r.offers).filter(([k])=>k!=='kw').map(([,o])=>o.fils);
    return gcc.length&&r.offers.kw?r.offers.kw.fils-Math.min(...gcc):null;
   };
-  const score=(r,k)=>k==='demand'?r.demand:k==='gap'?gap(r)??-Infinity:k==='profit'?r.calc.profit??-Infinity:
+  const score=(r,k)=>k==='recent'?r.seen:k==='demand'?r.demand:k==='gap'?gap(r)??-Infinity:k==='profit'?r.calc.profit??-Infinity:
    (r.calc.viable?3e12:0)+Math.max(0,r.calc.profit??gap(r)??0)*r.demand;
-  for(const [k,title] of [['best','الأولوية'],['demand','الطلب'],['profit','ربح الحبة'],['gap','فرق الخليج']]){
+  for(const [k,title] of [['recent','الأحدث'],['best','الأولوية'],['demand','الطلب'],['profit','ربح الحبة'],['gap','فرق الخليج']]){
    const b=btn(title,()=>{sort=k;limit=18;paint()});b.dataset.sort=k;filters.append(b);
   }
   function paint(){
    if(!live())return;
    for(const b of filters.children)b.setAttribute('aria-pressed',String(b.dataset.sort===sort));
-   const rows=items.filter(r=>r.name.toLowerCase().includes(search.value.trim().toLowerCase()))
+   stats.hidden=filters.hidden=!!focusId;
+   const term=key(search.value);
+   const rows=items.filter(r=>focusId?r.id===focusId:key(r.name).includes(term)||key(r.offers.kw?.store||'').includes(term))
        .sort((a,b)=>score(b,sort)-score(a,sort)||b.demand-a.demand||b.seen-a.seen);
    stats.replaceChildren();
    for(const [label,n] of [['منتج',rows.length],['سعر خليجي أقل',rows.filter(r=>gap(r)>0).length],['تستحق المراجعة',rows.filter(r=>r.calc.viable).length]]){
     const box=el('div');box.append(el('strong',String(n)),el('span',label));stats.append(box);
    }
    list.replaceChildren();
-   if(!rows.length)list.append(el('p',items.length?'ما في منتج بهالاسم.':'تظهر الفرص بعد أول فحص ناجح في صفحة مقارنة الأسعار.'));
-   rows.slice(0,limit).forEach(r=>{
-    const box=el('details'),head=el('summary'),title=el('bdi',r.name),meta=el('small',r.demand+' فحص · '+stamp(r.seen)+(r.age>14400?' · يحتاج إعادة فحص':''));
+   if(!rows.length)list.append(el('p',items.length?'ما في نتيجة بالسجل. اضغط «فحص جديد» للبحث في المتاجر.':'ابدأ بكتابة الموديل واضغط «فحص جديد».'));
+   rows.slice(0,limit).forEach((r,i)=>{
+    const box=el('details'),head=el('summary'),title=el('bdi',r.name),meta=el('small',(!i&&sort==='recent'?'آخر فحص · ':'')+stamp(r.seen)+' · '+r.demand+' فحوص من صفحة الأسعار'+(r.age>14400?' · يحتاج إعادة فحص':''));
     const mark=el('span',r.calc.profit!=null?'ربح تقديري للحبة '+cost(r.calc.profit):gap(r)>0?'فرق قبل المصاريف '+cost(gap(r)):'سعر الكويت '+cost(r.offers.kw?.fils));
     if(r.calc.viable)mark.textContent='للمراجعة · '+mark.textContent;
-    head.append(title,meta,mark);box.append(head);
+    const leads=r.suppliers.filter(x=>!x.market);
+    const suppliers=el('small',leads.length?'مورّدون محتملون ('+leads.length+')':'الأسعار ومصادر الجملة');
+    head.append(title,meta,mark,suppliers);box.append(head);
+    if(focusId||(!i&&sort==='recent')||rows.length===1){box.open=true;detail(r,box)}
     box.ontoggle=()=>{if(box.open&&box.children.length===1)detail(r,box)};
     list.append(box);
    });
@@ -810,6 +860,13 @@ const insights=(()=>{
     line.append(anchor(label+' · '+o.store+(o.knet?' · كي نت':'')+(o.catalog?' · كتالوج':''),o.url),el('bdi',cost(o.fils)));
     box.append(line);
    }
+   box.append(el('h3','المورّدون المحتملون'));
+   const leads=r.suppliers.filter(x=>!x.market);
+   if(!leads.length)box.append(el('p','ما عندنا رابط مورّد لهذا الموديل حاليًا.'));
+   for(const lead of leads)box.append(anchor(lead.host+' · '+lead.title+(lead.minimum?' · حد أدنى معلن '+lead.minimum:''),lead.url));
+   if(/ecovacs|deebot|إيكوفاكس/i.test(r.name))box.append(anchor('التواصل التجاري الرسمي مع ECOVACS','https://www.ecovacs.com/ae/business_contact'));
+   box.append(anchor('بحث عن سعر جملة','https://www.google.com/search?q='+encodeURIComponent(r.name+' wholesale distributor UAE Saudi Kuwait')));
+   box.append(el('p','الروابط للاستفسار. سعر الجملة والكمية والضمان تحتاج عرضًا مكتوبًا من المورّد.'));
    box.append(el('p','أسعار المنتج قبل الشحن. راجع التوفر والضمان وبلد النسخة. فرق الخليج لا يشمل مصاريفك.'));
    const compare=el('div',null,'fi-controls');
    for(const [country,code] of [['الكويت','kw'],['الإمارات','ae'],['السعودية','sa']]){
@@ -817,11 +874,6 @@ const insights=(()=>{
    }
    box.append(compare);
    for(const lead of r.suppliers.filter(x=>x.market))box.append(anchor('سعر مرصود غير مؤكد · '+lead.market+' · '+lead.amount+' · '+lead.host,lead.url));
-   box.append(el('h3','المورّدون المحتملون'));
-   if(/ecovacs|deebot|إيكوفاكس/i.test(r.name))box.append(anchor('التواصل التجاري الرسمي مع ECOVACS','https://www.ecovacs.com/ae/business_contact'));
-   for(const lead of r.suppliers.filter(x=>!x.market))box.append(anchor(lead.host+' · '+lead.title+(lead.minimum?' · حد أدنى معلن '+lead.minimum:''),lead.url));
-   box.append(anchor('بحث عن سعر جملة','https://www.google.com/search?q='+encodeURIComponent(r.name+' wholesale distributor UAE Saudi Kuwait')));
-   box.append(el('p','روابط للاستفسار فقط. اطلب عرضًا مكتوبًا للموديل نفسه يحدد الكمية والضمان والتوصيل للكويت. تحقّق من الرخصة قبل الدفع.'));
    const form=el('form'),grid=el('div',null,'fb-inputs'),q=r.quote||{},fields={};
    form.autocomplete='off';
    form.append(el('h3','عرض المورّد'+(q.saved?' · '+stamp(q.saved):'')),el('p','كل المبالغ بالدينار الكويتي. أدخل صفرًا إذا ما في رسوم.'),grid);
@@ -872,8 +924,8 @@ const insights=(()=>{
   try{
    const data=await api('business',token);if(!live())return;
    items=data.items;
-   status.textContent='فحوص آخر ٣٠ يومًا · توقيت الكويت. الأولوية للعرض المربح بعد التحقق، ثم الربح أو فرق السعر حسب عدد الفحوص.';
-   root.append(search,stats,filters,el('p','سعر فايندزاي المقترح أقل من السعر الكويتي المرصود بنسبة ١٠٪ حتى دينارين. أعد الفحص بعد ٤ ساعات وراجع عرض المورّد يوميًا.'),list);
+   status.textContent=hint;
+   root.append(form,notice,choices,stats,filters,list,el('p','الفحوص بتوقيت الكويت. الطلب لآخر ٣٠ يومًا. خصم فايندزاي ١٠٪ حتى دينارين. أعد الفحص بعد ٤ ساعات وراجع عرض المورّد يوميًا.'));
    paint();
   }catch(e){if(live()){if(['401','403'].includes(e.message))sync(true);else status.textContent='تعذّر تحميل الفرص. اضغط تحديث اللوحة.'}}
  }

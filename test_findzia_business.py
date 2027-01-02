@@ -106,3 +106,55 @@ class Business(unittest.TestCase):
                         r=await client.post('/api/insights/business',headers={'origin':origin,'authorization':token})
                         self.assertEqual(r.status_code,status)
         asyncio.run(check())
+
+    def test_owner_scan_and_variant_choice(self):
+        from types import SimpleNamespace
+        from starlette.responses import StreamingResponse
+        app=FastAPI()
+        async def owner(req):
+            return req.headers.get('authorization')=='owner'
+        biz.install(app,self.path,{'https://findzia.com'},owner,lambda x:x)
+        calls=[]
+        async def stream(payload):
+            calls.append(payload)
+            async def feed():
+                yield b'{"event":"upsert","item":{"url":"a","evaluation_token":"old"}}\n'
+                yield b'{"event":"done","authoritative":true,"items":[{"url":"b",'
+                yield b'"evaluation_token":"new"},{"url":"c","hidden":true,"evaluation_token":"hidden"}]}\n'
+            return StreamingResponse(feed())
+        app.state.business_engine=SimpleNamespace(s=dict(WEB_API_ENABLED=True,
+            web_api_search_stream=stream,_RefineRequest=lambda req,payload:payload))
+        def phone(size):
+            row=offer('mobile2000.com',445.9)
+            row['title']=f'Apple iPhone 17 Pro Max {size}GB'
+            return dict(status='ready',model='iPhone 17 Pro Max',storage=f'{size} GB',offers=[row])
+        async def check():
+            async with app.router.lifespan_context(app):
+                async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='https://api.findzia.com') as client:
+                    async def send(data,token='owner'):
+                        return await client.post('/api/insights/business',headers={'origin':'https://findzia.com','authorization':token},json=data)
+                    data={'action':'search','query':'iPhone 17 Pro Max','offer_tokens':['injected']}
+                    self.assertEqual((await send(data,'visitor')).status_code,403)
+                    self.assertFalse(calls)
+                    with patch.object(lab,'ranked',return_value=dict(status='options',options=[phone(256),phone(512)])) as ranked:
+                        res=await send(data)
+                        self.assertEqual(res.status_code,200,res.text)
+                        choices=res.json()['choices']
+                        self.assertEqual(calls[0],dict(query=data['query'],lang='ar',country='kw',force_specific=True))
+                        self.assertEqual(ranked.call_args.args[1]['offer_tokens'],['new'])
+                        self.assertEqual(len(choices),2)
+                        self.assertIsNone(biz.select(self.path,{},choices[1]['ticket']))
+                        self.assertFalse(biz.report(self.path)['items'])
+                        pick=dict(action='choose',ticket=choices[1]['ticket'])
+                        out=(await send(pick)).json()
+                        row=out['items'][0]
+                        self.assertEqual(row['id'],out['focus'])
+                        self.assertIn('512GB',row['name'])
+                        self.assertEqual(row['calc']['sell'],443900)
+                        self.assertEqual(row['demand'],0)
+                        self.assertEqual((await send(pick)).status_code,409)
+                    with patch.object(lab,'ranked',return_value=phone(512)):
+                        self.assertEqual((await send(data)).json()['focus'],out['focus'])
+                    with patch.object(lab,'ranked',return_value=dict(status='no_price')):
+                        self.assertEqual((await send(data)).json(),dict(choices=[]))
+        asyncio.run(check())

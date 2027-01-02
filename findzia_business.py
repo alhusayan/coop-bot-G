@@ -88,7 +88,7 @@ def snapshot(group):
     return dict(id=hashlib.sha256(identity.encode()).hexdigest(),name=title,offers=quotes)
 
 
-def track(path,services,result):
+def track(path,services,result,*,owner=False):
     if not path:
         return
     groups=result.get('options') if result.get('status')=='options' else [result]
@@ -97,7 +97,7 @@ def track(path,services,result):
     if len(groups)==1 and not groups[0].get('condition'):
         item=snapshot(groups[0])
         if item:
-            record(path,services,item)
+            return record(path,services,item,owner=owner)
         return
     # A short-lived one-use ticket binds the selected option to server evidence.
     now=int(time.time())
@@ -108,23 +108,23 @@ def track(path,services,result):
             item=snapshot(group)
             if item:
                 key=secrets.token_hex(24)
-                db.execute('INSERT INTO selections VALUES(?,?,?,?)',(key,batch,now+900,json.dumps(item)))
+                db.execute('INSERT INTO selections VALUES(?,?,?,?)',(('owner:' if owner else '')+key,batch,now+900,json.dumps(item)))
                 group['selection_ticket']=key
 
 
-def select(path,services,ticket):
+def select(path,services,ticket,*,owner=False):
     if not path or not isinstance(ticket,str) or not re.fullmatch('[a-f0-9]{48}',ticket):
         return
     with database(path) as db:
         db.execute('BEGIN IMMEDIATE')
-        hit=db.execute('SELECT * FROM selections WHERE ticket=? AND expires>=?',(ticket,int(time.time()))).fetchone()
+        hit=db.execute('SELECT * FROM selections WHERE ticket=? AND expires>=?',(('owner:' if owner else '')+ticket,int(time.time()))).fetchone()
         if not hit:
             return
         db.execute('DELETE FROM selections WHERE batch=?',(hit['batch'],))
-    record(path,services,json.loads(hit['data']))
+    return record(path,services,json.loads(hit['data']),owner=owner)
 
 
-def record(path,services,item):
+def record(path,services,item,*,owner=False):
     now=int(time.time())
     day=(now+10800)//DAY
     key=item['id']
@@ -138,7 +138,8 @@ def record(path,services,item):
         db.execute("""INSERT INTO products(id,name,seen,offers) VALUES(?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET seen=excluded.seen,offers=excluded.offers""",
             (key,item['name'],now,json.dumps(item['offers'])))
-        db.execute('INSERT INTO counts VALUES(?,?,1) ON CONFLICT(id,day) DO UPDATE SET n=n+1',(key,day))
+        if not owner:
+            db.execute('INSERT INTO counts VALUES(?,?,1) ON CONFLICT(id,day) DO UPDATE SET n=n+1',(key,day))
         if services.get('SERPER_API_KEY') and services.get('_serper_json'):
             db.execute('INSERT OR IGNORE INTO budget VALUES(?,0)',(day,))
             if db.execute('SELECT n FROM budget WHERE day=?',(day,)).fetchone()[0]<30:
@@ -149,7 +150,15 @@ def record(path,services,item):
                     db.execute('UPDATE budget SET n=n+1 WHERE day=?',(day,))
     print('LAB BUSINESS recorded',','.join(item['offers']),bool(lookup),flush=True)
     if lookup:
-        POOL.submit(discover,path,services,item,now)
+        job=POOL.submit(discover,path,services,item,now)
+        if owner and job:
+            # Owner searches return the leads in the same view when ready.
+            from concurrent.futures import TimeoutError
+            try:
+                job.result(timeout=20)
+            except TimeoutError:
+                return dict(focus=key,pending=True)
+    return dict(focus=key)
 
 
 def advertised(row,currency):
@@ -280,13 +289,13 @@ def calculate(kw,q,now):
     return result
 
 
-def report(path):
+def report(path,focus=''):
     now=int(time.time())
     day=(now+10800)//DAY
     with database(path) as db:
         rows=db.execute("""SELECT p.*,coalesce(sum(c.n),0) AS demand FROM products p
             LEFT JOIN counts c ON p.id=c.id AND c.day>=? GROUP BY p.id
-            ORDER BY demand DESC,seen DESC LIMIT 600""",(day-29,)).fetchall()
+            ORDER BY p.id=? DESC,seen DESC,demand DESC LIMIT 600""",(day-29,focus)).fetchall()
     result=[]
     for row in rows:
         d=dict(row)
@@ -309,6 +318,94 @@ def save(path,body):
         if not db.execute('UPDATE products SET quote=?,revision=revision+1 WHERE id=? AND revision=?',
                           (quote,key,body['revision'])).rowcount:
             raise HTTPException(409,'refresh')
+
+
+async def search_tokens(engine,request,query):
+    """Read the same authoritative Kuwait text results as the price page."""
+    from findzia_price_lab import wholesale
+    services=engine.s
+    payload=dict(query=query,country='kw',lang='ar',force_specific=True)
+    response=await services['web_api_search_stream'](services['_RefineRequest'](request,payload))
+    if response.status_code>=400:
+        raise HTTPException(response.status_code,'search_unavailable')
+    rows={}
+    def update(row):
+        if not isinstance(row,dict) or not row.get('url'):
+            return
+        url=row['url']
+        merged={**rows.get(url,{}),**row}
+        if wholesale(merged):
+            rows.pop(url,None)
+        else:
+            rows[url]=merged
+    buf=b''
+    stream=response.body_iterator
+    try:
+        async for chunk in stream:
+            buf+=chunk.encode() if isinstance(chunk,str) else chunk
+            lines=buf.split(b'\n')
+            buf=lines.pop()
+            for line in lines:
+                if not line.strip():
+                    continue
+                event=json.loads(line)
+                kind=event.get('event')
+                if kind=='error' and not event.get('recoverable'):
+                    raise HTTPException(503,'search_unavailable')
+                if kind=='remove':
+                    rows.pop(event.get('url'),None)
+                if kind in ('upsert','result'):
+                    update(event.get('item'))
+                if kind in ('snapshot','done'):
+                    for k in ('all_results','results','items'):
+                        if isinstance(event.get(k),list) and event[k]:
+                            if event.get('authoritative'):
+                                rows.clear()
+                            for row in event[k]:
+                                update(row)
+                            break
+                if kind=='done':
+                    return [r['evaluation_token'] for r in sorted(rows.values(),key=lambda r:not r.get('price'))
+                            if r.get('evaluation_token') and not r.get('hidden') and r.get('in_stock') is not False][:256]
+        raise HTTPException(503,'incomplete_stream')
+    finally:
+        if hasattr(stream,'aclose'):
+            await stream.aclose()
+
+
+async def owner_scan(path,engine,request,body):
+    import findzia_price_lab as lab
+    if not engine or not engine.s.get('WEB_API_ENABLED'):
+        raise HTTPException(503,'search_unavailable')
+    if body['action']=='choose':
+        out=await asyncio.to_thread(select,path,engine.s,body.get('ticket'),owner=True)
+        if not out:
+            raise HTTPException(409,'expired')
+        return out
+    query=body.get('query')
+    if not isinstance(query,str) or not 2<=len(query.strip())<=220:
+        raise HTTPException(422,'query')
+    query=query.strip()
+    rid='business:'+secrets.token_hex(16)
+    lab.start_lab_search(rid)
+    try:
+        tokens=await asyncio.wait_for(search_tokens(engine,request,query),175)
+        def compare():
+            if not lab.SLOTS.acquire(False):
+                raise HTTPException(429,'busy')
+            try:
+                return lab.ranked(engine,dict(query=query,offer_tokens=tokens))
+            finally:
+                lab.SLOTS.release()
+        result=await asyncio.wait_for(asyncio.to_thread(compare),60)
+        out=await asyncio.to_thread(track,path,engine.s,result,owner=True)
+        if out:
+            return out
+        choices=[dict(label=g.get('model') or g['offers'][0]['title'],storage=g.get('storage',''),
+                      ticket=g['selection_ticket']) for g in result.get('options',[]) if g.get('selection_ticket')]
+        return dict(choices=choices)
+    finally:
+        lab.end_lab_search(rid)
 
 
 def install(app,path,origins,identify,reply):
@@ -335,6 +432,17 @@ def install(app,path,origins,identify,reply):
                 body=json.loads(raw)
                 if not isinstance(body,dict):
                     raise ValueError()
+                if body.get('action') in ('search','choose'):
+                    try:
+                        out=await owner_scan(path,getattr(app.state,'business_engine',None),request,body)
+                    except HTTPException:
+                        raise
+                    except Exception as exc:
+                        print('LAB BUSINESS owner scan',type(exc).__name__,flush=True)
+                        raise HTTPException(503,'search_unavailable') from None
+                    if out.get('focus'):
+                        out.update(await asyncio.to_thread(report,path,out['focus']))
+                    return reply(out)
                 await asyncio.to_thread(save,path,body)
             return reply(await asyncio.to_thread(report,path))
         except (ValueError,InvalidOperation):
