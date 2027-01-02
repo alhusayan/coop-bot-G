@@ -142,7 +142,9 @@ def record(path,services,item):
         if services.get('SERPER_API_KEY') and services.get('_serper_json'):
             db.execute('INSERT OR IGNORE INTO budget VALUES(?,0)',(day,))
             if db.execute('SELECT n FROM budget WHERE day=?',(day,)).fetchone()[0]<30:
-                lookup=db.execute('UPDATE products SET checked=? WHERE id=? AND checked<?',(now,key,now-DAY)).rowcount
+                lookup=db.execute("""UPDATE products SET checked=? WHERE id=? AND
+                        (checked<? OR (instr(suppliers,'"minimum"')=0 AND checked<?))""",
+                        (now,key,now-DAY,now-120)).rowcount
                 if lookup:
                     db.execute('UPDATE budget SET n=n+1 WHERE day=?',(day,))
     print('LAB BUSINESS recorded',','.join(item['offers']),bool(lookup),flush=True)
@@ -176,29 +178,37 @@ def discover(path,services,item,now):
         phrase=' '.join(tokens[:6])
         if key and key not in phrase:
             phrase+=' '+key
-        query=phrase+' (wholesale OR distributor OR B2B) (UAE OR Saudi OR Kuwait)'
-        data=services['_serper_json']('search',dict(q=query,gl='ae',hl='en',num=10),5,purpose='listing_price') or {}
+        # Avoid forcing every technical spec from the retail title into the supplier query.
+        from findzia_price_lab import has_model
+        compact=' '.join(tokens[:4])
+        if key and key not in compact and key in model_words(name)[:60]:
+            compact+=' '+key
+        models=[w for w in compact.split() if re.search('[0-9]',w) and re.search('[a-z]',w)]
         leads={}
-        for row in (data.get('organic') or [])[:10]:
-            url=link(row.get('link') or '')
-            if not url:
-                continue
-            host=urlsplit(url).hostname
-            if not re.fullmatch(r'[a-z0-9.-]+\.[a-z]{2,12}',host) or host in leads:
-                continue
-            title=str(row.get('title') or '')[:145]
-            info=(title+' '+str(row.get('snippet') or ''))[:660]
-            if not re.search(r'(?i)\b(?:wholesale|distributor|dealer|b2b|trade prices?|bulk)\b|جملة|موزع',info):
-                continue
-            normalized=model_words(info)
-            if key and re.sub(r'\W','',key.lower()) not in re.sub(r'\W','',normalized):
-                continue
-            if len(set(tokens)&set(normalized.split()))<min(3,len(set(tokens))):
-                continue
-            if re.search(r'(?i)\b(?:accessories|replacement|protector|spare parts|refurbished|replica)\b',title):
-                continue
-            minimum=re.search(r'(?i)\b(?:moq|minimum order(?: quantity)?)\s*[:=-]?\s*(\d{1,5})\s*(?:units?|pcs|pieces?)\b',info)
-            leads[host]=dict(url=url,host=host,title=title,minimum=minimum[1] if minimum else '')
+        for query in (compact+' wholesale Dubai',compact+' distributor B2B GCC'):
+            data=services['_serper_json']('search',dict(q=query,gl='ae',hl='en',num=10),5,purpose='listing_price') or {}
+            for row in (data.get('organic') or [])[:10]:
+                url=link(row.get('link') or '')
+                if not url:
+                    continue
+                host=urlsplit(url).hostname
+                if not re.fullmatch(r'[a-z0-9.-]+\.[a-z]{2,12}',host) or host in leads:
+                    continue
+                title=str(row.get('title') or '')[:145]
+                info=(title+' '+str(row.get('snippet') or ''))[:660]
+                if not re.search(r'(?i)\b(?:wholesale(?:rs?)?|distributors?|dealers?|b2b|trade prices?|bulk|resellers?)\b|جملة|موزع',info):
+                    continue
+                normalized=model_words(info)
+                if not all(has_model(code,normalized) for code in models):
+                    continue
+                if len(set(tokens)&set(normalized.split()))<min(3,len(set(tokens))):
+                    continue
+                if re.search(r'(?i)\b(?:accessories|replacement|protector|spare parts|refurbished|replica)\b',title):
+                    continue
+                minimum=re.search(r'(?i)\b(?:moq|minimum order(?: quantity)?)\s*[:=-]?\s*(\d{1,5})\s*(?:units?|pcs|pieces?)\b',info)
+                leads[host]=dict(url=url,host=host,title=title,minimum=minimum[1] if minimum else '')
+            if leads:
+                break
         # Fill coverage gaps with clearly labeled search leads, not ranked offers.
         from findzia_price_hybrid import same_variant
         from findzia_price_lab import wholesale
