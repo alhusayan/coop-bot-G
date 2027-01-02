@@ -644,9 +644,9 @@ const insights=(()=>{
  let authToken=null,version=0,requestId=0,days=7,exclude=true,allowed=false,refreshTimer,expiryTimer;
  let pending=new URL(location.href).searchParams.get('insights')==='1';
  try{pending=pending||Number(sessionStorage.getItem('fz-report-after-login'))>Date.now()}catch{}
- const api=async(path,token)=>{
+ const api=async(path,token,body)=>{
   const r=await fetch(billingOrigin+'/api/insights/'+path,{method:'POST',credentials:'omit',cache:'no-store',
-   headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(16000)});
+   headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(16000)});
   if(!r.ok)throw Error(String(r.status));return r.json();
  };
  function removeMenu(){menuButtons.splice(0).forEach(n=>n.remove())}
@@ -700,7 +700,7 @@ const insights=(()=>{
   }catch{}
   api('access',token).then(data=>{
    if(current!==version||accountToken()!==token)return;
-   if(data.owner===true){allowed=true;addMenu();if(pending)open()}
+   if(data.owner===true){allowed=true;addMenu();if(pending){if(new URL(location.href).searchParams.get('business')==='1')business();else open()}}
    else if(pending)message(t('هذا الحساب ما عنده صلاحية عرض الإحصائيات.','This account has no access to insights.'),t('تغيير الحساب','Switch account'),login);
   }).catch(()=>{
    if(current===version){authToken=null;if(pending)message(t('تعذّر التأكد من صلاحية الحساب.','Could not verify access.'),t('إعادة المحاولة','Try again'),()=>sync(true))}
@@ -751,9 +751,137 @@ const insights=(()=>{
    dialog.append(pages);
   }catch(err){failure(err)}
  }
+ async function business(){
+  if(!allowed||!authToken||accountToken()!==authToken){sync(true);return}
+  dismiss();clearTimeout(refreshTimer);
+  const seq=++requestId,token=authToken,live=()=>dialog.open&&seq===requestId&&allowed&&token===accountToken();
+  shell();dialog.dir='rtl';dialog.lang='ar';dialog.scrollTop=0;
+  dialog.querySelector('h2').textContent='Findzai Business';
+  const nav=el('div',null,'fi-controls'),status=el('p','جارٍ تحميل الفرص…'),root=el('section',null,'fb-board');
+  status.setAttribute('role','status');
+  nav.append(btn('الإحصائيات',open),btn('تحديث اللوحة',business));
+  dialog.append(nav,status,root);
+  const cost=v=>Number.isFinite(v)?(v/1000).toFixed(3)+' د.ك':'—';
+  const markets={kw:'الكويت',ae:'الإمارات',sa:'السعودية',qa:'قطر',bh:'البحرين',om:'عُمان'};
+  const stamp=n=>new Date(n*1000).toLocaleString('ar-KW',{timeZone:'Asia/Kuwait',dateStyle:'short',timeStyle:'short'});
+  const anchor=(label,url)=>{
+   const a=el('a',label);a.dir='auto';a.target='_blank';a.rel='noopener noreferrer';
+   if(/^https:\/\//.test(url))a.href=url;
+   return a;
+  };
+  let items=[],sort='best',limit=18;
+  const search=el('input'),filters=el('div',null,'fi-controls'),list=el('section'),stats=el('div',null,'fb-stats');
+  search.type='search';search.placeholder='ابحث باسم المنتج أو الموديل';search.setAttribute('aria-label',search.placeholder);
+  search.oninput=()=>{limit=18;paint()};
+  const gap=r=>{
+   const gcc=Object.entries(r.offers).filter(([k])=>k!=='kw').map(([,o])=>o.fils);
+   return gcc.length&&r.offers.kw?r.offers.kw.fils-Math.min(...gcc):null;
+  };
+  const score=(r,k)=>k==='demand'?r.demand:k==='gap'?gap(r)??-Infinity:k==='profit'?r.calc.profit??-Infinity:
+   (r.calc.viable?3e12:0)+Math.max(0,r.calc.profit??gap(r)??0)*r.demand;
+  for(const [k,title] of [['best','الأولوية'],['demand','الطلب'],['profit','ربح الحبة'],['gap','فرق الخليج']]){
+   const b=btn(title,()=>{sort=k;limit=18;paint()});b.dataset.sort=k;filters.append(b);
+  }
+  function paint(){
+   if(!live())return;
+   for(const b of filters.children)b.setAttribute('aria-pressed',String(b.dataset.sort===sort));
+   const rows=items.filter(r=>r.name.toLowerCase().includes(search.value.trim().toLowerCase()))
+       .sort((a,b)=>score(b,sort)-score(a,sort)||b.demand-a.demand||b.seen-a.seen);
+   stats.replaceChildren();
+   for(const [label,n] of [['منتج',rows.length],['سعر خليجي أقل',rows.filter(r=>gap(r)>0).length],['تستحق المراجعة',rows.filter(r=>r.calc.viable).length]]){
+    const box=el('div');box.append(el('strong',String(n)),el('span',label));stats.append(box);
+   }
+   list.replaceChildren();
+   if(!rows.length)list.append(el('p',items.length?'ما في منتج بهالاسم.':'تظهر الفرص بعد أول فحص ناجح في صفحة مقارنة الأسعار.'));
+   rows.slice(0,limit).forEach(r=>{
+    const box=el('details'),head=el('summary'),title=el('bdi',r.name),meta=el('small',r.demand+' فحص · '+stamp(r.seen)+(r.age>14400?' · يحتاج إعادة فحص':''));
+    const mark=el('span',r.calc.profit!=null?'ربح تقديري للحبة '+cost(r.calc.profit):gap(r)>0?'فرق قبل المصاريف '+cost(gap(r)):'سعر الكويت '+cost(r.offers.kw?.fils));
+    if(r.calc.viable)mark.textContent='للمراجعة · '+mark.textContent;
+    head.append(title,meta,mark);box.append(head);
+    box.ontoggle=()=>{if(box.open&&box.children.length===1)detail(r,box)};
+    list.append(box);
+   });
+   if(rows.length>limit)list.append(btn('عرض المزيد',()=>{limit+=18;paint()}));
+  }
+  function detail(r,box){
+   for(const [zone,label] of Object.entries(markets)){
+    const o=r.offers[zone];if(!o)continue;
+    const line=el('div',null,'fi-line');
+    line.append(anchor(label+' · '+o.store+(o.knet?' · كي نت':'')+(o.catalog?' · كتالوج':''),o.url),el('bdi',cost(o.fils)));
+    box.append(line);
+   }
+   box.append(el('p','أسعار المنتج قبل الشحن. راجع التوفر والضمان وبلد النسخة. فرق الخليج لا يشمل مصاريفك.'));
+   const compare=el('div',null,'fi-controls');
+   for(const [country,code] of [['الكويت','kw'],['الإمارات','ae'],['السعودية','sa']]){
+    compare.append(anchor('بحث '+country,'https://www.google.com/search?gl='+code+'&q='+encodeURIComponent(r.name+' '+country)));
+   }
+   box.append(compare);
+   for(const lead of r.suppliers.filter(x=>x.market))box.append(anchor('سعر مرصود غير مؤكد · '+lead.market+' · '+lead.amount+' · '+lead.host,lead.url));
+   box.append(el('h3','المورّدون المحتملون'));
+   if(/ecovacs|deebot|إيكوفاكس/i.test(r.name))box.append(anchor('التواصل التجاري الرسمي مع ECOVACS','https://www.ecovacs.com/ae/business_contact'));
+   for(const lead of r.suppliers.filter(x=>!x.market))box.append(anchor(lead.host+' · '+lead.title+(lead.minimum?' · حد أدنى معلن '+lead.minimum:''),lead.url));
+   box.append(anchor('بحث عن سعر جملة','https://www.google.com/search?q='+encodeURIComponent(r.name+' wholesale distributor UAE Saudi Kuwait')));
+   box.append(el('p','روابط للاستفسار فقط. اطلب عرضًا مكتوبًا للموديل نفسه يحدد الكمية والضمان والتوصيل للكويت. تحقّق من الرخصة قبل الدفع.'));
+   const form=el('form'),grid=el('div',null,'fb-inputs'),q=r.quote||{},fields={};
+   form.autocomplete='off';
+   form.append(el('h3','عرض المورّد'+(q.saved?' · '+stamp(q.saved):'')),el('p','كل المبالغ بالدينار الكويتي. أدخل صفرًا إذا ما في رسوم.'),grid);
+   for(const [k,label,type] of [['supplier','اسم المورّد','text'],['warranty','الضمان ومكان الصيانة','text'],['unit','سعر الجملة للحبة'],['moq','أقل كمية للطلب','int'],['qty','الكمية المطلوبة','int'],['freight','شحن وتخليص للدفعة'],['fees','دفع وتوصيل للحبة'],['reserve','ضمان ومصاريف للحبة']]){
+    const line=el('label',label),f=fields[k]=el('input');f.required=true;f.maxLength=100;
+    if(type==='text'){f.dir='auto';f.value=q[k]||''}
+    else{f.type='number';f.step=type==='int'?'1':'0.001';f.min=type==='int'?'1':k==='unit'?'0.001':'0';f.max=type==='int'?'99999':'9999999';f.inputMode=type==='int'?'numeric':'decimal';f.value=q[k]==null?'':type==='int'?q[k]:(q[k]/1000).toFixed(3)}
+    line.append(f);grid.append(line);
+   }
+   for(const [k,title] of [['written','عندي عرض مكتوب مطابق للموديل'],['trusted','تحققت من المورّد والضمان'],['stock','تأكدت من توفر الكمية']]){
+    const line=el('label'),f=fields[k]=el('input');f.type='checkbox';f.checked=!!q[k];line.append(f,el('span',title));form.append(line);
+   }
+   const summary=el('div',null,'fb-result'),message=el('p'),actions=el('div',null,'fi-controls');
+   message.setAttribute('role','status');
+   function preview(){
+    const sell=r.calc.sell;
+    summary.replaceChildren(el('strong',sell?'سعر فايندزاي المقترح '+cost(sell):'نحتاج سعر كويتي مؤكد لحساب الربح'));
+    const n=k=>Number(fields[k].value),f=k=>Math.round(n(k)*1000);
+    if(!['unit','moq','qty','freight','fees','reserve'].every(k=>fields[k].validity.valid))return;
+    const qty=n('qty'),landed=f('unit')+Math.ceil(f('freight')/qty),all=landed+f('fees')+f('reserve');
+    const profit=sell-all;
+    const metrics=[['التكلفة الواصلة للحبة',landed],['التكلفة الكاملة للحبة',all]];
+    if(sell)metrics.push(['ربح الحبة التقديري',profit],['ربح الدفعة التقديري',(sell-f('unit')-f('fees')-f('reserve'))*qty-f('freight')]);
+    for(const [name,value] of metrics){const line=el('div',null,'fi-line');line.append(el('span',name),el('bdi',cost(value)));summary.append(line)}
+    summary.append(el('p',qty<n('moq')?'الكمية أقل من الحد الأدنى':r.age>14400?'أعد فحص سعر السوق قبل القرار':sell&&profit<=0?'التكلفة ما تترك لك ربح':'الحساب تقديري. الحفظ خاص ولا ينشر أي عرض.'));
+   }
+   form.oninput=preview;form.append(summary,actions,message);preview();
+   const save=btn('حفظ العرض',null);save.type='submit';actions.append(save);
+   if(q.saved)actions.append(btn('حذف العرض',()=>{if(confirm('حذف عرض المورّد المحفوظ؟'))write({clear:true})}));
+   async function write(data){
+    if(!live())return;
+    for(const b of actions.children)b.disabled=true;
+    message.textContent='جارٍ الحفظ…';
+    try{
+     const response=await api('business',token,{...data,id:r.id,revision:r.revision});
+     if(!live())return;
+     items=response.items;paint();status.textContent=data.clear?'تم حذف عرض المورّد.':'تم الحفظ في حساب المالك فقط.';
+     dialog.scrollTop=0;
+    }catch(e){
+     if(!live())return;
+     if(['401','403'].includes(e.message)){sync(true);return}
+     message.textContent=e.message==='409'?'تغيّر العرض. حدّث اللوحة قبل التعديل.':'تعذّر الحفظ. راجع القيم وحاول مجددًا.';
+    }finally{for(const b of actions.children)b.disabled=false}
+   }
+   form.onsubmit=e=>{e.preventDefault();write(Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.type==='checkbox'?f.checked:f.value.trim()])))};
+   box.append(form);
+  }
+  try{
+   const data=await api('business',token);if(!live())return;
+   items=data.items;
+   status.textContent='فحوص آخر ٣٠ يومًا · توقيت الكويت. الأولوية للعرض المربح بعد التحقق، ثم الربح أو فرق السعر حسب عدد الفحوص.';
+   root.append(search,stats,filters,el('p','سعر فايندزاي المقترح أقل من السعر الكويتي المرصود بنسبة ١٠٪ حتى دينارين. أعد الفحص بعد ٤ ساعات وراجع عرض المورّد يوميًا.'),list);
+   paint();
+  }catch(e){if(live()){if(['401','403'].includes(e.message))sync(true);else status.textContent='تعذّر تحميل الفرص. اضغط تحديث اللوحة.'}}
+ }
  function open(){
   if(!allowed||!authToken||accountToken()!==authToken){pending=true;sync(true);return}
   dismiss();shell();dialog.scrollTop=0;
+  const businessButton=btn('Findzai Business',business);
+  businessButton.className='fi-inbox';dialog.append(businessButton);
   const ticketButton=btn(t('طلبات الدعم','Support inbox'),()=>inbox());
   ticketButton.className='fi-inbox';dialog.append(ticketButton);
   const token=authToken;

@@ -490,6 +490,9 @@ function explainFee(o,total){
   $('feeExplanation').textContent=lines.join('\n');
 }
 function display(data,rows,wantTotal=data.shipping_included,switched=false){
+  if(!switched&&data.selection_ticket){
+    post('/api/choice',{mode:'price_lab',preview_key:previewKey,selection_ticket:data.selection_ticket},AbortSignal.timeout(6000)).catch(()=>{});
+  }
   const canSwitch=data.offers.some(hasDelivery)&&data.offers.every(o=>!o.listing&&Number.isFinite(o.item_kwd));
   const total=Boolean(canSwitch&&wantTotal);
   $('costMode').hidden=!canSwitch;
@@ -549,6 +552,19 @@ function display(data,rows,wantTotal=data.shipping_included,switched=false){
   }
   for(const o of excluded)addOffer($('others'),{...o,comparison_kwd:o.item_kwd});
   for(const o of data.marketplace||[])addOffer($('others'),o);
+  const countries={ae:'الإمارات',sa:'السعودية',om:'عُمان',qa:'قطر',bh:'البحرين'};
+  const abroad=(data.international_offers||[]).filter(valid);
+  const gulf=abroad.filter(o=>countries[o.region]).sort((a,b)=>a.item_kwd-b.item_kwd);
+  if(gulf.length){
+    const box=document.createElement('details'),head=document.createElement('summary'),low=document.createElement('bdi');
+    head.textContent='عروض الخليج';low.textContent='من '+amount(gulf[0]);
+    head.append(low);box.append(head);
+    const note=document.createElement('p');note.className='check';
+    note.textContent='سعر المنتج قبل الشحن والرسوم · تأكّد من التوفر والضمان بالكويت';
+    box.append(note);
+    for(const o of gulf)addOffer(box,{...o,store:countries[o.region]+' · '+o.store,edition:''});
+    $('others').append(box);
+  }
   const other=(data.catalog_offers||[]).filter(valid);
   if(other.length){
     const box=document.createElement('details'),head=document.createElement('summary'),low=document.createElement('bdi'),note=document.createElement('p');
@@ -574,10 +590,11 @@ function display(data,rows,wantTotal=data.shipping_included,switched=false){
       }else addOffer($('others'),{...o,currency:'KWD',comparison_kwd:o.advertised_kwd});
     }
   }
-  const foreign=(data.international_offers||[]).filter(valid);
+  const foreign=abroad.filter(o=>!countries[o.region]);
   if(foreign.length){
     const box=document.createElement('details'),head=document.createElement('summary'),note=document.createElement('p');
     head.textContent='عروض دولية';
+    const low=document.createElement('bdi');low.textContent='من '+amount(foreign[0]);head.append(low);
     note.className='check';note.textContent='خارج المقارنة المحلية · تأكّد من السعر والشحن والتوفر';
     box.append(head,note);
     for(const o of foreign)addOffer(box,o);

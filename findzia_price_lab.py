@@ -14,6 +14,7 @@ import findzia_price_local as local_prices
 import findzia_price_hybrid as hybrid
 import findzia_price_index as index
 import findzia_price_mfono as mfono
+import findzia_business as business
 import findzia_price_electronics as shops
 import findzia_price_stores as stores
 import findzia_price_market as marketplace
@@ -447,7 +448,7 @@ def wholesale(row):
 
 
 def international(row):
-    return (row.get('market_scope')=='global' or row.get('market_rank') in (1,2)
+    return (bool(business.region(row)) or row.get('market_scope')=='global' or row.get('market_rank') in (1,2)
             or str(row.get('market_country') or row.get('country') or '').lower()!='kw')
 
 
@@ -1008,7 +1009,7 @@ def price_group(matches, model, rates):
             merchant = host
         offers.append(dict(title=row.get('raw_title') or row.get('title'), url=row['url'],
                            store=merchant, currency=m['currency'], catalog=bool(m.get('catalog')),
-                           international=international(row),
+                           international=international(row),region=business.region(row),
                            image=row.get('product_image',''), edition=row.get('edition',''),
                            amount=m['amount'], item_kwd=m['amount']/rate, shipping=m['shipping'],
                            shipping_kwd=m['shipping']/rate if m['shipping_known'] else None))
@@ -1126,11 +1127,16 @@ def price_group(matches, model, rates):
     leads.sort(key=lambda lead:lead['advertised_kwd'])
     international_offers = []
     names.update(words(o['store']).replace(' ','') for o in leads)
+    regions_seen=set()
     for o in sorted(foreign,key=lambda item:item['item_kwd']):
         host = shops.domain(o['url'])
         name = words(o['store']).replace(' ','')
-        if host in stores or name in names:
+        zone=o.get('region')
+        if zone and (zone,host) in regions_seen:
             continue
+        if not zone and (host in stores or name in names):
+            continue
+        regions_seen.add((zone,host))
         stores.add(host)
         names.add(name)
         international_offers.append(dict(o,comparison_kwd=round(o['item_kwd'],3)))
@@ -1245,11 +1251,20 @@ async def compare(engine, payload):
         return JSONResponse(body, status_code=status, headers=headers)
     if not valid_key(key):
         return reply({'error':'not_found'},404)
+    path=getattr(getattr(engine.s.get('app'),'state',None),'business_path',None)
+    if 'selection_ticket' in payload:
+        await asyncio.to_thread(business.select,path,engine.s,payload['selection_ticket'])
+        return reply({'ok':True})
     if not SLOTS.acquire(False):
         return reply({'error':'busy'},429)
     def work():
         try:
-            return ranked(engine, payload)
+            result=ranked(engine, payload)
+            try:
+                business.track(path,engine.s,result)
+            except Exception as exc:
+                print('LAB BUSINESS tracking',type(exc).__name__,flush=True)
+            return result
         finally:
             SLOTS.release()
     try:

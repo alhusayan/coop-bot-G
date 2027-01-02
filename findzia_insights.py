@@ -315,6 +315,8 @@ def install_insights(app, accounts, store):
 
     from findzia_contact import install_contact
     install_contact(app, path.with_name('findzia-contact.sqlite3'), accounts.origins, identify, reply)
+    from findzia_business import install as install_business
+    install_business(app,path.with_name('findzia-business.sqlite3'),accounts.origins,identify,reply)
 
     @app.post('/api/insights/access')
     async def access(request: Request):

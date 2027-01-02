@@ -316,3 +316,24 @@ html[data-theme=dark] #fz-insights{background:#111d18;--fi-ink:#f2f5ec;--fi-sub:
 #fz-insights .fi-ticket small{display:block}
 #fz-insights .fi-ticket .fi-text{white-space:pre-wrap;unicode-bidi:plaintext;margin:14px 0;line-height:1.6}
 #fz-insights .fi-ticket a{color:inherit;text-decoration:underline;text-underline-offset:4px;font-weight:650;padding:10px 0}
+
+/* Owner procurement panel */
+#fz-insights .fb-board{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+#fz-insights .fb-board details{margin:0 0 10px;overflow-wrap:anywhere}
+#fz-insights .fb-board summary{display:grid;gap:5px;grid-template-columns:1fr auto;font-size:15px}
+#fz-insights .fb-board summary::after{content:'＋';grid-column:2;grid-row:1/3}
+#fz-insights .fb-board details[open] summary::after{content:'−'}
+#fz-insights .fb-board summary small{grid-column:1;font-weight:450;margin:0}
+#fz-insights .fb-board summary span{grid-column:1/-1;color:var(--fi-ink);font-variant-numeric:tabular-nums}
+#fz-insights .fb-board details[open] summary{padding-bottom:13px}
+#fz-insights .fb-board a{display:block;font-size:14px;color:inherit;text-decoration:underline;text-underline-offset:3px;padding:8px 0}
+#fz-insights .fb-board h3{padding-top:14px;border-top:1px solid var(--fi-line);margin-top:12px}
+#fz-insights .fb-inputs,#fz-insights .fb-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#fz-insights .fb-inputs label{display:grid;gap:5px;align-content:end;margin:0;font-size:13px}
+#fz-insights .fb-board input:not([type=checkbox]){background:var(--fi-panel);color:inherit;width:100%;box-sizing:border-box;border:1px solid var(--fi-line);border-radius:12px;font:inherit;font-size:16px;height:46px;padding:8px 11px;min-width:0}
+#fz-insights .fb-board input[type=number]{direction:ltr;text-align:right}
+#fz-insights .fb-stats{grid-template-columns:repeat(3,minmax(0,1fr));background:#153f31;border-radius:17px;color:white;text-align:center;padding:15px 5px;font-size:12px;gap:4px}
+#fz-insights .fb-stats strong{font-size:24px;display:block}
+#fz-insights .fb-result{background:color-mix(in srgb,var(--fi-accent) 9%,var(--fi-panel));border-radius:13px;padding:14px;margin:14px 0}
+#fz-insights .fb-result strong{display:block;padding-bottom:10px}
+#fz-insights .fb-board button[type=submit]{background:var(--fi-accent);color:white}
