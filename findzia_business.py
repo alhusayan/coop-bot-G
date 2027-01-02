@@ -45,6 +45,7 @@ def setup(path):
           quote TEXT, revision INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS counts(id TEXT, day INTEGER, n INTEGER, PRIMARY KEY(id,day));
         CREATE TABLE IF NOT EXISTS selections(ticket TEXT PRIMARY KEY, batch TEXT, expires INTEGER, data TEXT);
+        CREATE TABLE IF NOT EXISTS estimates(id TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS budget(day INTEGER PRIMARY KEY, n INTEGER);
         """)
 
@@ -81,6 +82,14 @@ def snapshot(group):
         quotes[zone]=dict(fils=round(o['item_kwd']*1000),url=link(o['url']),
                 store=str(o.get('store') or '')[:80],catalog=bool(o.get('catalog')),
                 knet=o.get('payment_method')=='KNET')
+        delivery=o.get('delivery') or {}
+        fee=delivery.get('fee_kwd')
+        kind=delivery.get('kind')
+        if (zone!='kw' and kind in ('confirmed','forward') and type(fee) in (int,float)
+                and 0<=fee<=1000000):
+            quotes[zone].update(shipping=round(fee*1000),shipping_kind=kind)
+        if kind in ('oversize','local_large'):
+            quotes[zone]['large']=True
     if not quotes:
         return
     # A changed model, size or edition must not silently inherit an old supplier quote.
@@ -134,7 +143,8 @@ def record(path,services,item,*,owner=False):
         db.execute('DELETE FROM counts WHERE day<?',(day-29,))
         db.execute('DELETE FROM budget WHERE day<?',(day,))
         db.execute('DELETE FROM selections WHERE expires<?',(now,))
-        db.execute('DELETE FROM products WHERE seen<? AND quote IS NULL',(now-30*DAY,))
+        db.execute('''DELETE FROM products WHERE seen<? AND quote IS NULL
+                      AND id NOT IN (SELECT id FROM estimates)''',(now-30*DAY,))
         db.execute("""INSERT INTO products(id,name,seen,offers) VALUES(?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET seen=excluded.seen,offers=excluded.offers""",
             (key,item['name'],now,json.dumps(item['offers'])))
@@ -289,11 +299,48 @@ def calculate(kw,q,now):
     return result
 
 
+def planning_costs(name,offers):
+    """Editable planning assumptions for one unit. No supplier or customs verification."""
+    import findzia_price_lab as lab
+    parcel=lab._parcel_estimate([],name)
+    large=parcel[0] or any(x.get('large') for x in offers.values())
+    for zone,o in offers.items():
+        if zone=='kw':
+            o.update(shipping=0,shipping_kind='pickup')
+        elif 'shipping' not in o:
+            # Support history captured before delivery was retained.
+            delivery=lab._delivery(dict(country=zone,url=o['url']),
+                    dict(item_kwd=o['fils']/1000,shipping_kwd=None),parcel,{})
+            if delivery['kind']=='forward' and not large:
+                o.update(shipping=round(delivery['fee_kwd']*1000),shipping_kind='forward')
+            else:
+                # Planning budgets, not carrier quotes.
+                bulky=large or re.search(r'(?i)deebot|robot vacuum|مكنسة روبوت',name)
+                o.update(shipping=50000 if bulky else 10000,shipping_kind='budget')
+    return dict(delivery=3500 if large else 1500,payment_pct=2,warranty_pct=1,import_pct=5)
+
+
+def validate_edits(data):
+    if not isinstance(data,dict):
+        raise ValueError()
+    for k,n in data.items():
+        if k=='source':
+            if not isinstance(n,str) or n not in ('kw','quote',*GULF):
+                raise ValueError()
+        elif k in ('unit','qty','sell','freight','importFee','payment','delivery','reserve'):
+            minimum=1 if k in ('unit','sell','qty') else 0
+            if type(n) is not int or not minimum<=n<=(99999 if k=='qty' else 999999999):
+                raise ValueError()
+        else:
+            raise ValueError()
+    return data
+
+
 def report(path,focus=''):
     now=int(time.time())
     day=(now+10800)//DAY
     with database(path) as db:
-        rows=db.execute("""SELECT p.*,coalesce(sum(c.n),0) AS demand FROM products p
+        rows=db.execute("""SELECT p.*,e.data AS edits,coalesce(sum(c.n),0) AS demand FROM products p LEFT JOIN estimates e ON e.id=p.id
             LEFT JOIN counts c ON p.id=c.id AND c.day>=? GROUP BY p.id
             ORDER BY p.id=? DESC,seen DESC,demand DESC LIMIT 600""",(day-29,focus)).fetchall()
     result=[]
@@ -301,6 +348,8 @@ def report(path,focus=''):
         d=dict(row)
         for k in ('offers','quote','suppliers'):
             d[k]=json.loads(d[k]) if d[k] else None
+        d['edits']=json.loads(d['edits']) if d['edits'] else {}
+        d['planning']=planning_costs(d['name'],d['offers'])
         d['age']=now-d['seen']
         d['calc']=calculate(d['offers'].get('kw'),d['quote'],now)
         if d['age']>14400:
@@ -313,11 +362,25 @@ def save(path,body):
     key=body.get('id')
     if not isinstance(key,str) or not re.fullmatch('[a-f0-9]{64}',key) or type(body.get('revision')) is not int:
         raise ValueError()
+    if body.get('action')=='estimate':
+        if type(body.get('seen')) is not int:
+            raise ValueError()
+        edits=validate_edits(body.get('edits'))
+        with database(path) as db:
+            if not db.execute('UPDATE products SET revision=revision+1 WHERE id=? AND revision=? AND seen=?',
+                    (key,body['revision'],body.get('seen'))).rowcount:
+                raise HTTPException(409,'refresh')
+            if edits:
+                db.execute('INSERT OR REPLACE INTO estimates VALUES(?,?)',(key,json.dumps(edits)))
+            else:
+                db.execute('DELETE FROM estimates WHERE id=?',(key,))
+        return
     quote=None if body.get('clear') is True else json.dumps(validate(body))
     with database(path) as db:
         if not db.execute('UPDATE products SET quote=?,revision=revision+1 WHERE id=? AND revision=?',
                           (quote,key,body['revision'])).rowcount:
             raise HTTPException(409,'refresh')
+        db.execute('DELETE FROM estimates WHERE id=?',(key,))
 
 
 async def search_tokens(engine,request,query):
@@ -444,7 +507,7 @@ def install(app,path,origins,identify,reply):
                         out.update(await asyncio.to_thread(report,path,out['focus']))
                     return reply(out)
                 await asyncio.to_thread(save,path,body)
-            return reply(await asyncio.to_thread(report,path))
+            return reply(await asyncio.to_thread(report,path,body['id'] if raw else ''))
         except (ValueError,InvalidOperation):
             raise HTTPException(422,'invalid_quote')
         except sqlite3.Error:

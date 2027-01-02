@@ -158,3 +158,76 @@ class Business(unittest.TestCase):
                     with patch.object(lab,'ranked',return_value=dict(status='no_price')):
                         self.assertEqual((await send(data)).json(),dict(choices=[]))
         asyncio.run(check())
+
+    def test_automatic_budget_and_manual_overrides(self):
+        data=result()
+        data['international_offers'][0]['delivery']=dict(kind='confirmed',fee_kwd=3.75)
+        biz.track(self.path,{},data)
+        read=lambda:biz.report(self.path)['items'][0]
+        row=read()
+        self.assertEqual(row['offers']['ae']['shipping'],3750)
+        self.assertEqual(row['offers']['kw']['shipping'],0)
+        self.assertEqual(row['planning']['payment_pct'],2)
+        self.assertEqual(row['edits'],{})
+        action=dict(action='estimate',id=row['id'],seen=row['seen'],revision=0,edits=dict(unit=200000,source='ae',payment=0))
+        biz.save(self.path,action)
+        self.assertEqual(read()['edits'],action['edits'])
+        self.assertIsNone(read()['quote'])
+        self.assertNotIn('profit',read()['calc'])
+        with self.assertRaises(biz.HTTPException):
+            biz.save(self.path,action)
+        with self.assertRaises(biz.HTTPException):
+            biz.save(self.path,dict(action,revision=1,seen=row['seen']-1))
+        biz.save(self.path,dict(action,revision=1,edits={}))
+        self.assertEqual(read()['edits'],{})
+        for bad in [dict(unit=0),dict(sell=-1),dict(payment=True),dict(freight=1.2),
+                    dict(qty=0),dict(source='unknown'),dict(stock=True),dict(profit=22000)]:
+            with self.assertRaises(ValueError):
+                biz.validate_edits(bad)
+
+    def test_historical_product_planning(self):
+        item=biz.snapshot(result())
+        biz.planning_costs(item['name'],item['offers'])
+        self.assertEqual(item['offers']['ae']['shipping_kind'],'budget')
+        self.assertEqual(item['offers']['ae']['shipping'],50000)
+        phone=biz.snapshot(result())
+        biz.planning_costs('Apple iPhone 17 Pro Max 512GB',phone['offers'])
+        self.assertEqual(phone['offers']['ae']['shipping_kind'],'forward')
+        self.assertGreater(phone['offers']['ae']['shipping'],0)
+
+    def test_dashboard_fils_and_sources(self):
+        import shutil
+        import subprocess
+        if not shutil.which('node'):
+            self.skipTest('frontend test requires Node')
+        js=Path(__file__).with_name('frontend')/'source'/'findzia-hub.js'
+        if not js.is_file():
+            self.skipTest('backend-only checkout')
+        source=js.read_text()
+        fn=source[source.index('  function estimate(r,'):source.index('  const amountLabel=')]
+        data=result()
+        biz.track(self.path,{},data)
+        row=biz.report(self.path)['items'][0]
+        checks="""
+        const assert=require('node:assert/strict');
+        const p=estimate(r);
+        assert.equal(p.zone,'ae');
+        assert.equal(p.profit,73505);
+        assert.equal(estimate(r,{unit:p.limit,source:'ae'}).profit,0);
+        assert(estimate(r,{unit:p.limit+1,source:'ae'}).profit<0);
+        r.offers.ae.shipping=200000;
+        assert.equal(estimate(r).zone,'kw');
+        delete r.offers.ae;
+        r.offers.kw.fils=445900;
+        r.calc.sell=443900;
+        assert.equal(estimate(r).profit,-16817);
+        assert.equal(estimate(r).limit,429083);
+        assert.equal(estimate(r,{unit:400000,qty:10}).total,290830);
+        assert.equal(estimate(r,{source:'ae'}),null);
+        r.quote={unit:400000,freight:1000,qty:3,fees:0,reserve:0};
+        assert.equal(estimate(r).profit,43566);
+        assert.equal(estimate(r).total,130700);
+        r.calc={};
+        assert.equal(estimate(r).profit,undefined);
+        """
+        subprocess.run(['node'],input=fn+'\nconst r='+json.dumps(row)+';\n'+checks,text=True,check=True)

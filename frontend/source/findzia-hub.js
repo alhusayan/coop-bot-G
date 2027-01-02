@@ -822,8 +822,139 @@ const insights=(()=>{
    const gcc=Object.entries(r.offers).filter(([k])=>k!=='kw').map(([,o])=>o.fils);
    return gcc.length&&r.offers.kw?r.offers.kw.fils-Math.min(...gcc):null;
   };
-  const score=(r,k)=>k==='recent'?r.seen:k==='demand'?r.demand:k==='gap'?gap(r)??-Infinity:k==='profit'?r.calc.profit??-Infinity:
-   (r.calc.viable?3e12:0)+Math.max(0,r.calc.profit??gap(r)??0)*r.demand;
+  // Monetary values are integer fils. Price observations never approve a supplier.
+  function estimate(r,edits=r.edits||{}){
+   const cfg=r.planning,q=r.quote;
+   if(!cfg)return null;
+   const sell=edits.sell??r.calc.sell;
+   function scenario(zone){
+    const manual=zone==='quote',o=manual?null:r.offers[zone],foreign=!manual&&zone!=='kw';
+    if(manual?!q:!o)return null;
+    const qty=edits.qty??(manual?q.qty:1);
+    const unit=edits.unit??(manual?q.unit:o.fils);
+    const freight=edits.freight??(manual?q.freight:o.shipping*qty);
+    const ship=Math.ceil(freight/qty);
+    const rate=foreign&&edits.importFee==null?cfg.import_pct:0;
+    const importFee=edits.importFee??Math.ceil((unit+ship)*rate/100);
+    const payment=edits.payment??(manual?q.fees:Math.ceil((sell||0)*cfg.payment_pct/100));
+    const delivery=edits.delivery??(manual?0:cfg.delivery);
+    const reserve=edits.reserve??(manual?q.reserve:Math.ceil((sell||0)*cfg.warranty_pct/100));
+    const all=unit+ship+importFee+payment+delivery+reserve;
+    const plan={zone,o,manual,foreign,qty,unit,freight,ship,importFee,payment,delivery,reserve,sell,all};
+    if(sell){
+     plan.profit=sell-all;
+     plan.total=(sell-unit-importFee-payment-delivery-reserve)*qty-freight;
+     plan.limit=Math.floor((sell-payment-delivery-reserve-(edits.importFee||0))*100/(100+rate))-ship;
+    }
+    return plan;
+   }
+   if(edits.source)return scenario(edits.source);
+   if(q)return scenario('quote');
+   return Object.keys(r.offers).map(scenario).sort((a,b)=>a.all-b.all||Number(a.o.catalog)-Number(b.o.catalog))[0];
+  }
+  const amountLabel=(value,batch=false)=>value==null?'ينقصنا سعر البيع':
+   (value<0?'خسارة ':value>0?'ربح ':'تعادل ')+(batch?'الدفعة':'الحبة')+' · '+cost(Math.abs(value));
+  const basisText=(plan,edits)=>!plan?'راجع مصدر الشراء':edits?.unit?'شراء معدّل':plan.manual?'عرض المورّد المحفوظ':plan.o?.catalog?'حسب الكتالوج · التوفر غير مؤكد':'حسب سعر التجزئة';
+  function putHeadline(mark,plan){
+   mark.textContent=plan?'تقديريًا · '+amountLabel(plan.profit):'مصدر الشراء المحفوظ غير متاح';
+   mark.className='fb-amount'+(plan?.profit<0?' fb-loss':plan?.profit>0?' fb-gain':'');
+  }
+  function calculator(r,box,mark){
+   const card=el('div',null,'fb-profit'),panel=el('details',null,'fb-adjust'),form=el('form'),grid=el('div',null,'fb-inputs');
+   const caption=el('summary','تعديل الحسبة'),source=el('select'),fields={},note=el('p'),message=el('p');
+   let edits={...r.edits},dirty=false;
+   const liveAmount=el('strong');liveAmount.setAttribute('role','status');
+   const asText=(n,k)=>n==null?'':k==='qty'?String(n):(n/1000).toFixed(3);
+   function line(label,value){
+    const row=el('div',null,'fi-line');row.append(el('span',label),el('bdi',value));card.append(row);
+   }
+   function draw(){
+    const plan=estimate(r,edits);
+    putHeadline(mark,plan);putHeadline(liveAmount,plan);card.replaceChildren();
+    mark.nextElementSibling.textContent=basisText(plan,edits);
+    if(!plan){
+     card.append(el('p','غيّر مصدر الشراء أو ارجع للحسبة التلقائية.'));return;
+    }
+    const p=plan,o=p.o;
+    const from=p.manual?r.quote.supplier:(o.store||markets[p.zone])+' · '+markets[p.zone];
+    const basis=edits.unit!=null?'سعر شراء معدّل':p.manual?'عرض محفوظ':o.catalog?'سعر كتالوج غير مؤكّد':'سعر تجزئة مرصود';
+    const label=edits.unit!=null?basis+' · '+(markets[p.zone]||'حسبة المورّد'):basis+' · '+from+(o?.knet?' · كي نت':'');
+    card.append(o&&edits.unit==null?anchor(label,o.url):el('strong',label));
+    line('الشراء للحبة',cost(p.unit));
+    line('المصاريف للحبة',cost(p.all-p.unit));
+    line('التكلفة للحبة',cost(p.all));
+    line(edits.sell?'بيع معدّل':'بيع فايندزاي',cost(p.sell));
+    if(p.qty>1&&p.sell)card.append(el('strong',amountLabel(p.total,true)+' · '+p.qty+' حبة'));
+    if(p.sell&&p.limit>0)line('أقصى شراء للتعادل',cost(p.limit));
+    if(!p.sell)card.append(el('p','ما توفر سعر كويتي. نحتاج سعر بيع لحساب الربح.'));
+    else if(p.limit<=0)card.append(el('p','المصاريف وحدها تستهلك سعر البيع.'));
+    if(p.manual&&p.qty<r.quote.moq)card.append(el('p','الكمية أقل من الحد الأدنى للمورّد.'));
+    if(p.manual&&Date.now()/1000-r.quote.saved>86400)card.append(el('p','مرّ يوم على عرض المورّد. راجع صلاحيته.'));
+    if(!p.manual&&edits.unit==null)card.append(el('p',o.catalog?'الحسبة مشروطة بتوفّر سعر الكتالوج. ما عندنا عرض جملة مؤكد.':'الحسبة على شراء بالتجزئة. ما عندنا عرض جملة مؤكد.'));
+    if(p.foreign&&o.shipping_kind==='budget'&&edits.freight==null)card.append(el('p','الشحن ميزانية تقريبية لعدم توفر تسعيرة.'));
+    if(Object.keys(edits).length)card.append(el('small',dirty?'معاينة قبل الحفظ':'يشمل تعديلاتك المحفوظة'));
+    for(const [k,f] of Object.entries(fields)){
+     if(document.activeElement!==f)f.value=asText(p[k],k);
+    }
+    const cfg=r.planning;
+    note.textContent=p.manual?'عرضك المحفوظ يجمع الدفع والتوصيل في بند واحد والشحن والتخليص في بند واحد. أي تعديل هنا يخص الحسبة فقط.':
+     'الافتراضات قبل تعديلك للحبة الواحدة تشمل '+cfg.payment_pct+'٪ للدفع و'+cfg.warranty_pct+'٪ احتياطي ضمان من البيع، و'+cost(cfg.delivery)+' للتوصيل. '+
+     (p.foreign?'شحن مستقل لكل حبة واحتياطي استيراد '+cfg.import_pct+'٪ من الشراء والشحن، قابل للتعديل حسب التكلفة الفعلية.':'نفترض استلامك من المتجر المحلي بدون رسوم.');
+   }
+   const options=[['','تلقائي · '+(r.quote?'عرضك المحفوظ':'أقل تكلفة')]];
+   if(r.quote)options.push(['quote','عرضك المحفوظ']);
+   for(const [k,o] of Object.entries(r.offers))options.push([k,markets[k]+' · '+o.store]);
+   if(edits.source&&!options.some(([k])=>k===edits.source))options.push([edits.source,'المصدر السابق غير متاح']);
+   for(const [k,label] of options){
+    const option=el('option',label);option.value=k;option.selected=k===(edits.source||'');source.append(option);
+   }
+   const sourceLabel=el('label','مصدر الشراء · المبالغ بالدينار');sourceLabel.append(source);
+   source.onchange=()=>{
+    const next=source.value;
+    edits=next?{source:next}:{};
+    dirty=true;message.textContent='تغيّر المصدر. راجع الحسبة قبل الحفظ.';draw();
+   };
+   for(const [k,label] of [['unit','شراء الحبة'],['sell','بيع الحبة'],['qty','الكمية'],['freight','شحن الدفعة'],['importFee','استيراد للحبة'],['payment','دفع للحبة'],['delivery','توصيل للحبة'],['reserve','ضمان ومصاريف للحبة']]){
+    const field=el('label',label),f=fields[k]=el('input');
+    f.type='number';f.required=k!=='sell'||!!r.calc.sell;f.min=k==='qty'?'1':['unit','sell'].includes(k)?'0.001':'0';
+    f.max=k==='qty'?'99999':'999999.999';f.step=k==='qty'?'1':'0.001';f.inputMode=k==='qty'?'numeric':'decimal';
+    f.oninput=()=>{
+     dirty=true;message.textContent='';
+     if(!f.value||!f.validity.valid){
+      if(!f.required&&!f.value){delete edits[k];draw();return}
+      liveAmount.textContent=mark.textContent='راجع القيمة المدخلة';card.replaceChildren();return;
+     }
+     if(!edits.source&&['unit','freight','importFee'].includes(k)){
+      edits.source=estimate(r,edits)?.zone;
+      if(edits.source)source.value=edits.source;
+     }
+     edits[k]=Math.round(Number(f.value)*(k==='qty'?1:1000));
+     draw();
+    };
+    field.append(f);grid.append(field);
+   }
+   const save=btn('حفظ التعديل',null),resetCosts=btn('الرجوع للتلقائي',()=>persist({})),actions=el('div',null,'fi-controls');
+   save.type='submit';actions.append(save,resetCosts);message.setAttribute('role','status');
+   async function persist(values){
+    if(!live()||save.disabled)return;
+    save.disabled=resetCosts.disabled=true;
+    try{
+     const data=await api('business',token,{action:'estimate',edits:values,id:r.id,revision:r.revision,seen:r.seen});
+     if(!live())return;
+     items=data.items;focusId=r.id;choices.replaceChildren(btn('عرض السجل',()=>{search.value='';reset()}));
+     notice.textContent=Object.keys(values).length?'تم حفظ التعديل لهذا المنتج.':'رجعنا للحسبة التلقائية.';paint();dialog.scrollTop=0;
+    }catch(e){
+     if(['401','403'].includes(e.message)){sync(true);return}
+     message.textContent=e.message==='409'?'تغيّرت البيانات، حدّث اللوحة.':'تعذّر الحفظ. راجع القيم.';
+    }finally{save.disabled=resetCosts.disabled=false}
+   }
+   form.onsubmit=e=>{e.preventDefault();if(estimate(r,edits))persist(edits)};
+   form.append(sourceLabel,grid,liveAmount,note,actions,message);panel.append(caption,form);
+   box.append(card,panel);draw();
+  }
+  const viable=r=>r.calc.viable&&!Object.keys(r.edits||{}).length;
+  const score=(r,k)=>k==='recent'?r.seen:k==='demand'?r.demand:k==='gap'?gap(r)??-Infinity:k==='profit'?r.projection?.profit??-Infinity:
+   (viable(r)?3e12:0)+Math.max(0,r.projection?.profit??0)*Math.max(1,r.demand);
   for(const [k,title] of [['recent','الأحدث'],['best','الأولوية'],['demand','الطلب'],['profit','ربح الحبة'],['gap','فرق الخليج']]){
    const b=btn(title,()=>{sort=k;limit=18;paint()});b.dataset.sort=k;filters.append(b);
   }
@@ -832,28 +963,30 @@ const insights=(()=>{
    for(const b of filters.children)b.setAttribute('aria-pressed',String(b.dataset.sort===sort));
    stats.hidden=filters.hidden=!!focusId;
    const term=key(search.value);
+   for(const r of items)r.projection=estimate(r);
    const rows=items.filter(r=>focusId?r.id===focusId:key(r.name).includes(term)||key(r.offers.kw?.store||'').includes(term))
        .sort((a,b)=>score(b,sort)-score(a,sort)||b.demand-a.demand||b.seen-a.seen);
    stats.replaceChildren();
-   for(const [label,n] of [['منتج',rows.length],['سعر خليجي أقل',rows.filter(r=>gap(r)>0).length],['تستحق المراجعة',rows.filter(r=>r.calc.viable).length]]){
+   for(const [label,n] of [['منتج',rows.length],['سعر خليجي أقل',rows.filter(r=>gap(r)>0).length],['ربح تقديري',rows.filter(r=>r.projection?.profit>0).length]]){
     const box=el('div');box.append(el('strong',String(n)),el('span',label));stats.append(box);
    }
    list.replaceChildren();
    if(!rows.length)list.append(el('p',items.length?'ما في نتيجة بالسجل. اضغط «فحص جديد» للبحث في المتاجر.':'ابدأ بكتابة الموديل واضغط «فحص جديد».'));
    rows.slice(0,limit).forEach((r,i)=>{
     const box=el('details'),head=el('summary'),title=el('bdi',r.name),meta=el('small',(!i&&sort==='recent'?'آخر فحص · ':'')+stamp(r.seen)+' · '+r.demand+' فحوص من صفحة الأسعار'+(r.age>14400?' · يحتاج إعادة فحص':''));
-    const mark=el('span',r.calc.profit!=null?'ربح تقديري للحبة '+cost(r.calc.profit):gap(r)>0?'فرق قبل المصاريف '+cost(gap(r)):'سعر الكويت '+cost(r.offers.kw?.fils));
-    if(r.calc.viable)mark.textContent='للمراجعة · '+mark.textContent;
-    const leads=r.suppliers.filter(x=>!x.market);
-    const suppliers=el('small',leads.length?'مورّدون محتملون ('+leads.length+')':'الأسعار ومصادر الجملة');
-    head.append(title,meta,mark,suppliers);box.append(head);
-    if(focusId||(!i&&sort==='recent')||rows.length===1){box.open=true;detail(r,box)}
-    box.ontoggle=()=>{if(box.open&&box.children.length===1)detail(r,box)};
+    const mark=el('span');putHeadline(mark,r.projection);
+    const basis=el('small',basisText(r.projection,r.edits));
+    head.append(title,mark,basis,meta);box.append(head);
+    if(focusId||(!i&&sort==='recent')||rows.length===1){box.open=true;detail(r,box,mark)}
+    box.ontoggle=()=>{if(box.open&&box.children.length===1)detail(r,box,mark)};
     list.append(box);
    });
    if(rows.length>limit)list.append(btn('عرض المزيد',()=>{limit+=18;paint()}));
   }
-  function detail(r,box){
+  function detail(r,card,mark){
+   calculator(r,card,mark);
+   const box=el('details',null,'fb-sources'),count=r.suppliers.filter(x=>!x.market).length;
+   box.append(el('summary','الأسعار والمورّدون المحتملون ('+count+')'));card.append(box);
    for(const [zone,label] of Object.entries(markets)){
     const o=r.offers[zone];if(!o)continue;
     const line=el('div',null,'fi-line');
@@ -874,10 +1007,14 @@ const insights=(()=>{
    }
    box.append(compare);
    for(const lead of r.suppliers.filter(x=>x.market))box.append(anchor('سعر مرصود غير مؤكد · '+lead.market+' · '+lead.amount+' · '+lead.host,lead.url));
-   const form=el('form'),grid=el('div',null,'fb-inputs'),q=r.quote||{},fields={};
+   const plan=r.projection;
+   const q=r.quote||(plan?{supplier:r.edits?.unit?'غير محدد':plan.o.store||markets[plan.zone],warranty:'غير مؤكد',unit:plan.unit,qty:plan.qty,moq:1,
+    freight:plan.freight+plan.importFee*plan.qty,fees:plan.payment+plan.delivery,reserve:plan.reserve}:{});
+   const form=el('form'),grid=el('div',null,'fb-inputs'),fields={};
+   const quoteBox=el('details',null,'fb-sources');quoteBox.append(el('summary',q.saved?'عرض المورّد المحفوظ':'إضافة عرض مورّد'));card.append(quoteBox);
    form.autocomplete='off';
-   form.append(el('h3','عرض المورّد'+(q.saved?' · '+stamp(q.saved):'')),el('p','كل المبالغ بالدينار الكويتي. أدخل صفرًا إذا ما في رسوم.'),grid);
-   for(const [k,label,type] of [['supplier','اسم المورّد','text'],['warranty','الضمان ومكان الصيانة','text'],['unit','سعر الجملة للحبة'],['moq','أقل كمية للطلب','int'],['qty','الكمية المطلوبة','int'],['freight','شحن وتخليص للدفعة'],['fees','دفع وتوصيل للحبة'],['reserve','ضمان ومصاريف للحبة']]){
+   form.append(el('h3','عرض المورّد'+(q.saved?' · '+stamp(q.saved):'')),el('p','للعرض الفعلي فقط. القيم الأولية تقديرية، وحفظ العرض يستبدل تعديلات الحسبة.'),grid);
+   for(const [k,label,type] of [['supplier','اسم المورّد','text'],['warranty','الضمان ومكان الصيانة','text'],['unit','شراء الحبة من المورّد'],['moq','أقل كمية للطلب','int'],['qty','الكمية المطلوبة','int'],['freight','شحن وتخليص للدفعة'],['fees','دفع وتوصيل للحبة'],['reserve','ضمان ومصاريف للحبة']]){
     const line=el('label',label),f=fields[k]=el('input');f.required=true;f.maxLength=100;
     if(type==='text'){f.dir='auto';f.value=q[k]||''}
     else{f.type='number';f.step=type==='int'?'1':'0.001';f.min=type==='int'?'1':k==='unit'?'0.001':'0';f.max=type==='int'?'99999':'9999999';f.inputMode=type==='int'?'numeric':'decimal';f.value=q[k]==null?'':type==='int'?q[k]:(q[k]/1000).toFixed(3)}
@@ -919,7 +1056,7 @@ const insights=(()=>{
     }finally{for(const b of actions.children)b.disabled=false}
    }
    form.onsubmit=e=>{e.preventDefault();write(Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.type==='checkbox'?f.checked:f.value.trim()])))};
-   box.append(form);
+   quoteBox.append(form);
   }
   try{
    const data=await api('business',token);if(!live())return;
