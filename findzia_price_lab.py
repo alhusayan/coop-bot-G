@@ -426,6 +426,31 @@ def restore_retail_ids(answer,query,pool):
     return answer
 
 
+_BULK_HOST = re.compile(r'(?:^|\.)(?:alibaba\.(?:com|cn)|1688\.com|made-in-china\.com|globalsources\.com)$')
+_BULK_SELLER = re.compile(r'(?i)\b(?:ali[\s_-]*baba|علي\s*بابا|على\s*بابا|1688\.com|made-in-china\.com)\b')
+_BULK_TERMS = re.compile(r'(?i)\b(?:wholesale|moq|minimum order|minimum order quantity|bulk orders?|'
+                         r'sample (?:only|price)|price per (?:piece|unit)|factory direct wholesale|'
+                         r'بالجملة|سعر الجملة|سعر العينة|الحد الأدنى للطلب)\b')
+
+
+def wholesale(row):
+    """Exclude B2B offers even with a localized URL, converted amount, or misleading stock flag."""
+    for field in ('url','price_source_url'):
+        if row.get(field) and _BULK_HOST.search(shops.domain(row[field]).rstrip('.')):
+            return True
+    if any(_BULK_SELLER.search(str(row.get(k) or '')) for k in ('store','source','merchant','seller')):
+        return True
+    for k in ('moq','min_order_qty','minimum_order_quantity','min_order_quantity'):
+        if re.match(r'^\s*(?:[2-9]|\d{2,})(?:\D|$)',str(row.get(k) or '')):
+            return True
+    return any(_BULK_TERMS.search(str(row.get(k) or '')) for k in ('raw_title','title','price_unit'))
+
+
+def international(row):
+    return (row.get('market_scope')=='global' or row.get('market_rank') in (1,2)
+            or str(row.get('market_country') or row.get('country') or '').lower()!='kw')
+
+
 def ranked(engine, payload):
     discovery_deadline = time.monotonic()+32
     query = str(payload.get('query') or '')[:220].strip()
@@ -456,7 +481,7 @@ def ranked(engine, payload):
             row = engine.s['_fz_evaluation_row'](token)
         except (ValueError, TypeError):
             continue
-        if (row.get('url') and not local_prices.non_listing(row['url']) and not row.get('hidden') and row.get('in_stock') is not False
+        if (row.get('url') and not wholesale(row) and not local_prices.non_listing(row['url']) and not row.get('hidden') and row.get('in_stock') is not False
                 and row.get('stock_status')!='out_of_stock' and row.get('photo_match_status')!='rejected'
                 and row.get('alternative_visual_status')!='rejected'):
             signed[row['url']] = (row, token)
@@ -507,7 +532,7 @@ def ranked(engine, payload):
         host = (urlsplit(url).hostname or '').lower()
         directory = re.search(r'(^|\.)(labeb|phones7|pricena|kanbkam|pricerunner|pricespy|idealo|geizhals|shopmania|kelkoo)\.',host)
         key_url = local_prices.clean_url(url)
-        if (directory or key_url in unavailable or key_url in seen or not url.startswith('https://') or row.get('hidden') or
+        if (directory or wholesale(row) or key_url in unavailable or key_url in seen or not url.startswith('https://') or row.get('hidden') or
                 row.get('in_stock') is False or row.get('stock_status') == 'out_of_stock' or
                 row.get('photo_match_status') == 'rejected' or row.get('alternative_visual_status') == 'rejected' or
                 (not internal and direct_page and not local_prices.DIRECT.fullmatch(url)
@@ -930,6 +955,8 @@ def _delivery(row,offer,parcel,rates):
 
 
 def price_group(matches, model, rates):
+    # Price recovery may replace a signed row. Recheck before every output path.
+    matches = [c for c in matches if not wholesale(c['row'])]
     ads = []
     for c in matches:
         if not (c.get('money') or {}).get('listing'):
@@ -945,8 +972,8 @@ def price_group(matches, model, rates):
     # Signed catalog prices stay explicitly separate. Only confirmed store
     # quotes belong in the local checkout price ranking.
     priced = [c for c in priced if c['money'].get('catalog')
-              or c['row'].get('country')!='kw' or c['row'].get('market_scope')=='global'
-              or hybrid.confirmed(c['row'])]
+              or international(c['row'])
+              or (hybrid.confirmed(c['row']) and c['money']['currency']=='KWD')]
     # A regional code can differ even when the retail series and screen size match.
     if any(c['row'].get('country')=='kw' and c['money'].get('currency')=='KWD' and
            not c['money'].get('catalog') for c in priced):
@@ -981,6 +1008,7 @@ def price_group(matches, model, rates):
             merchant = host
         offers.append(dict(title=row.get('raw_title') or row.get('title'), url=row['url'],
                            store=merchant, currency=m['currency'], catalog=bool(m.get('catalog')),
+                           international=international(row),
                            image=row.get('product_image',''), edition=row.get('edition',''),
                            amount=m['amount'], item_kwd=m['amount']/rate, shipping=m['shipping'],
                            shipping_kwd=m['shipping']/rate if m['shipping_known'] else None))
@@ -1012,6 +1040,11 @@ def price_group(matches, model, rates):
     if not offers:
         return {'status':'fx_unavailable','offers':[], 'model':model}
     unconverted = len(priced)-len(offers)
+    # Partition before sorting, shipping comparisons and merchant counts.
+    foreign = []
+    if any(not o['international'] for o in offers):
+        foreign = [o for o in offers if o['international']]
+        offers = [o for o in offers if not o['international']]
     # A catalog-only quote never displaces a verified price.
     catalog = []
     if any(not o['catalog'] for o in offers):
@@ -1047,7 +1080,7 @@ def price_group(matches, model, rates):
     for c in matches:
         row = c['row']
         url = local_prices.clean_url(row['url'])
-        if (not url or row.get('country')!='kw' or row.get('market_scope')!='local'
+        if (not url or international(row) or row.get('country')!='kw' or row.get('market_scope')!='local'
                 or row.get('in_stock') is False or row.get('stock_status')=='out_of_stock'
                 or local_prices.non_listing(url) or row.get('price_integrity_status')=='suspect'):
             continue
@@ -1074,7 +1107,7 @@ def price_group(matches, model, rates):
     for c in priced:
         for code,url,amount in c.get('cards',[]):
             host = urlsplit(url).hostname.removeprefix('www.')
-            if host in stores or amount < min(o['item_kwd'] for o in distinct)*0.4:
+            if _BULK_HOST.search(host.rstrip('.')) or host in stores or amount < min(o['item_kwd'] for o in distinct)*0.4:
                 continue
             catalogs.setdefault(host,{})[(code,amount)] = url
     for host,observed in catalogs.items():
@@ -1091,7 +1124,18 @@ def price_group(matches, model, rates):
             lead.update(upper_kwd=high,upper_url=other_url)
         leads.append(lead)
     leads.sort(key=lambda lead:lead['advertised_kwd'])
+    international_offers = []
+    names.update(words(o['store']).replace(' ','') for o in leads)
+    for o in sorted(foreign,key=lambda item:item['item_kwd']):
+        host = shops.domain(o['url'])
+        name = words(o['store']).replace(' ','')
+        if host in stores or name in names:
+            continue
+        stores.add(host)
+        names.add(name)
+        international_offers.append(dict(o,comparison_kwd=round(o['item_kwd'],3)))
     return dict(status='ready', offers=distinct, model=model, shipping_included=landed, leads=leads[:6],
+                international_offers=international_offers,
                 marketplace=ads, catalog_offers=secondary, photo_amount=photo_amount,
                 unconverted=unconverted)
 

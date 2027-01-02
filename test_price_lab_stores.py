@@ -114,5 +114,46 @@ class StoreTest(unittest.TestCase):
         self.assertEqual([o['item_kwd'] for o in self.result()['offers']],[449.9])
 
 
+class RetailRanking(unittest.TestCase):
+    model = 'DEEBOT X11 OmniCyclone'
+
+    def item(self,host,amount,**changes):
+        row=dict(url='https://'+host+'/products/deebot-x11',store=host,raw_title=self.model,
+                 country='kw',market_scope='local',currency='KWD',price_kind='exact',
+                 price_amount=amount,price_verified=True,in_stock=True)
+        row.update(changes)
+        return dict(row=row,evidence=self.model,money=dict(amount=amount,currency=row['currency'],
+                    shipping=None,shipping_known=False))
+
+    def compare(self,*items):
+        return lab.price_group(list(items),self.model,{'USD':3.2})
+
+    def test_screenshot_wholesale_does_not_compete(self):
+        cheap=self.item('m.alibaba.com',.99,country='cn',currency='USD',market_scope='global',store='Alibaba')
+        retail=self.item('kuwait.microless.com',420.646)
+        data=self.compare(cheap,retail)
+        self.assertEqual([o['item_kwd'] for o in data['offers']],[420.646])
+        self.assertNotIn('alibaba',str(data).lower())
+        self.assertEqual(self.compare(cheap)['status'],'no_price')
+
+    def test_localized_wholesale_and_recovered_offers(self):
+        for row in [self.item('seller.alibaba.com',0.309,store='Vendor'),
+                    self.item('vendor.test',1,store='علي بابا'),
+                    self.item('vendor.test',1,price_source_url='https://www.alibaba.com/product-detail/test'),
+                    self.item('vendor.test',1,raw_title=self.model+' Wholesale'),
+                    self.item('vendor.test',1,minimum_order_quantity=10)]:
+            with self.subTest(row=row):
+                self.assertEqual(self.compare(row)['offers'],[])
+
+    def test_global_retail_is_separate_even_in_kwd(self):
+        for flags in [dict(market_rank=1),dict(market_country='us'),dict(market_scope='global')]:
+            overseas=self.item('retail.test',290,**flags)
+            local_offer=self.item('kuwait.microless.com',420.646)
+            data=self.compare(overseas,local_offer)
+            self.assertEqual([o['item_kwd'] for o in data['offers']],[420.646])
+            self.assertEqual([o['item_kwd'] for o in data['international_offers']],[290])
+            self.assertTrue(self.compare(overseas)['offers'][0]['international'])
+
+
 if __name__=='__main__':
     unittest.main()

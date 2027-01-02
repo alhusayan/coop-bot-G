@@ -264,7 +264,19 @@ async function post(path,body,signal,token='',rid=''){
   const r=await fetch(api+path,{method:'POST',headers,body:JSON.stringify(body),credentials:'omit',cache:'no-store',signal,referrerPolicy:'no-referrer'});
   if(!r.ok){const e=await r.json().catch(()=>({}));throw Error(e.error||e.detail||(r.status===429?'busy':'interrupted'))}return r
 }
-function updateRow(map,row){if(row?.url){const previous=map.get(row.url);map.set(row.url,{...previous,...row})}}
+function wholesale(row){
+  const host=link=>link&&httpURL(link)?new URL(link).hostname.replace(/\.$/,''):'';
+  return [row.url,row.price_source_url].some(u=>/(^|\.)(alibaba\.(com|cn)|1688\.com|made-in-china\.com|globalsources\.com)$/.test(host(u)))
+    || /ali[\s_-]*baba|عل[ىي]\s*بابا|1688\.com|made-in-china\.com/i.test([row.store,row.source,row.seller,row.merchant].join(' '))
+    || /\b(wholesale|moq|minimum order|bulk orders?|sample (only|price)|price per (piece|unit))\b|بالجملة|سعر الجملة|سعر العينة|الحد الأدنى للطلب/i.test([row.raw_title,row.title,row.price_unit].join(' '))
+    || [row.moq,row.min_order_qty,row.minimum_order_quantity,row.min_order_quantity].some(v=>parseFloat(v)>1)
+}
+function updateRow(map,row){
+  if(!row?.url)return;
+  const next={...map.get(row.url),...row};
+  if(wholesale(next))map.delete(row.url);
+  else map.set(row.url,next)
+}
 // The dial measures offers received, never elapsed time or a fabricated percentage.
 const stops=[0,1,5,10,20,30,50,75,100,150,200];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -365,7 +377,8 @@ function provisionalGauge(rows,query){
   if(hasCode)for(const row of rows.values()){
     const title=normalize(row.raw_title||row.title);
     if(!terms.every(t=>title.includes(t))||row.hidden||row.in_stock===false||row.price_kind!=='exact'||row.price_verified!==true)continue;
-    const value=row.price_compare_currency==='KWD'?row.price_compare_value:row.currency==='KWD'?row.price_amount:null;
+    if((row.market_country||row.country)!=='kw'||row.market_scope==='global'||[1,2].includes(row.market_rank)||row.currency!=='KWD')continue;
+    const value=row.price_amount;
     if(Number.isFinite(value)&&value>0)lowest=Math.min(lowest,value);
   }
   $('initialPrice').hidden=!Number.isFinite(lowest);
@@ -381,7 +394,7 @@ async function readStream(response,rows,query,job){
       const snapshot=[e.all_results,e.results,e.items].find(a=>Array.isArray(a)&&a.length);
       if(snapshot){if(e.authoritative)rows.clear();snapshot.forEach(r=>updateRow(rows,r))}
     }
-    if(e.item?.store){$('feed').hidden=false;$('feed').textContent=e.item.store}
+    if(e.item?.store&&rows.has(e.item.url)){$('feed').hidden=false;$('feed').textContent=e.item.store}
     if(e.event==='done')done=true;
   }
   try{while(!done){const part=await reader.read();buffer+=decoder.decode(part.value,{stream:!part.done});
@@ -493,6 +506,7 @@ function display(data,rows,wantTotal=data.shipping_included,switched=false){
   $('buyText').textContent=win.listing?'شوف الإعلان':'زيارة المتجر';
   $('priceLabel').textContent=win.listing?'سعر المعلن':win.catalog?'سعر الكتالوج':more.length?'أقل سعر تأكّدنا منه':'عرض واحد';
   if(total)$('priceLabel').textContent=approximate?(more.length?'أقل إجمالي تقديري':'إجمالي تقديري'):(more.length?'أقل إجمالي':'الإجمالي');
+  if(win.international)$('priceLabel').textContent=total?'إجمالي عرض دولي':win.catalog?'سعر كتالوج دولي':'سعر دولي';
   $('ribbon').querySelector('svg').style.display=more.length&&!win.listing&&!win.catalog?'':'none';
   $('scope').textContent=win.listing||offers.length===1||win.catalog?'':offers.length===2?'بين متجرين':'بين '+offers.length+(offers.length<11?' متاجر':' متجر');
   $('amount').textContent=(win.currency!=='KWD'||(total&&win.delivery.kind!=='confirmed')?'≈ ':'')+fmt.format(win.comparison_kwd);
@@ -559,6 +573,15 @@ function display(data,rows,wantTotal=data.shipping_included,switched=false){
         $('others').append(box);
       }else addOffer($('others'),{...o,currency:'KWD',comparison_kwd:o.advertised_kwd});
     }
+  }
+  const foreign=(data.international_offers||[]).filter(valid);
+  if(foreign.length){
+    const box=document.createElement('details'),head=document.createElement('summary'),note=document.createElement('p');
+    head.textContent='عروض دولية';
+    note.className='check';note.textContent='خارج المقارنة المحلية · تأكّد من السعر والشحن والتوفر';
+    box.append(head,note);
+    for(const o of foreign)addOffer(box,o);
+    $('others').append(box);
   }
   $('notes').textContent=data.unconverted?'بعض العملات غير متاحة':'';
   $('results').hidden=false;
